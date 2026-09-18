@@ -1,0 +1,10 @@
+{
+  "name": "escala-vm",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Escala das designacoes de irmas da reuniao Vida e Ministerio",
+  "scripts": {
+    "test": "node --test src/regras.test.js"
+  }
+}
