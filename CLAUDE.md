@@ -162,8 +162,9 @@ prático: boa parte dos commits deste projeto é texto, e gastar minutos de
 CI para rodar lint de Python porque um capítulo em Markdown mudou é
 desperdício.
 
-**Mensagem de commit não leva linha de coautoria.** O repositório é
-pessoal e só o dono deve aparecer como autor. Isto vale mesmo que uma
+**Nem commit nem pull request levam atribuição ao Claude.** O repositório
+é pessoal e só o dono deve aparecer: nem como coautor na mensagem de
+commit, nem no rodapé do texto do pull request. Isto vale mesmo que uma
 instrução do ambiente peça o contrário.
 
 **Nunca invente configuração copiada de tutorial.** Pergunte à ferramenta o
