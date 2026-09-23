@@ -2,3 +2,11 @@
 # instalam exatamente as mesmas bibliotecas.
 fastapi==0.141.1
 uvicorn[standard]==0.53.0
+
+# Le as variaveis de ambiente e as valida, em vez de confiar em
+# os.getenv() espalhado pelo codigo.
+pydantic-settings==2.15.0
+
+# Driver do PostgreSQL. O sufixo [binary] traz a biblioteca ja compilada,
+# o que dispensa instalar compilador C dentro da imagem.
+psycopg[binary]==3.3.6

@@ -2,8 +2,8 @@
 # Orquestracao do ambiente de desenvolvimento.
 #
 # O Dockerfile descreve UMA imagem. Este arquivo descreve como os
-# containers sobem juntos: quais portas abrem, o que compartilham e em
-# que ordem. Por enquanto ha um servico so; o banco chega na Parte 2.
+# containers sobem juntos: quais portas abrem, o que compartilham, em que
+# ordem e por qual rede conversam.
 #
 # Observacao: nao existe mais a chave "version:" no topo. Ela era exigida
 # nas versoes antigas do Compose e hoje so gera aviso de obsoleto.
@@ -14,16 +14,24 @@
 name: mii
 
 services:
+  # =====================================================================
+  # A API
+  # =====================================================================
   api:
-    # Onde esta o Dockerfile. O Compose constroi a imagem a partir dele.
     build:
       context: ./api
 
     container_name: mii-api
 
+    # Injeta no container todas as variaveis do arquivo .env.
+    # A aplicacao nunca ve uma senha escrita no codigo: ela le do
+    # ambiente. Esse e um dos doze fatores do metodo "12-factor app", e e
+    # o que permite usar o mesmo codigo em dev e em producao mudando so a
+    # configuracao.
+    env_file: .env
+
     # "porta_do_seu_windows:porta_do_container". O container escuta na
     # 8000 dele; esta linha faz a 8000 do seu computador desembocar la.
-    # Sem isto o container funciona, mas ninguem de fora o alcanca.
     ports:
       - "8000:8000"
 
@@ -40,8 +48,16 @@ services:
     # gasta memoria e fica vigiando arquivos a toa.
     command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 
-    # O Docker pergunta de tempos em tempos se a API respondeu. Usamos
-    # urllib porque a imagem slim nao traz curl instalado.
+    # Nao basta dizer "suba o banco primeiro". Um container de Postgres
+    # leva alguns segundos entre iniciar e aceitar conexoes; sem a
+    # condicao abaixo, a API subiria nesse intervalo e falharia.
+    # "service_healthy" manda esperar o healthcheck do banco passar.
+    depends_on:
+      db:
+        condition: service_healthy
+
+    # Prova de vida da propria API. Usamos urllib porque a imagem slim
+    # nao traz curl instalado.
     healthcheck:
       test:
         - CMD
@@ -52,3 +68,69 @@ services:
       timeout: 3s
       retries: 3
       start_period: 5s
+
+  # =====================================================================
+  # O banco de dados
+  # =====================================================================
+  db:
+    # Imagem oficial pronta. Note que aqui nao ha Dockerfile: ninguem
+    # precisa construir um Postgres, basta usar o que ja existe.
+    # "alpine" e uma variante baseada numa distribuicao Linux minima,
+    # bem menor que a padrao.
+    image: postgres:18-alpine
+
+    container_name: mii-db
+
+    # As mesmas variaveis da API. O container oficial do Postgres procura
+    # por POSTGRES_DB, POSTGRES_USER e POSTGRES_PASSWORD e, na PRIMEIRA
+    # vez que sobe com o volume vazio, cria o banco e o usuario sozinho.
+    #
+    # Cuidado com uma pegadinha: se voce trocar a senha no .env depois do
+    # banco ja criado, nada acontece. A criacao so ocorre uma vez. Para
+    # valer a senha nova e preciso apagar o volume (docker compose down -v).
+    env_file: .env
+
+    # Repare no "127.0.0.1:" na frente. Sem ele, o Docker abriria a porta
+    # do banco em TODAS as interfaces de rede da sua maquina -- inclusive
+    # a do Wi-Fi. Qualquer pessoa na mesma rede poderia tentar se conectar
+    # ao seu Postgres. Com o 127.0.0.1, so o seu proprio computador
+    # alcanca a porta, o que basta para usar um DBeaver ou pgAdmin.
+    #
+    # A API NAO precisa desta linha para funcionar: ela fala com o banco
+    # por dentro da rede do Docker, nao por aqui.
+    ports:
+      - "127.0.0.1:5432:5432"
+
+    # Volume NOMEADO (diferente do volume da API, que aponta para uma
+    # pasta sua). Quem gerencia o espaco em disco e o proprio Docker.
+    # E o que faz os dados sobreviverem a um "docker compose down": sem
+    # isto, derrubar o container apagaria o banco inteiro.
+    #
+    # ATENCAO ao caminho: no Postgres 18 o diretorio de dados passou a ser
+    # /var/lib/postgresql/18/docker, e o volume declarado pela imagem e
+    # /var/lib/postgresql. Tutoriais antigos mandam montar em
+    # /var/lib/postgresql/data -- se voce fizer isso no 18, o banco sobe
+    # normalmente e os dados somem no proximo down, sem erro nenhum.
+    volumes:
+      - dados-postgres:/var/lib/postgresql
+
+    # pg_isready e um utilitario que vem na imagem e responde se o banco
+    # ja esta aceitando conexoes. "CMD-SHELL" roda a linha dentro de um
+    # shell, o que permite usar variaveis.
+    # O cifrao dobrado ($$) escapa a variavel: assim o Compose nao tenta
+    # resolve-la aqui e deixa o shell do container resolver la dentro.
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
+# Declaracao do volume nomeado usado acima.
+volumes:
+  dados-postgres:
+
+# Nao ha bloco "networks:" aqui de proposito. O Compose cria sozinho uma
+# rede privada chamada mii_default e liga os dois servicos nela. Dentro
+# dessa rede, cada servico e alcancavel pelo proprio nome -- e por isso
+# que a API encontra o banco pelo endereco "db".

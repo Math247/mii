@@ -1,0 +1,77 @@
+"""Configuracao da aplicacao, lida do ambiente.
+
+Regra que vale para qualquer sistema serio: **configuracao nao mora no
+codigo**. Senha, endereco de banco e chave de API mudam conforme o lugar
+onde a aplicacao roda (sua maquina, homologacao, producao), enquanto o
+codigo e o mesmo em todos eles. Por isso esses valores chegam por
+variaveis de ambiente.
+
+Esse principio tem nome: e o terceiro dos "doze fatores" (12-factor app),
+o conjunto de praticas que virou padrao para aplicacoes em nuvem.
+"""
+
+from urllib.parse import quote_plus
+
+from pydantic import Field, SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Configuracoes(BaseSettings):
+    """As variaveis que a aplicacao espera encontrar no ambiente.
+
+    Herdar de BaseSettings faz o pydantic procurar cada campo abaixo nas
+    variaveis de ambiente (sem diferenciar maiusculas de minusculas).
+
+    A vantagem sobre ler os.getenv() na mao e a validacao: se
+    POSTGRES_PORT vier como "abc", ou se POSTGRES_PASSWORD nao existir, a
+    aplicacao morre na inicializacao com uma mensagem clara. Falhar cedo e
+    melhor que descobrir o problema no meio de um pedido do usuario.
+    """
+
+    model_config = SettingsConfigDict(
+        # Util para rodar fora do container. Dentro do container quem
+        # fornece as variaveis e o docker-compose, via env_file.
+        env_file=".env",
+        env_file_encoding="utf-8",
+        # Ignora variaveis do ambiente que nao estejam declaradas aqui.
+        extra="ignore",
+    )
+
+    # Campos com valor padrao sao opcionais; os sem valor sao obrigatorios.
+    ambiente: str = Field(default="desenvolvimento", validation_alias="MII_AMBIENTE")
+
+    postgres_db: str
+    postgres_user: str
+
+    # SecretStr e uma protecao contra vazamento por descuido. Se alguem
+    # der print() nas configuracoes ou se elas cairem num log de erro, a
+    # senha aparece como '**********' em vez do valor real. Para usar o
+    # conteudo e preciso pedir explicitamente com .get_secret_value().
+    postgres_password: SecretStr
+
+    postgres_host: str = "db"
+    postgres_port: int = 5432
+
+    @property
+    def banco_url(self) -> str:
+        """Monta a URL de conexao no formato que o driver espera.
+
+        Fica assim:
+            postgresql://usuario:senha@endereco:porta/nome_do_banco
+
+        O quote_plus escapa caracteres que teriam significado especial
+        dentro de uma URL. Sem ele, uma senha contendo "@" ou "/" partiria
+        a URL ao meio e produziria um erro de conexao incompreensivel.
+        """
+        usuario = quote_plus(self.postgres_user)
+        senha = quote_plus(self.postgres_password.get_secret_value())
+        return (
+            f"postgresql://{usuario}:{senha}"
+            f"@{self.postgres_host}:{self.postgres_port}/{self.postgres_db}"
+        )
+
+
+# Uma unica instancia, criada quando o modulo e importado pela primeira
+# vez. Como a importacao acontece na subida da aplicacao, um .env faltando
+# derruba o processo imediatamente, e nao depois de horas no ar.
+config = Configuracoes()
