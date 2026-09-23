@@ -100,6 +100,13 @@ jobs:
       - name: Verificacao de tipos
         run: docker compose run --rm api mypy
 
+      # As migracoes rodam ANTES dos testes, e o passo tem valor
+      # proprio: ele prova que a corrente de migracoes aplica do zero
+      # num banco limpo. Uma migracao que so funciona no banco que ja
+      # existe na sua maquina e uma migracao quebrada que ninguem viu.
+      - name: Migracoes aplicam num banco vazio
+        run: docker compose run --rm migracao
+
       # O `docker compose run` sobe as dependencias declaradas em
       # depends_on, entao o PostgreSQL sobe sozinho aqui e o
       # condition: service_healthy garante que ele esteja pronto -- a

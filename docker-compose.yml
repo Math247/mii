@@ -86,6 +86,49 @@ services:
       start_period: 5s
 
   # =====================================================================
+  # O job de migracao
+  # =====================================================================
+  # Nao e um servico: e uma tarefa que roda, faz o trabalho e morre. Por
+  # isso o `profiles` -- ele mantem este bloco fora do `docker compose
+  # up`, que sobe apenas a aplicacao e o banco.
+  #
+  # Para aplicar as migracoes:
+  #     docker compose run --rm migracao
+  #
+  # Para ver o que falta, sem aplicar:
+  #     docker compose run --rm migracao alembic current
+  #     docker compose run --rm migracao alembic history
+  migracao:
+    build:
+      context: ./api
+      target: migracao
+
+    env_file: .env
+
+    # Codigo e migracoes por volume, para editar e rodar na hora.
+    #
+    # Repare que `migracoes` e a UNICA pasta montada com permissao de
+    # escrita em todo o compose. O motivo e que `alembic revision` gera
+    # um arquivo novo ali dentro -- a pasta e a area de trabalho da
+    # ferramenta, nao codigo que ela apenas executa.
+    #
+    # O codigo da aplicacao continua somente-leitura: o job de migracao
+    # precisa LER o config.py para saber o endereco do banco, e nao tem
+    # nenhum motivo para altera-lo.
+    volumes:
+      - ./api/app:/app/app:ro
+      - ./api/migracoes:/app/migracoes
+      - ./api/alembic.ini:/app/alembic.ini:ro
+
+    depends_on:
+      db:
+        condition: service_healthy
+
+    profiles: ["ferramentas"]
+
+    command: alembic upgrade head
+
+  # =====================================================================
   # O banco de dados
   # =====================================================================
   db:

@@ -94,7 +94,38 @@ USER mii
 
 
 # =====================================================================
-# Estagio 3: producao -- a base, e nada alem dela
+# Estagio 3: migracao -- a base mais o Alembic
+# =====================================================================
+# Existe separado por peso. O Alembic depende do SQLAlchemy, que sozinho
+# ocupa 23 MB; com Mako e greenlet sao uns 26 MB, cerca de 10% da imagem
+# de producao -- para uma ferramenta que a aplicacao nunca usa enquanto
+# esta no ar.
+#
+# Migracao e trabalho pontual: roda antes de a aplicacao subir, aplica o
+# que falta e morre. Separando o estagio, esse peso fica confinado ao job
+# de migracao e a imagem que atende as requisicoes segue enxuta.
+#
+# E um habito que vale levar adiante: **ferramenta de manutencao nao
+# precisa viajar junto com o que esta em producao.**
+FROM base AS migracao
+
+USER root
+
+COPY requirements-migracao.txt .
+RUN pip install --no-cache-dir --root-user-action=ignore -r requirements-migracao.txt
+
+COPY alembic.ini .
+COPY migracoes ./migracoes
+
+RUN chown -R mii:mii /app
+USER mii
+
+# Sem CMD proprio: o comando vem de quem invoca o job, normalmente
+# `alembic upgrade head`.
+
+
+# =====================================================================
+# Estagio 4: producao -- a base, e nada alem dela
 # =====================================================================
 # Este estagio existe por um motivo de seguranca que nao e obvio: quando
 # nenhum alvo e informado, o Docker constroi o ULTIMO estagio do arquivo.

@@ -21,8 +21,8 @@ comandos, as armadilhas e um resumo.
 | 1 | [Um container que responde](01-um-container-que-responde.md) | Imagem × container, cache de camadas, portas, bind mount, menor privilégio, build reproduzível, health check |
 | 2 | [O banco em container](02-o-banco-em-container.md) | Rede privada e DNS interno, volume nomeado, variáveis de ambiente e segredos, `depends_on` com condição, liveness × readiness |
 | 3 | [A fundação de engenharia](03-a-fundacao-de-engenharia.md) | Multi-stage build, análise estática (ruff, mypy), pytest com `monkeypatch`, integração contínua, ADR |
-| 4 | Tabela de usuários e migrações | *a escrever* |
-| 5 | Senha: hash, salt e custo | *a escrever* |
+| 4 | [A tabela de usuários e as migrações](04-a-tabela-de-usuarios-e-as-migracoes.md) | Migração versionada, job × serviço, Argon2 (memória × tempo), salt embutido, `CHECK` e defesa em profundidade, falhar fechado |
+| 5 | O endpoint de login | *a escrever* |
 | 6 | Sessão: cookie, `SameSite` e CSRF | *a escrever* |
 | 7 | A tela de login em React | *a escrever* |
 | 8 | Hospedagem e deploy contínuo | *a escrever* |
@@ -59,8 +59,18 @@ semelhança entre desenvolvimento e produção (Parte 2).
 Apareceu no usuário sem privilégio do Dockerfile e no volume de código
 montado como somente-leitura. Na Parte 3 reapareceu duas vezes: a imagem de
 produção que não carrega ferramenta de teste, e o `permissions: contents:
-read` da esteira, que tira do CI a permissão de escrever no repositório. Vai
-reaparecer nas permissões do banco.
+read` da esteira, que tira do CI a permissão de escrever no repositório. Na
+Parte 4 ele apareceu dentro de um container só: no job de migração, a pasta
+de migrações é gravável porque é a área de trabalho da ferramenta, e o
+código da aplicação continua somente-leitura ao lado. Vai reaparecer nas
+permissões do banco.
+
+**Falhar fechado.** Parente do anterior, e introduzido na Parte 4: quando a
+informação falta, o sistema concede o **mínimo**, não o máximo. É por isso
+que o `DEFAULT` da coluna `papel` é `'consulta'` — com o padrão invertido,
+qualquer inserção distraída criaria um administrador em silêncio, sem erro
+e sem log. A mesma ideia vale para regra de firewall, permissão de arquivo
+e verificação de token que não conseguiu decidir.
 
 **Falhar cedo e alto.** É melhor a aplicação morrer na inicialização, com
 uma mensagem clara, do que atravessar horas no ar e quebrar no meio de um
@@ -81,7 +91,10 @@ silenciosas. Na Parte 3 o princípio virou automação: os testes passaram a
 conferir as afirmações do Capítulo 2 sobre o 503 e o vazamento de senha, e a
 esteira passou a conferir que a imagem de produção não tem `pytest` dentro.
 **Regra escrita em documento é combinado; regra executada num passo que
-falha é garantia.**
+falha é garantia.** Na Parte 4 o princípio foi aplicado a uma promessa do
+próprio código: o docstring de `conferir()` dizia "nunca levanta exceção",
+e o primeiro teste a verificar isso provou que levantava. **O contrato de
+uma função de segurança precisa ser verificado, não declarado.**
 
 **O caminho preguiçoso deve ser o caminho correto.** Quando a segurança de
 um arranjo depende de alguém lembrar de fazer a coisa certa, ela vai falhar
@@ -89,3 +102,11 @@ um dia. O estágio `producao` é o último do Dockerfile exatamente por isso:
 como o Docker constrói o último estágio quando nenhum alvo é informado, o
 descuido leva ao resultado seguro, e é a imagem de desenvolvimento que
 precisa ser pedida de propósito.
+
+**A última hora barata.** Algumas decisões ficam caras de reverter no
+momento exato em que o sistema passa a ser usado. Esquema de banco é o
+caso extremo: depois que há dados reais, toda correção vira outra migração,
+com risco e janela de manutenção. Por isso a Parte 4 pediu a auditoria de
+segurança **antes** de escrever o código, e não depois — auditoria antes
+produz um roteiro, auditoria depois produz uma lista de defeitos, e o custo
+por item é dez vezes maior no segundo caso.
