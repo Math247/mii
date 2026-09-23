@@ -1,0 +1,4 @@
+# Versoes fixadas de proposito: o build de hoje e o de daqui a um ano
+# instalam exatamente as mesmas bibliotecas.
+fastapi==0.141.1
+uvicorn[standard]==0.53.0

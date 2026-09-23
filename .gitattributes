@@ -1,0 +1,7 @@
+# Windows termina linha com CR+LF; Linux, so com LF. Como tudo aqui roda
+# dentro de container Linux, um script que chegue com CR+LF quebra com o
+# erro enigmatico "bad interpreter: no such file or directory".
+#
+# Esta linha manda o Git gravar sempre LF no repositorio, independente do
+# sistema de quem commitou.
+* text=auto eol=lf

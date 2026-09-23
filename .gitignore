@@ -1,0 +1,17 @@
+# Segredos: nunca versionar. O .env guarda senhas e chaves reais.
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.venv/
+
+# Editor e sistema operacional
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini

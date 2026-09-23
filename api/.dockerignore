@@ -1,0 +1,8 @@
+# O que NAO deve entrar na imagem. Quanto menor a imagem, mais rapido o
+# build e menor a superficie de ataque.
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.venv/
+.env

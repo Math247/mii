@@ -1,0 +1,54 @@
+# ---------------------------------------------------------------------
+# Orquestracao do ambiente de desenvolvimento.
+#
+# O Dockerfile descreve UMA imagem. Este arquivo descreve como os
+# containers sobem juntos: quais portas abrem, o que compartilham e em
+# que ordem. Por enquanto ha um servico so; o banco chega na Parte 2.
+#
+# Observacao: nao existe mais a chave "version:" no topo. Ela era exigida
+# nas versoes antigas do Compose e hoje so gera aviso de obsoleto.
+# ---------------------------------------------------------------------
+
+# Prefixo dos recursos criados (containers, redes, volumes). Sem isto, o
+# Compose usaria o nome da pasta, que hoje e "mii-tj".
+name: mii
+
+services:
+  api:
+    # Onde esta o Dockerfile. O Compose constroi a imagem a partir dele.
+    build:
+      context: ./api
+
+    container_name: mii-api
+
+    # "porta_do_seu_windows:porta_do_container". O container escuta na
+    # 8000 dele; esta linha faz a 8000 do seu computador desembocar la.
+    # Sem isto o container funciona, mas ninguem de fora o alcanca.
+    ports:
+      - "8000:8000"
+
+    # Monta a pasta de codigo do seu disco por cima da que esta na imagem.
+    # E o que permite editar um arquivo no VS Code e ver o efeito na hora,
+    # sem refazer a imagem. O ":ro" deixa a pasta somente-leitura para o
+    # container: ele executa o codigo, mas nao pode altera-lo.
+    volumes:
+      - ./api/app:/app/app:ro
+
+    # Substitui o CMD do Dockerfile apenas em desenvolvimento, para
+    # acrescentar o --reload: o uvicorn observa os arquivos e reinicia
+    # sozinho a cada alteracao. Em producao isto NAO vai junto, porque
+    # gasta memoria e fica vigiando arquivos a toa.
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+
+    # O Docker pergunta de tempos em tempos se a API respondeu. Usamos
+    # urllib porque a imagem slim nao traz curl instalado.
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://localhost:8000/saude')"
+      interval: 15s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
