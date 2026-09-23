@@ -1,7 +1,8 @@
-# Escala Vida e Ministério
+# Mii
 
-Monta as duplas de irmãs da reunião Vida e Ministério: quem faz parte com quem,
-respeitando o rodízio e sem repetir parcerias.
+Sistema para montar a escala de designações das irmãs na reunião Vida e Ministério:
+**Mii** decide quem faz parte com quem, respeitando o rodízio e sem repetir parcerias.
+O nome é homenagem à Mirella. Veja o `CLAUDE.md` para o contexto completo do projeto.
 
 O Hourglass continua sendo o sistema de registro — ele diz quais partes o mês tem
 e imprime as designações. O que ele não faz é **escolher quem**, e é isso que
