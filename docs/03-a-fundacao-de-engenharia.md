@@ -826,3 +826,5 @@ benefício dela.
 ---
 
 Anterior: [Parte 2 — O banco em container](02-o-banco-em-container.md)
+
+Próximo: [Parte 4 — A tabela de usuários e as migrações](04-a-tabela-de-usuarios-e-as-migracoes.md)

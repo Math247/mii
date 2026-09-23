@@ -76,20 +76,74 @@ São exatamente os comandos que a esteira roda no GitHub Actions a cada
 push — o ambiente é descrito uma vez só, no Docker, e o CI apenas o
 invoca. Veja o [ADR 0004](docs/adr/0004-ci-roda-o-mesmo-compose.md).
 
+## Banco de dados: migrações e o primeiro usuário
+
+O esquema do banco é versionado com Alembic. As migrações rodam como um
+**job**, não como serviço: elas aplicam o que falta e o container morre.
+
+```bash
+docker compose run --rm migracao                  # aplica o que estiver pendente
+docker compose run --rm migracao alembic current  # em que ponto o banco está
+docker compose run --rm migracao alembic history  # a corrente de migrações
+docker compose run --rm migracao alembic downgrade -1   # volta uma
+```
+
+Para criar uma migração nova:
+
+```bash
+docker compose run --rm migracao alembic revision -m "descrição curta"
+```
+
+Ela nasce vazia, em `api/migracoes/versions/`, e o SQL é escrito à mão —
+não há ORM neste projeto, e o Alembic entra apenas como controle de
+versão do esquema.
+
+### O primeiro usuário
+
+A migração cria **apenas o esquema**, nunca uma conta. Usuário nasce de um
+comando rodado à mão:
+
+```bash
+docker compose run --rm api python -m app.criar_usuario
+```
+
+Ele pergunta e-mail, nome, papel e senha — a senha não aparece na tela e
+não é aceita por variável de ambiente.
+
+Isso existe para evitar uma armadilha específica: criar a conta dentro da
+migração colocaria o hash da senha no histórico do Git **para sempre**, e
+hash roubado é hash que o atacante quebra offline, sem pressa e sem
+ninguém vendo. Vale a mesma regra do `.env`: segredo commitado é segredo
+vazado, e apagar depois não resolve.
+
+Gere uma senha longa e aleatória no seu gerenciador de senhas. Um sistema
+usado uma dúzia de vezes por ano não deve depender de memória.
+
 ## Estrutura
 
-    docker-compose.yml     como os containers sobem juntos
-    .env.example           modelo das variaveis (o .env real fica de fora)
-    api/Dockerfile         receita da imagem da API
-    api/requirements.txt   dependencias com versao fixada
-    api/app/config.py      configuracao lida do ambiente
-    api/app/banco.py       conexao com o PostgreSQL
-    api/app/main.py        a aplicacao FastAPI
-    api/tests/             testes do backend
-    api/pyproject.toml     configuração do ruff, do mypy e do pytest
-    .github/workflows/     esteira de CI
-    docs/                  caderno de estudo, um capítulo por parte
-    docs/adr/              registros de decisão de arquitetura
+    docker-compose.yml        como os containers sobem juntos
+    .env.example              modelo das variáveis (o .env real fica de fora)
+    .github/workflows/        esteira de CI
+
+    api/Dockerfile            receita das imagens (base, dev, migração, produção)
+    api/requirements.txt      dependências de produção, com versão fixada
+    api/requirements-dev.txt  ferramentas de teste e qualidade
+    api/requirements-migracao.txt   o Alembic, isolado por peso
+    api/pyproject.toml        configuração do ruff, do mypy e do pytest
+    api/alembic.ini           configuração das migrações
+
+    api/app/config.py         configuração lida do ambiente
+    api/app/banco.py          conexão com o PostgreSQL
+    api/app/seguranca.py      hash de senha e a política que a cerca
+    api/app/criar_usuario.py  comando para criar conta, rodado à mão
+    api/app/main.py           a aplicação FastAPI
+    api/migracoes/            migrações do esquema
+    api/tests/                testes do backend
+
+    docs/                     caderno de estudo, um capítulo por parte
+    docs/adr/                 registros de decisão de arquitetura
+    docs/design-system.md     a especificação visual
+    prototipo/                páginas de apoio, em HTML e CSS puros
 
 ## Roteiro
 
@@ -104,8 +158,8 @@ invoca. Veja o [ADR 0004](docs/adr/0004-ci-roda-o-mesmo-compose.md).
 
 **Fase 3 — Login**
 
-4. [ ] Tabela de usuários e migrações versionadas
-5. [ ] Senha: hash, salt e algoritmo lento de propósito
+4. [x] [A tabela de usuários e as migrações](docs/04-a-tabela-de-usuarios-e-as-migracoes.md)
+5. [ ] O endpoint de login: resposta genérica, enumeração e limite de tentativas
 6. [ ] Sessão: cookie `httpOnly`, `SameSite` e CSRF
 7. [ ] A tela de login em React
 

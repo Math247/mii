@@ -268,7 +268,7 @@ recebeu o papel no Salão do Reino.
 
 **Fase 3 — Login**
 4. [ ] Tabela de usuários e migrações versionadas (Alembic)
-5. [ ] Senha: hash, salt e algoritmo lento de propósito
+5. [ ] O endpoint de login: resposta genérica, enumeração e limite de tentativas
 6. [ ] Sessão: cookie `httpOnly`, `SameSite` e CSRF
 7. [ ] A tela de login em React
 

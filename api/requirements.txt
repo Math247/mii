@@ -10,3 +10,9 @@ pydantic-settings==2.15.0
 # Driver do PostgreSQL. O sufixo [binary] traz a biblioteca ja compilada,
 # o que dispensa instalar compilador C dentro da imagem.
 psycopg[binary]==3.3.6
+
+# Hash de senha. O algoritmo vem de biblioteca consolidada, como o ADR
+# 0003 preve: escrever Argon2 a mao seria inventar criptografia, que e o
+# oposto do que aquele ADR pede. O que se escreve a mao aqui e a mecanica
+# em volta -- sessao, cookie, CSRF, limite de tentativas.
+argon2-cffi==25.1.0

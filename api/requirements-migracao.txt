@@ -1,0 +1,14 @@
+# Ferramentas usadas apenas para migrar o banco.
+#
+# Este arquivo existe separado por um motivo de peso: o Alembic depende
+# do SQLAlchemy, que sozinho ocupa 23 MB. Somando Mako e greenlet, sao
+# uns 26 MB -- cerca de 10% do tamanho da imagem de producao, para uma
+# ferramenta que a aplicacao NUNCA usa enquanto esta no ar.
+#
+# A migracao e um trabalho pontual, que acontece antes de a aplicacao
+# subir. Ela roda a partir do estagio "migracao" do Dockerfile, e a
+# imagem que serve as requisicoes continua sem nada disso dentro.
+#
+# Observacao: o SQLAlchemy entra aqui como MOTOR do Alembic, nao como
+# ORM. As migracoes sao escritas em SQL puro. Veja o CLAUDE.md.
+alembic==1.20.0
