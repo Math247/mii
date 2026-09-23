@@ -75,10 +75,31 @@ docker compose down -v && docker compose up -d
 
 ## Roteiro
 
+**Fase 1 — Ambiente** *(concluída)*
+
 1. [x] [Um container que responde](docs/01-um-container-que-responde.md)
-2. [x] [Postgres em container, conversando com a API](docs/02-o-banco-em-container.md)
-3. [ ] Tabela de usuarios e migracoes versionadas
-4. [ ] Senha: hash, salt e algoritmo lento de proposito
-5. [ ] Sessao: cookie, httpOnly, SameSite e CSRF
-6. [ ] Tela de login em HTML e CSS
-7. [ ] Esteira de CI/CD e publicacao
+2. [x] [PostgreSQL em container, conversando com a API](docs/02-o-banco-em-container.md)
+
+**Fase 2 — Fundação de engenharia**
+
+3. [ ] pytest em container, ruff, mypy, CI no GitHub Actions, ADRs
+
+**Fase 3 — Login**
+
+4. [ ] Tabela de usuários e migrações versionadas
+5. [ ] Senha: hash, salt e algoritmo lento de propósito
+6. [ ] Sessão: cookie `httpOnly`, `SameSite` e CSRF
+7. [ ] A tela de login em React
+
+**Fase 4 — Produção**
+
+8. [ ] Hospedagem, banco gerenciado, deploy contínuo, ambientes
+9. [ ] Observabilidade, cabeçalhos de segurança, rate limit, varredura de dependências
+10. [ ] Backup com restauração testada
+
+**Fase 5 — O produto**
+
+11. [ ] Irmãs e designações
+12. [ ] As regras de rodízio, com os testes de volta
+13. [ ] Montar a semana
+14. [ ] Mensagens

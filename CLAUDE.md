@@ -1,0 +1,242 @@
+# Mii
+
+Este arquivo é a passagem de contexto para quem chega agora — pessoa ou
+agente. Ele é autocontido: não depende de nenhum outro repositório, e nada
+do que valha em outro projeto do usuário vale aqui.
+
+## Idioma
+
+Responda sempre em **português (pt-BR)**, incluindo comentários de código,
+mensagens de commit e documentação.
+
+---
+
+## O que é o Mii
+
+Um sistema para montar a escala de designações das irmãs na reunião **Vida
+e Ministério**. Toda quarta-feira há partes feitas em dupla: uma irmã
+**principal** e uma **ajudante**. O sistema decide quem faz com quem.
+
+O nome é homenagem à esposa do usuário — "Mii" é como ele a chama. A
+identidade visual tem preferência por **tonalidades roxas**, porque
+roxo/lilás é a cor favorita dela. O sufixo da pasta (`mii-tj`) é só para
+desambiguar o diretório; o sistema se chama **Mii**, e é assim que ele
+aparece na tela. O repositório é `Math247/mii`, privado.
+
+## Estado: reconstrução do zero
+
+Em setembro de 2026 o projeto foi reiniciado. A versão anterior — site
+estático em HTML/CSS/JS puro com Supabase — foi removida. O histórico
+continua acessível no commit `6946a46`, e vale consultá-lo: ele tem as
+regras de rodízio implementadas e **13 testes** que servem de referência
+quando a lógica de domínio voltar, na Fase 5.
+
+A reconstrução tem um objetivo declarado além do produto: o usuário está
+**migrando para a área de DevOps** e usa este projeto para aprender
+Full Stack e DevOps na prática. Isso muda como se trabalha aqui — veja
+"Como trabalhar neste repositório".
+
+## Arquitetura
+
+Tudo roda em container. **Nada é instalado na máquina do usuário** (o
+Python local é 3.7 e ficou deliberadamente de fora).
+
+    docker-compose.yml     orquestra os containers em desenvolvimento
+    .env.example           modelo das variáveis (o .env real nunca é versionado)
+    api/                   backend em Python com FastAPI
+      Dockerfile
+      requirements.txt     dependências com versão fixada
+      app/config.py        configuração lida do ambiente (pydantic-settings)
+      app/banco.py         acesso ao PostgreSQL
+      app/main.py          a aplicação FastAPI
+    docs/                  caderno de estudo, um capítulo por parte
+    CLAUDE.md              este arquivo
+
+**Stack decidida:**
+
+| Camada     | Escolha                                    |
+| ---------- | ------------------------------------------ |
+| Backend    | Python 3.13 + FastAPI                      |
+| Banco      | PostgreSQL 18                              |
+| Front      | React em SPA, com build próprio            |
+| Ambiente   | Docker e Docker Compose                    |
+| Repositório| GitHub (`Math247/mii`), privado            |
+| CI/CD      | GitHub Actions                             |
+
+**Restrição que vale para tudo: só ferramenta gratuita.** Hospedagem,
+banco em produção e pipeline precisam caber em plano gratuito.
+
+### Front e backend separados, mesma origem
+
+O front é React com build próprio, em container separado. Mas a
+arquitetura de rede é deliberada e **não deve ser trocada por acidente**:
+
+- em desenvolvimento, o Vite faz proxy de `/api` para o container da API;
+- em produção, o build estático é servido no mesmo domínio da API, com
+  `/api` roteado para o backend.
+
+O navegador enxerga **uma origem só** nos dois casos. Isso existe por um
+motivo de segurança: permite que a sessão viva num cookie `httpOnly`, que
+o JavaScript não consegue ler, o que neutraliza roubo de sessão por XSS.
+Separar as origens empurraria a sessão para um token em `localStorage`,
+legível por qualquer script injetado.
+
+> Se alguma mudança futura separar as origens, ela precisa resolver a
+> sessão antes — não depois.
+
+## Autenticação
+
+O login é escrito **à mão, sem biblioteca pronta de autenticação**. É uma
+decisão pedagógica consciente: o objetivo é entender hash de senha, sessão,
+cookie, CSRF e rate limit, não configurar uma dependência que faça isso
+escondido. Não substitua por uma biblioteca sem combinar antes.
+
+## Como rodar
+
+    docker compose up -d        # sobe tudo
+    docker compose logs -f api  # acompanha os logs
+    docker compose ps           # mostra o que está saudável
+    docker compose down         # para, PRESERVANDO os dados
+    docker compose down -v      # para e APAGA o banco
+
+- http://localhost:8000/saude        — a API está viva?
+- http://localhost:8000/saude/pronto — a API alcança o banco?
+- http://localhost:8000/docs         — documentação interativa
+
+## Como trabalhar neste repositório
+
+**Toda parte concluída vira um capítulo em `docs/`, no mesmo commit.** O
+README ensina a rodar; o caderno registra o raciocínio — o problema que
+existia, por que a decisão foi tomada, o que aconteceria se fosse feito de
+outro jeito, os experimentos **com a saída real dos comandos** e as
+armadilhas. Nunca invente saída de terminal: rode e copie.
+
+**Explique o porquê, não apenas o como.** O usuário está aprendendo. Uma
+mudança entregue sem explicação cumpre a tarefa e falha no objetivo.
+
+**Português claro, em prosa.** Listas servem para enumerar coisas, não para
+substituir raciocínio.
+
+**Não amplie o escopo.** O usuário cortou escopo várias vezes de propósito.
+Faça o que foi pedido e proponha o resto em vez de executar por conta.
+
+**Antes de escrever código novo, verifique se já existe função que resolve.**
+
+**Lógica de decisão nova ou alterada pede teste.**
+
+**Nunca invente configuração copiada de tutorial.** Pergunte à ferramenta o
+que ela espera (`docker inspect`, `--help`, a documentação da versão em
+uso). Duas armadilhas já apareceram assim, ambas silenciosas: o caminho do
+volume mudou no Postgres 18, e um `.gitignore` que parecesse cobrir o
+`.env` sem cobrir seria um vazamento de senha.
+
+## Segurança e dados pessoais
+
+**Os nomes das irmãs são dados pessoais de terceiros.** Não os reproduza em
+documentação, commits, exemplos, testes ou mensagens. Use nomes fictícios
+claramente inventados.
+
+**Segredo nunca entra no Git.** O `.env.example` documenta quais variáveis
+existem; o `.env` guarda os valores e fica de fora. Segredo commitado é
+segredo vazado — apagar depois não resolve, porque ele permanece no
+histórico.
+
+**Nada do Mii vai para o Claude corporativo.** Nem artefato publicado, nem
+documento em conector. O projeto é pessoal e a conta do Claude é da empresa
+onde o usuário trabalha. Protótipo visual, se necessário, é HTML e CSS
+dentro do repositório.
+
+---
+
+## As regras do domínio
+
+Ainda não implementadas nesta reconstrução — entram na Fase 5. Estão aqui
+porque são o coração do sistema e a ordem entre elas foi decidida com o
+usuário.
+
+O projeto nasceu para substituir um controle manual no Notion, onde cada
+irmã tinha uma página com a lista de todas as outras e um checkbox marcando
+com quem já havia feito parte. Duas dores: manutenção quadrática (irmã nova
+exigia mexer em todas as páginas) e dado insuficiente (um checkbox não
+distingue "A foi principal com B" de "B foi principal com A").
+
+A virada foi trocar a **matriz** por um **histórico**. O sistema guarda
+apenas as designações (data, parte, principal, ajudante). "Quem já fez com
+quem", a fila do rodízio e o ciclo atual **são derivados** disso em tempo
+de leitura, nunca armazenados.
+
+> **Consequência que não pode ser desfeita por acidente:** cadastrar uma
+> irmã nova é inserir uma linha, e só. Se alguma mudança futura voltar a
+> exigir manutenção manual de uma matriz, a mudança está errada.
+
+### A ordem em que as regras cedem
+
+1. **Nunca repetir o par na mesma direção.** O par é **direcionado**: A
+   principal com B e B principal com A são designações diferentes, e as
+   duas precisam acontecer. Esta regra a sugestão automática não quebra.
+2. **Rodízio.** Todas fazem uma parte antes de qualquer uma repetir — a
+   fila ordenada pela parte mais antiga. Ela **cede** para a regra 1: se a
+   próxima da fila já fez aquele par, o sistema pula para a seguinte.
+3. **Alternar principal/ajudante.** Se a última parte foi como principal, a
+   próxima deveria ser como ajudante. É **preferência, não proibição** —
+   quando não dá, designa mesmo assim e sinaliza na tela.
+
+Restrições adicionais: algumas irmãs **só fazem ajudante**; ninguém faz
+duas partes na mesma noite; no beco sem saída, o sistema tenta outra
+principal antes de desistir e, só então, repete o par mais antigo —
+**sempre sinalizando**. Ele nunca trava nem inventa.
+
+**Princípio de interface: o sistema propõe e sinaliza, nunca bloqueia.**
+Toda escolha manual do usuário é aceita; o que o sistema faz é mostrar, em
+etiquetas, qual regra foi afrouxada. A decisão é dele.
+
+### Divisão de trabalho com o Hourglass
+
+O usuário usa o **Hourglass** (software de programação de congregação) e
+vai continuar usando. O Hourglass diz **quais partes o mês tem** e é onde a
+designação fica registrada e impressa. O que ele não faz é controlar quem
+pode fazer parte com quem — e é esse buraco que o Mii preenche.
+
+**O Mii é a camada de decisão, não um segundo sistema de registro.** Não
+tente transformá-lo em substituto do Hourglass.
+
+### Como o usuário trabalha
+
+Ele monta o mês seguinte durante o mês corrente. A tela principal se chama
+**"Montar a semana"**: informa a data da quarta e quantas duplas precisa,
+clica em *Preencher* e recebe as duplas sugeridas em rascunho. Pode trocar
+qualquer nome, pedir outra sugestão só para uma dupla, tirar ou acrescentar
+duplas. **Nada é salvo até *Confirmar semana*.**
+
+Depois envia uma mensagem para cada irmã, a partir de um modelo editável e
+salvo. A mensagem **não precisa dizer a data nem a parte** — a irmã já
+recebeu o papel no Salão do Reino.
+
+---
+
+## Roteiro
+
+**Fase 1 — Ambiente** *(concluída)*
+1. [x] Um container que responde
+2. [x] PostgreSQL em container, conversando com a API
+
+**Fase 2 — Fundação de engenharia**
+3. [ ] pytest em container, ruff, mypy, CI no GitHub Actions, ADRs
+
+**Fase 3 — Login**
+4. [ ] Tabela de usuários e migrações versionadas (Alembic)
+5. [ ] Senha: hash, salt e algoritmo lento de propósito
+6. [ ] Sessão: cookie `httpOnly`, `SameSite` e CSRF
+7. [ ] A tela de login em React
+
+**Fase 4 — Produção**
+8. [ ] Hospedagem, banco gerenciado, deploy contínuo, ambientes
+9. [ ] Observabilidade, cabeçalhos de segurança, rate limit, varredura de
+       dependências
+10. [ ] Backup com restauração testada
+
+**Fase 5 — O produto**
+11. [ ] Irmãs e designações
+12. [ ] As regras de rodízio, com os testes de volta
+13. [ ] Montar a semana
+14. [ ] Mensagens
