@@ -4,8 +4,17 @@ Por enquanto a conexao e aberta e fechada a cada uso, com SQL escrito a
 mao. E o suficiente para provar que os dois containers se enxergam, e tem
 a vantagem de deixar visivel o que normalmente fica escondido.
 
-Na Parte 3 isto sera substituido por um pool de conexoes e por um ORM
-(SQLAlchemy), que reaproveita conexoes e traduz tabelas em classes.
+Antes de o login entrar no ar, isto precisa virar um **pool de conexoes**
+(psycopg_pool). O motivo e concreto: abrir uma conexao por chamada e
+tolerave quando o unico endereco que consulta o banco e o /saude/pronto,
+e deixa de ser quando existe um endpoint de login exposto. Uma rajada de
+tentativas abriria uma conexao por tentativa e esgotaria o limite do
+PostgreSQL -- derrubando a aplicacao inteira junto, inclusive o proprio
+healthcheck. Um pool de tamanho fixo transforma "banco fora do ar" em
+"requisicao espera na fila".
+
+O SQL continua escrito a mao, com consulta parametrizada. Nao ha ORM
+neste projeto: veja o CLAUDE.md.
 """
 
 import psycopg

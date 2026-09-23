@@ -57,6 +57,7 @@ arquitetura de rede, de linguagem. O nome de uma variável, não.
 | [0003](0003-autenticacao-escrita-a-mao.md) | Autenticação escrita à mão, sem biblioteca | Aceita |
 | [0004](0004-ci-roda-o-mesmo-compose.md) | A esteira roda o mesmo `docker compose` do desenvolvimento | Aceita |
 | [0005](0005-login-preparado-para-varios-usuarios.md) | O login nasce preparado para vários usuários com papel | Aceita |
+| [0006](0006-autenticacao-a-mao-reavaliada-e-mantida.md) | A autenticação à mão foi reavaliada e é mantida | Aceita |
 
 O ADR 0005 é um bom exemplo da segunda regra acima: ele não edita o 0003,
 que continua valendo, mas **atualiza a premissa** em que o 0003 se apoiava.

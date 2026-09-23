@@ -36,8 +36,15 @@ services:
 
     # "porta_do_seu_windows:porta_do_container". O container escuta na
     # 8000 dele; esta linha faz a 8000 do seu computador desembocar la.
+    #
+    # O prefixo "127.0.0.1:" vale aqui pelo mesmo motivo que vale para o
+    # banco, mais abaixo: sem ele, o Docker abriria a porta em TODAS as
+    # interfaces de rede da maquina, inclusive a do Wi-Fi. Enquanto havia
+    # so endpoints de saude isso era irrelevante; a partir do login,
+    # exporia a tela de entrada e o cookie de sessao -- em HTTP puro --
+    # para qualquer pessoa na mesma rede.
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
 
     # Monta a pasta de codigo do seu disco por cima da que esta na imagem.
     # E o que permite editar um arquivo no VS Code e ver o efeito na hora,
