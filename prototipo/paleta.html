@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mii — decisões visuais</title>
+<style>
+  /* ---------------------------------------------------------------
+     Protótipo de apoio para três decisões estéticas do design system.
+     HTML e CSS puros, sem dependência: basta abrir no navegador.
+     Os dois temas aparecem lado a lado, sem depender do tema do
+     sistema operacional.
+     --------------------------------------------------------------- */
+
+  :root {
+    --roxo-50:#F5EDFD; --roxo-100:#EDE5FD; --roxo-200:#D1BDFA;
+    --roxo-300:#BDA8F5; --roxo-400:#A880ED; --roxo-500:#944DE5;
+    --roxo-600:#802DD1; --roxo-700:#6E1FBD; --roxo-800:#4D1A94;
+    --roxo-900:#2D145E; --roxo-950:#1F142D;
+    --texto:#2D1F3D; --texto-suave:#4D4D6E; --texto-fraco:#6E6E94;
+    --borda:#8080A8; --erro:#BD1F26;
+    --d-fundo:#1A141F; --d-superficie:#2D1F3D; --d-texto:#F5F5FA;
+    --d-suave:#D1D1E5; --d-fraco:#A8A8BD; --d-erro:#FDA8A8;
+    --d-atencao:#F5BD6E;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0; padding: 24px 16px 64px;
+    font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: #FFFFFF; color: var(--texto);
+  }
+  main { max-width: 1100px; margin: 0 auto; }
+  h1 { font-size: 1.6rem; margin: 0 0 4px; }
+  h2 { font-size: 1.15rem; margin: 48px 0 4px; padding-top: 24px;
+       border-top: 1px solid var(--roxo-100); }
+  .sub { color: var(--texto-suave); margin: 0 0 20px; font-size: .95rem; }
+  code { background: var(--roxo-50); padding: 1px 5px; border-radius: 4px;
+         font-size: .85em; }
+
+  /* escala de cor */
+  .escala { display: flex; flex-wrap: wrap; gap: 2px; }
+  .escala div { flex: 1 1 72px; height: 68px; display: flex; align-items: flex-end;
+                justify-content: center; padding-bottom: 4px;
+                font-size: .68rem; font-family: ui-monospace, monospace; }
+
+  /* grade de opções */
+  .opcoes { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); }
+
+  .cartao { border: 1px solid var(--roxo-200); border-radius: 12px;
+            overflow: hidden; }
+  .cartao > header { padding: 10px 14px; font-size: .85rem; font-weight: 600;
+                     background: var(--roxo-50); border-bottom: 1px solid var(--roxo-200); }
+  .cartao > header span { font-weight: 400; color: var(--texto-suave); }
+
+  /* mini tela de login, parametrizada por variáveis locais */
+  .demo { padding: 20px; background: var(--demo-fundo); }
+  .demo .caixa { background: var(--demo-superficie); padding: 18px;
+                 border-radius: var(--demo-raio-cartao, 16px); }
+  .demo p.titulo { margin: 0 0 2px; font-size: 1.05rem; font-weight: 600;
+                   color: var(--demo-texto); }
+  .demo p.ajuda { margin: 0 0 14px; font-size: .82rem; color: var(--demo-fraco); }
+  .demo label { display: block; font-size: .78rem; margin-bottom: 4px;
+                color: var(--demo-suave); }
+  .demo input { width: 100%; padding: 10px 12px; margin-bottom: 12px;
+                border: 1px solid var(--demo-borda);
+                border-radius: var(--demo-raio-campo, 10px);
+                background: var(--demo-superficie); color: var(--demo-texto);
+                font-size: .9rem; min-height: 44px; }
+  .demo input.foco { outline: 3px solid var(--demo-primaria); outline-offset: 2px; }
+  .demo button { width: 100%; padding: 12px; border: 0; min-height: 44px;
+                 border-radius: var(--demo-raio-botao, 10px);
+                 background: var(--demo-primaria); color: var(--demo-sobre-primaria);
+                 font-size: .95rem; font-weight: 600; cursor: pointer; }
+  .demo .erro { display: flex; gap: 6px; align-items: flex-start;
+                font-size: .8rem; color: var(--demo-erro); margin: 0 0 12px; }
+
+  /* etiqueta de regra afrouxada */
+  .etiquetas { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+  .etiqueta { display: inline-flex; align-items: center; gap: 6px;
+              font-size: .74rem; padding: 4px 9px; border-radius: 999px;
+              border: 1px solid; }
+  .et-papel { color: var(--roxo-700); border-color: var(--roxo-400); background: var(--roxo-50); }
+  .et-alerta { color: #7A4A00; border-color: #C79030; background: #FDF3E0; }
+  .et-erro { color: var(--erro); border-color: var(--erro); background: #FDECEC; }
+
+  .tema-escuro { --demo-fundo: var(--d-fundo); --demo-superficie: var(--d-superficie);
+                 --demo-texto: var(--d-texto); --demo-suave: var(--d-suave);
+                 --demo-fraco: var(--d-fraco); --demo-borda: #6E6E94;
+                 --demo-primaria: var(--roxo-300); --demo-sobre-primaria: var(--roxo-950);
+                 --demo-erro: var(--d-erro); }
+  .tema-claro { --demo-superficie: #FFFFFF; --demo-texto: var(--texto);
+                --demo-suave: var(--texto-suave); --demo-fraco: var(--texto-fraco);
+                --demo-borda: var(--borda); --demo-sobre-primaria: #FFFFFF;
+                --demo-erro: var(--erro); --demo-fundo: var(--roxo-50);
+                --demo-primaria: var(--roxo-600); }
+
+  .nota { background: var(--roxo-50); border-left: 3px solid var(--roxo-600);
+          padding: 12px 14px; border-radius: 0 8px 8px 0; font-size: .9rem;
+          margin: 16px 0 0; color: var(--texto-suave); }
+  .razao { font-family: ui-monospace, monospace; font-size: .75rem;
+           color: var(--texto-fraco); }
+</style>
+</head>
+<body>
+<main>
+
+  <h1>Mii — três decisões visuais</h1>
+  <p class="sub">
+    Tudo aqui já passa em contraste WCAG AA. A escolha é de gosto.
+    Abra no celular também: é de lá que o sistema vai ser usado.
+  </p>
+
+  <h2>A escala roxa</h2>
+  <p class="sub">O vocabulário completo. Os componentes nunca usam estes nomes
+     diretamente — eles usam papéis como <code>--cor-primaria</code>, e é essa
+     camada que faz o tema escuro custar um bloco de CSS em vez de uma varredura
+     pelo projeto.</p>
+  <div class="escala">
+    <div style="background:#F5EDFD">50</div>
+    <div style="background:#EDE5FD">100</div>
+    <div style="background:#D1BDFA">200</div>
+    <div style="background:#BDA8F5">300</div>
+    <div style="background:#A880ED">400</div>
+    <div style="background:#944DE5;color:#fff">500</div>
+    <div style="background:#802DD1;color:#fff">600</div>
+    <div style="background:#6E1FBD;color:#fff">700</div>
+    <div style="background:#4D1A94;color:#fff">800</div>
+    <div style="background:#2D145E;color:#fff">900</div>
+    <div style="background:#1F142D;color:#fff">950</div>
+  </div>
+
+  <h2>Decisão 1 — qual roxo é a cor primária</h2>
+  <p class="sub">Muda o botão principal, os links e o anel de foco.</p>
+  <div class="opcoes">
+
+    <div class="cartao">
+      <header>roxo-500 <span>— mais vibrante · 4.72:1</span></header>
+      <div class="demo tema-claro" style="--demo-primaria:#944DE5">
+        <div class="caixa">
+          <p class="titulo">Entrar no Mii</p>
+          <p class="ajuda">Use a sua conta.</p>
+          <label>E-mail</label><input value="voce@exemplo.com">
+          <label>Senha</label><input type="password" value="123456">
+          <button>Entrar</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="cartao">
+      <header>roxo-600 <span>— recomendado · 6.53:1</span></header>
+      <div class="demo tema-claro">
+        <div class="caixa">
+          <p class="titulo">Entrar no Mii</p>
+          <p class="ajuda">Use a sua conta.</p>
+          <label>E-mail</label><input value="voce@exemplo.com">
+          <label>Senha</label><input type="password" value="123456">
+          <button>Entrar</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="cartao">
+      <header>roxo-700 <span>— mais sóbrio · 8.10:1</span></header>
+      <div class="demo tema-claro" style="--demo-primaria:#6E1FBD">
+        <div class="caixa">
+          <p class="titulo">Entrar no Mii</p>
+          <p class="ajuda">Use a sua conta.</p>
+          <label>E-mail</label><input value="voce@exemplo.com">
+          <label>Senha</label><input type="password" value="123456">
+          <button>Entrar</button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+  <p class="nota">
+    O <code>roxo-500</code> passa em AA por pouco (4.72:1, mínimo 4.5). Margem curta
+    importa na prática: é a diferença entre ler e não ler a tela na rua, com sol.
+  </p>
+
+  <h2>Decisão 2 — o arredondamento</h2>
+  <p class="sub">Canto mais reto lê como ferramenta; mais redondo, como aplicativo.</p>
+  <div class="opcoes">
+
+    <div class="cartao">
+      <header>Reto <span>— 4px campo · 8px cartão</span></header>
+      <div class="demo tema-claro" style="--demo-raio-campo:4px;--demo-raio-botao:4px;--demo-raio-cartao:8px">
+        <div class="caixa">
+          <label>E-mail</label><input value="voce@exemplo.com">
+          <button>Entrar</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="cartao">
+      <header>Médio <span>— recomendado · 10px · 16px</span></header>
+      <div class="demo tema-claro">
+        <div class="caixa">
+          <label>E-mail</label><input value="voce@exemplo.com">
+          <button>Entrar</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="cartao">
+      <header>Pílula <span>— 999px botão · 20px cartão</span></header>
+      <div class="demo tema-claro" style="--demo-raio-campo:999px;--demo-raio-botao:999px;--demo-raio-cartao:20px">
+        <div class="caixa">
+          <label>E-mail</label><input value="voce@exemplo.com">
+          <button>Entrar</button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <h2>Decisão 3 — o fundo do tema claro</h2>
+  <p class="sub">O que fica atrás do cartão branco.</p>
+  <div class="opcoes">
+
+    <div class="cartao">
+      <header>Lilás <span>— recomendado · #F5EDFD</span></header>
+      <div class="demo tema-claro">
+        <div class="caixa">
+          <p class="titulo">Entrar no Mii</p>
+          <label>E-mail</label><input value="voce@exemplo.com">
+          <button>Entrar</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="cartao">
+      <header>Branco <span>— #FFFFFF</span></header>
+      <div class="demo tema-claro" style="--demo-fundo:#FFFFFF">
+        <div class="caixa" style="border:1px solid #D1BDFA">
+          <p class="titulo">Entrar no Mii</p>
+          <label>E-mail</label><input value="voce@exemplo.com">
+          <button>Entrar</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="cartao">
+      <header>Cinza neutro <span>— #F4F4F6</span></header>
+      <div class="demo tema-claro" style="--demo-fundo:#F4F4F6">
+        <div class="caixa">
+          <p class="titulo">Entrar no Mii</p>
+          <label>E-mail</label><input value="voce@exemplo.com">
+          <button>Entrar</button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <h2>O tema escuro, e por que ele não é a inversão do claro</h2>
+  <p class="sub">
+    No escuro a primária sobe de <code>roxo-600</code> para <code>roxo-300</code>,
+    e o texto sobre ela deixa de ser branco e passa a ser <code>roxo-950</code>.
+    Manter o roxo escuro faria o botão sumir no fundo.
+  </p>
+  <div class="opcoes">
+    <div class="cartao">
+      <header>Claro <span>— erro e foco</span></header>
+      <div class="demo tema-claro">
+        <div class="caixa">
+          <p class="titulo">Entrar no Mii</p>
+          <label>E-mail</label><input value="voce@exemplo.com" class="foco">
+          <label>Senha</label><input type="password" value="123456">
+          <p class="erro">&#9888; E-mail ou senha incorretos.</p>
+          <button>Entrar</button>
+        </div>
+      </div>
+    </div>
+    <div class="cartao">
+      <header>Escuro <span>— mesma tela</span></header>
+      <div class="demo tema-escuro">
+        <div class="caixa">
+          <p class="titulo">Entrar no Mii</p>
+          <label>E-mail</label><input value="voce@exemplo.com" class="foco">
+          <label>Senha</label><input type="password" value="123456">
+          <p class="erro">&#9888; E-mail ou senha incorretos.</p>
+          <button>Entrar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <p class="nota">
+    Repare que <strong>nenhum dos dois campos está marcado em vermelho</strong>.
+    Marcar só a senha revelaria que aquele e-mail existe — e a mensagem genérica
+    perderia a razão de ser.
+  </p>
+
+  <h2>A etiqueta de regra afrouxada</h2>
+  <p class="sub">
+    O elemento mais característico do sistema: quando a sugestão precisa quebrar
+    uma preferência, a interface avisa qual regra cedeu — e não bloqueia nada.
+    A informação vai por três canais independentes: cor, forma do ícone e texto
+    que se explica sozinho.
+  </p>
+  <div class="cartao">
+    <header>Quarta, 15 de outubro <span>— rascunho</span></header>
+    <div class="demo tema-claro">
+      <div class="caixa">
+        <p class="titulo">Irmã Alfa <span style="font-weight:400;color:var(--texto-suave)">com</span> Irmã Beta</p>
+        <p class="ajuda">Principal e ajudante</p>
+        <div class="etiquetas">
+          <span class="etiqueta et-papel">&#9679; Repetiu o papel de principal</span>
+          <span class="etiqueta et-alerta">&#9650; Par repetido — não havia outra opção</span>
+          <span class="etiqueta et-erro">&#9998; Escolha manual</span>
+        </div>
+      </div>
+    </div>
+  </div>
+  <p class="nota">
+    O texto é autossuficiente: diz <em>“Repetiu o papel de principal”</em>, e não
+    <em>“viola a regra 3”</em>. Quem abre o sistema depois de um mês sem usar não
+    precisa lembrar de numeração nenhuma.
+  </p>
+
+</main>
+</body>
+</html>
