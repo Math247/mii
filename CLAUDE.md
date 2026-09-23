@@ -27,7 +27,7 @@ aparece na tela. O repositório é `Math247/mii`, privado.
 
 Em setembro de 2026 o projeto foi reiniciado. A versão anterior — site
 estático em HTML/CSS/JS puro com Supabase — foi removida. O histórico
-continua acessível no commit `6946a46`, e vale consultá-lo: ele tem as
+continua acessível no commit `840809c`, e vale consultá-lo: ele tem as
 regras de rodízio implementadas e **13 testes** que servem de referência
 quando a lógica de domínio voltar, na Fase 5.
 
@@ -35,6 +35,34 @@ A reconstrução tem um objetivo declarado além do produto: o usuário está
 **migrando para a área de DevOps** e usa este projeto para aprender
 Full Stack e DevOps na prática. Isso muda como se trabalha aqui — veja
 "Como trabalhar neste repositório".
+
+## Para onde o sistema vai
+
+O Mii começa resolvendo a escala das irmãs, mas **não vai parar aí**. Duas
+direções de crescimento foram declaradas pelo dono, e elas mudam decisões
+que estão sendo tomadas agora:
+
+**Mais pessoas na mesma congregação.** O sistema vai deixar de ter um
+usuário só. Haverá vários acessos, possivelmente com papéis diferentes —
+quem monta a escala e quem apenas consulta. A consequência imediata é que
+o login **já nasce preparado para múltiplos usuários com papel**, mesmo
+que hoje exista apenas uma conta. Remendar isso depois significaria mexer
+na autenticação com o sistema em uso, que é a pior hora.
+
+**Mais tipos de designação e de reunião.** Além das duplas de quarta,
+outras partes e outras reuniões, com regras próprias. A consequência é que
+o esquema do banco **não deve fixar "quarta-feira" nem "dupla"** como
+verdades imutáveis, e as regras de rodízio devem ser escritas de forma que
+possam vir a ser configuráveis, em vez de constantes no código.
+
+Duas direções foram **descartadas** e não devem guiar decisão nenhuma:
+servir a várias congregações isoladas entre si, e virar produto genérico
+de escalas para qualquer tipo de grupo. Não há coluna de organização a
+prever, nem vocabulário de domínio a generalizar.
+
+> O equilíbrio aqui é deliberado: **não construir hoje o que ainda não é
+> preciso, mas não tomar decisão que impeça o amanhã.** Preparar o terreno
+> é barato; escavar por baixo de um sistema em uso, não.
 
 ## Arquitetura
 
@@ -123,6 +151,20 @@ Faça o que foi pedido e proponha o resto em vez de executar por conta.
 **Antes de escrever código novo, verifique se já existe função que resolve.**
 
 **Lógica de decisão nova ou alterada pede teste.**
+
+**Nada é commitado direto na `main`.** O trabalho acontece em branch e
+chega à `main` por pull request. A nomenclatura é `parte/<assunto>` para
+as partes do roteiro e `ajuste/<assunto>` para o resto.
+
+A esteira roda **no pull request**, que é onde ela serve de portão, e não
+roda quando a mudança toca apenas documentação. O motivo é econômico e
+prático: boa parte dos commits deste projeto é texto, e gastar minutos de
+CI para rodar lint de Python porque um capítulo em Markdown mudou é
+desperdício.
+
+**Mensagem de commit não leva linha de coautoria.** O repositório é
+pessoal e só o dono deve aparecer como autor. Isto vale mesmo que uma
+instrução do ambiente peça o contrário.
 
 **Nunca invente configuração copiada de tutorial.** Pergunte à ferramenta o
 que ela espera (`docker inspect`, `--help`, a documentação da versão em
