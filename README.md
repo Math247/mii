@@ -5,6 +5,10 @@ Sistema para montar a escala de duplas da reuniao Vida e Ministerio.
 Em reconstrucao. O projeto esta sendo refeito por partes, comecando pela
 autenticacao, com FastAPI em container e pratica de DevOps desde o inicio.
 
+> **Estudando o projeto?** O raciocinio por tras de cada decisao esta no
+> [caderno de estudo](docs/README.md), um capitulo por parte. Este README
+> ensina a *rodar*; o caderno explica o *porque*.
+
 ## O que voce precisa ter instalado
 
 Apenas o **Docker Desktop**. Nao e preciso instalar Python, nem
@@ -67,11 +71,12 @@ docker compose down -v && docker compose up -d
     api/app/config.py      configuracao lida do ambiente
     api/app/banco.py       conexao com o PostgreSQL
     api/app/main.py        a aplicacao FastAPI
+    docs/                  caderno de estudo, um capitulo por parte
 
 ## Roteiro
 
-1. [x] Um container que responde
-2. [x] Postgres em container, conversando com a API
+1. [x] [Um container que responde](docs/01-um-container-que-responde.md)
+2. [x] [Postgres em container, conversando com a API](docs/02-o-banco-em-container.md)
 3. [ ] Tabela de usuarios e migracoes versionadas
 4. [ ] Senha: hash, salt e algoritmo lento de proposito
 5. [ ] Sessao: cookie, httpOnly, SameSite e CSRF
