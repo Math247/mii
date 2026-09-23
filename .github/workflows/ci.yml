@@ -36,6 +36,16 @@ concurrency:
 jobs:
   qualidade:
     name: Lint, tipos e testes
+    # "latest" e um alvo movel: o GitHub avisa que este rotulo passa a
+    # apontar para o Ubuntu 26 em outubro de 2026. Normalmente isso seria
+    # motivo de preocupacao, porque contraria o principio de build
+    # reproduzivel adotado no resto do projeto.
+    #
+    # Aqui nao e, e a razao e interessante: o ambiente de verdade esta
+    # dentro do container -- Python, bibliotecas e PostgreSQL, todos em
+    # versao fixada. A maquina que hospeda o Docker e quase irrelevante.
+    # Foi a decisao de rodar tudo em container que tornou a versao do
+    # runner um detalhe.
     runs-on: ubuntu-latest
 
     steps:
