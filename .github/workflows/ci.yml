@@ -1,0 +1,99 @@
+# ---------------------------------------------------------------------
+# Esteira de integracao continua do Mii.
+#
+# "Integracao continua" (CI) e o habito de verificar cada mudanca assim
+# que ela chega, em vez de descobrir o estrago na vespera de publicar.
+# O GitHub le este arquivo e executa os passos abaixo a cada push.
+#
+# A decisao de projeto mais importante daqui esta nos comandos: a esteira
+# roda **o mesmo docker compose** que voce roda na sua maquina. Nao ha uma
+# configuracao para desenvolvimento e outra para o CI -- que e como as
+# duas comecam iguais e vao divergindo devagar, ate o famoso "passa na
+# minha maquina e quebra no CI".
+# ---------------------------------------------------------------------
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Menor privilegio, aplicado a esteira: por padrao o GitHub daria a este
+# fluxo permissao de escrita no repositorio. Ele so precisa ler o codigo.
+# Se um passo for comprometido -- uma dependencia maliciosa, por exemplo
+# -- ele nao consegue alterar nada.
+permissions:
+  contents: read
+
+# Se voce empurrar dois commits seguidos, cancela a execucao anterior em
+# vez de manter as duas rodando. Economiza os minutos gratuitos e evita
+# ficar olhando o resultado de um commit que ja foi substituido.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  qualidade:
+    name: Lint, tipos e testes
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Baixar o codigo
+        uses: actions/checkout@v7
+
+      # O docker-compose exige um .env, e o .env real nao esta no
+      # repositorio (e nem deveria). Aqui montamos um descartavel a
+      # partir do modelo versionado, com uma senha sorteada que existe
+      # so durante esta execucao.
+      #
+      # Repare que isto so e possivel porque o .env.example documenta
+      # quais variaveis existem. Ele nao e burocracia: e o contrato.
+      - name: Preparar variaveis de ambiente descartaveis
+        run: |
+          cp .env.example .env
+          sed -i "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=$(openssl rand -hex 24)|" .env
+
+      - name: Construir a imagem de desenvolvimento
+        run: docker compose build api
+
+      # Os tres passos seguintes sao independentes e rodam em sequencia.
+      # Cada um e um passo proprio de proposito: assim, quando a esteira
+      # falha, o nome do passo vermelho ja diz o que quebrou, sem
+      # precisar ler log.
+      - name: Lint
+        run: docker compose run --rm api ruff check .
+
+      - name: Formatacao
+        run: docker compose run --rm api ruff format --check .
+
+      - name: Verificacao de tipos
+        run: docker compose run --rm api mypy
+
+      # O `docker compose run` sobe as dependencias declaradas em
+      # depends_on, entao o PostgreSQL sobe sozinho aqui e o
+      # condition: service_healthy garante que ele esteja pronto -- a
+      # mesma mecanica da sua maquina.
+      - name: Testes
+        run: docker compose run --rm api pytest
+
+      # Esta verificacao existe para proteger a premissa do multi-stage
+      # build: a imagem que vai para producao NAO pode conter ferramenta
+      # de teste. E facil quebrar isso sem perceber, bastando mover uma
+      # linha de estagio no Dockerfile -- e o estrago seria silencioso,
+      # porque a aplicacao continuaria funcionando.
+      #
+      # Aqui o erro deixa de ser silencioso: a esteira fica vermelha.
+      - name: A imagem de producao nao pode conter ferramenta de teste
+        run: |
+          docker build --target producao -t mii-api:producao ./api
+          if docker run --rm mii-api:producao python -c "import pytest" 2>/dev/null; then
+            echo "FALHOU: pytest esta dentro da imagem de producao."
+            exit 1
+          fi
+          echo "OK: a imagem de producao nao tem pytest."
+
+      # Um relatorio do tamanho das duas imagens. Nao reprova nada; serve
+      # para voce acompanhar o crescimento ao longo do projeto.
+      - name: Tamanho das imagens
+        run: docker images mii-api --format "{{.Repository}}:{{.Tag}} -- {{.Size}}"

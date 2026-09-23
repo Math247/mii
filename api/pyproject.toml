@@ -1,0 +1,89 @@
+# ---------------------------------------------------------------------
+# Configuracao das ferramentas de qualidade do backend.
+#
+# O pyproject.toml e o arquivo padrao de configuracao de projeto Python
+# moderno. Antes, cada ferramenta tinha o seu (.flake8, setup.cfg,
+# mypy.ini, pytest.ini) e a configuracao ficava espalhada. Hoje quase
+# todas leem daqui.
+# ---------------------------------------------------------------------
+
+# =====================================================================
+# ruff -- lint e formatacao
+# =====================================================================
+# O ruff faz num programa so o que antes exigia varios (flake8, isort,
+# black, pyupgrade, bandit). E escrito em Rust e roda em milissegundos,
+# o que importa mais do que parece: ferramenta lenta acaba desligada.
+[tool.ruff]
+line-length = 88
+target-version = "py313"
+
+[tool.ruff.lint]
+# Cada letra e uma familia de regras:
+#   E, W  -- estilo (pycodestyle)
+#   F     -- erros reais (pyflakes): variavel nao usada, import inutil,
+#            nome inexistente. Esta familia pega bug, nao gosto.
+#   I     -- ordem dos imports
+#   UP    -- avisa quando ha uma forma mais moderna de escrever algo
+#   B     -- armadilhas conhecidas de Python (bugbear), como usar lista
+#            como valor padrao de parametro
+#   SIM   -- simplificacoes
+#   S     -- seguranca (bandit): senha no codigo, subprocess inseguro,
+#            uso de algoritmo fraco. Vale muito num projeto que vai
+#            implementar autenticacao a mao.
+#   RUF   -- regras proprias do ruff
+select = ["E", "W", "F", "I", "UP", "B", "SIM", "S", "RUF"]
+
+[tool.ruff.lint.per-file-ignores]
+# S101 proibe `assert`, porque em codigo de producao ele some quando o
+# Python roda otimizado. Em teste, `assert` e exatamente o que se usa.
+# S105/S106 acusam senha escrita no codigo. Em teste, a "senha" e um
+# valor de mentira e o aviso seria ruido.
+"tests/*" = ["S101", "S105", "S106"]
+
+# =====================================================================
+# mypy -- verificacao de tipos
+# =====================================================================
+# Python nao verifica anotacao de tipo sozinho: `def f(x: int)` aceita
+# uma string alegremente e o erro aparece la na frente, longe da causa.
+# O mypy le as anotacoes e avisa ANTES de rodar.
+[tool.mypy]
+python_version = "3.13"
+files = ["app", "tests"]
+
+# strict liga de uma vez um conjunto de verificacoes rigorosas -- entre
+# elas, exigir anotacao em toda funcao. E severo, e essa severidade e o
+# ponto: o projeto comeca pequeno, e e muito mais facil manter tipagem
+# completa desde o inicio do que acrescenta-la depois.
+strict = true
+
+# O plugin do pydantic ensina ao mypy como os modelos do pydantic sao
+# construidos -- sem ele, o mypy os trata como classes comuns.
+plugins = ["pydantic.mypy"]
+
+# Mensagem mostrando o trecho de codigo e o codigo da regra, o que ajuda
+# a entender o erro em vez de so silencia-lo.
+pretty = true
+show_error_codes = true
+
+# =====================================================================
+# pytest -- testes
+# =====================================================================
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+# Acrescenta a raiz do projeto (/app no container) ao caminho de busca do
+# Python. Sem isto, o `from app.main import app` do conftest falha com
+# "No module named app": o pytest poe a pasta de testes no caminho, mas
+# nao a pasta acima dela.
+pythonpath = ["."]
+
+# -v            mostra o nome de cada teste, em vez de um ponto
+# --strict-markers  marcador escrito errado vira erro, e nao teste
+#                   silenciosamente ignorado
+addopts = "-v --strict-markers"
+
+# Marcadores declarados. Permitem rodar so um subconjunto, por exemplo
+# `pytest -m "not banco"` para os testes que nao precisam do PostgreSQL.
+markers = [
+    "banco: teste que precisa do PostgreSQL de pe",
+]

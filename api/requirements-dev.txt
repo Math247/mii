@@ -1,0 +1,20 @@
+# Ferramentas usadas apenas em desenvolvimento e na esteira de CI.
+#
+# Elas NAO entram na imagem de producao: o Dockerfile e multi-stage e so
+# o estagio "dev" instala este arquivo. Ferramenta de teste em producao e
+# peso morto e superficie de ataque a mais.
+
+# Testes
+pytest==9.1.1
+pytest-cov==7.1.0
+
+# Cliente HTTP usado pelo TestClient do FastAPI para chamar a aplicacao
+# em memoria, sem subir servidor de verdade. O starlette passou a pedir
+# o httpx2; o httpx 0.x ainda funciona, mas avisando que vai sair.
+httpx2==2.13.0
+
+# Lint e formatacao, em uma ferramenta so.
+ruff==0.16.8
+
+# Verificacao de tipos.
+mypy==2.3.1

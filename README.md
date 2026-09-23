@@ -62,6 +62,20 @@ nada. Para valer a senha nova:
 docker compose down -v && docker compose up -d
 ```
 
+## Qualidade e testes
+
+```bash
+docker compose run --rm api pytest                  # testes
+docker compose run --rm api pytest -m "not banco"   # só os que dispensam o banco
+docker compose run --rm api ruff check .            # lint
+docker compose run --rm api ruff format .           # formata o código
+docker compose run --rm api mypy                    # verificação de tipos
+```
+
+São exatamente os comandos que a esteira roda no GitHub Actions a cada
+push — o ambiente é descrito uma vez só, no Docker, e o CI apenas o
+invoca. Veja o [ADR 0004](docs/adr/0004-ci-roda-o-mesmo-compose.md).
+
 ## Estrutura
 
     docker-compose.yml     como os containers sobem juntos
@@ -71,7 +85,11 @@ docker compose down -v && docker compose up -d
     api/app/config.py      configuracao lida do ambiente
     api/app/banco.py       conexao com o PostgreSQL
     api/app/main.py        a aplicacao FastAPI
-    docs/                  caderno de estudo, um capitulo por parte
+    api/tests/             testes do backend
+    api/pyproject.toml     configuração do ruff, do mypy e do pytest
+    .github/workflows/     esteira de CI
+    docs/                  caderno de estudo, um capítulo por parte
+    docs/adr/              registros de decisão de arquitetura
 
 ## Roteiro
 
@@ -80,9 +98,9 @@ docker compose down -v && docker compose up -d
 1. [x] [Um container que responde](docs/01-um-container-que-responde.md)
 2. [x] [PostgreSQL em container, conversando com a API](docs/02-o-banco-em-container.md)
 
-**Fase 2 — Fundação de engenharia**
+**Fase 2 — Fundação de engenharia** *(concluída)*
 
-3. [ ] pytest em container, ruff, mypy, CI no GitHub Actions, ADRs
+3. [x] [pytest em container, ruff, mypy, CI no GitHub Actions, ADRs](docs/03-a-fundacao-de-engenharia.md)
 
 **Fase 3 — Login**
 

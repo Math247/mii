@@ -20,6 +20,10 @@ services:
   api:
     build:
       context: ./api
+      # Constroi ate o estagio "dev" do Dockerfile, que traz pytest, ruff e
+      # mypy. Sem esta linha o Docker construiria o ultimo estagio, que e
+      # o de producao -- e os testes nao teriam com que rodar.
+      target: dev
 
     container_name: mii-api
 
@@ -41,6 +45,11 @@ services:
     # container: ele executa o codigo, mas nao pode altera-lo.
     volumes:
       - ./api/app:/app/app:ro
+      # Os testes tambem entram por volume, para editar e rodar na hora.
+      - ./api/tests:/app/tests:ro
+      # A configuracao das ferramentas tambem entra por volume: sem isto,
+      # mudar uma regra de lint exigiria reconstruir a imagem.
+      - ./api/pyproject.toml:/app/pyproject.toml:ro
 
     # Substitui o CMD do Dockerfile apenas em desenvolvimento, para
     # acrescentar o --reload: o uvicorn observa os arquivos e reinicia

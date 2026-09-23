@@ -24,11 +24,13 @@ def versao_do_banco() -> str:
     Conexao de banco e recurso caro e limitado; esquecer de fechar e uma
     das formas mais comuns de derrubar um sistema em producao.
     """
-    with psycopg.connect(config.banco_url, connect_timeout=5) as conexao:
-        with conexao.cursor() as cursor:
-            # O cursor e por onde o SQL vai e os resultados voltam.
-            cursor.execute("SELECT version()")
-            linha = cursor.fetchone()
+    with (
+        psycopg.connect(config.banco_url, connect_timeout=5) as conexao,
+        conexao.cursor() as cursor,
+    ):
+        # O cursor e por onde o SQL vai e os resultados voltam.
+        cursor.execute("SELECT version()")
+        linha = cursor.fetchone()
 
     if linha is None:  # nao deve acontecer, mas o tipo permite
         raise RuntimeError("o banco respondeu sem conteudo")

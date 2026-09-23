@@ -1,0 +1,58 @@
+# Registros de decisão de arquitetura (ADR)
+
+Um **ADR** (*Architecture Decision Record*) é um texto curto que registra
+uma decisão estrutural: o que foi decidido, por quê, e o que se passou a
+aceitar em troca.
+
+## Por que isso existe
+
+Toda decisão de arquitetura tem um custo. Escolher container significa
+aceitar que o projeto passa a exigir Docker instalado. Escolher escrever
+a autenticação à mão significa aceitar que ela vai demorar mais e que
+você assume a responsabilidade por acertá-la.
+
+O problema é que, meses depois, **o custo continua visível e a razão
+some**. Alguém — inclusive você mesmo — bate na restrição, não lembra por
+que ela existe, e a remove. Aí o motivo original reaparece, agora como
+defeito.
+
+O ADR resolve isso guardando a razão junto da decisão. E guarda uma coisa
+que quase nunca é escrita em lugar nenhum: **o que foi considerado e
+descartado**. Saber que uma alternativa já foi avaliada e recusada poupa
+a discussão inteira de acontecer de novo.
+
+## A diferença entre isto e o caderno de estudo
+
+Os capítulos em [`docs/`](../README.md) **ensinam** — eles explicam
+conceitos, com analogias e experimentos, para quem está aprendendo. Um
+ADR **registra** — ele é curto, seco, e serve para consulta.
+
+O mesmo assunto pode aparecer nos dois. O capítulo 1 explica o que é uma
+imagem, o que é uma camada e por que a ordem do Dockerfile importa; o
+ADR 0001 diz apenas "decidimos rodar tudo em container, por estes
+motivos, aceitando estes custos".
+
+## Como escrever um
+
+Numeração sequencial, nome curto: `0004-titulo-da-decisao.md`. A estrutura
+é sempre a mesma — contexto, decisão, consequências, alternativas
+descartadas.
+
+Duas regras que fazem o formato funcionar:
+
+**ADR não se edita depois de aceito.** Se a decisão mudar, escreve-se um
+ADR novo que substitui o anterior, e marca-se o antigo como substituído. O
+histórico de decisões é tão útil quanto a decisão vigente — ele mostra
+como se chegou até aqui.
+
+**Só merece ADR o que é caro de reverter.** Escolha de banco, de
+arquitetura de rede, de linguagem. O nome de uma variável, não.
+
+## Decisões registradas
+
+| # | Decisão | Estado |
+| - | ------- | ------ |
+| [0001](0001-tudo-em-container.md) | Todo o ambiente roda em container | Aceita |
+| [0002](0002-front-react-mesma-origem.md) | Front em React servido na mesma origem da API | Aceita |
+| [0003](0003-autenticacao-escrita-a-mao.md) | Autenticação escrita à mão, sem biblioteca | Aceita |
+| [0004](0004-ci-roda-o-mesmo-compose.md) | A esteira roda o mesmo `docker compose` do desenvolvimento | Aceita |

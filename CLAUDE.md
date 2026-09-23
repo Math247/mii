@@ -220,8 +220,8 @@ recebeu o papel no Salão do Reino.
 1. [x] Um container que responde
 2. [x] PostgreSQL em container, conversando com a API
 
-**Fase 2 — Fundação de engenharia**
-3. [ ] pytest em container, ruff, mypy, CI no GitHub Actions, ADRs
+**Fase 2 — Fundação de engenharia** *(concluída)*
+3. [x] pytest em container, ruff, mypy, CI no GitHub Actions, ADRs
 
 **Fase 3 — Login**
 4. [ ] Tabela de usuários e migrações versionadas (Alembic)

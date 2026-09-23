@@ -20,11 +20,30 @@ comandos, as armadilhas e um resumo.
 | - | -------- | ------------------ |
 | 1 | [Um container que responde](01-um-container-que-responde.md) | Imagem × container, cache de camadas, portas, bind mount, menor privilégio, build reproduzível, health check |
 | 2 | [O banco em container](02-o-banco-em-container.md) | Rede privada e DNS interno, volume nomeado, variáveis de ambiente e segredos, `depends_on` com condição, liveness × readiness |
-| 3 | Tabela de usuários e migrações | *a escrever* |
-| 4 | Senha: hash, salt e custo | *a escrever* |
-| 5 | Sessão: cookie, `SameSite` e CSRF | *a escrever* |
-| 6 | A tela de login | *a escrever* |
-| 7 | Esteira de CI/CD e publicação | *a escrever* |
+| 3 | [A fundação de engenharia](03-a-fundacao-de-engenharia.md) | Multi-stage build, análise estática (ruff, mypy), pytest com `monkeypatch`, integração contínua, ADR |
+| 4 | Tabela de usuários e migrações | *a escrever* |
+| 5 | Senha: hash, salt e custo | *a escrever* |
+| 6 | Sessão: cookie, `SameSite` e CSRF | *a escrever* |
+| 7 | A tela de login em React | *a escrever* |
+| 8 | Hospedagem e deploy contínuo | *a escrever* |
+| 9 | Observabilidade e endurecimento | *a escrever* |
+| 10 | Backup com restauração testada | *a escrever* |
+| 11 | Irmãs e designações | *a escrever* |
+| 12 | As regras de rodízio | *a escrever* |
+| 13 | Montar a semana | *a escrever* |
+| 14 | Mensagens | *a escrever* |
+
+## Decisões de arquitetura
+
+Ao lado dos capítulos há a pasta [`adr/`](adr/README.md), com os **registros
+de decisão de arquitetura**. A diferença entre as duas coisas é de função: o
+capítulo *ensina* — longo, com analogias e experimentos; o ADR *registra* —
+uma página seca com contexto, decisão, consequências aceitas e alternativas
+descartadas.
+
+Quando você quiser entender como algo funciona, leia o capítulo. Quando
+estiver prestes a mudar uma escolha estrutural, leia o ADR antes: ele guarda
+a razão que o tempo apaga, e a lista do que já foi avaliado e recusado.
 
 ## Ideias que atravessam o projeto inteiro
 
@@ -38,17 +57,35 @@ semelhança entre desenvolvimento e produção (Parte 2).
 
 **Menor privilégio.** Todo processo roda com o mínimo de poder necessário.
 Apareceu no usuário sem privilégio do Dockerfile e no volume de código
-montado como somente-leitura. Vai reaparecer nas permissões do banco.
+montado como somente-leitura. Na Parte 3 reapareceu duas vezes: a imagem de
+produção que não carrega ferramenta de teste, e o `permissions: contents:
+read` da esteira, que tira do CI a permissão de escrever no repositório. Vai
+reaparecer nas permissões do banco.
 
 **Falhar cedo e alto.** É melhor a aplicação morrer na inicialização, com
 uma mensagem clara, do que atravessar horas no ar e quebrar no meio de um
-pedido do usuário. É o que a validação de configuração faz.
+pedido do usuário. É o que a validação de configuração faz — e o que o
+`--strict-markers` do pytest faz com um marcador digitado errado, que sem
+ele viraria um teste silenciosamente não executado.
 
 **Reproduzível.** Dado o mesmo código-fonte, o mesmo resultado — hoje, no
 servidor, ou daqui a um ano. Versões fixadas e ambiente descrito em arquivo
-versionado.
+versionado. A Parte 3 levou isso ao limite: a esteira de CI roda o mesmo
+`docker compose` do desenvolvimento, para que o ambiente seja descrito uma
+vez só e não haja duas descrições divergindo devagar.
 
 **Não confie, verifique.** Consultar a imagem antes de copiar um caminho de
 tutorial, conferir se o `.gitignore` está realmente cobrindo o `.env`. Os
 dois casos mais caros desta reconstrução até agora seriam falhas
-silenciosas.
+silenciosas. Na Parte 3 o princípio virou automação: os testes passaram a
+conferir as afirmações do Capítulo 2 sobre o 503 e o vazamento de senha, e a
+esteira passou a conferir que a imagem de produção não tem `pytest` dentro.
+**Regra escrita em documento é combinado; regra executada num passo que
+falha é garantia.**
+
+**O caminho preguiçoso deve ser o caminho correto.** Quando a segurança de
+um arranjo depende de alguém lembrar de fazer a coisa certa, ela vai falhar
+um dia. O estágio `producao` é o último do Dockerfile exatamente por isso:
+como o Docker constrói o último estágio quando nenhum alvo é informado, o
+descuido leva ao resultado seguro, e é a imagem de desenvolvimento que
+precisa ser pedida de propósito.
