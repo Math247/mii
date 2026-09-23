@@ -14,10 +14,30 @@
 
 name: CI
 
+# Quando rodar.
+#
+# A esteira roda **no pull request**, e não a cada push. É no PR que ela
+# tem função: ser o portão antes de a mudança entrar na main. Depois do
+# merge, rodar de novo seria verificar o que já foi verificado.
+#
+# O paths-ignore evita gastar minutos de CI quando a mudança é só de
+# texto. Boa parte dos commits deste projeto é documentação, e rodar lint
+# de Python porque um capítulo em Markdown mudou não prova nada.
+#
+# Atenção a como o filtro funciona: ele só pula quando **todos** os
+# arquivos da mudança casam com a lista. Um PR que toque um capítulo e
+# também o código roda normalmente.
 on:
-  push:
-    branches: [main]
   pull_request:
+    paths-ignore:
+      - "docs/**"
+      - "prototipo/**"
+      - "**.md"
+
+  # Permite disparar a esteira à mão, pelo botão "Run workflow" na aba
+  # Actions. Útil para conferir a main depois de uma mudança que o filtro
+  # acima deixou passar.
+  workflow_dispatch:
 
 # Menor privilegio, aplicado a esteira: por padrao o GitHub daria a este
 # fluxo permissao de escrita no repositorio. Ele so precisa ler o codigo.
