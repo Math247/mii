@@ -1,8 +1,8 @@
-"""Pecas compartilhadas pelos testes.
+"""Peças compartilhadas pelos testes.
 
-O `conftest.py` e um arquivo especial do pytest: tudo que estiver aqui
-fica disponivel para os testes da pasta, sem precisar importar. E o lugar
-das *fixtures* -- os pedacos de preparacao que varios testes reutilizam.
+O `conftest.py` é um arquivo especial do pytest: tudo que estiver aqui
+fica disponível para os testes da pasta, sem precisar importar. É o lugar
+das *fixtures* — os pedaços de preparação que vários testes reutilizam.
 """
 
 from collections.abc import Iterator
@@ -10,24 +10,93 @@ from collections.abc import Iterator
 import pytest
 from fastapi.testclient import TestClient
 
+from app.banco import conexao
 from app.main import app
+from app.seguranca import gerar_hash
+
+EMAIL_DE_TESTE = "pessoa.de.teste@exemplo.com"
+SENHA_DE_TESTE = "uma frase-senha de teste"
 
 
-@pytest.fixture
+@pytest.fixture(scope="session")
 def cliente() -> Iterator[TestClient]:
-    """Um cliente HTTP que fala com a aplicacao sem subir servidor.
+    """Um cliente HTTP que fala com a aplicação sem subir servidor.
 
-    O TestClient chama a aplicacao **em memoria**, no mesmo processo do
-    teste. Nao ha porta aberta, nao ha rede, nao ha uvicorn. Isso torna o
-    teste rapido e, mais importante, deixa-o independente de o ambiente
+    O TestClient chama a aplicação **em memória**, no mesmo processo do
+    teste. Não há porta aberta, não há rede, não há uvicorn. Isso torna o
+    teste rápido e, mais importante, deixa-o independente de o ambiente
     estar no ar.
 
-    Um teste que depende de servidor rodando falha por motivos que nao
-    tem a ver com o codigo -- e teste que falha sem motivo real e teste
+    Um teste que depende de servidor rodando falha por motivos que não
+    têm a ver com o código — e teste que falha sem motivo real é teste
     que as pessoas aprendem a ignorar.
 
-    Qualquer funcao de teste que declare um parametro chamado `cliente`
-    recebe este objeto pronto. E assim que fixture funciona: pelo nome.
+    O `with` dispara o ciclo de vida da aplicação, que é o que abre e
+    fecha o pool de conexões.
+
+    **O escopo é de sessão, e isso não é otimização.** Um pool do psycopg
+    não pode ser reaberto depois de fechado — ele levanta
+    `PoolClosed: pool has already been opened/closed and cannot be
+    reused`. Com escopo de função, o primeiro teste passaria e todos os
+    seguintes quebrariam, porque cada um tentaria abrir de novo o pool
+    que o anterior fechou.
+
+    Faz sentido que seja assim: um pool é um recurso do processo, não da
+    requisição. O que os testes exercitam aqui é o mesmo arranjo que
+    existe em produção — abre na subida, fecha no encerramento, uma vez
+    só.
     """
     with TestClient(app) as c:
         yield c
+
+
+@pytest.fixture
+def usuario(cliente: TestClient, limpar_tentativas: None) -> Iterator[dict[str, str]]:
+    """Cria uma conta de mentira, entrega os dados e apaga no fim.
+
+    Depende de `limpar_tentativas` de propósito: um teste que comece com
+    tentativas sobrando de outro pode receber um 429 inesperado e falhar
+    por um motivo que não tem nada a ver com o que ele verifica.
+
+    O nome é claramente fictício. O sistema lida com nomes de pessoas
+    reais, que são dado de terceiro e não entram em teste nem em exemplo.
+    """
+    with conexao() as conn, conn.cursor() as cursor:
+        cursor.execute("DELETE FROM usuario WHERE email = %s", (EMAIL_DE_TESTE,))
+        cursor.execute(
+            """
+            INSERT INTO usuario (email, nome, senha_hash, papel)
+            VALUES (%s, %s, %s, 'administrador')
+            """,
+            (EMAIL_DE_TESTE, "Pessoa de Teste", gerar_hash(SENHA_DE_TESTE)),
+        )
+
+    yield {"email": EMAIL_DE_TESTE, "senha": SENHA_DE_TESTE}
+
+    with conexao() as conn, conn.cursor() as cursor:
+        cursor.execute(
+            "DELETE FROM tentativa_login WHERE email = %s", (EMAIL_DE_TESTE,)
+        )
+        cursor.execute("DELETE FROM usuario WHERE email = %s", (EMAIL_DE_TESTE,))
+
+
+@pytest.fixture
+def limpar_tentativas(cliente: TestClient) -> Iterator[None]:
+    """Esvazia o histórico de tentativas antes e depois do teste.
+
+    Sem isto, a ordem em que os testes rodam passaria a importar — e
+    teste cuja aprovação depende da ordem é teste que vai falhar um dia,
+    sozinho, sem ninguém ter mexido em nada.
+
+    Depende de `cliente` porque é ele quem abre o pool de conexões: sem
+    essa dependência declarada, o pytest poderia executar esta fixture
+    antes, e a consulta falharia por não haver pool aberto.
+    """
+    _esvaziar()
+    yield
+    _esvaziar()
+
+
+def _esvaziar() -> None:
+    with conexao() as conn, conn.cursor() as cursor:
+        cursor.execute("DELETE FROM tentativa_login")

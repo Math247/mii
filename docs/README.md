@@ -22,7 +22,7 @@ comandos, as armadilhas e um resumo.
 | 2 | [O banco em container](02-o-banco-em-container.md) | Rede privada e DNS interno, volume nomeado, variáveis de ambiente e segredos, `depends_on` com condição, liveness × readiness |
 | 3 | [A fundação de engenharia](03-a-fundacao-de-engenharia.md) | Multi-stage build, análise estática (ruff, mypy), pytest com `monkeypatch`, integração contínua, ADR |
 | 4 | [A tabela de usuários e as migrações](04-a-tabela-de-usuarios-e-as-migracoes.md) | Migração versionada, job × serviço, Argon2 (memória × tempo), salt embutido, `CHECK` e defesa em profundidade, falhar fechado |
-| 5 | O endpoint de login | *a escrever* |
+| 5 | [O endpoint de login](05-o-endpoint-de-login.md) | Enumeração de usuários, tempo como canal de vazamento, limite de tentativas, IP real atrás de proxy, pool de conexões, semáforo e pool de threads |
 | 6 | Sessão: cookie, `SameSite` e CSRF | *a escrever* |
 | 7 | A tela de login em React | *a escrever* |
 | 8 | Hospedagem e deploy contínuo | *a escrever* |
@@ -70,13 +70,22 @@ informação falta, o sistema concede o **mínimo**, não o máximo. É por isso
 que o `DEFAULT` da coluna `papel` é `'consulta'` — com o padrão invertido,
 qualquer inserção distraída criaria um administrador em silêncio, sem erro
 e sem log. A mesma ideia vale para regra de firewall, permissão de arquivo
-e verificação de token que não conseguiu decidir.
+e verificação de token que não conseguiu decidir. Na Parte 5 ele reapareceu
+três vezes: `MII_PROXIES_CONFIAVEIS` nasce **vazio**, então esquecer de
+configurar faz o `X-Forwarded-For` ser ignorado em vez de obedecido; um
+CIDR malformado é descartado em vez de interpretado de algum jeito
+criativo; e o limite de tentativas, se não conseguir consultar o banco,
+recusa a entrada em vez de liberá-la.
 
 **Falhar cedo e alto.** É melhor a aplicação morrer na inicialização, com
 uma mensagem clara, do que atravessar horas no ar e quebrar no meio de um
 pedido do usuário. É o que a validação de configuração faz — e o que o
 `--strict-markers` do pytest faz com um marcador digitado errado, que sem
-ele viraria um teste silenciosamente não executado.
+ele viraria um teste silenciosamente não executado. A Parte 5 levou a ideia
+para dentro da requisição: quem não acha conexão no pool em cinco segundos,
+ou vaga no semáforo do Argon2 em dois, leva um `503` honesto — porque
+esperar indefinidamente acumula requisições, memória e threads até o
+processo morrer de um jeito que ninguém consegue diagnosticar.
 
 **Reproduzível.** Dado o mesmo código-fonte, o mesmo resultado — hoje, no
 servidor, ou daqui a um ano. Versões fixadas e ambiente descrito em arquivo
@@ -94,7 +103,13 @@ esteira passou a conferir que a imagem de produção não tem `pytest` dentro.
 falha é garantia.** Na Parte 4 o princípio foi aplicado a uma promessa do
 próprio código: o docstring de `conferir()` dizia "nunca levanta exceção",
 e o primeiro teste a verificar isso provou que levantava. **O contrato de
-uma função de segurança precisa ser verificado, não declarado.**
+uma função de segurança precisa ser verificado, não declarado.** Na Parte 5
+aconteceu de novo, e pior: um comentário afirmava que o `max_length` da
+senha impedia a API de ler megabytes, e a medição mostrou 19 MB lidos,
+73 MiB de memória consumidos e zero linhas na tabela de tentativas.
+**Um comentário que descreve uma proteção sem que alguém tenha medido é um
+palpite com aparência de garantia** — e é pior que nenhum comentário,
+porque o próximo leitor confia nele e para de procurar.
 
 **O caminho preguiçoso deve ser o caminho correto.** Quando a segurança de
 um arranjo depende de alguém lembrar de fazer a coisa certa, ela vai falhar

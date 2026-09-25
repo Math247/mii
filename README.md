@@ -119,6 +119,37 @@ vazado, e apagar depois não resolve.
 Gere uma senha longa e aleatória no seu gerenciador de senhas. Um sistema
 usado uma dúzia de vezes por ano não deve depender de memória.
 
+## Entrar no sistema
+
+```bash
+curl -i -X POST http://localhost:8000/api/login \
+  -H "Content-Type: application/json" \
+  -d '{"email":"voce@exemplo.com","senha":"sua frase-senha"}'
+```
+
+Responde **204** quando as credenciais conferem, **401** quando não, e
+**429** quando há tentativas demais do mesmo endereço.
+
+Três detalhes que parecem defeito e são proposital:
+
+**A resposta de falha é sempre a mesma** — e-mail inexistente, senha
+errada e conta desativada devolvem o mesmo status e o mesmo corpo. Se
+diferissem, bastaria varrer uma lista de e-mails para descobrir quais têm
+conta.
+
+**O tempo de resposta também é o mesmo**, mesmo quando o e-mail não
+existe. A verificação roda contra um hash descartável nesse caso, porque
+a mensagem genérica não protege nada se o cronômetro entrega a resposta.
+
+**O `X-Forwarded-For` é ignorado** enquanto `MII_PROXIES_CONFIAVEIS`
+estiver vazio. Aceitar esse cabeçalho de qualquer origem anularia o limite
+de tentativas, já que o atacante inventaria um endereço novo a cada
+requisição.
+
+O login **ainda não emite sessão** — isso é a próxima parte do roteiro.
+Ele verifica quem você é e responde; lembrar-se disso entre requisições é
+outro problema.
+
 ## Estrutura
 
     docker-compose.yml        como os containers sobem juntos
@@ -135,6 +166,10 @@ usado uma dúzia de vezes por ano não deve depender de memória.
     api/app/config.py         configuração lida do ambiente
     api/app/banco.py          conexão com o PostgreSQL
     api/app/seguranca.py      hash de senha e a política que a cerca
+    api/app/usuarios.py       leitura e escrita da tabela de usuários
+    api/app/tentativas.py     limite de tentativas de login
+    api/app/rede.py           o endereço real de quem chamou
+    api/app/rotas_login.py    o endpoint de login
     api/app/criar_usuario.py  comando para criar conta, rodado à mão
     api/app/main.py           a aplicação FastAPI
     api/migracoes/            migrações do esquema
@@ -159,7 +194,7 @@ usado uma dúzia de vezes por ano não deve depender de memória.
 **Fase 3 — Login**
 
 4. [x] [A tabela de usuários e as migrações](docs/04-a-tabela-de-usuarios-e-as-migracoes.md)
-5. [ ] O endpoint de login: resposta genérica, enumeração e limite de tentativas
+5. [x] [O endpoint de login: resposta genérica, enumeração e limite de tentativas](docs/05-o-endpoint-de-login.md)
 6. [ ] Sessão: cookie `httpOnly`, `SameSite` e CSRF
 7. [ ] A tela de login em React
 

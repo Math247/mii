@@ -1,65 +1,213 @@
 """Ponto de entrada da API do Mii.
 
-Este arquivo e o que o uvicorn procura quando o container sobe. A variavel
-`app` aqui embaixo e a aplicacao inteira: o comando `app.main:app` no
-Dockerfile significa "no modulo app.main, pegue o objeto chamado app".
+Este arquivo é o que o uvicorn procura quando o container sobe. A variável
+`app` aqui embaixo é a aplicação inteira: o comando `app.main:app` no
+Dockerfile significa "no módulo app.main, pegue o objeto chamado app".
 """
 
-from fastapi import FastAPI, HTTPException, status
+import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from typing import Any
 
-from .banco import versao_do_banco
+from fastapi import FastAPI, HTTPException, Request, status
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+
+from .banco import abrir_pool, fechar_pool, versao_do_banco
 from .config import config
+from .rotas_login import roteador as roteador_login
 
-# O objeto que representa a API. O que aparece em title e version nao e
-# enfeite: o FastAPI usa esses dados para gerar sozinho a documentacao
-# interativa em /docs.
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s %(levelname)s %(name)s %(message)s",
+)
+
+
+@asynccontextmanager
+async def ciclo_de_vida(_: FastAPI) -> AsyncIterator[None]:
+    """Abre o pool de conexões na subida e o fecha no encerramento.
+
+    O que estiver antes do `yield` roda quando a aplicação sobe; o que
+    estiver depois, quando ela desce. É aqui que se põe trabalho de
+    inicialização que precisa acontecer **uma vez**, e não a cada
+    requisição.
+
+    O pool não é aberto na importação do módulo de propósito: importar é
+    o que acontece quando o pytest coleta os testes ou quando uma
+    ferramenta inspeciona o código, e nenhum desses momentos deveria
+    tentar falar com um banco de dados.
+    """
+    abrir_pool()
+    try:
+        yield
+    finally:
+        # No `finally` para que as conexões sejam devolvidas mesmo se o
+        # encerramento vier de uma falha. Conexão pendurada continua
+        # contando contra o limite do servidor até ele perceber sozinho
+        # que o cliente sumiu.
+        fechar_pool()
+
+
 app = FastAPI(
     title="Mii",
     description="Sistema para montar a escala de duplas.",
     version="0.1.0",
+    lifespan=ciclo_de_vida,
 )
+
+app.include_router(roteador_login)
+
+# Teto para o corpo de uma requisição. Quatro quilobytes é folgado para o
+# maior corpo que esta API recebe hoje — um e-mail de até 254 caracteres e
+# uma senha de até 128.
+TAMANHO_MAXIMO_DO_CORPO = 4096
+
+
+@app.middleware("http")
+async def limitar_tamanho_do_corpo(request: Request, seguir: Any) -> Any:
+    """Recusa corpos grandes **antes** de lê-los.
+
+    Este middleware corrige uma falha que só apareceu quando alguém foi
+    medir. A validação do Pydantic tem um `max_length` na senha, e era
+    fácil supor que ele bastasse. Não basta, porque a ordem real das
+    coisas é esta:
+
+        Starlette lê o corpo inteiro do socket
+          -> desserializa o JSON inteiro em memória
+            -> o Pydantic valida o max_length
+              -> só então a função de login começa a rodar
+
+    Ou seja, o `max_length` protege o *hash* de receber lixo, mas não
+    protege nada do custo de ler e desserializar. E como o erro de
+    validação é levantado **antes** de a função entrar, ele também passa
+    por fora do limite de tentativas — que mora dentro dela.
+
+    O resultado, medido: um corpo de 19 MB foi lido, processado, devolveu
+    `422`, e a tabela de tentativas ficou com **zero linhas**. Um
+    atacante de um único endereço repetiria isso indefinidamente, sem
+    gastar nenhuma tentativa e sem tocar em nenhuma senha, até o processo
+    morrer por falta de memória.
+
+    Aqui a decisão acontece olhando o `Content-Length`, antes de o corpo
+    virar bytes na memória. Requisição com corpo mas sem `Content-Length`
+    (`Transfer-Encoding: chunked`) é recusada com `411`, porque sem esse
+    cabeçalho não há como decidir antes de ler — e ler é o que se quer
+    evitar.
+
+    Isto não substitui o limite equivalente no proxy reverso, que entra
+    na Fase 4. Mas a defesa não pode morar só lá: quem fala direto com a
+    API continua chegando aqui.
+    """
+    if request.method in ("POST", "PUT", "PATCH"):
+        declarado = request.headers.get("content-length")
+
+        if declarado is None:
+            return JSONResponse(
+                status_code=status.HTTP_411_LENGTH_REQUIRED,
+                content={"detail": "informe_content_length"},
+                headers={"Cache-Control": "no-store"},
+            )
+
+        try:
+            tamanho = int(declarado)
+        except ValueError:
+            tamanho = TAMANHO_MAXIMO_DO_CORPO + 1
+
+        if tamanho > TAMANHO_MAXIMO_DO_CORPO:
+            return JSONResponse(
+                status_code=status.HTTP_413_CONTENT_TOO_LARGE,
+                content={"detail": "corpo_grande_demais"},
+                headers={"Cache-Control": "no-store"},
+            )
+
+    resposta: Any = await seguir(request)
+    return resposta
+
+
+@app.exception_handler(RequestValidationError)
+async def erro_de_validacao(_: Request, erro: RequestValidationError) -> JSONResponse:
+    """Responde a entrada malformada sem devolver o que foi enviado.
+
+    Este handler existe por causa de um vazamento discreto: quando um
+    campo falha na validação, o Pydantic inclui no erro o **valor
+    recebido**, no campo `input`. Numa rota de login, isso significa que
+    mandar uma senha de 200 caracteres produziria um `422` trazendo a
+    senha de volta no corpo — e daí para um log de acesso ou um relatório
+    de erro é um passo.
+
+    A senha já é `SecretStr`, o que a protege em `repr` e em log. Esta é
+    a segunda camada, para o caminho específico da validação.
+
+    Devolvemos onde o erro aconteceu e de que tipo ele é, que é o que
+    ajuda quem está integrando, e descartamos `input` e `ctx`, que são o
+    que carrega o valor.
+    """
+    problemas: list[dict[str, Any]] = [
+        {"campo": problema.get("loc"), "tipo": problema.get("type")}
+        for problema in erro.errors()
+    ]
+
+    return JSONResponse(
+        status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+        content={"detail": problemas},
+        headers={"Cache-Control": "no-store"},
+    )
 
 
 @app.get("/saude")
-def saude() -> dict[str, str]:
-    """Prova de vida (*liveness*): o processo esta de pe?
+async def saude() -> dict[str, str]:
+    """Prova de vida (*liveness*): o processo está de pé?
 
-    Quem hospeda a aplicacao chama este endereco de tempos em tempos. Se
-    ele parar de responder, o orquestrador conclui que o processo travou e
-    o reinicia.
+    Quem hospeda a aplicação chama este endereço de tempos em tempos. Se
+    ele parar de responder, o orquestrador conclui que o processo travou
+    e o reinicia.
 
-    A regra e que ele seja barato e **nao dependa de mais ninguem**. Se
+    A regra é que ele seja barato e **não dependa de mais ninguém**. Se
     aqui consultasse o banco, uma instabilidade do banco faria o
-    orquestrador reiniciar a API em loop -- sendo que a API estava
+    orquestrador reiniciar a API em loop — sendo que a API estava
     perfeitamente viva e o problema era do outro lado.
+
+    **É `async def` de propósito, e isso não é detalhe.** O FastAPI roda
+    funções comuns (`def`) num pool de threads compartilhado, com 40
+    vagas. O login também é `def`, e as requisições que esperam vaga no
+    semáforo do Argon2 ficam paradas ocupando thread. Se elas tomassem
+    todas as vagas, a prova de vida entraria na fila atrás delas,
+    estouraria o tempo do health check, e o orquestrador reiniciaria uma
+    aplicação que estava apenas ocupada.
+
+    Como esta função não faz I/O nenhum, ela roda direto no laço de
+    eventos e nunca disputa thread com ninguém. **A prova de vida tem de
+    ser o caminho mais barato do processo**, e não pode compartilhar
+    orçamento com o caminho mais caro.
     """
     return {"status": "ok", "ambiente": config.ambiente}
 
 
 @app.get("/saude/pronto")
 def pronto() -> dict[str, str]:
-    """Prova de prontidao (*readiness*): da para atender usuario agora?
+    """Prova de prontidão (*readiness*): dá para atender usuário agora?
 
-    Aqui sim o banco e consultado, porque sem banco a aplicacao nao
-    consegue fazer nada de util. A distincao entre as duas verificacoes e
-    um conceito central de operacao:
+    Aqui sim o banco é consultado, porque sem banco a aplicação não
+    consegue fazer nada de útil. A distinção entre as duas verificações é
+    um conceito central de operação:
 
     - falhou o *liveness*  -> reinicie o processo, ele travou;
-    - falhou o *readiness* -> nao mande usuarios para ca por enquanto,
-      mas nao reinicie: provavelmente o problema e uma dependencia
+    - falhou o *readiness* -> não mande usuários para cá por enquanto,
+      mas não reinicie: provavelmente o problema é uma dependência
       externa que vai voltar sozinha.
 
-    Devolver 503 (Service Unavailable) e o jeito de dizer isso em HTTP.
+    Devolver 503 (Service Unavailable) é o jeito de dizer isso em HTTP.
     """
     try:
         versao = versao_do_banco()
     except Exception as erro:
-        # A mensagem original pode conter a URL de conexao, e a URL
-        # contem a senha. Por isso ela nao e repassada para quem chamou:
-        # so o tipo do erro, que ja ajuda a diagnosticar sem vazar nada.
+        # A mensagem original pode conter a URL de conexão, e a URL
+        # contém a senha. Por isso ela não é repassada para quem chamou:
+        # só o tipo do erro, que já ajuda a diagnosticar sem vazar nada.
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail=f"banco indisponivel ({type(erro).__name__})",
+            detail=f"banco indisponível ({type(erro).__name__})",
         ) from erro
 
     return {"status": "ok", "banco": versao}
