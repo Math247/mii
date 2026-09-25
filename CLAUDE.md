@@ -283,7 +283,7 @@ recebeu o papel no Salão do Reino.
 **Fase 3 — Login**
 4. [x] Tabela de usuários e migrações versionadas (Alembic)
 5. [x] O endpoint de login: resposta genérica, enumeração e limite de tentativas
-6. [ ] Sessão: cookie `httpOnly`, `SameSite` e CSRF
+6. [x] Sessão: cookie `httpOnly`, `SameSite` e CSRF
 7. [ ] A tela de login em React
 
 **Fase 4 — Produção**

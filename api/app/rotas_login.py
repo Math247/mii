@@ -4,11 +4,13 @@ Este arquivo é curto e quase todo ele é defesa. Vale ler os comentários
 antes do código, porque várias linhas existem para impedir coisas que não
 são visíveis olhando o caminho feliz.
 
-**O que este endpoint ainda NÃO faz:** emitir sessão. Ele verifica quem
-você é e responde; lembrar-se disso entre uma requisição e outra é assunto
-da parte seguinte do roteiro. A separação é proposital — autenticar e
-manter sessão são dois problemas, e misturá-los é como a maior parte dos
-sistemas erra os dois.
+Aqui moram as três rotas de autenticação: entrar, sair e saber quem está
+logado. O login verifica as credenciais e **emite a sessão**; o logout a
+revoga no servidor; e o `/api/eu` é o que o front chama ao abrir para
+saber se já há alguém dentro.
+
+A mecânica da sessão em si -- o token, o cookie e a validação -- mora no
+`sessoes.py`. Aqui ficam só as rotas.
 """
 
 import logging
@@ -19,8 +21,10 @@ from fastapi import APIRouter, HTTPException, Request, Response, status
 from psycopg_pool import PoolTimeout
 from pydantic import BaseModel, Field, SecretStr
 
-from . import tentativas, usuarios
+from . import csrf, sessoes, tentativas, usuarios
+from .dependencias import ExigeCsrf, UsuarioAtual
 from .rede import ip_do_cliente
+from .respostas import sobrecarregado
 from .seguranca import TAMANHO_MAXIMO, conferir, gerar_hash, precisa_de_rehash
 
 registro = logging.getLogger("mii.login")
@@ -127,25 +131,6 @@ def _recusar() -> HTTPException:
     )
 
 
-def _sobrecarregado() -> HTTPException:
-    """A resposta para "não consegui atender agora, tente de novo".
-
-    Vale para as duas formas de saturação: sem vaga no semáforo do Argon2
-    e sem conexão livre no pool do banco. As duas são o mesmo fato do
-    ponto de vista de quem chamou — o serviço está ocupado, não quebrado
-    — e por isso devolvem a mesma coisa.
-
-    Um `500` aqui mentiria sobre a natureza do problema, e mentira em
-    código de status custa caro: ela leva o orquestrador a reiniciar um
-    processo que estava apenas cheio.
-    """
-    return HTTPException(
-        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-        detail="tente_novamente",
-        headers={"Retry-After": "5", "Cache-Control": "no-store"},
-    )
-
-
 @roteador.post("/login", status_code=status.HTTP_204_NO_CONTENT)
 def login(dados: Credenciais, request: Request, resposta: Response) -> None:
     """Verifica um par de e-mail e senha.
@@ -173,7 +158,7 @@ def login(dados: Credenciais, request: Request, resposta: Response) -> None:
         # **fechado**: sem o limitador, ninguém entra. É o lado certo do
         # erro, e acontece de graça por a consulta vir antes de tudo.
         registro.warning("login_pool_cheio ip=%s", ip)
-        raise _sobrecarregado() from erro
+        raise sobrecarregado() from erro
 
     if veredito.bloqueado:
         registro.warning("login_bloqueado ip=%s", ip)
@@ -192,7 +177,7 @@ def login(dados: Credenciais, request: Request, resposta: Response) -> None:
         # segura thread, memória e conexão, e é assim que uma sobrecarga
         # vira uma queda.
         registro.warning("login_sem_vaga ip=%s", ip)
-        raise _sobrecarregado()
+        raise sobrecarregado()
 
     try:
         usuario = usuarios.buscar_por_email(email)
@@ -225,19 +210,132 @@ def login(dados: Credenciais, request: Request, resposta: Response) -> None:
     # Aproveita o único instante em que a senha em claro existe para
     # encarecer o hash, se os parâmetros tiverem mudado desde que ela foi
     # gravada. Silencioso e de uma vez por pessoa.
+    # Protegido pelo mesmo princípio das limpezas abaixo, que numa versão
+    # anterior não se aplicava aqui. O rehash é trabalho acessório: se
+    # ele falhar, um login com credenciais corretas viraria 500 — e, por
+    # ser determinístico por pessoa, **toda** tentativa daquela conta
+    # viraria 500 para sempre, até alguém mexer no banco à mão.
     if precisa_de_rehash(usuario.senha_hash):
-        usuarios.atualizar_hash(usuario.id, gerar_hash(dados.senha.get_secret_value()))
-        registro.info("senha_reforcada usuario=%s", usuario.id)
+        try:
+            usuarios.atualizar_hash(
+                usuario.id, gerar_hash(dados.senha.get_secret_value())
+            )
+            registro.info("senha_reforcada usuario=%s", usuario.id)
+        except Exception:
+            registro.warning("rehash_falhou usuario=%s", usuario.id)
 
-    # Limpeza oportunista da tabela de tentativas, aproveitando que este
-    # caminho é raro e não está sob pressão.
+    # A sessão nasce aqui, sorteada, e é a última coisa importante que
+    # acontece no caminho feliz.
+    #
+    # Repare na ordem: os cookies vão para o objeto `resposta`, que só é
+    # aplicado quando a função **retorna**. Todo `raise` acima descarta
+    # esse objeto — que é exatamente o comportamento desejado, porque
+    # nenhum dos caminhos de fracasso deve emitir cookie nenhum. Uma
+    # diferença de cabeçalho entre os três fracassos seria vazamento
+    # sobre quais contas existem, mesmo com status e corpo idênticos.
+    token = sessoes.criar(usuario.id, ip)
+    sessoes.entregar(resposta, token, csrf.gerar_token())
+
+    # Limpezas oportunistas, aproveitando que este caminho é raro e não
+    # está sob pressão.
     #
     # Dentro de try/except por um princípio que vale além daqui:
     # **trabalho acessório posto depois da decisão de autenticação não
     # pode ter poder de veto sobre ela.** Sem isto, uma falha na limpeza
-    # transformaria em 500 um login que já tinha dado certo -- e, na
-    # parte da sessão, significaria autenticar e não entregar o cookie.
+    # transformaria em 500 um login que já tinha dado certo -- e, agora
+    # que a sessão existe, significaria autenticar e não entregar o
+    # cookie, deixando a pessoa numa porta que abriu e não deu passagem.
+    # Dois `try` separados, e não um só: compartilhando o bloco, uma
+    # falha na primeira limpeza impediria a segunda de rodar — sem que
+    # nada indicasse que ela nem foi tentada.
     try:
         tentativas.limpar_antigas()
     except Exception:
-        registro.warning("limpeza_de_tentativas_falhou", exc_info=False)
+        registro.warning("limpeza_de_tentativas_falhou")
+
+    try:
+        sessoes.limpar_expiradas()
+    except Exception:
+        registro.warning("limpeza_de_sessoes_falhou")
+
+
+@roteador.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
+def logout(request: Request, resposta: Response, _: ExigeCsrf) -> None:
+    """Encerra a sessão.
+
+    Faz as duas coisas, e só a primeira conta de verdade: **revoga no
+    servidor** e apaga os cookies do navegador. Apagar o cookie sozinho
+    seria teatro — quem já copiou o valor continua com ele, e um logout
+    que não invalida do lado de cá não invalida nada.
+
+    **Exige CSRF, mas não exige sessão válida.** As duas decisões têm
+    motivo.
+
+    Exige CSRF porque logout também é alvo: um site atacante que force o
+    seu logout é um aborrecimento pequeno, mas é o mesmo mecanismo que,
+    noutra rota, seria estrago grande. A regra vale para tudo que muda
+    estado.
+
+    Não exige sessão válida porque alguém com uma sessão já expirada
+    precisa conseguir limpar os cookies. Exigir sessão aqui deixaria a
+    pessoa presa mandando um token morto a cada requisição.
+
+    Responde 204 sempre, inclusive quando não havia sessão nenhuma. Um
+    logout que informasse "não havia o que encerrar" diria a um atacante
+    se o token que ele tem já valeu algum dia.
+    """
+    token = request.cookies.get(sessoes.COOKIE_SESSAO)
+
+    if token:
+        try:
+            sessoes.revogar(token)
+        except PoolTimeout as erro:
+            # Ocupado, não quebrado. Aqui o 503 importa mais que em
+            # outras rotas: quem está tentando sair precisa saber que
+            # **não saiu**, para tentar de novo. Um 500 diria a mesma
+            # coisa de forma confusa, e um 204 mentiria — a pessoa
+            # acharia que encerrou uma sessão que continua aberta.
+            raise sobrecarregado() from erro
+
+    sessoes.apagar(resposta)
+    resposta.headers["Cache-Control"] = "no-store"
+
+
+@roteador.get("/eu")
+def eu(usuario: UsuarioAtual, request: Request, resposta: Response) -> dict[str, str]:
+    """Diz quem está autenticado nesta sessão.
+
+    É o endereço que o front chama ao abrir, para saber se já há alguém
+    logado e o que mostrar. A existência dele é o que permite à tela de
+    login não precisar guardar nada: a verdade sobre a sessão está sempre
+    no servidor.
+
+    Devolve apenas nome e papel. **Não devolve o e-mail nem o id**, que
+    não têm uso na tela, e evidentemente não devolve o `senha_hash` — o
+    objeto `Usuario` que o carrega nunca vira resposta, e é por isso que
+    o formato aqui é montado à mão em vez de serializar o que veio do
+    banco.
+
+    O `no-store` é obrigatório: sem ele, um cache intermediário poderia
+    guardar esta resposta e entregá-la a outra pessoa.
+
+    **Esta rota também repõe o cookie de CSRF quando ele falta**, e o
+    motivo é uma forma curiosa de ficar preso. O cookie de CSRF é o único
+    legível por JavaScript, e era emitido apenas no login. Se ele sumisse
+    — um bug no front, uma limpeza seletiva, uma extensão — a pessoa
+    ficaria com uma sessão **válida** e sem nenhuma forma de obter um
+    token novo: o logout exige CSRF e responderia 403, e só o login
+    reemitia. Ou seja, uma sessão que não se consegue encerrar, que é o
+    oposto do que esta parte inteira foi construída para garantir.
+
+    Repor só quando falta, e não sempre, é importante: reemitir a cada
+    chamada faria o token girar debaixo de requisições concorrentes, e
+    algumas seriam recusadas por comparar com um valor que acabou de ser
+    substituído.
+    """
+    resposta.headers["Cache-Control"] = "no-store"
+
+    if sessoes.COOKIE_CSRF not in request.cookies:
+        sessoes.entregar_csrf(resposta, csrf.gerar_token())
+
+    return {"nome": usuario.nome, "papel": usuario.papel}
