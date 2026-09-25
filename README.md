@@ -146,9 +146,44 @@ estiver vazio. Aceitar esse cabeçalho de qualquer origem anularia o limite
 de tentativas, já que o atacante inventaria um endereço novo a cada
 requisição.
 
-O login **ainda não emite sessão** — isso é a próxima parte do roteiro.
-Ele verifica quem você é e responde; lembrar-se disso entre requisições é
-outro problema.
+### Depois de entrar
+
+O login devolve dois cookies. O de sessão é `httpOnly` — o JavaScript da
+página não consegue lê-lo, o que impede que um script injetado **copie** a
+sessão para fora. O de CSRF é legível de propósito: o front precisa
+copiá-lo para o cabeçalho `X-CSRF-Token` em toda requisição que mude
+estado.
+
+```bash
+# quem está logado
+curl -s -b "__Host-sessao=<token>" http://localhost:8000/api/eu
+
+# sair
+curl -s -X POST --data-raw '' http://localhost:8000/api/logout \
+  -b "__Host-sessao=<token>;__Host-csrf=<token-csrf>" \
+  -H "X-CSRF-Token: <token-csrf>"
+```
+
+> **Dois cuidados ao testar com `curl`**, e os dois são o `curl` sendo
+> mais literal que o navegador.
+>
+> O `--data-raw ''` no logout não é enfeite: o middleware de tamanho
+> exige `Content-Length`, e um `POST` sem corpo nenhum leva **411**. O
+> navegador e o `httpx` mandam `Content-Length: 0` sozinhos; o `curl`
+> não manda nada.
+>
+> E os cookies são `Secure`, então clientes que seguem a norma **não os
+> enviam por HTTP** — daí o `-b` passando o valor à mão nos exemplos
+> acima. O navegador abre exceção para `localhost`; o `curl` não. Os
+> testes contornam isso usando `https://testserver` como URL base, e a
+> saída certa é essa: ajustar o cliente, nunca desligar o `Secure`.
+
+A sessão dura 12 horas e morre sozinha. O logout **revoga no servidor**,
+não apenas apaga o cookie: quem já copiou o valor continuaria com ele.
+
+E ela cai antes da hora em três situações: a conta é desativada, a senha é
+trocada (o que derruba tudo que foi aberto antes da troca), ou alguém faz
+logout.
 
 ## Estrutura
 
@@ -169,7 +204,10 @@ outro problema.
     api/app/usuarios.py       leitura e escrita da tabela de usuários
     api/app/tentativas.py     limite de tentativas de login
     api/app/rede.py           o endereço real de quem chamou
-    api/app/rotas_login.py    o endpoint de login
+    api/app/sessoes.py        sessão, token e os cookies
+    api/app/csrf.py           proteção contra CSRF por duplo envio
+    api/app/dependencias.py   as exigências que uma rota declara
+    api/app/rotas_login.py    login, logout e "quem sou eu"
     api/app/criar_usuario.py  comando para criar conta, rodado à mão
     api/app/main.py           a aplicação FastAPI
     api/migracoes/            migrações do esquema
@@ -195,7 +233,7 @@ outro problema.
 
 4. [x] [A tabela de usuários e as migrações](docs/04-a-tabela-de-usuarios-e-as-migracoes.md)
 5. [x] [O endpoint de login: resposta genérica, enumeração e limite de tentativas](docs/05-o-endpoint-de-login.md)
-6. [ ] Sessão: cookie `httpOnly`, `SameSite` e CSRF
+6. [x] [A sessão, o cookie `httpOnly`, `SameSite` e CSRF](docs/06-a-sessao-o-cookie-e-o-csrf.md)
 7. [ ] A tela de login em React
 
 **Fase 4 — Produção**

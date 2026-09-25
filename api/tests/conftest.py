@@ -45,8 +45,25 @@ def cliente() -> Iterator[TestClient]:
     requisição. O que os testes exercitam aqui é o mesmo arranjo que
     existe em produção — abre na subida, fecha no encerramento, uma vez
     só.
+
+    **A URL base é `https://` de propósito.** Os cookies de sessão são
+    marcados com `Secure`, e um cliente HTTP que respeite a norma — como
+    o deste TestClient — **guarda** esses cookies mas **não os envia** de
+    volta por uma conexão HTTP.
+
+    O sintoma, se isto estivesse errado, seria especialmente cruel: o
+    login responderia 204, os cookies apareceriam guardados no cliente, e
+    toda requisição seguinte viria 401. Nada indicaria a causa.
+
+    O navegador não tem esse problema em desenvolvimento porque trata
+    `localhost` como contexto seguro e envia cookies `Secure` mesmo em
+    HTTP. O cliente de teste não faz essa exceção — daí a diferença.
+
+    A saída certa é esta: ajustar o teste ao que a norma diz. Desligar o
+    `Secure` para o teste passar seria trocar uma proteção real por uma
+    conveniência de laboratório.
     """
-    with TestClient(app) as c:
+    with TestClient(app, base_url="https://testserver") as c:
         yield c
 
 

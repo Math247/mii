@@ -101,9 +101,51 @@ def atualizar_hash(id_usuario: int, novo_hash: str) -> None:
     deliberado. A senha não mudou; só o custo do hash mudou. Aquela
     coluna existe para invalidar sessões abertas antes de uma troca de
     senha, e um rehash não deve derrubar ninguém.
+
+    Por isso esta função **não** serve para trocar senha. Para isso há a
+    `trocar_senha`, logo abaixo, e a separação é proposital.
     """
     with conexao() as conn, conn.cursor() as cursor:
         cursor.execute(
             "UPDATE usuario SET senha_hash = %s WHERE id = %s",
+            (novo_hash, id_usuario),
+        )
+
+
+def trocar_senha(id_usuario: int, novo_hash: str) -> None:
+    """Troca a senha **e** marca o instante da troca, no mesmo comando.
+
+    Esta função existe por causa de uma falha que uma auditoria
+    encontrou, e o modo como ela falhava vale mais que a correção.
+
+    A validação de sessão exige `sessao.criada_em > usuario.senha_alterada_em`.
+    É o que derruba a sessão de um atacante quando o dono, depois de um
+    vazamento, troca a senha. A coluna existia desde a parte 4, a consulta
+    a lia, e o teste a exercitava — **mas nenhum código do sistema
+    escrevia nela.** A defesa estava armada e nada a disparava.
+
+    O perigo não era hoje (não há rota de troca de senha ainda), e sim
+    amanhã: quem fosse escrever essa rota leria o comentário da migração,
+    concluiria que estava coberto, faria `UPDATE usuario SET senha_hash`
+    — e a sessão do atacante sobreviveria à troca, que é exatamente o
+    cenário que a coluna existe para impedir.
+
+    Daí a forma desta função: **um comando, duas colunas**. Não há como
+    escrever uma e esquecer a outra.
+
+    Uma armadilha para quando a rota de troca de senha existir: `now()`
+    no PostgreSQL é o instante de *início da transação*, e a comparação
+    acima é `>` estrito. Se a rota trocar a senha e criar a sessão nova
+    **na mesma transação**, os dois carimbos saem iguais, a comparação dá
+    falso, e a pessoa é deslogada no exato momento em que trocou a senha.
+    Transações separadas, nessa ordem.
+    """
+    with conexao() as conn, conn.cursor() as cursor:
+        cursor.execute(
+            """
+            UPDATE usuario
+            SET senha_hash = %s, senha_alterada_em = now()
+            WHERE id = %s
+            """,
             (novo_hash, id_usuario),
         )

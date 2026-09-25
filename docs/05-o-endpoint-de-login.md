@@ -1017,3 +1017,5 @@ entrega a **qualquer container** do projeto o poder de forjar o
 ---
 
 Anterior: [Parte 4 — A tabela de usuários e as migrações](04-a-tabela-de-usuarios-e-as-migracoes.md)
+
+Próximo: [Parte 6 — A sessão, o cookie e o CSRF](06-a-sessao-o-cookie-e-o-csrf.md)

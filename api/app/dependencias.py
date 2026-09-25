@@ -1,0 +1,98 @@
+"""As exigências que uma rota pode declarar.
+
+No FastAPI, uma *dependência* é uma função que roda antes do endpoint e
+pode interrompê-lo. É o lugar certo para "esta rota exige sessão válida"
+e "esta rota exige token de CSRF": escrito uma vez, declarado em cada
+rota que precisa.
+
+A alternativa seria repetir a verificação dentro de cada endpoint — e o
+problema disso não é a repetição, é o **esquecimento**. Uma rota nova que
+esqueça a verificação fica aberta, sem que nada acuse. Declarando a
+exigência, o esquecimento fica visível na assinatura da função.
+"""
+
+from typing import Annotated
+
+from fastapi import Depends, HTTPException, Request, status
+from psycopg_pool import PoolTimeout
+
+from . import csrf, sessoes
+from .respostas import sobrecarregado
+from .sessoes import COOKIE_CSRF, COOKIE_SESSAO, Autenticado
+
+
+def usuario_atual(request: Request) -> Autenticado:
+    """Exige uma sessão válida e devolve quem é o dono dela.
+
+    Devolve **401** tanto para "não mandou cookie" quanto para "mandou um
+    que não vale". Isso é deliberado: distinguir os dois casos diria ao
+    atacante se um token que ele tem é um token que existiu, o que já é
+    informação.
+
+    Note que toda a validação — existe, não revogada, não expirada,
+    usuário ativo, sessão mais nova que a última troca de senha — mora no
+    `sessoes.validar`, numa consulta só. Aqui só se decide o que fazer
+    com o resultado.
+    """
+    token = request.cookies.get(COOKIE_SESSAO)
+
+    if not token:
+        raise _nao_autenticado()
+
+    try:
+        autenticado = sessoes.validar(token)
+    except PoolTimeout as erro:
+        # Sem conexão livre no pool. O login já tratava isto; as rotas de
+        # sessão o reintroduziram, e elas são as que vão carregar **toda**
+        # requisição do sistema daqui para frente — não só o login.
+        #
+        # Falhar aqui já falha fechado (sem banco, ninguém entra), que é
+        # o lado certo. O que faltava era dizer a verdade no status:
+        # ocupado é 503, não 500.
+        raise sobrecarregado() from erro
+
+    if autenticado is None:
+        raise _nao_autenticado()
+
+    return autenticado
+
+
+def exigir_csrf(request: Request) -> None:
+    """Exige que o token de CSRF do cabeçalho bata com o do cookie.
+
+    Só faz sentido em métodos que **mudam estado**. Um `GET` não deveria
+    mudar nada, e exigir o token nele quebraria a navegação normal sem
+    trazer proteção — a regra "GET não altera" é o que sustenta isso, e
+    é por isso que ela é levada a sério.
+
+    Devolve **403**, e não 401: a pessoa está autenticada (o cookie de
+    sessão está lá e é válido), o que falta é a prova de que **ela**
+    quis esta requisição. São recusas diferentes e merecem códigos
+    diferentes.
+    """
+    if not csrf.confere_na_requisicao(request, COOKIE_CSRF):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="csrf_invalido",
+            headers={"Cache-Control": "no-store"},
+        )
+
+
+def _nao_autenticado() -> HTTPException:
+    """A recusa padrão de quem não tem sessão válida.
+
+    Sem `WWW-Authenticate` de propósito: esse cabeçalho faz o navegador
+    abrir o diálogo nativo de autenticação, que atropelaria a tela de
+    login do sistema.
+    """
+    return HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="nao_autenticado",
+        headers={"Cache-Control": "no-store"},
+    )
+
+
+# Atalhos para declarar a exigência na assinatura da rota, o que deixa a
+# dependência visível em vez de escondida num decorador.
+UsuarioAtual = Annotated[Autenticado, Depends(usuario_atual)]
+ExigeCsrf = Annotated[None, Depends(exigir_csrf)]
