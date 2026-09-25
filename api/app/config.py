@@ -10,6 +10,7 @@ Esse principio tem nome: e o terceiro dos "doze fatores" (12-factor app),
 o conjunto de praticas que virou padrao para aplicacoes em nuvem.
 """
 
+from ipaddress import IPv4Network, IPv6Network, ip_network
 from urllib.parse import quote_plus
 
 from pydantic import Field, SecretStr
@@ -51,6 +52,42 @@ class Configuracoes(BaseSettings):
 
     postgres_host: str = "db"
     postgres_port: int = 5432
+
+    # Redes de onde um proxy reverso nosso pode falar com a API, em
+    # notacao CIDR, separadas por virgula. Exemplo: "172.18.0.0/16".
+    #
+    # O padrao e VAZIO de proposito, e isso e uma decisao de seguranca:
+    # sem nada declarado, o cabecalho X-Forwarded-For e ignorado por
+    # completo e vale sempre o endereco da conexao. Um esquecimento de
+    # configuracao leva ao comportamento restritivo, nao ao permissivo.
+    #
+    # Enquanto o front React nao existe, nao ha proxy e o campo fica
+    # vazio mesmo.
+    proxies_confiaveis: str = Field(
+        default="", validation_alias="MII_PROXIES_CONFIAVEIS"
+    )
+
+    @property
+    def redes_de_proxy(self) -> tuple[IPv4Network | IPv6Network, ...]:
+        """Converte a lista de CIDR em redes, ignorando o que for inválido.
+
+        Entrada malformada aqui não derruba a aplicação: ela apenas faz
+        aquela rede não ser considerada confiável. É o lado seguro do
+        erro — o contrário (aceitar uma rede que não se entendeu) abriria
+        a porta que o app/rede.py existe para fechar.
+        """
+        redes: list[IPv4Network | IPv6Network] = []
+
+        for pedaco in self.proxies_confiaveis.split(","):
+            texto = pedaco.strip()
+            if not texto:
+                continue
+            try:
+                redes.append(ip_network(texto, strict=False))
+            except ValueError:
+                continue
+
+        return tuple(redes)
 
     @property
     def banco_url(self) -> str:

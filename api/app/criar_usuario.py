@@ -35,25 +35,9 @@ import psycopg
 
 from .config import config
 from .seguranca import gerar_hash
+from .usuarios import normalizar_email
 
 PAPEIS = ("administrador", "consulta")
-
-
-def normalizar_email(email: str) -> str:
-    """Põe o e-mail na forma que será gravada e consultada.
-
-    Minúsculas e sem espaços nas pontas. Sem isso, `Maria@exemplo.com` e
-    `maria@exemplo.com` viram duas linhas distintas — o `UNIQUE` da
-    tabela não impede nada — e quem digitar com a capitalização "errada"
-    simplesmente não entra, sem entender por quê, porque a mensagem de
-    erro do login é genérica de propósito e não explica nada.
-
-    A normalização acontece **aqui, na aplicação**, e não na consulta com
-    `lower(email)`: a versão com `lower()` ignoraria o índice do `UNIQUE`
-    e faria uma varredura da tabela inteira, justamente no endpoint que é
-    alvo de força bruta.
-    """
-    return email.strip().lower()
 
 
 def perguntar_senha() -> str:

@@ -69,16 +69,30 @@ prever, nem vocabulário de domínio a generalizar.
 Tudo roda em container. **Nada é instalado na máquina do usuário** (o
 Python local é 3.7 e ficou deliberadamente de fora).
 
-    docker-compose.yml     orquestra os containers em desenvolvimento
-    .env.example           modelo das variáveis (o .env real nunca é versionado)
-    api/                   backend em Python com FastAPI
-      Dockerfile
-      requirements.txt     dependências com versão fixada
-      app/config.py        configuração lida do ambiente (pydantic-settings)
-      app/banco.py         acesso ao PostgreSQL
-      app/main.py          a aplicação FastAPI
-    docs/                  caderno de estudo, um capítulo por parte
-    CLAUDE.md              este arquivo
+    docker-compose.yml        orquestra os containers em desenvolvimento
+    .env.example              modelo das variáveis (o .env real nunca é versionado)
+    .github/workflows/        esteira de CI
+
+    api/Dockerfile            quatro estágios: base, dev, migração e produção
+    api/requirements.txt      dependências de produção, com versão fixada
+    api/requirements-dev.txt  pytest, ruff e mypy
+    api/requirements-migracao.txt   o Alembic, isolado por peso
+    api/pyproject.toml        configuração do ruff, do mypy e do pytest
+    api/alembic.ini           configuração das migrações
+
+    api/app/config.py         configuração lida do ambiente (pydantic-settings)
+    api/app/banco.py          acesso ao PostgreSQL
+    api/app/seguranca.py      hash de senha e a política que a cerca
+    api/app/criar_usuario.py  comando para criar conta, rodado à mão
+    api/app/main.py           a aplicação FastAPI
+    api/migracoes/            migrações do esquema
+    api/tests/                testes do backend
+
+    docs/                     caderno de estudo, um capítulo por parte
+    docs/adr/                 registros de decisão de arquitetura
+    docs/design-system.md     a especificação visual
+    prototipo/                páginas de apoio, em HTML e CSS puros
+    CLAUDE.md                 este arquivo
 
 **Stack decidida:**
 
@@ -267,8 +281,8 @@ recebeu o papel no Salão do Reino.
 3. [x] pytest em container, ruff, mypy, CI no GitHub Actions, ADRs
 
 **Fase 3 — Login**
-4. [ ] Tabela de usuários e migrações versionadas (Alembic)
-5. [ ] O endpoint de login: resposta genérica, enumeração e limite de tentativas
+4. [x] Tabela de usuários e migrações versionadas (Alembic)
+5. [x] O endpoint de login: resposta genérica, enumeração e limite de tentativas
 6. [ ] Sessão: cookie `httpOnly`, `SameSite` e CSRF
 7. [ ] A tela de login em React
 
