@@ -243,6 +243,7 @@ logout.
     docs/                     caderno de estudo, um capítulo por parte
     docs/adr/                 registros de decisão de arquitetura
     docs/design-system.md     a especificação visual
+    docs/requisitos-do-piloto.md   o que a Fase 5 entrega
     prototipo/                páginas de apoio, em HTML e CSS puros
 
 ## Roteiro
@@ -269,7 +270,7 @@ logout.
 9. [ ] Observabilidade, cabeçalhos de segurança, rate limit, varredura de dependências
 10. [ ] Backup com restauração testada
 
-**Fase 5 — O produto**
+**Fase 5 — O produto** *(requisitos levantados em [docs/requisitos-do-piloto.md](docs/requisitos-do-piloto.md))*
 
 11. [ ] Irmãs e designações
 12. [ ] As regras de rodízio, com os testes de volta
