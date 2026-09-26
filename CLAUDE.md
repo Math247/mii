@@ -91,6 +91,7 @@ Python local é 3.7 e ficou deliberadamente de fora).
     docs/                     caderno de estudo, um capítulo por parte
     docs/adr/                 registros de decisão de arquitetura
     docs/design-system.md     a especificação visual
+    docs/requisitos-do-piloto.md   o que a Fase 5 entrega
     prototipo/                páginas de apoio, em HTML e CSS puros
     CLAUDE.md                 este arquivo
 
@@ -212,15 +213,30 @@ porque são o coração do sistema e a ordem entre elas foi decidida com o
 usuário.
 
 O projeto nasceu para substituir um controle manual no Notion, onde cada
-irmã tinha uma página com a lista de todas as outras e um checkbox marcando
-com quem já havia feito parte. Duas dores: manutenção quadrática (irmã nova
-exigia mexer em todas as páginas) e dado insuficiente (um checkbox não
-distingue "A foi principal com B" de "B foi principal com A").
+irmã tem uma página com a lista de todas as outras e um checkbox marcando
+com quem já fez parte. A dor é a **manutenção quadrática**: com mais de 30
+irmãs, cada uma que entra exige criar uma página com 30 checkboxes e
+acrescentar um checkbox em outras 30.
+
+> **Correção de 26/09/2026.** Este trecho afirmava uma segunda dor — que
+> "um checkbox não distingue A principal com B de B principal com A". É
+> **falso**, e o levantamento de requisitos com o dono desfez o
+> equívoco: no Notion dele a página é da irmã **como principal** e os
+> checkboxes são as possíveis ajudantes, então o dado sempre foi
+> direcionado. A consequência é boa — a carga inicial do histórico nasce
+> com direção e nada se perde.
 
 A virada foi trocar a **matriz** por um **histórico**. O sistema guarda
 apenas as designações (data, parte, principal, ajudante). "Quem já fez com
-quem", a fila do rodízio e o ciclo atual **são derivados** disso em tempo
-de leitura, nunca armazenados.
+quem" e a fila do rodízio **são derivados** disso em tempo de leitura,
+nunca armazenados.
+
+> **Correção de 26/09/2026.** Onde este arquivo falava em "o ciclo atual",
+> e onde um dos testes da versão anterior se chamava "o ciclo conta a
+> volta atual e quem ainda falta nela", havia a ideia de uma volta que
+> zera quando todas fazem. O dono esclareceu que **não é isso**: é apenas
+> a fila, ordenada por quem fez há mais tempo, com quem nunca fez na
+> frente. O conceito de ciclo sai do modelo.
 
 > **Consequência que não pode ser desfeita por acidente:** cadastrar uma
 > irmã nova é inserir uma linha, e só. Se alguma mudança futura voltar a
@@ -292,7 +308,7 @@ recebeu o papel no Salão do Reino.
        dependências
 10. [ ] Backup com restauração testada
 
-**Fase 5 — O produto**
+**Fase 5 — O produto** *(requisitos em docs/requisitos-do-piloto.md)*
 11. [ ] Irmãs e designações
 12. [ ] As regras de rodízio, com os testes de volta
 13. [ ] Montar a semana
