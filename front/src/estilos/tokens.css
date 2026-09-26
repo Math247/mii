@@ -1,0 +1,181 @@
+/*
+ * Tokens do design system do Mii.
+ *
+ * Extraídos de docs/design-system.md, que é a fonte. Se algo aqui
+ * divergir de lá, o documento está certo e este arquivo está errado.
+ *
+ * O alinhamento em colunas dos comentários existe lá, no documento, e
+ * some aqui: este arquivo passa pelo formatador como qualquer outro. É
+ * a escolha certa -- abrir exceção no formatador para um arquivo
+ * gerado seria manter configuração para ganhar estética num lugar que
+ * ninguém edita à mão.
+ *
+ * A organização é deliberada e tem duas camadas:
+ *
+ *   1. a **escala** -- `--roxo-600`, `--neutro-300`. É o vocabulário,
+ *      e nenhum componente a usa diretamente.
+ *   2. os **papéis** -- `--cor-primaria`, `--cor-texto-suave`. É o que
+ *      os componentes consomem.
+ *
+ * Essa camada intermediária é o que faz o tema escuro custar um bloco de
+ * CSS em vez de uma varredura pelo projeto inteiro: lá embaixo, os
+ * papéis são reapontados para outros pontos da escala, e nenhum
+ * componente precisa saber.
+ *
+ * É a mesma ideia de "configuração vem do ambiente", aplicada a cor: o
+ * componente declara o que a cor *significa*, não qual cor ela é.
+ */
+
+:root {
+  /* Avisa o navegador que a página suporta os dois temas. Sem isto, os
+     controles nativos (barra de rolagem, seleção de texto, autofill do
+     gerenciador de senhas) continuam claros dentro do tema escuro. */
+  color-scheme: light dark;
+
+  /* ---------- Escala roxa (marca) ---------- */
+  --roxo-50: #f5edfd;
+  --roxo-100: #ede5fd;
+  --roxo-200: #d1bdfa;
+  --roxo-300: #bda8f5;
+  --roxo-400: #a880ed;
+  --roxo-500: #944de5;
+  --roxo-600: #802dd1;
+  --roxo-700: #6e1fbd;
+  --roxo-800: #4d1a94;
+  --roxo-900: #2d145e;
+  --roxo-950: #1f142d;
+
+  /* ---------- Neutros (com viés roxo) ---------- */
+  --neutro-0: #ffffff;
+  --neutro-50: #fafafd;
+  --neutro-100: #f5f5fa;
+  --neutro-200: #e5e5ed;
+  --neutro-300: #d1d1e5;
+  --neutro-400: #a8a8bd;
+  --neutro-500: #8080a8;
+  --neutro-600: #6e6e94;
+  --neutro-700: #4d4d6e;
+  --neutro-800: #3d2d4d;
+  --neutro-900: #2d1f3d;
+  --neutro-950: #1a141f;
+
+  /* ---------- Papéis: superfície e texto ---------- */
+  --cor-fundo: var(--roxo-50);
+  --cor-superficie: var(--neutro-0);
+  --cor-superficie-alta: var(--neutro-0);
+  --cor-texto: var(--neutro-900);
+  --cor-texto-suave: var(--neutro-700);
+  --cor-texto-fraco: var(--neutro-600);
+
+  /* ---------- Papéis: marca e ação ---------- */
+  --cor-primaria: var(--roxo-600);
+  --cor-primaria-forte: var(--roxo-700);
+  --cor-primaria-suave: var(--roxo-100);
+  --cor-primaria-contraste: var(--neutro-0);
+  --cor-primaria-texto: var(--roxo-700);
+
+  /* ---------- Papéis: linhas ---------- */
+  --cor-borda: var(--neutro-300); /* divisória decorativa */
+  --cor-borda-campo: var(--neutro-500); /* limite de componente: 3:1 */
+  --cor-foco: var(--roxo-700);
+
+  /* ---------- Papéis: estados semânticos ---------- */
+  --cor-erro: #bd1f26;
+  --cor-erro-fundo: #fde5e5;
+  --cor-atencao: #6e4d00;
+  --cor-atencao-fundo: #fdf5e5;
+  --cor-atencao-borda: #a86e00;
+  --cor-sucesso: #1a6e4d;
+
+  /* ---------- Papéis: desabilitado ---------- */
+  --cor-desabilitado-fundo: var(--neutro-200);
+  --cor-desabilitado-texto: var(--neutro-500);
+
+  /* ---------- Tipografia ---------- */
+  --fonte:
+    system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --fonte-mono:
+    ui-monospace, "Cascadia Mono", "Segoe UI Mono", Menlo, Consolas, monospace;
+
+  --fs-100: 0.875rem; /* 14px — apoio, metadado, texto de etiqueta */
+  --fs-200: 1rem; /* 16px — corpo, rótulo de campo, botão  */
+  --fs-300: 1.125rem; /* 18px — destaque                        */
+  --fs-400: 1.375rem; /* 22px — título de seção                 */
+  --fs-500: 1.75rem; /* 28px — título de tela                  */
+  --fs-600: 2.25rem; /* 36px — título de tela em telas largas  */
+
+  --peso-normal: 400;
+  --peso-medio: 500;
+  --peso-forte: 600;
+  --peso-maximo: 700;
+
+  --lh-apertada: 1.25; /* títulos                 */
+  --lh-padrao: 1.5; /* corpo                   */
+  --lh-solta: 1.7; /* parágrafos longos       */
+
+  /* ---------- Espaçamento (base 4px) ---------- */
+  --esp-1: 0.25rem; /*  4px */
+  --esp-2: 0.5rem; /*  8px */
+  --esp-3: 0.75rem; /* 12px */
+  --esp-4: 1rem; /* 16px */
+  --esp-5: 1.5rem; /* 24px */
+  --esp-6: 2rem; /* 32px */
+  --esp-7: 3rem; /* 48px */
+  --esp-8: 4rem; /* 64px */
+
+  /* ---------- Raios ---------- */
+  --raio-1: 0.375rem; /*  6px — etiqueta, caixa de seleção     */
+  --raio-2: 0.625rem; /* 10px — botão, campo                   */
+  --raio-3: 1rem; /* 16px — cartão, folha                  */
+  --raio-cheio: 9999px;
+
+  /* ---------- Sombras ---------- */
+  --sombra-1: 0 1px 2px rgba(31, 20, 45, 0.06), 0 1px 3px rgba(31, 20, 45, 0.1);
+  --sombra-2: 0 4px 12px rgba(31, 20, 45, 0.1);
+  --sombra-3: 0 12px 28px rgba(31, 20, 45, 0.16);
+
+  /* ---------- Alvo de toque ---------- */
+  --toque-min: 2.75rem; /* 44px — piso de qualquer alvo   */
+  --altura-controle: 3rem; /* 48px — botão e campo no celular */
+
+  /* ---------- Movimento ---------- */
+  --transicao-rapida: 120ms ease-out;
+  --transicao-padrao: 200ms ease-out;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --cor-fundo: var(--neutro-950);
+    --cor-superficie: var(--neutro-900);
+    --cor-superficie-alta: var(--neutro-800);
+    --cor-texto: var(--neutro-100);
+    --cor-texto-suave: var(--neutro-300);
+    --cor-texto-fraco: var(--neutro-400);
+
+    --cor-primaria: var(--roxo-300);
+    --cor-primaria-forte: var(--roxo-200);
+    --cor-primaria-suave: var(--roxo-800);
+    --cor-primaria-contraste: var(--roxo-950);
+    --cor-primaria-texto: var(--roxo-300);
+
+    --cor-borda: var(--neutro-700);
+    --cor-borda-campo: var(--neutro-500);
+    --cor-foco: var(--roxo-300);
+
+    --cor-erro: #fda8a8;
+    --cor-erro-fundo: #4d1f1f;
+    --cor-atencao: #f5bd6e;
+    --cor-atencao-fundo: #4d2d00;
+    --cor-atencao-borda: #f5bd6e;
+    --cor-sucesso: #80d1a8;
+
+    --cor-desabilitado-fundo: var(--neutro-800);
+    --cor-desabilitado-texto: var(--neutro-500);
+
+    /* No escuro a sombra some: não existe "mais escuro que o fundo".
+       A elevação passa a ser comunicada por superfície mais clara. */
+    --sombra-1: 0 1px 2px rgba(0, 0, 0, 0.45);
+    --sombra-2: 0 4px 12px rgba(0, 0, 0, 0.55);
+    --sombra-3: 0 12px 28px rgba(0, 0, 0, 0.65);
+  }
+}

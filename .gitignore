@@ -3,6 +3,11 @@
 .env.*
 !.env.example
 
+# Node
+front/node_modules/
+front/dist/
+front/.vite/
+
 # Python
 __pycache__/
 *.py[cod]

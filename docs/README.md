@@ -24,7 +24,7 @@ comandos, as armadilhas e um resumo.
 | 4 | [A tabela de usuários e as migrações](04-a-tabela-de-usuarios-e-as-migracoes.md) | Migração versionada, job × serviço, Argon2 (memória × tempo), salt embutido, `CHECK` e defesa em profundidade, falhar fechado |
 | 5 | [O endpoint de login](05-o-endpoint-de-login.md) | Enumeração de usuários, tempo como canal de vazamento, limite de tentativas, IP real atrás de proxy, pool de conexões, semáforo e pool de threads |
 | 6 | [A sessão, o cookie e o CSRF](06-a-sessao-o-cookie-e-o-csrf.md) | Token sorteado e hash rápido × Argon2, atributos do cookie e `__Host-`, XSS × CSRF, duplo envio, fixação de sessão, revogação no servidor |
-| 7 | A tela de login em React | *a escrever* |
+| 7 | [A tela de login em React](07-a-tela-de-login-em-react.md) | Origem única e proxy, front sem credencial custodiada, tokens de design em duas camadas, CSS Modules e `useId`, acessibilidade cobrada por teste, `npm ci` e build estático |
 | 8 | Hospedagem e deploy contínuo | *a escrever* |
 | 9 | Observabilidade e endurecimento | *a escrever* |
 | 10 | Backup com restauração testada | *a escrever* |
@@ -62,7 +62,11 @@ produção que não carrega ferramenta de teste, e o `permissions: contents:
 read` da esteira, que tira do CI a permissão de escrever no repositório. Na
 Parte 4 ele apareceu dentro de um container só: no job de migração, a pasta
 de migrações é gravável porque é a área de trabalho da ferramenta, e o
-código da aplicação continua somente-leitura ao lado. Vai reaparecer nas
+código da aplicação continua somente-leitura ao lado. Na Parte 7 ele
+cobrou a fatura de ser copiado pela metade: o Dockerfile do front repetiu
+o `USER` sem privilégio, que é a parte visível da prática, e esqueceu o
+`chown` que a torna executável — e o Vite não subiu. **Meia prática
+transplantada costuma ser pior que nenhuma.** Vai reaparecer nas
 permissões do banco.
 
 **Falhar fechado.** Parente do anterior, e introduzido na Parte 4: quando a
@@ -78,7 +82,11 @@ criativo; e o limite de tentativas, se não conseguir consultar o banco,
 recusa a entrada em vez de liberá-la. Na Parte 6 o mesmo raciocínio
 atravessou **toda** requisição autenticada: quando não há conexão livre
 para validar a sessão, ninguém entra — e o cuidado ali foi só dizer a
-verdade no status, porque ocupado é `503` e não `500`.
+verdade no status, porque ocupado é `503` e não `500`. Na Parte 7 ele
+atravessou para o front em duas linhas de `catch`: falha de rede ao
+perguntar quem está logado vira **deslogado**, nunca logado — mostrar o
+sistema para quem talvez não esteja autenticado seria errar na direção
+perigosa.
 
 **Falhar cedo e alto.** É melhor a aplicação morrer na inicialização, com
 uma mensagem clara, do que atravessar horas no ar e quebrar no meio de um
@@ -94,7 +102,11 @@ processo morrer de um jeito que ninguém consegue diagnosticar.
 servidor, ou daqui a um ano. Versões fixadas e ambiente descrito em arquivo
 versionado. A Parte 3 levou isso ao limite: a esteira de CI roda o mesmo
 `docker compose` do desenvolvimento, para que o ambiente seja descrito uma
-vez só e não haja duas descrições divergindo devagar.
+vez só e não haja duas descrições divergindo devagar. Na Parte 7 o mesmo
+princípio ganhou o seu equivalente em JavaScript: `npm ci` está para
+`npm install` como o `==` está para a versão livre no `requirements.txt`
+— o `install` pode reescrever o lock, e aí dois builds do mesmo commit
+instalam coisas diferentes.
 
 **Não confie, verifique.** Consultar a imagem antes de copiar um caminho de
 tutorial, conferir se o `.gitignore` está realmente cobrindo o `.env`. Os
@@ -122,6 +134,18 @@ assunto está resolvido. E, no caminho inverso, a mesma parte ensinou que
 **quando um teste falha por causa de uma defesa, a suspeita padrão deve
 ser o teste**: os cookies `Secure` quebraram a suíte inteira, e a
 correção certa foi ajustar o cliente de teste, não desligar a proteção.
+Na Parte 7 o princípio virou uma lição sobre como se erra: o cookie
+`__Host-` recusado no jsdom foi diagnosticado de imediato como "é a mesma
+armadilha do `delete_cookie` da Parte 6", o conserto foi aplicado, e
+**continuou falhando** — a causa real era que o prefixo impõe as mesmas
+exigências a quem escreve o cookie por JavaScript. O primeiro diagnóstico
+era plausível, conhecido e documentado no capítulo anterior, e errado.
+**Reconhecer um padrão não é diagnosticar**: a medição que apontaria a
+causa de primeira levou trinta segundos. A mesma parte acrescentou o
+corolário do lado do produto — **uma defesa vale o mínimo entre as suas
+camadas**: de nada adiantaria o backend igualar status, corpo e tempo de
+resposta para não revelar se um e-mail tem conta, se a tela pintasse de
+vermelho só o campo da senha.
 
 **O caminho preguiçoso deve ser o caminho correto.** Quando a segurança de
 um arranjo depende de alguém lembrar de fazer a coisa certa, ela vai falhar
@@ -132,7 +156,12 @@ precisa ser pedida de propósito. Na Parte 6 ele virou o formato de uma
 função: `trocar_senha()` grava a senha nova **e** o carimbo da troca no
 mesmo comando SQL, porque duas colunas na mesma linha de código não têm
 como ser esquecidas pela metade. A alternativa seria um comentário
-pedindo que ninguém esquecesse — e pedido não é garantia.
+pedindo que ninguém esquecesse — e pedido não é garantia. A Parte 7
+repetiu a forma no Dockerfile do front, onde o estágio `build` é o último
+e um `docker build` sem alvo produz o resultado inofensivo — e deixou
+anotada a única dívida do gênero nesta fase: em desenvolvimento, abrir a
+aplicação pela porta certa ainda depende de alguém lembrar, e é por isso
+que produção vai ter um endereço só.
 
 **A última hora barata.** Algumas decisões ficam caras de reverter no
 momento exato em que o sistema passa a ser usado. Esquema de banco é o

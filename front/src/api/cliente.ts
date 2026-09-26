@@ -1,0 +1,158 @@
+/**
+ * Conversa com a API.
+ *
+ * Tudo que fala com o backend passa por aqui. Concentrar isso num arquivo
+ * é o que torna possível garantir, olhando um lugar só, que o token de
+ * CSRF vai em toda requisição que muda estado — e que nenhuma parte da
+ * tela tenta guardar a sessão por conta própria.
+ *
+ * Repare no que **não** existe neste arquivo: nenhum `localStorage`,
+ * nenhum token em memória, nenhum "estado de autenticação" guardado no
+ * front. A sessão vive num cookie `httpOnly` que este código não
+ * consegue ler nem precisa ler — o navegador o anexa sozinho, e a
+ * verdade sobre estar logado ou não está sempre no servidor.
+ *
+ * É isso que a arquitetura de origem única (ADR 0002) compra: um front
+ * que não custodia credencial nenhuma.
+ */
+
+const COOKIE_CSRF = "__Host-csrf";
+const CABECALHO_CSRF = "X-CSRF-Token";
+
+export type Usuario = {
+  nome: string;
+  papel: string;
+};
+
+/** Por que a requisição falhou, em termos que a tela entende. */
+export type MotivoDaFalha =
+  | "credenciais_invalidas"
+  | "tentativas_demais"
+  | "sobrecarregado"
+  | "rede"
+  | "desconhecido";
+
+export class FalhaNaApi extends Error {
+  constructor(
+    readonly motivo: MotivoDaFalha,
+    readonly segundosParaTentar?: number,
+  ) {
+    super(motivo);
+    this.name = "FalhaNaApi";
+  }
+}
+
+/**
+ * Lê o token de CSRF do cookie.
+ *
+ * Este é o único cookie do sistema que o JavaScript consegue ler, e isso
+ * é exigência do mecanismo de duplo envio: o servidor põe um valor no
+ * cookie, o front o copia para um cabeçalho, e o servidor confere se os
+ * dois batem.
+ *
+ * Funciona porque um site atacante consegue **provocar** uma requisição
+ * do seu navegador (e o navegador anexaria o cookie sozinho), mas não
+ * consegue **ler** o cookie do Mii para preencher o cabeçalho — a
+ * política de mesma origem impede.
+ */
+function tokenDeCsrf(): string | null {
+  for (const pedaco of document.cookie.split(";")) {
+    const [nome, ...resto] = pedaco.trim().split("=");
+    if (nome === COOKIE_CSRF) {
+      return resto.join("=");
+    }
+  }
+  return null;
+}
+
+async function pedir(caminho: string, opcoes: RequestInit = {}): Promise<Response> {
+  const cabecalhos = new Headers(opcoes.headers);
+
+  const mudaEstado = opcoes.method !== undefined && opcoes.method !== "GET";
+
+  if (mudaEstado) {
+    cabecalhos.set("Content-Type", "application/json");
+
+    const token = tokenDeCsrf();
+    if (token !== null) {
+      cabecalhos.set(CABECALHO_CSRF, token);
+    }
+  }
+
+  let resposta: Response;
+
+  try {
+    resposta = await fetch(caminho, {
+      ...opcoes,
+      headers: cabecalhos,
+
+      // Explícito de propósito, embora seja o padrão: os cookies só vão
+      // para a mesma origem. Trocar isto por "include" seria o primeiro
+      // passo para quebrar a premissa do ADR 0002.
+      credentials: "same-origin",
+    });
+  } catch {
+    // `fetch` só rejeita quando a requisição nem chegou — sem rede, DNS
+    // falhando, servidor fora. Resposta de erro do servidor **não** cai
+    // aqui: um 500 é uma promessa resolvida com `ok: false`.
+    throw new FalhaNaApi("rede");
+  }
+
+  if (!resposta.ok) {
+    throw falhaDe(resposta);
+  }
+
+  return resposta;
+}
+
+function falhaDe(resposta: Response): FalhaNaApi {
+  if (resposta.status === 401) {
+    return new FalhaNaApi("credenciais_invalidas");
+  }
+
+  if (resposta.status === 429) {
+    const espera = Number(resposta.headers.get("Retry-After"));
+    return new FalhaNaApi(
+      "tentativas_demais",
+      Number.isFinite(espera) ? espera : undefined,
+    );
+  }
+
+  if (resposta.status === 503) {
+    return new FalhaNaApi("sobrecarregado");
+  }
+
+  return new FalhaNaApi("desconhecido");
+}
+
+export async function entrar(email: string, senha: string): Promise<void> {
+  await pedir("/api/login", {
+    method: "POST",
+    body: JSON.stringify({ email, senha }),
+  });
+}
+
+export async function sair(): Promise<void> {
+  // O corpo vazio é de propósito: o middleware de tamanho da API exige
+  // `Content-Length`, e uma requisição sem corpo nenhum levaria 411.
+  await pedir("/api/logout", { method: "POST", body: "{}" });
+}
+
+/**
+ * Pergunta ao servidor quem está logado.
+ *
+ * Devolve `null` quando não há ninguém — e note que isso **não** é um
+ * erro: abrir o sistema deslogado é o caso mais comum que existe. Só
+ * fracasso de verdade vira exceção.
+ */
+export async function quemSouEu(): Promise<Usuario | null> {
+  try {
+    const resposta = await pedir("/api/eu");
+    return (await resposta.json()) as Usuario;
+  } catch (erro) {
+    if (erro instanceof FalhaNaApi && erro.motivo === "credenciais_invalidas") {
+      return null;
+    }
+    throw erro;
+  }
+}

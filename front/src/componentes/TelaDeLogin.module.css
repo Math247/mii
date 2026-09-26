@@ -1,0 +1,173 @@
+/*
+ * Estilo da tela de login.
+ *
+ * É um CSS Module: o Vite reescreve estes nomes de classe para valores
+ * únicos na hora do build, então `.cartao` aqui nunca colide com um
+ * `.cartao` de outro componente. É o mesmo problema que o `useId`
+ * resolve para identificadores de elemento.
+ *
+ * Nenhuma cor, nenhum espaçamento e nenhum raio literal: tudo vem dos
+ * tokens. Se um valor precisar mudar, ele muda em tokens.css e vale para
+ * o projeto inteiro — incluindo o tema escuro, que aqui não aparece
+ * porque os papéis já se reapontam sozinhos.
+ */
+
+.tela {
+  min-height: 100dvh;
+  display: grid;
+  /* `center` na vertical e `stretch` na horizontal: o cartão fica no
+     meio da altura e respeita a largura máxima logo abaixo. */
+  place-items: center;
+  padding: var(--esp-5);
+}
+
+.cartao {
+  width: 100%;
+  /* Largura máxima em `ch` para o texto não ficar largo demais numa tela
+     grande. No celular, o `width: 100%` manda. */
+  max-width: 26rem;
+
+  display: flex;
+  flex-direction: column;
+
+  background: var(--cor-superficie);
+  border-radius: var(--raio-3);
+  box-shadow: var(--sombra-2);
+  padding: var(--esp-6);
+}
+
+.marca {
+  margin: 0;
+  font-size: var(--fs-400);
+  font-weight: var(--peso-maximo);
+  color: var(--cor-primaria-texto);
+}
+
+.titulo {
+  margin: var(--esp-1) 0 var(--esp-5);
+  font-size: var(--fs-500);
+  font-weight: var(--peso-forte);
+  line-height: var(--lh-apertada);
+}
+
+.rotulo {
+  margin-bottom: var(--esp-1);
+  font-size: var(--fs-100);
+  font-weight: var(--peso-medio);
+  color: var(--cor-texto-suave);
+}
+
+.campo {
+  width: 100%;
+  /* 48px. Alvo de toque confortável — o dedo acerta de primeira, e o
+     mínimo recomendado para uso com a mão é bem maior que o mínimo
+     legal. */
+  min-height: var(--altura-controle);
+
+  padding: 0 var(--esp-3);
+  margin-bottom: var(--esp-4);
+
+  font-family: inherit;
+  font-size: var(--fs-200);
+  color: var(--cor-texto);
+
+  background: var(--cor-superficie);
+  border: 1px solid var(--cor-borda-campo);
+  border-radius: var(--raio-2);
+}
+
+/*
+ * Repare no que **não** existe aqui: nenhuma regra que pinte o campo de
+ * vermelho quando o login falha.
+ *
+ * É uma decisão de segurança disfarçada de decisão visual. A mensagem
+ * genérica "E-mail ou senha incorretos" existe para não revelar se
+ * aquele e-mail tem conta. Marcar só o campo da senha entregaria
+ * exatamente o que a mensagem escondeu — e pelo mesmo motivo o
+ * `aria-invalid` não vai em campo nenhum nesse caso, porque o leitor de
+ * tela anunciaria a diferença.
+ */
+
+.campoComBotao {
+  position: relative;
+}
+
+.campoComBotao .campo {
+  /* Espaço para o botão não cobrir o texto digitado. */
+  padding-right: 6rem;
+}
+
+.olho {
+  position: absolute;
+  top: 0;
+  right: var(--esp-1);
+
+  /* 44px de alvo mínimo, mesmo sendo um botão de texto curto. */
+  min-height: var(--toque-min);
+  min-width: var(--toque-min);
+  padding: 0 var(--esp-3);
+
+  display: flex;
+  align-items: center;
+
+  background: none;
+  border: 0;
+  border-radius: var(--raio-2);
+
+  font-family: inherit;
+  font-size: var(--fs-100);
+  font-weight: var(--peso-medio);
+  color: var(--cor-primaria-texto);
+  cursor: pointer;
+}
+
+.primario {
+  width: 100%;
+  min-height: var(--altura-controle);
+  margin-top: var(--esp-2);
+
+  background: var(--cor-primaria);
+  color: var(--cor-primaria-contraste);
+  border: 0;
+  border-radius: var(--raio-2);
+
+  font-family: inherit;
+  font-size: var(--fs-200);
+  font-weight: var(--peso-forte);
+  cursor: pointer;
+
+  transition: background var(--transicao-rapida);
+}
+
+.primario:hover {
+  background: var(--cor-primaria-forte);
+}
+
+/*
+ * Durante o envio o botão muda de aparência mas **continua clicável e
+ * focável**.
+ *
+ * O reflexo comum seria `disabled`. O problema: um controle desabilitado
+ * sai da navegação por teclado, e quem estava com o foco nele o perde
+ * sem aviso — voltando para o início do documento. Sinalizar com
+ * `aria-busy` e opacidade informa sem remover ninguém do fluxo.
+ */
+.primario[aria-busy="true"] {
+  opacity: 0.7;
+  cursor: progress;
+}
+
+.erro {
+  display: flex;
+  gap: var(--esp-2);
+  align-items: flex-start;
+
+  margin: 0 0 var(--esp-4);
+  padding: var(--esp-3);
+
+  background: var(--cor-erro-fundo);
+  color: var(--cor-erro);
+  border-radius: var(--raio-1);
+  font-size: var(--fs-100);
+  line-height: var(--lh-padrao);
+}
