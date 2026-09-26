@@ -86,6 +86,35 @@ services:
       start_period: 5s
 
   # =====================================================================
+  # O front
+  # =====================================================================
+  front:
+    build:
+      context: ./front
+      target: dev
+
+    container_name: mii-front
+
+    # Mesmo cuidado da API: so o proprio computador alcanca a porta.
+    ports:
+      - "127.0.0.1:5173:5173"
+
+    # Monta apenas o que muda. Montar a pasta inteira cobriria o
+    # node_modules instalado dentro da imagem com o do host -- que tem
+    # binarios compilados para outra plataforma e simplesmente nao
+    # funciona.
+    volumes:
+      - ./front/src:/app/src:ro
+      - ./front/index.html:/app/index.html:ro
+      - ./front/vite.config.ts:/app/vite.config.ts:ro
+
+    # O Vite faz proxy de /api para a API. Sem ela de pe, o login falha
+    # com erro de rede -- nao ha por que subir um sem o outro.
+    depends_on:
+      api:
+        condition: service_started
+
+  # =====================================================================
   # O job de migracao
   # =====================================================================
   # Nao e um servico: e uma tarefa que roda, faz o trabalho e morre. Por

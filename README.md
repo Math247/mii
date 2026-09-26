@@ -33,15 +33,25 @@ docker compose down         # para tudo, PRESERVANDO os dados do banco
 docker compose down -v      # para tudo e APAGA o banco (recomeca do zero)
 ```
 
-Enderecos:
+Endereços:
 
-- http://localhost:8000/saude        — a API esta viva?
-- http://localhost:8000/saude/pronto — a API alcanca o banco?
-- http://localhost:8000/docs         — documentacao interativa
+- **http://localhost:5173** — a aplicação, que é por onde se usa
+- http://localhost:8000/saude — a API está viva?
+- http://localhost:8000/saude/pronto — a API alcança o banco?
+- http://localhost:8000/docs — documentação interativa da API
 
-O codigo em `api/app/` esta montado como volume, entao salvar um arquivo
-reinicia a API sozinha. So e preciso `--build` quando mudar o
-`Dockerfile` ou o `requirements.txt`.
+O código em `api/app/` e em `front/src/` está montado como volume, então
+salvar um arquivo tem efeito na hora — a API reinicia sozinha e o
+navegador troca o que mudou sem recarregar a página. Só é preciso
+`--build` ao mexer num `Dockerfile`, no `requirements.txt` ou no
+`package.json`.
+
+> **Use o endereço do front, não o da API.** É o Vite, na porta 5173,
+> que faz o proxy de `/api` para o backend — e é isso que faz o navegador
+> enxergar **uma origem só**. Abrir a API direto pela 8000 quebraria a
+> premissa: o cookie de sessão é `SameSite=Strict` e não seria anexado
+> numa requisição entre origens diferentes. Veja o
+> [ADR 0002](docs/adr/0002-front-react-mesma-origem.md).
 
 ### Abrir um terminal no banco
 
@@ -70,6 +80,15 @@ docker compose run --rm api pytest -m "not banco"   # só os que dispensam o ban
 docker compose run --rm api ruff check .            # lint
 docker compose run --rm api ruff format .           # formata o código
 docker compose run --rm api mypy                    # verificação de tipos
+```
+
+E os do front:
+
+```bash
+docker compose run --rm front npm run teste       # testes
+docker compose run --rm front npm run verificar   # lint e formatação
+docker compose run --rm front npx tsc --noEmit    # tipos
+docker compose run --rm front npm run formatar    # corrige o que der
 ```
 
 São exatamente os comandos que a esteira roda no GitHub Actions a cada
@@ -213,6 +232,14 @@ logout.
     api/migracoes/            migrações do esquema
     api/tests/                testes do backend
 
+    front/Dockerfile          três estágios: base, dev e build
+    front/package.json        dependências do front, com versão fixada
+    front/vite.config.ts      o proxy que mantém a origem única
+    front/biome.json          lint e formatação numa ferramenta só
+    front/src/api/            conversa com a API
+    front/src/componentes/    a tela de login
+    front/src/estilos/        tokens gerados do design system
+
     docs/                     caderno de estudo, um capítulo por parte
     docs/adr/                 registros de decisão de arquitetura
     docs/design-system.md     a especificação visual
@@ -229,12 +256,12 @@ logout.
 
 3. [x] [pytest em container, ruff, mypy, CI no GitHub Actions, ADRs](docs/03-a-fundacao-de-engenharia.md)
 
-**Fase 3 — Login**
+**Fase 3 — Login** *(concluída)*
 
 4. [x] [A tabela de usuários e as migrações](docs/04-a-tabela-de-usuarios-e-as-migracoes.md)
 5. [x] [O endpoint de login: resposta genérica, enumeração e limite de tentativas](docs/05-o-endpoint-de-login.md)
 6. [x] [A sessão, o cookie `httpOnly`, `SameSite` e CSRF](docs/06-a-sessao-o-cookie-e-o-csrf.md)
-7. [ ] A tela de login em React
+7. [x] [A tela de login em React](docs/07-a-tela-de-login-em-react.md)
 
 **Fase 4 — Produção**
 

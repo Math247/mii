@@ -1,0 +1,5 @@
+# O node_modules e instalado DENTRO da imagem, a partir do lock.
+# Copiar o do host traria binarios compilados para a plataforma errada.
+node_modules
+dist
+.vite

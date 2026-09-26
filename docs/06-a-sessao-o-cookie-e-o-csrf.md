@@ -879,3 +879,5 @@ nenhuma, o que é uma troca razoável para um sistema de uma pessoa.
 ---
 
 Anterior: [Parte 5 — O endpoint de login](05-o-endpoint-de-login.md)
+
+Próximo: [Parte 7 — A tela de login em React](07-a-tela-de-login-em-react.md)

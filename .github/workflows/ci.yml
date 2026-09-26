@@ -54,8 +54,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  qualidade:
-    name: Lint, tipos e testes
+  backend:
+    name: Backend -- lint, tipos e testes
     # "latest" e um alvo movel: o GitHub avisa que este rotulo passa a
     # apontar para o Ubuntu 26 em outubro de 2026. Normalmente isso seria
     # motivo de preocupacao, porque contraria o principio de build
@@ -134,3 +134,50 @@ jobs:
       # para voce acompanhar o crescimento ao longo do projeto.
       - name: Tamanho das imagens
         run: docker images mii-api --format "{{.Repository}}:{{.Tag}} -- {{.Size}}"
+
+  # =====================================================================
+  # O front
+  # =====================================================================
+  # Job separado do backend, e nao um passo a mais dentro dele, por dois
+  # motivos. Os dois rodam em PARALELO, entao a esteira nao fica mais
+  # lenta por ter dobrado de tamanho. E quando algo quebra, o nome do job
+  # vermelho ja diz de que lado esta o problema.
+  front:
+    name: Front -- lint, tipos e testes
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Baixar o codigo
+        uses: actions/checkout@v7
+
+      - name: Construir a imagem de desenvolvimento
+        run: docker build --target dev -t mii-front:dev ./front
+
+      # O Biome faz lint e formatacao numa ferramenta so, como o ruff faz
+      # do lado do Python. `check` sem `--write` apenas reporta: na
+      # esteira, formatacao errada deve reprovar, nao ser corrigida em
+      # silencio num lugar de onde ninguem vai pegar o resultado.
+      - name: Lint e formatacao
+        run: docker run --rm mii-front:dev npm run verificar
+
+      # O `tsc --noEmit` confere os tipos sem gerar arquivo. E o
+      # equivalente do mypy, e vale a mesma observacao: o TypeScript so
+      # verifica se alguem o mandar verificar -- o navegador nunca ve
+      # essas anotacoes.
+      - name: Verificacao de tipos
+        run: docker run --rm mii-front:dev npx tsc --noEmit
+
+      - name: Testes
+        run: docker run --rm mii-front:dev npm run teste
+
+      # Compila de verdade. Um projeto pode passar no lint, nos tipos e
+      # nos testes e ainda assim falhar no build -- um import que so
+      # existe em desenvolvimento, um recurso que nao foi encontrado.
+      # Descobrir isso na hora de publicar seria tarde.
+      - name: O build de producao funciona
+        run: |
+          docker build --target build -t mii-front:build ./front
+          docker run --rm mii-front:build sh -c "ls dist/index.html"
+
+      - name: Tamanho do que vai para o navegador
+        run: docker run --rm mii-front:build du -sh dist

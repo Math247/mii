@@ -1,0 +1,52 @@
+.carregando {
+  min-height: 100dvh;
+  background: var(--cor-fundo);
+}
+
+.tela {
+  min-height: 100dvh;
+  padding: var(--esp-5);
+  max-width: 48rem;
+  margin: 0 auto;
+}
+
+.cabecalho {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--esp-6);
+}
+
+.marca {
+  margin: 0;
+  font-size: var(--fs-400);
+  font-weight: var(--peso-maximo);
+  color: var(--cor-primaria-texto);
+}
+
+.sair {
+  min-height: var(--toque-min);
+  padding: 0 var(--esp-4);
+
+  background: none;
+  color: var(--cor-primaria-texto);
+  border: 1px solid var(--cor-borda-campo);
+  border-radius: var(--raio-2);
+
+  font-family: inherit;
+  font-size: var(--fs-200);
+  font-weight: var(--peso-medio);
+  cursor: pointer;
+}
+
+.saudacao {
+  margin: 0 0 var(--esp-2);
+  font-size: var(--fs-500);
+  font-weight: var(--peso-forte);
+  line-height: var(--lh-apertada);
+}
+
+.apoio {
+  margin: 0;
+  color: var(--cor-texto-suave);
+}

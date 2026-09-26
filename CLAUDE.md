@@ -280,11 +280,11 @@ recebeu o papel no Salão do Reino.
 **Fase 2 — Fundação de engenharia** *(concluída)*
 3. [x] pytest em container, ruff, mypy, CI no GitHub Actions, ADRs
 
-**Fase 3 — Login**
+**Fase 3 — Login** *(concluída)*
 4. [x] Tabela de usuários e migrações versionadas (Alembic)
 5. [x] O endpoint de login: resposta genérica, enumeração e limite de tentativas
 6. [x] Sessão: cookie `httpOnly`, `SameSite` e CSRF
-7. [ ] A tela de login em React
+7. [x] A tela de login em React
 
 **Fase 4 — Produção**
 8. [ ] Hospedagem, banco gerenciado, deploy contínuo, ambientes

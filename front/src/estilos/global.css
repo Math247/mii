@@ -1,0 +1,67 @@
+/*
+ * Base da página. Tudo aqui usa os papéis definidos em tokens.css --
+ * nenhuma cor literal.
+ */
+
+@import "./tokens.css";
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+
+  background: var(--cor-fundo);
+  color: var(--cor-texto);
+
+  font-family: var(--fonte);
+  font-size: var(--fs-200);
+  line-height: var(--lh-padrao);
+
+  /* Melhora a renderização em telas de alta densidade, que é onde o
+     sistema vai ser usado (celular). */
+  -webkit-font-smoothing: antialiased;
+}
+
+/*
+ * Foco visível, e visível de verdade.
+ *
+ * O primeiro reflexo de muita gente é `outline: none`, porque o contorno
+ * padrão do navegador é feio. Fazer isso sem repor outra coisa deixa
+ * quem navega por teclado **sem saber onde está** -- a pessoa aperta Tab
+ * e nada muda na tela.
+ *
+ * O `:focus-visible` é o meio-termo certo: o navegador mostra o anel
+ * quando a navegação é por teclado e o esconde no clique de mouse, que
+ * é onde ele incomodava.
+ */
+:focus-visible {
+  outline: 3px solid var(--cor-foco);
+  outline-offset: 2px;
+  border-radius: inherit;
+}
+
+/*
+ * Respeita quem pediu menos animação no sistema operacional.
+ *
+ * Não é preferência estética: movimento na tela provoca enjoo e mal-estar
+ * em pessoas com desordens vestibulares, e algumas o desligam por isso.
+ */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    /* biome-ignore lint/complexity/noImportantStyles: aqui o !important
+       é o ponto. Esta regra precisa vencer qualquer animação declarada
+       em qualquer componente, porque a pessoa pediu ao sistema
+       operacional para reduzir movimento -- e essa escolha não pode ser
+       sobrescrita por um estilo mais específico escrito depois. */
+    animation-duration: 0.01ms !important;
+    /* biome-ignore lint/complexity/noImportantStyles: mesma razão */
+    transition-duration: 0.01ms !important;
+  }
+}
