@@ -263,7 +263,7 @@ logout.
 6. [x] [A sessão, o cookie `httpOnly`, `SameSite` e CSRF](docs/06-a-sessao-o-cookie-e-o-csrf.md)
 7. [x] [A tela de login em React](docs/07-a-tela-de-login-em-react.md)
 
-**Fase 4 — Produção**
+**Fase 4 — Produção** *(adiada — a decisão de onde hospedar está no [ADR 0007](docs/adr/0007-hospedagem-render-e-neon.md); falta implementar)*
 
 8. [ ] Hospedagem, banco gerenciado, deploy contínuo, ambientes
 9. [ ] Observabilidade, cabeçalhos de segurança, rate limit, varredura de dependências

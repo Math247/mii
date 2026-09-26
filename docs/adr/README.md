@@ -58,6 +58,14 @@ arquitetura de rede, de linguagem. O nome de uma variável, não.
 | [0004](0004-ci-roda-o-mesmo-compose.md) | A esteira roda o mesmo `docker compose` do desenvolvimento | Aceita |
 | [0005](0005-login-preparado-para-varios-usuarios.md) | O login nasce preparado para vários usuários com papel | Aceita |
 | [0006](0006-autenticacao-a-mao-reavaliada-e-mantida.md) | A autenticação à mão foi reavaliada e é mantida | Aceita |
+| [0007](0007-hospedagem-render-e-neon.md) | Hospedagem no Render, banco no Neon | Aceita, implementação adiada |
+
+O ADR 0007 registra uma decisão **tomada e ainda não implementada**, e isso
+é deliberado. A pesquisa que a sustenta — preços, limites de planos
+gratuitos, uma estimativa de AWS — envelhece depressa e se perderia se
+ficasse apenas numa conversa. Ele também guarda o motivo de cada
+alternativa descartada, que é justamente o que ninguém lembra meses depois
+e o que faz a discussão recomeçar do zero.
 
 O ADR 0005 é um bom exemplo da segunda regra acima: ele não edita o 0003,
 que continua valendo, mas **atualiza a premissa** em que o 0003 se apoiava.

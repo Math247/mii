@@ -286,7 +286,7 @@ recebeu o papel no Salão do Reino.
 6. [x] Sessão: cookie `httpOnly`, `SameSite` e CSRF
 7. [x] A tela de login em React
 
-**Fase 4 — Produção**
+**Fase 4 — Produção** *(adiada — decisão registrada no ADR 0007, falta implementar)*
 8. [ ] Hospedagem, banco gerenciado, deploy contínuo, ambientes
 9. [ ] Observabilidade, cabeçalhos de segurança, rate limit, varredura de
        dependências
