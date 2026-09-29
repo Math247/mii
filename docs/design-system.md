@@ -1614,8 +1614,8 @@ agora e depois, e por isso não vale antecipar.
 
 As telas seguem os requisitos em
 [`requisitos-do-piloto.md`](requisitos-do-piloto.md). Onde precisei decidir
-algo que os requisitos não dizem, a decisão está marcada e repetida em "A
-confirmar com o dono". Os nomes são todos inventados — "Irmã Alfa", "Irmã
+algo que os requisitos não dizem, a decisão está repetida em "A confirmar
+com o dono", item 6 — confirmada pelo dono em 29/09/2026. Os nomes são todos inventados — "Irmã Alfa", "Irmã
 Beta" — pela regra de dados pessoais do `CLAUDE.md`.
 
 ### Início
@@ -1836,8 +1836,8 @@ lista única com caixinhas; aqui, a pergunta que a lista responde é "com quem
 ela ainda pode fazer?", e com 30 nomes a resposta ficaria espalhada entre
 caixas marcadas. Cada linha também diz em palavras "✓ Já fez" (ícone em
 `--cor-sucesso`) ou "Ainda não" (em `--cor-texto-suave`), para não depender
-do grupo nem da cor. **A confirmar** — a alternativa é a lista única,
-idêntica ao Notion.
+do grupo nem da cor. **Confirmado pelo dono** — a alternativa recusada era
+a lista única, idêntica ao Notion.
 
 **As marcas são somente leitura**, e desenhadas para parecer isso: são texto
 com ícone, não caixas de seleção. Os requisitos dizem que a marca acende
@@ -1916,17 +1916,33 @@ Se a lista crescer muito com os irmãos, reavaliar.
 
 **A ordem dos campos é tipo, principal, ajudante**, porque o tipo restringe a
 principal: os requisitos dizem que a lista de partes da irmã "restringe de
-verdade" e que "só ajudante" é regra dura. Por isso a seleção de principal
-mostra **apenas quem pode ser principal naquela parte** (ativa, não só
-ajudante, com a parte no cadastro). Sem parte escolhida, mostra todas as que
-podem ser principal. A de ajudante mostra todas as ativas.
+verdade" e que "só ajudante" é regra dura. Mas essas regras valem para a
+**sugestão automática** — os requisitos dizem que a irmã "nunca é
+*sugerida*" —, e no piloto quem escolhe é o dono. Por isso a seleção de
+principal **mostra todas as ativas, em dois grupos** (`<optgroup>`):
 
-Isso é a única filtragem, e vale ser honesto sobre a tensão: o `CLAUDE.md` diz
-que "toda escolha manual do usuário é aceita". Mas a mesma página diz que as
-regras duras são duras, e os requisitos confirmam. Filtrar só as regras duras
-— e nenhuma das preferências — é a leitura que concilia as duas coisas.
-**A confirmar com o dono.** Se ele preferir ver todas e ser avisado, a
-seleção volta a mostrar todas e o aviso vira mensagem de campo.
+- **Pelo cadastro:** quem pode ser principal naquela parte.
+- **Fora do cadastro:** quem é só ajudante ou não tem a parte marcada, com o
+  motivo no próprio nome da opção — "Irmã Beta — só ajudante", "Irmã Teta —
+  não faz esta parte".
+
+Sem parte escolhida, o segundo grupo tem só as "só ajudante". A de ajudante
+mostra todas as ativas, sem grupos. Escolher alguém fora do cadastro é
+aceito e salvo sem pergunta; o nome escolhido continua mostrando o motivo no
+campo fechado, e isso basta como sinal.
+
+**Por que não filtrar.** A primeira versão desta spec escondia quem estava
+fora do cadastro, e o dono preferiu ver todas (29/09/2026). A razão é o
+princípio do `CLAUDE.md`: **o sistema propõe e sinaliza, nunca bloqueia**.
+Esconder uma opção é bloquear sem dizer que bloqueou — no dia em que o
+cadastro estiver desatualizado, ou houver uma exceção de verdade, a pessoa
+não conseguiria registrar o que aconteceu e acharia que o sistema está
+quebrado. O grupo separado mantém a lista principal limpa e deixa a exceção
+a um toque.
+
+**As desativadas continuam fora das duas seleções.** Desativar é o gesto do
+próprio dono para dizer "fora da escala", e mostrá-las seria desfazer o que
+ele pediu. Se for preciso registrar uma desativada, reativá-la é o caminho.
 
 **"Ninguém faz duas partes na mesma reunião" não some com nomes da lista** —
 o nome continua lá, com o sufixo "— já na Parte 1". Sumir com opções faz a
@@ -1952,7 +1968,7 @@ foi salvo ainda.
 
 **A data começa vazia.** Preenchê-la com "a próxima quarta" pouparia um
 toque, mas o `CLAUDE.md` diz para não fixar "quarta" como verdade, e o dono
-também registra semanas passadas. **A confirmar.**
+também registra semanas passadas. **Confirmado pelo dono.**
 
 **Depois de salvar:** a tela fica onde está, o formulário volta ao estado
 inicial (data vazia, uma parte em branco), e o aviso de sucesso aparece no
@@ -2441,16 +2457,21 @@ Fase 5.
 
 ### 6. Navegação e telas do piloto (29/09/2026)
 
-Estas decisões foram tomadas por mim durante a especificação e estão
-descritas nas seções acima. Todas são reversíveis sem redesenho; cada uma
-tem a recomendação e a alternativa.
+> ### Decidido em 29/09/2026
+>
+> O dono viu o protótipo e aprovou. Seis recomendações foram confirmadas
+> como estavam; a da seleção de principal foi **trocada pela alternativa**
+> — mostrar todas e sinalizar —, pelo motivo descrito em "Registrar semana".
 
-| Decisão | Recomendação | Alternativa |
-| ------- | ------------ | ----------- |
+Todas são reversíveis sem redesenho. A coluna "Alternativa" fica pelo mesmo
+motivo dos itens 1 a 3: registrar o que foi avaliado e recusado.
+
+| Decisão | Escolha | Alternativa |
+| ------- | ------- | ----------- |
 | Menu no celular | **Barra inferior** com os três destinos visíveis | Gaveta atrás de ☰ — recusada pelo uso mensal |
 | Linha de irmã só ajudante | **Abre direto a edição** | Linha que não abre nada |
 | Ajudantes na página da irmã | **Dois grupos**, "Ainda não" primeiro | Lista única alfabética, como no Notion |
-| Seleção de principal | **Filtra pelas regras duras** (só ajudante, partes do cadastro, ativa) | Mostra todas e avisa no campo |
+| Seleção de principal | **Mostra todas as ativas**, com "Fora do cadastro" num grupo à parte e o motivo no nome | Filtrar pelas regras duras — recusada: esconder é bloquear |
 | Data em Registrar semana | **Começa vazia** | Próxima quarta-feira, preenchida |
 | Depois de cadastrar | **Volta para a lista** | Vai para a página da irmã nova |
 | Curvas de movimento | **Carbon produtivo** | Material 3 `standard`, um pouco mais abrupto nas pontas |
