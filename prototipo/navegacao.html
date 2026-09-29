@@ -1,0 +1,1156 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<!-- viewport-fit=cover: sem ele, env(safe-area-inset-bottom) vale zero e a
+     barra inferior fica embaixo do traço de gesto do iPhone. Sem
+     maximum-scale: nunca bloqueie o zoom. -->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Início · Mii (protótipo)</title>
+
+<!-- Os tokens de verdade, do front. Nada de cor copiada aqui: se a paleta
+     mudar lá, o protótipo muda junto. -->
+<link rel="stylesheet" href="../front/src/estilos/tokens.css">
+
+<style>
+  /* ------------------------------------------------------------------
+     Protótipo da navegação, das telas do piloto e do movimento do Mii.
+     Especificação em docs/design-system.md. HTML, CSS e um JavaScript
+     mínimo, sem dependência: basta abrir o arquivo no navegador.
+
+     Os dados são inventados ("Irmã Alfa", "Irmã Beta"...) e vivem só
+     na memória da página. Nada é enviado a lugar nenhum.
+     ------------------------------------------------------------------ */
+
+  /* ---------- PROPOSTA: tokens de movimento ----------
+     Ainda não estão em front/src/estilos/tokens.css. Quando o front os
+     acrescentar lá, este bloco sai. Valores e origem em design-system.md,
+     seção "Movimento". */
+  :root {
+    --duracao-micro: 100ms;
+    --duracao-curta: 150ms;
+    --duracao-media: 250ms;
+    --duracao-longa: 400ms;
+    --escalonamento: 20ms;
+
+    --curva-padrao:  cubic-bezier(0.2, 0, 0.38, 0.9);
+    --curva-entrada: cubic-bezier(0, 0, 0.38, 0.9);
+    --curva-saida:   cubic-bezier(0.2, 0, 1, 0.9);
+
+    --deslocamento-entrada: 0.5rem;
+    --deslocamento-item:    0.25rem;
+    --escala-pressao:       0.98;
+    --escala-indicador:     0.6;
+
+    --transicao-rapida: var(--duracao-micro) var(--curva-padrao);
+    --transicao-padrao: var(--duracao-media) var(--curva-padrao);
+  }
+
+  /* Movimento reduzido: o que se move para de se mover; o que esmaece
+     continua, curto. A classe .reduzir é só do protótipo, para simular
+     sem mexer no sistema operacional. */
+  @media (prefers-reduced-motion: reduce) {
+    :root {
+      --deslocamento-entrada: 0rem; --deslocamento-item: 0rem;
+      --escala-pressao: 1; --escala-indicador: 1;
+      --duracao-media: var(--duracao-curta);
+      --duracao-longa: var(--duracao-curta);
+      --escalonamento: 0ms;
+    }
+    .girando, .esqueleto .barra { animation: none !important; }
+  }
+  :root.reduzir {
+    --deslocamento-entrada: 0rem; --deslocamento-item: 0rem;
+    --escala-pressao: 1; --escala-indicador: 1;
+    --duracao-media: var(--duracao-curta);
+    --duracao-longa: var(--duracao-curta);
+    --escalonamento: 0ms;
+  }
+  :root.reduzir .girando, :root.reduzir .esqueleto .barra { animation: none; }
+
+  /* ---------- Base ---------- */
+  *, *::before, *::after { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    background: var(--cor-fundo);
+    color: var(--cor-texto);
+    font-family: var(--fonte);
+    font-size: var(--fs-200);
+    line-height: var(--lh-padrao);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Foco: instantâneo, sem transição. */
+  :focus-visible {
+    outline: 3px solid var(--cor-foco);
+    outline-offset: 2px;
+  }
+
+  h1, h2, h3 { line-height: var(--lh-apertada); margin: 0; }
+  h1 { font-size: var(--fs-500); font-weight: var(--peso-maximo); }
+  h2 { font-size: var(--fs-400); font-weight: var(--peso-forte); }
+  h3 { font-size: var(--fs-300); font-weight: var(--peso-forte); }
+  .h3 { font-size: var(--fs-300); } /* tamanho de h3 sem pular nível de título */
+  h1:focus, main:focus { outline: none; } /* foco por código, não por teclado */
+  p { margin: 0; }
+
+  .apoio { color: var(--cor-texto-suave); }
+  .pequeno { font-size: var(--fs-100); }
+  .numero { font-variant-numeric: tabular-nums; }
+
+  .pular {
+    position: absolute; left: var(--esp-2); top: -10rem; z-index: 30;
+    padding: var(--esp-3) var(--esp-4);
+    background: var(--cor-superficie); color: var(--cor-primaria-texto);
+    border-radius: var(--raio-2); box-shadow: var(--sombra-2);
+  }
+  .pular:focus { top: var(--esp-2); }
+
+  /* ---------- Estrutura: celular primeiro ---------- */
+  .lateral { display: contents; }
+
+  .topo {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: var(--esp-3) var(--esp-4);
+  }
+  .marca {
+    margin: 0; font-size: var(--fs-400); font-weight: var(--peso-maximo);
+    color: var(--cor-primaria-texto);
+  }
+
+  main {
+    max-width: 40rem;
+    margin: 0 auto;
+    /* Espaço para a barra inferior não esconder o fim da página. */
+    padding: var(--esp-2) var(--esp-4)
+             calc(6rem + env(safe-area-inset-bottom));
+  }
+
+  /* ---------- A barra inferior ---------- */
+  .menu {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
+    background: var(--cor-superficie);
+    border-top: 1px solid var(--cor-borda);
+    box-shadow: var(--sombra-2);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .menu ul {
+    display: grid; grid-template-columns: repeat(3, 1fr);
+    margin: 0; padding: 0 var(--esp-1); list-style: none;
+  }
+  .menu a {
+    display: flex; flex-direction: column; align-items: center;
+    justify-content: center; gap: var(--esp-1);
+    min-height: 4rem; padding: var(--esp-2) var(--esp-1);
+    color: var(--cor-texto-suave); text-decoration: none; text-align: center;
+    font-size: var(--fs-100); font-weight: var(--peso-medio);
+    line-height: var(--lh-apertada);
+    border-radius: var(--raio-2);
+    -webkit-tap-highlight-color: transparent;
+  }
+  .menu .icone {
+    position: relative; display: grid; place-items: center;
+    width: 4rem; height: 2rem; border-radius: var(--raio-cheio);
+  }
+  .menu .icone::before {
+    content: ""; position: absolute; inset: 0; border-radius: inherit;
+    background: var(--cor-primaria-suave);
+    opacity: 0;
+  }
+  .menu svg { position: relative; width: 1.5rem; height: 1.5rem; }
+  .menu svg * {
+    fill: none; stroke: currentColor; stroke-width: 1.8;
+    stroke-linecap: round; stroke-linejoin: round;
+  }
+
+  /* Item ativo: quatro sinais. Cor, peso, ícone preenchido e
+     aria-current. O indicador nasce, não desliza. */
+  .menu a[aria-current="page"] {
+    color: var(--cor-primaria-texto); font-weight: var(--peso-forte);
+  }
+  .menu a[aria-current="page"] .preenche { fill: currentColor; }
+  .menu a[aria-current="page"] .icone::before {
+    animation: indicador-nasce var(--duracao-media) var(--curva-entrada) both;
+  }
+  @keyframes indicador-nasce {
+    from { opacity: 0; transform: scaleX(var(--escala-indicador)); }
+    to   { opacity: 1; transform: scaleX(1); }
+  }
+
+  /* ---------- Menu lateral, a partir de 64rem ---------- */
+  @media (min-width: 64rem) {
+    .app {
+      display: grid; grid-template-columns: 15rem 1fr; min-height: 100dvh;
+    }
+    .lateral {
+      display: flex; flex-direction: column;
+      position: sticky; top: 0; height: 100dvh;
+      background: var(--cor-superficie);
+      border-right: 1px solid var(--cor-borda);
+    }
+    .topo { padding: var(--esp-5) var(--esp-4) var(--esp-4); }
+    .menu {
+      position: static; background: none; border: 0; box-shadow: none;
+      padding: 0 var(--esp-3);
+    }
+    .menu ul { grid-template-columns: 1fr; gap: var(--esp-1); padding: 0; }
+    .menu a {
+      position: relative; isolation: isolate;
+      flex-direction: row; justify-content: flex-start; gap: var(--esp-3);
+      min-height: var(--altura-controle); padding: var(--esp-2) var(--esp-3);
+      font-size: var(--fs-200); text-align: left;
+      transition: background-color var(--transicao-rapida);
+    }
+    .menu .icone { width: auto; height: auto; }
+    .menu .icone::before { display: none; }
+    .menu a::before, .menu a::after {
+      content: ""; position: absolute; opacity: 0; pointer-events: none;
+    }
+    .menu a::before {
+      inset: 0; z-index: -1; border-radius: inherit;
+      background: var(--cor-primaria-suave);
+    }
+    .menu a::after {
+      left: 0; top: var(--esp-2); bottom: var(--esp-2); width: 3px;
+      border-radius: var(--raio-cheio); background: var(--cor-primaria);
+    }
+    .menu a[aria-current="page"]::before,
+    .menu a[aria-current="page"]::after {
+      animation: indicador-nasce var(--duracao-media) var(--curva-entrada) both;
+    }
+    main {
+      margin: 0; width: 100%; max-width: 48rem;
+      padding: var(--esp-8) var(--esp-6);
+    }
+    h1 { font-size: var(--fs-600); }
+  }
+  @media (min-width: 64rem) and (hover: hover) {
+    .menu a:not([aria-current]):hover { background: var(--cor-fundo); }
+  }
+
+  /* ---------- A tela que entra ---------- */
+  .tela {
+    display: flex; flex-direction: column; gap: var(--esp-5);
+    animation: entra var(--duracao-media) var(--curva-entrada) both;
+  }
+  @keyframes entra {
+    from { opacity: 0; transform: translateY(var(--deslocamento-entrada)); }
+    to   { opacity: 1; transform: none; }
+  }
+  .cabeca { display: flex; flex-direction: column; gap: var(--esp-2); }
+  .voltar {
+    display: inline-flex; align-items: center; gap: var(--esp-1);
+    min-height: var(--toque-min); align-self: flex-start;
+    color: var(--cor-primaria-texto); font-weight: var(--peso-medio);
+    text-decoration: none; border-radius: var(--raio-2);
+    padding-right: var(--esp-2);
+  }
+
+  /* ---------- Botões ---------- */
+  .botao {
+    display: inline-flex; align-items: center; justify-content: center;
+    gap: var(--esp-2); width: 100%;
+    min-height: var(--altura-controle); padding: 0 var(--esp-5);
+    border: 1px solid transparent; border-radius: var(--raio-2);
+    font: inherit; font-weight: var(--peso-forte); text-decoration: none;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    /* Nunca "all": o anel de foco não pode entrar na transição. */
+    transition: background-color var(--transicao-rapida),
+                transform var(--duracao-micro) var(--curva-padrao);
+  }
+  @media (min-width: 40rem) { .botao { width: auto; align-self: flex-start; } }
+  .botao:active { transform: scale(var(--escala-pressao)); }
+  .primario { background: var(--cor-primaria); color: var(--cor-primaria-contraste); }
+  .primario:active { background: var(--cor-primaria-forte); }
+  .secundario {
+    background: transparent; color: var(--cor-primaria-texto);
+    border-color: var(--cor-borda-campo);
+  }
+  .secundario:active { background: var(--cor-primaria-suave); }
+  @media (hover: hover) {
+    .primario:hover { background: var(--cor-primaria-forte); }
+    .secundario:hover { background: var(--cor-primaria-suave); }
+  }
+  .botao-texto {
+    align-self: flex-start; min-height: var(--toque-min);
+    padding: 0 var(--esp-2); margin-left: calc(-1 * var(--esp-2));
+    background: none; border: 0; border-radius: var(--raio-2);
+    color: var(--cor-primaria-texto); font: inherit;
+    font-weight: var(--peso-medio); text-decoration: underline; cursor: pointer;
+  }
+  .sair { width: auto; min-height: var(--toque-min); padding: 0 var(--esp-4); }
+  .acoes { display: flex; flex-direction: column; gap: var(--esp-2); }
+  @media (min-width: 40rem) { .acoes { flex-direction: row; } }
+
+  .girando {
+    width: 1.125rem; height: 1.125rem; border-radius: 50%;
+    border: 2px solid currentColor; border-right-color: transparent;
+    animation: girar 800ms linear infinite;
+  }
+  @keyframes girar { to { transform: rotate(1turn); } }
+
+  /* ---------- Cartão ---------- */
+  .cartao {
+    background: var(--cor-superficie); border-radius: var(--raio-3);
+    box-shadow: var(--sombra-1); padding: var(--esp-5);
+    display: flex; flex-direction: column; gap: var(--esp-4);
+  }
+
+  /* ---------- Lista ---------- */
+  .lista {
+    list-style: none; margin: 0; padding: 0;
+    background: var(--cor-superficie); border-radius: var(--raio-3);
+    box-shadow: var(--sombra-1); overflow: hidden;
+  }
+  .lista > li + li { border-top: 1px solid var(--cor-borda); }
+  .linha {
+    display: flex; align-items: center; gap: var(--esp-3);
+    min-height: 4rem; padding: var(--esp-3) var(--esp-4);
+    color: var(--cor-texto); text-decoration: none;
+    transition: background-color var(--transicao-rapida);
+    -webkit-tap-highlight-color: transparent;
+  }
+  /* Dentro de overflow:hidden o anel iria para fora e seria cortado. */
+  .linha:focus-visible { outline-offset: -3px; }
+  a.linha:active { background: var(--cor-primaria-suave); }
+  @media (hover: hover) { a.linha:hover { background: var(--cor-primaria-suave); } }
+  .linha .texto { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+  .linha .nome { font-size: var(--fs-300); font-weight: var(--peso-forte); }
+  .linha .seta { color: var(--cor-texto-suave); font-size: var(--fs-400); line-height: 1; }
+
+  .item-entra {
+    animation: item-entra var(--duracao-curta) var(--curva-entrada) both;
+    animation-delay: calc(var(--i, 0) * var(--escalonamento));
+  }
+  @keyframes item-entra {
+    from { opacity: 0; transform: translateY(var(--deslocamento-item)); }
+    to   { opacity: 1; transform: none; }
+  }
+
+  /* A linha recém-salva: acende e se desfaz. É cor, não movimento.
+     "backwards" e não "both": com "both", o fundo transparente final
+     ficaria preso por cima do hover e da pressão para sempre. */
+  .destaque { animation: destaque var(--duracao-longa) var(--curva-padrao) 1s backwards; }
+  @keyframes destaque {
+    from { background: var(--cor-primaria-suave); }
+    to   { background: transparent; }
+  }
+
+  .esqueleto { display: flex; flex-direction: column; gap: var(--esp-2);
+               justify-content: center; align-items: flex-start; }
+  .esqueleto .barra {
+    height: 0.875rem; border-radius: var(--raio-1);
+    background: var(--cor-primaria-suave);
+    animation: pulsar 1s ease-in-out infinite alternate;
+  }
+  @keyframes pulsar { from { opacity: 0.55; } to { opacity: 1; } }
+
+  details.desativadas > summary {
+    display: flex; align-items: center; min-height: var(--altura-controle);
+    color: var(--cor-primaria-texto); font-weight: var(--peso-medio);
+    cursor: pointer; border-radius: var(--raio-2);
+  }
+  details.desativadas[open] > .lista {
+    animation: aparece var(--duracao-curta) var(--curva-entrada) both;
+  }
+  @keyframes aparece { from { opacity: 0; } to { opacity: 1; } }
+
+  .etiqueta-neutra {
+    display: inline-block; align-self: flex-start;
+    padding: 0 var(--esp-2); border: 1px solid var(--cor-borda-campo);
+    border-radius: var(--raio-1); color: var(--cor-texto-suave);
+    font-size: var(--fs-100); font-weight: var(--peso-medio);
+  }
+
+  /* ---------- Aviso de sucesso ---------- */
+  .aviso {
+    display: flex; gap: var(--esp-3); align-items: flex-start;
+    padding: var(--esp-3) var(--esp-4);
+    background: var(--cor-superficie); color: var(--cor-texto);
+    border: 1px solid var(--cor-borda); border-left: 4px solid var(--cor-sucesso);
+    border-radius: var(--raio-2); box-shadow: var(--sombra-1);
+    animation: aviso-entra var(--duracao-media) var(--curva-entrada) both;
+  }
+  .aviso:focus-visible { outline-offset: 2px; }
+  .aviso .visto { color: var(--cor-sucesso); font-weight: var(--peso-maximo); }
+  @keyframes aviso-entra {
+    from { opacity: 0; transform: translateY(calc(-1 * var(--deslocamento-entrada))); }
+    to   { opacity: 1; transform: none; }
+  }
+
+  /* ---------- Formulários ---------- */
+  form { display: flex; flex-direction: column; gap: var(--esp-5); }
+  .campo-grupo { display: flex; flex-direction: column; gap: var(--esp-2); }
+  label.rotulo, legend.rotulo { font-weight: var(--peso-medio); }
+  .campo, .selecao select {
+    width: 100%; min-height: var(--altura-controle);
+    padding: 0 var(--esp-3);
+    background: var(--cor-superficie); color: var(--cor-texto);
+    border: 1px solid var(--cor-borda-campo); border-radius: var(--raio-2);
+    font: inherit; font-size: var(--fs-200);
+  }
+  .selecao { position: relative; }
+  .selecao select { appearance: none; padding-right: var(--esp-7); }
+  .selecao::after {
+    content: ""; position: absolute; right: var(--esp-4); top: 50%;
+    width: 0.5rem; height: 0.5rem; pointer-events: none;
+    border-right: 2px solid var(--cor-texto-suave);
+    border-bottom: 2px solid var(--cor-texto-suave);
+    transform: translateY(-70%) rotate(45deg);
+  }
+  [aria-invalid="true"] { border: 2px solid var(--cor-erro) !important; }
+  .msg-erro { color: var(--cor-erro); font-size: var(--fs-100); }
+
+  fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+  fieldset.grupo { display: flex; flex-direction: column; gap: var(--esp-1); }
+  fieldset.grupo legend { margin-bottom: var(--esp-2); padding: 0; }
+  fieldset.grupo[aria-invalid="true"] {
+    border: 0 !important; padding-left: var(--esp-3);
+    box-shadow: inset 2px 0 0 var(--cor-erro);
+  }
+
+  /* Caixa de seleção: a nativa fica invisível (mas focável); a caixa
+     desenhada acompanha. O preenchimento esmaece — o "fade quando
+     seleciona". */
+  .opcao {
+    display: flex; align-items: center; gap: var(--esp-3);
+    min-height: var(--altura-controle); cursor: pointer; position: relative;
+  }
+  .opcao input {
+    position: absolute; opacity: 0; width: 1.5rem; height: 1.5rem; margin: 0;
+  }
+  .caixa {
+    flex: none; display: grid; place-items: center;
+    width: 1.5rem; height: 1.5rem; border-radius: var(--raio-1);
+    border: 2px solid var(--cor-borda-campo); background: var(--cor-superficie);
+    color: var(--cor-primaria-contraste);
+    transition: background-color var(--transicao-rapida),
+                border-color var(--transicao-rapida);
+  }
+  .caixa svg { width: 1rem; height: 1rem; opacity: 0;
+               transition: opacity var(--transicao-rapida); }
+  .caixa svg path { fill: none; stroke: currentColor; stroke-width: 3;
+                    stroke-linecap: round; stroke-linejoin: round; }
+  .opcao input:checked + .caixa {
+    background: var(--cor-primaria); border-color: var(--cor-primaria);
+  }
+  .opcao input:checked + .caixa svg { opacity: 1; }
+  .opcao input:focus-visible + .caixa {
+    outline: 3px solid var(--cor-foco); outline-offset: 2px;
+  }
+  .opcao-apoio { margin: calc(-1 * var(--esp-2)) 0 0 calc(1.5rem + var(--esp-3)); }
+  .aparece { animation: aparece var(--duracao-curta) var(--curva-entrada) both; }
+
+  .parte {
+    background: var(--cor-superficie); border-radius: var(--raio-3);
+    box-shadow: var(--sombra-1); padding: var(--esp-5) var(--esp-4);
+    display: flex; flex-direction: column; gap: var(--esp-4);
+  }
+  .parte-entra { animation: entra var(--duracao-media) var(--curva-entrada) both; }
+
+  .separador { border: 0; border-top: 1px solid var(--cor-borda); margin: var(--esp-5) 0 0; }
+
+  /* ---------- Página da irmã ---------- */
+  .secao { display: flex; flex-direction: column; gap: var(--esp-3); }
+  .contagem .linha { justify-content: space-between; min-height: 3.5rem; }
+  .contagem .valor { font-size: var(--fs-300); font-weight: var(--peso-forte); }
+  .marca-feito { color: var(--cor-sucesso); font-weight: var(--peso-medio);
+                 font-size: var(--fs-100); white-space: nowrap; }
+  .marca-nao { color: var(--cor-texto-suave); font-size: var(--fs-100);
+               white-space: nowrap; }
+
+  /* ---------- Controles do protótipo ---------- */
+  .controles { border: 1px dashed var(--cor-borda-campo); border-radius: var(--raio-3);
+               padding: var(--esp-4); display: flex; flex-direction: column; gap: var(--esp-2); }
+</style>
+</head>
+
+<body>
+<a class="pular" href="#conteudo">Pular para o conteúdo</a>
+
+<div class="app">
+  <div class="lateral">
+    <header class="topo">
+      <p class="marca">Mii</p>
+      <button type="button" class="botao secundario sair" id="sair">Sair</button>
+    </header>
+
+    <!-- Um só <nav>: o CSS decide se é barra inferior ou menu lateral. -->
+    <nav class="menu" aria-label="Seções">
+      <ul>
+        <li>
+          <a href="#/" data-secao="inicio">
+            <span class="icone" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path class="preenche" d="M3.5 10.5 12 3.5l8.5 7V20a1 1 0 0 1-1 1H15v-6H9v6H4.5a1 1 0 0 1-1-1z"/></svg>
+            </span>
+            <span>Início</span>
+          </a>
+        </li>
+        <li>
+          <a href="#/irmas" data-secao="irmas">
+            <span class="icone" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><circle class="preenche" cx="9" cy="8" r="3.5"/><path class="preenche" d="M2.5 20c0-3.8 2.9-6.2 6.5-6.2s6.5 2.4 6.5 6.2z"/><circle cx="17" cy="8.5" r="2.5"/><path d="M17.5 13.9c2.4.4 4 2.4 4 5.6"/></svg>
+            </span>
+            <span>Irmãs</span>
+          </a>
+        </li>
+        <li>
+          <a href="#/semana" data-secao="semana">
+            <span class="icone" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path class="preenche" d="M3.5 7a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2v3h-17z"/><path d="M8 3v4M16 3v4M12 12.5v5M9.5 15h5"/></svg>
+            </span>
+            <span>Registrar semana</span>
+          </a>
+        </li>
+      </ul>
+    </nav>
+  </div>
+
+  <main id="conteudo" tabindex="-1"></main>
+</div>
+
+<script>
+/* ---------------------------------------------------------------------
+   JavaScript mínimo, só para demonstrar navegação e movimento. Não é
+   referência de implementação: o front fará isso em React.
+   --------------------------------------------------------------------- */
+
+const PARTES = ["Iniciando conversas", "Cultivando o interesse",
+                "Explicando suas crenças", "Fazendo discípulos"];
+
+// Nomes claramente inventados. Nunca nomes reais.
+const estado = {
+  irmas: [
+    { id: "alfa",    nome: "Irmã Alfa",    soAjudante: false, partes: [0,1,2,3], ativa: true, importado: [3,2,1,1] },
+    { id: "beta",    nome: "Irmã Beta",    soAjudante: true,  partes: [],        ativa: true, importado: [0,0,0,0] },
+    { id: "gama",    nome: "Irmã Gama",    soAjudante: false, partes: [0,1,2],   ativa: true, importado: [2,2,0,0] },
+    { id: "delta",   nome: "Irmã Delta",   soAjudante: false, partes: [0,1,2,3], ativa: true, importado: [1,1,1,2] },
+    { id: "epsilon", nome: "Irmã Épsilon", soAjudante: true,  partes: [],        ativa: true, importado: [0,0,0,0] },
+    { id: "zeta",    nome: "Irmã Zeta",    soAjudante: false, partes: [0,1],     ativa: true, importado: [4,1,0,0] },
+    { id: "eta",     nome: "Irmã Eta",     soAjudante: false, partes: [0,1,2,3], ativa: true, importado: [1,0,2,1] },
+    { id: "teta",    nome: "Irmã Teta",    soAjudante: false, partes: [0],       ativa: true, importado: [2,0,0,0] },
+    { id: "iota",    nome: "Irmã Iota",    soAjudante: true,  partes: [],        ativa: true, importado: [0,0,0,0] },
+    { id: "capa",    nome: "Irmã Capa",    soAjudante: false, partes: [0,1,2,3], ativa: true, importado: [0,1,1,0] },
+    { id: "lambda",  nome: "Irmã Lambda",  soAjudante: false, partes: [0,1,2],   ativa: true, importado: [1,1,0,0] },
+    { id: "omicron", nome: "Irmã Ômicron", soAjudante: false, partes: [0,1],     ativa: false, importado: [2,1,0,0] },
+  ],
+  // Pares importados do Notion: direção, sem data.
+  // Designações registradas: com data e tipo.
+  historico: [
+    { data: null, principal: "alfa", ajudante: "beta" },
+    { data: null, principal: "alfa", ajudante: "omicron" },
+    { data: null, principal: "gama", ajudante: "alfa" },
+    { data: null, principal: "delta", ajudante: "epsilon" },
+    { data: null, principal: "zeta", ajudante: "iota" },
+    { data: "2026-09-23", tipo: 1, principal: "alfa", ajudante: "iota" },
+    { data: "2026-09-23", tipo: 0, principal: "delta", ajudante: "beta" },
+  ],
+  listaCarregada: false,
+  simularVazio: false,
+  aviso: null,       // { texto, destaque? }
+  rascunho: novoRascunho(),
+  primeiraCarga: true,
+};
+
+function novoRascunho() {
+  return { data: "", partes: [{ tipo: "", principal: "", ajudante: "" }] };
+}
+
+const $conteudo = document.getElementById("conteudo");
+const colar = new Intl.Collator("pt-BR");
+
+/* ---------- Utilitários ---------- */
+function esc(texto) {
+  return String(texto).replace(/[&<>"']/g, (c) =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+function irmasVisiveis() { return estado.simularVazio ? [] : estado.irmas; }
+function acharIrma(id) { return estado.irmas.find((i) => i.id === id); }
+function ordenar(lista) { return [...lista].sort((a, b) => colar.compare(a.nome, b.nome)); }
+function dataLonga(iso) {
+  const [a, m, d] = iso.split("-").map(Number);
+  return new Date(a, m - 1, d).toLocaleDateString("pt-BR",
+    { weekday: "long", day: "2-digit", month: "2-digit", year: "numeric" });
+}
+function dataCurta(iso) { const [a, m, d] = iso.split("-"); return `${d}/${m}/${a}`; }
+const ICONE_VISTO = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+
+function avisoHtml() {
+  if (!estado.aviso) return "";
+  return `<div class="aviso" role="status" tabindex="-1" id="aviso">
+      <span class="visto" aria-hidden="true">✓</span><p>${esc(estado.aviso.texto)}</p>
+    </div>`;
+}
+
+/* ---------- Roteamento por hash ---------- */
+function rota() {
+  const partes = location.hash.replace(/^#\/?/, "").split("/").filter(Boolean);
+  if (partes[0] === "irmas" && partes[1] === "nova") return { tela: "nova", secao: "irmas" };
+  if (partes[0] === "irmas" && partes[1] && partes[2] === "editar") return { tela: "editar", id: partes[1], secao: "irmas" };
+  if (partes[0] === "irmas" && partes[1]) return { tela: "pagina", id: partes[1], secao: "irmas" };
+  if (partes[0] === "irmas") return { tela: "lista", secao: "irmas" };
+  if (partes[0] === "semana") return { tela: "semana", secao: "semana" };
+  return { tela: "inicio", secao: "inicio" };
+}
+
+function desenhar() {
+  const r = rota();
+
+  document.querySelectorAll(".menu a").forEach((a) => {
+    if (a.dataset.secao === r.secao) a.setAttribute("aria-current", "page");
+    else a.removeAttribute("aria-current");
+  });
+
+  const telas = { inicio: telaInicio, lista: telaLista, nova: telaFormulario,
+                  editar: telaFormulario, pagina: telaPagina, semana: telaSemana };
+  const { titulo, html, depois } = telas[r.tela](r);
+
+  document.title = `${titulo} · Mii (protótipo)`;
+  $conteudo.innerHTML = `<div class="tela">${html}</div>`;
+  if (depois) depois();
+
+  // Foco: o aviso, se houver; senão o h1. Nunca na primeira carga.
+  const aviso = document.getElementById("aviso");
+  if (aviso) aviso.focus();
+  else if (!estado.primeiraCarga) $conteudo.querySelector("h1")?.focus();
+  estado.primeiraCarga = false;
+  estado.aviso = null;
+}
+
+function ir(hash, aviso) {
+  estado.aviso = aviso || null;
+  if (location.hash === hash) desenhar();
+  else location.hash = hash;
+}
+
+window.addEventListener("hashchange", () => { window.scrollTo(0, 0); desenhar(); });
+
+/* ---------- Início ---------- */
+function telaInicio() {
+  const temIrmas = irmasVisiveis().some((i) => i.ativa);
+  const cartao = temIrmas
+    ? `<h2 class="h3">Por onde começar</h2>
+       <p class="apoio">Registre as partes de uma reunião, ou veja as irmãs cadastradas.</p>
+       <div class="acoes">
+         <a class="botao primario" href="#/semana">Registrar semana</a>
+         <a class="botao secundario" href="#/irmas">Ver irmãs</a>
+       </div>`
+    : `<h2 class="h3">Comece cadastrando as irmãs.</h2>
+       <p class="apoio">Depois disso, você já pode registrar a primeira semana.</p>
+       <div class="acoes"><a class="botao primario" href="#/irmas/nova">Cadastrar irmã</a></div>`;
+
+  return {
+    titulo: "Início",
+    html: `
+      ${avisoHtml()}
+      <div class="cabeca"><h1 tabindex="-1">Olá, Pessoa de Teste.</h1></div>
+      <section class="cartao">${cartao}</section>
+
+      <fieldset class="controles">
+        <legend class="pequeno apoio">Controles do protótipo — não fazem parte do Mii</legend>
+        <label class="opcao"><input type="checkbox" id="c-reduzir" ${document.documentElement.classList.contains("reduzir") ? "checked" : ""}>
+          <span class="caixa">${ICONE_VISTO}</span> Simular movimento reduzido</label>
+        <label class="opcao"><input type="checkbox" id="c-vazio" ${estado.simularVazio ? "checked" : ""}>
+          <span class="caixa">${ICONE_VISTO}</span> Simular sistema sem irmãs</label>
+        <button type="button" class="botao-texto" id="c-recarregar">Ver a lista carregando de novo</button>
+      </fieldset>`,
+    depois() {
+      document.getElementById("c-reduzir").addEventListener("change", (e) =>
+        document.documentElement.classList.toggle("reduzir", e.target.checked));
+      document.getElementById("c-vazio").addEventListener("change", (e) => {
+        estado.simularVazio = e.target.checked; desenhar();
+      });
+      document.getElementById("c-recarregar").addEventListener("click", () => {
+        estado.listaCarregada = false; ir("#/irmas");
+      });
+    },
+  };
+}
+
+/* ---------- Irmãs: a lista ---------- */
+function linhaIrma(irma, i, destaqueId, animar) {
+  const pagina = !irma.soAjudante;
+  const href = pagina ? `#/irmas/${irma.id}` : `#/irmas/${irma.id}/editar`;
+  const papel = irma.soAjudante ? "Só ajudante" : "Principal e ajudante";
+  const nomeAcessivel = pagina ? `${irma.nome}, abrir página` : `${irma.nome}, só ajudante, editar cadastro`;
+  const classes = ["linha"];
+  if (irma.id === destaqueId) classes.push("destaque");
+  // Só as 10 primeiras escalonam; o resto entra junto com a décima.
+  return `<li class="${animar ? "item-entra" : ""}" style="--i:${Math.min(i, 9)}">
+      <a class="${classes.join(" ")}" href="${href}" aria-label="${esc(nomeAcessivel)}">
+        <span class="texto">
+          <span class="nome">${esc(irma.nome)}</span>
+          <span class="pequeno apoio">${papel}</span>
+          ${irma.ativa ? "" : '<span class="etiqueta-neutra">Desativada</span>'}
+        </span>
+        <span class="seta" aria-hidden="true">›</span>
+      </a></li>`;
+}
+
+function telaLista() {
+  // Capturados agora: desenhar() apaga o aviso logo depois, e a lista
+  // pode ser montada mais tarde, quando os dados "chegarem".
+  const destaqueId = estado.aviso?.destaque;
+  const aviso = avisoHtml();
+  const cabeca = (contagem) => `
+    ${aviso}
+    <div class="cabeca">
+      <h1 tabindex="-1">Irmãs</h1>
+      ${contagem}
+    </div>
+    <a class="botao primario" href="#/irmas/nova">Cadastrar irmã</a>`;
+
+  if (!estado.listaCarregada) {
+    const esqueleto = Array.from({ length: 6 }, () => `
+      <li><div class="linha esqueleto">
+        <span class="barra" style="width:45%;height:1.1rem"></span>
+        <span class="barra" style="width:30%"></span></div></li>`).join("");
+    return {
+      titulo: "Irmãs",
+      html: `${cabeca('<p class="pequeno apoio" aria-live="polite">Carregando…</p>')}
+             <ul class="lista" aria-hidden="true">${esqueleto}</ul>`,
+      depois() {
+        setTimeout(() => {
+          estado.listaCarregada = true;
+          if (rota().tela !== "lista") return;
+          // Troca só o conteúdo, sem refazer a entrada da tela.
+          // Refazer o HTML destrói o elemento que tinha o foco; ele
+          // precisa ser devolvido, senão volta para o topo do documento.
+          const tinhaFoco = $conteudo.contains(document.activeElement);
+          const { html } = montarLista(destaqueId, true);
+          $conteudo.querySelector(".tela").innerHTML = html;
+          const avisoNovo = document.getElementById("aviso");
+          if (avisoNovo) avisoNovo.focus();
+          else if (tinhaFoco) $conteudo.querySelector("h1")?.focus();
+        }, 900);
+      },
+    };
+  }
+  return { titulo: "Irmãs", ...montarLista(destaqueId, false) };
+
+  function montarLista(destaque, animar) {
+    const todas = irmasVisiveis();
+    const ativas = ordenar(todas.filter((i) => i.ativa));
+    const inativas = ordenar(todas.filter((i) => !i.ativa));
+
+    if (todas.length === 0) {
+      return { html: `${cabeca("")}
+        <section class="cartao">
+          <h2 class="h3">Nenhuma irmã cadastrada ainda.</h2>
+          <p class="apoio">Cadastre a primeira para começar a registrar semanas. O botão está logo acima.</p>
+        </section>` };
+    }
+    const lista = ativas.map((irma, i) => linhaIrma(irma, i, destaque, animar)).join("");
+    const desativadas = inativas.length ? `
+      <details class="desativadas">
+        <summary>Mostrar desativadas (${inativas.length})</summary>
+        <ul class="lista">${inativas.map((irma, i) => linhaIrma(irma, i, destaque, false)).join("")}</ul>
+      </details>` : "";
+    return { html: `${cabeca(`<p class="pequeno apoio numero">${ativas.length} ativas</p>`)}
+      <ul class="lista">${lista}</ul>${desativadas}` };
+  }
+}
+
+/* ---------- Cadastrar / editar ---------- */
+function telaFormulario(r) {
+  const editando = r.tela === "editar";
+  const irma = editando ? acharIrma(r.id) : null;
+  if (editando && !irma) return telaNaoEncontrada();
+  const dados = irma ? { ...irma, partes: [...irma.partes] }
+                     : { nome: "", soAjudante: false, partes: [], ativa: true };
+  const voltarPara = irma && !irma.soAjudante ? `#/irmas/${irma.id}` : "#/irmas";
+  const titulo = editando ? `Editar ${irma.nome}` : "Cadastrar irmã";
+
+  const caixasPartes = PARTES.map((p, i) => `
+    <label class="opcao"><input type="checkbox" name="parte" value="${i}" ${dados.partes.includes(i) ? "checked" : ""}>
+      <span class="caixa">${ICONE_VISTO}</span> ${p}</label>`).join("");
+
+  const blocoDesativar = !editando ? "" : irma.ativa ? `
+      <hr class="separador">
+      <section class="secao">
+        <h2>Desativar</h2>
+        <p class="apoio">Ela sai da escala. O histórico continua guardado e dá para reativar depois.</p>
+        <button type="button" class="botao secundario" id="desativar">Desativar ${esc(irma.nome)}</button>
+      </section>` : `
+      <hr class="separador">
+      <section class="secao">
+        <h2>Reativar</h2>
+        <p class="apoio">Ela está desativada e fora da escala. Reativar a devolve à escala, com o histórico de antes.</p>
+        <button type="button" class="botao primario" id="reativar">Reativar ${esc(irma.nome)}</button>
+      </section>`;
+
+  return {
+    titulo,
+    html: `
+      <div class="cabeca">
+        <a class="voltar" href="${voltarPara}"><span aria-hidden="true">‹</span> ${editando && !irma.soAjudante ? esc(irma.nome) : "Irmãs"}</a>
+        <h1 tabindex="-1">${esc(titulo)}</h1>
+      </div>
+      <form id="form-irma" novalidate>
+        <div class="campo-grupo">
+          <label class="rotulo" for="nome">Nome</label>
+          <input class="campo" id="nome" name="nome" autocomplete="off" value="${esc(dados.nome)}">
+          <p class="msg-erro" id="erro-nome" hidden></p>
+        </div>
+
+        <div class="campo-grupo">
+          <label class="opcao"><input type="checkbox" id="so-ajudante" ${dados.soAjudante ? "checked" : ""} aria-describedby="apoio-so">
+            <span class="caixa">${ICONE_VISTO}</span> Só ajudante</label>
+          <p class="apoio pequeno opcao-apoio" id="apoio-so">Pode ajudar em qualquer parte e não tem página própria.</p>
+        </div>
+
+        <fieldset class="grupo" id="grupo-partes" aria-describedby="erro-partes" ${dados.soAjudante ? "hidden" : ""}>
+          <legend class="rotulo">Partes que pode fazer como principal</legend>
+          ${caixasPartes}
+          <p class="msg-erro" id="erro-partes" hidden></p>
+        </fieldset>
+
+        <div class="acoes">
+          <button type="submit" class="botao primario" id="salvar">${editando ? "Salvar alterações" : "Salvar irmã"}</button>
+          <a class="botao secundario" href="${voltarPara}">Cancelar</a>
+        </div>
+      </form>
+      ${blocoDesativar}`,
+    depois() {
+      const form = document.getElementById("form-irma");
+      const so = document.getElementById("so-ajudante");
+      const grupo = document.getElementById("grupo-partes");
+
+      // Marcado: o grupo some na hora. Desmarcado: volta esmaecendo,
+      // com as marcações de antes preservadas.
+      so.addEventListener("change", () => {
+        grupo.hidden = so.checked;
+        grupo.classList.remove("aparece");
+        if (!so.checked) { void grupo.offsetWidth; grupo.classList.add("aparece"); }
+      });
+
+      form.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const nome = form.nome.value.trim();
+        const partes = [...form.querySelectorAll('input[name="parte"]:checked')].map((c) => Number(c.value));
+        const erroNome = document.getElementById("erro-nome");
+        const erroPartes = document.getElementById("erro-partes");
+        let primeiro = null;
+
+        mostrarErro(form.nome, erroNome, nome ? "" : "Informe o nome.");
+        if (!nome) primeiro = form.nome;
+
+        const faltaParte = !so.checked && partes.length === 0;
+        mostrarErro(grupo, erroPartes, faltaParte ? "Marque pelo menos uma parte, ou marque Só ajudante." : "");
+        if (faltaParte && !primeiro) primeiro = grupo.querySelector("input");
+
+        if (primeiro) { primeiro.focus(); return; }
+
+        enviando(document.getElementById("salvar"), "Salvando…", () => {
+          if (editando) {
+            Object.assign(irma, { nome, soAjudante: so.checked, partes: so.checked ? irma.partes : partes });
+            ir(irma.soAjudante ? "#/irmas" : `#/irmas/${irma.id}`, { texto: "Alterações salvas.", destaque: irma.id });
+          } else {
+            const id = "nova-" + Date.now();
+            estado.irmas.push({ id, nome, soAjudante: so.checked, partes: so.checked ? [] : partes,
+                                ativa: true, importado: [0, 0, 0, 0] });
+            estado.simularVazio = false;
+            ir("#/irmas", { texto: `${nome} cadastrada.`, destaque: id });
+          }
+        });
+      });
+
+      document.getElementById("desativar")?.addEventListener("click", () => {
+        irma.ativa = false;
+        ir("#/irmas", { texto: `${irma.nome} desativada. Ela saiu da escala; o histórico continua guardado.` });
+      });
+      document.getElementById("reativar")?.addEventListener("click", () => {
+        irma.ativa = true;
+        ir("#/irmas", { texto: `${irma.nome} reativada.`, destaque: irma.id });
+      });
+    },
+  };
+}
+
+function mostrarErro(campo, msg, texto) {
+  if (texto) {
+    campo.setAttribute("aria-invalid", "true");
+    msg.textContent = texto; msg.hidden = false;
+    if (campo.tagName !== "FIELDSET") campo.setAttribute("aria-describedby", msg.id);
+  } else {
+    campo.removeAttribute("aria-invalid");
+    msg.textContent = ""; msg.hidden = true;
+  }
+}
+
+// O botão carrega por no mínimo ~300ms, sem mudar de tamanho.
+function enviando(botao, rotulo, feito) {
+  if (botao.getAttribute("aria-busy") === "true") return;
+  const largura = botao.offsetWidth;
+  botao.style.minWidth = largura + "px";
+  botao.setAttribute("aria-busy", "true");
+  botao.innerHTML = `<span class="girando" aria-hidden="true"></span> ${rotulo}`;
+  setTimeout(feito, 600);
+}
+
+/* ---------- Página da irmã ---------- */
+function telaPagina(r) {
+  const irma = acharIrma(r.id);
+  if (!irma || irma.soAjudante) return telaNaoEncontrada();
+
+  const registradas = estado.historico.filter((h) => h.data);
+  const contagem = irma.importado.map((n, tipo) =>
+    n + registradas.filter((h) => h.principal === irma.id && h.tipo === tipo).length);
+
+  const ultima = registradas
+    .filter((h) => h.principal === irma.id || h.ajudante === irma.id)
+    .sort((a, b) => b.data.localeCompare(a.data))[0];
+  const textoUltima = ultima
+    ? `<p>${dataLonga(ultima.data)} — como ${ultima.principal === irma.id ? "principal" : "ajudante"}</p>`
+    : `<p class="apoio">Nenhuma parte com data ainda. Ela aparece aqui quando você registrar uma semana.</p>`;
+
+  const jaFez = new Set(estado.historico.filter((h) => h.principal === irma.id).map((h) => h.ajudante));
+  const outras = ordenar(estado.irmas.filter((i) => i.id !== irma.id));
+  const feitas = outras.filter((i) => jaFez.has(i.id));
+  const pendentes = outras.filter((i) => !jaFez.has(i.id) && i.ativa);
+
+  const linhaAjudante = (i, feito) => `<li><div class="linha">
+      <span class="texto"><span>${esc(i.nome)}</span>
+        ${i.ativa ? "" : '<span class="etiqueta-neutra">Desativada</span>'}</span>
+      ${feito ? '<span class="marca-feito"><span aria-hidden="true">✓ </span>Já fez</span>'
+              : '<span class="marca-nao">Ainda não</span>'}
+    </div></li>`;
+
+  const linhasContagem = PARTES.map((p, t) => `<li><div class="linha">
+      <span class="texto"><span>${p}</span>
+        ${irma.partes.includes(t) ? "" : '<span class="etiqueta-neutra">Não faz esta parte</span>'}</span>
+      <span class="valor numero">${contagem[t]}</span>
+    </div></li>`).join("");
+
+  return {
+    titulo: irma.nome,
+    html: `
+      ${avisoHtml()}
+      <div class="cabeca">
+        <a class="voltar" href="#/irmas"><span aria-hidden="true">‹</span> Irmãs</a>
+        <h1 tabindex="-1">${esc(irma.nome)}</h1>
+        <p class="apoio">Principal e ajudante${irma.ativa ? "" : " · desativada"}</p>
+      </div>
+      <a class="botao secundario" href="#/irmas/${irma.id}/editar">Editar</a>
+
+      <section class="secao"><h2>Última parte</h2>${textoUltima}</section>
+
+      <section class="secao contagem">
+        <h2>Partes como principal</h2>
+        <ul class="lista">${linhasContagem}</ul>
+      </section>
+
+      <section class="secao">
+        <h2>Ajudantes</h2>
+        <h3 class="numero">Ainda não foi ajudante dela (${pendentes.length})</h3>
+        ${pendentes.length ? `<ul class="lista">${pendentes.map((i) => linhaAjudante(i, false)).join("")}</ul>`
+                           : '<p class="apoio">Todas as irmãs ativas já foram ajudantes dela.</p>'}
+        <h3 class="numero">Já foi ajudante dela (${feitas.length})</h3>
+        ${feitas.length ? `<ul class="lista">${feitas.map((i) => linhaAjudante(i, true)).join("")}</ul>`
+                        : '<p class="apoio">Nenhuma ainda.</p>'}
+      </section>`,
+  };
+}
+
+function telaNaoEncontrada() {
+  return { titulo: "Não encontrada", html: `
+    <div class="cabeca"><a class="voltar" href="#/irmas"><span aria-hidden="true">‹</span> Irmãs</a>
+    <h1 tabindex="-1">Esta página não existe.</h1></div>
+    <p class="apoio">A irmã pode ter sido cadastrada como só ajudante, que não tem página própria.</p>` };
+}
+
+/* ---------- Registrar semana ---------- */
+function telaSemana() {
+  const ativas = irmasVisiveis().filter((i) => i.ativa);
+  if (ativas.length < 2) {
+    return { titulo: "Registrar semana", html: `
+      <div class="cabeca"><h1 tabindex="-1">Registrar semana</h1></div>
+      <section class="cartao">
+        <h2 class="h3">Para registrar uma semana, cadastre as irmãs primeiro.</h2>
+        <p class="apoio">São precisas pelo menos duas: uma principal e uma ajudante.</p>
+        <div class="acoes"><a class="botao primario" href="#/irmas/nova">Cadastrar irmã</a></div>
+      </section>` };
+  }
+
+  return {
+    titulo: "Registrar semana",
+    html: `
+      ${avisoHtml()}
+      <div class="cabeca">
+        <h1 tabindex="-1">Registrar semana</h1>
+        <p class="apoio">Copie do Hourglass as partes desta reunião.</p>
+      </div>
+      <form id="form-semana" novalidate>
+        <div class="campo-grupo">
+          <label class="rotulo" for="data">Data da reunião</label>
+          <input class="campo numero" type="date" id="data" value="${estado.rascunho.data}">
+          <p class="msg-erro" id="erro-data" hidden></p>
+        </div>
+        <div id="partes" class="campo-grupo" style="gap:var(--esp-4)"></div>
+        <button type="button" class="botao secundario" id="acrescentar"><span aria-hidden="true">+</span> Acrescentar parte</button>
+        <div style="margin-top:var(--esp-5)">
+          <button type="submit" class="botao primario" id="salvar-semana">Salvar semana</button>
+        </div>
+      </form>`,
+    depois() {
+      const form = document.getElementById("form-semana");
+      desenharPartes();
+
+      form.data.addEventListener("input", () => { estado.rascunho.data = form.data.value; });
+
+      document.getElementById("acrescentar").addEventListener("click", () => {
+        estado.rascunho.partes.push({ tipo: "", principal: "", ajudante: "" });
+        desenharPartes(estado.rascunho.partes.length - 1);
+        document.getElementById(`tipo-${estado.rascunho.partes.length - 1}`).focus();
+      });
+
+      document.getElementById("partes").addEventListener("change", (e) => {
+        const { indice, campo } = e.target.dataset;
+        if (indice === undefined) return;
+        estado.rascunho.partes[indice][campo] = e.target.value;
+        atualizarOpcoes();
+      });
+
+      document.getElementById("partes").addEventListener("click", (e) => {
+        const remover = e.target.closest("[data-remover]");
+        if (!remover) return;
+        const i = Number(remover.dataset.remover);
+        estado.rascunho.partes.splice(i, 1);
+        desenharPartes();
+        const proximo = document.getElementById(`tipo-${i}`) || document.getElementById("acrescentar");
+        proximo.focus();
+      });
+
+      form.addEventListener("submit", (e) => { e.preventDefault(); salvarSemana(form); });
+    },
+  };
+}
+
+function desenharPartes(novo) {
+  const partes = estado.rascunho.partes;
+  document.getElementById("partes").innerHTML = partes.map((p, i) => `
+    <section class="parte ${i === novo ? "parte-entra" : ""}" aria-labelledby="titulo-parte-${i}">
+      <h2 class="h3" id="titulo-parte-${i}">Parte ${i + 1}</h2>
+      ${seletor(i, "tipo", "Qual parte")}
+      ${seletor(i, "principal", "Principal")}
+      ${seletor(i, "ajudante", "Ajudante")}
+      ${partes.length > 1 ? `<button type="button" class="botao-texto" data-remover="${i}">Remover a parte ${i + 1}</button>` : ""}
+    </section>`).join("");
+  atualizarOpcoes();
+}
+
+function seletor(i, campo, rotulo) {
+  return `<div class="campo-grupo">
+      <label class="rotulo" for="${campo}-${i}">${rotulo}</label>
+      <div class="selecao"><select id="${campo}-${i}" data-indice="${i}" data-campo="${campo}"></select></div>
+      <p class="msg-erro" id="erro-${campo}-${i}" hidden></p>
+    </div>`;
+}
+
+// Refaz as opções sem refazer o formulário, para o foco não se perder.
+function atualizarOpcoes() {
+  const partes = estado.rascunho.partes;
+  const ativas = ordenar(estado.irmas.filter((i) => i.ativa));
+
+  // Em que parte cada irmã já está (para o sufixo "— já na Parte N").
+  const ondeEsta = (id, exceto) => {
+    const j = partes.findIndex((p, k) => k !== exceto && (p.principal === id || p.ajudante === id));
+    return j === -1 ? null : j + 1;
+  };
+
+  partes.forEach((p, i) => {
+    const tipo = document.getElementById(`tipo-${i}`);
+    tipo.innerHTML = `<option value="">Escolha a parte</option>` +
+      PARTES.map((nome, t) => `<option value="${t}" ${String(t) === p.tipo ? "selected" : ""}>${nome}</option>`).join("");
+
+    // Principal: só as regras duras filtram (ativa, não só ajudante,
+    // com a parte no cadastro). A escolha atual nunca some da lista.
+    const podem = ativas.filter((irma) => !irma.soAjudante &&
+      (p.tipo === "" || irma.partes.includes(Number(p.tipo))));
+    const atual = p.principal && !podem.some((x) => x.id === p.principal) ? acharIrma(p.principal) : null;
+    const principal = document.getElementById(`principal-${i}`);
+    principal.innerHTML = `<option value="">Escolha a principal</option>` +
+      [...podem, ...(atual ? [atual] : [])].map((irma) => opcao(irma, p.principal, ondeEsta(irma.id, i),
+        atual && irma.id === atual.id ? "não faz esta parte" : null)).join("");
+
+    const ajudante = document.getElementById(`ajudante-${i}`);
+    ajudante.innerHTML = `<option value="">Escolha a ajudante</option>` +
+      ativas.map((irma) => opcao(irma, p.ajudante, ondeEsta(irma.id, i))).join("");
+  });
+}
+
+function opcao(irma, escolhida, parteOcupada, extra) {
+  const sufixos = [];
+  if (parteOcupada) sufixos.push(`já na Parte ${parteOcupada}`);
+  if (extra) sufixos.push(extra);
+  const rotulo = irma.nome + (sufixos.length ? " — " + sufixos.join(", ") : "");
+  return `<option value="${irma.id}" ${irma.id === escolhida ? "selected" : ""}>${esc(rotulo)}</option>`;
+}
+
+function salvarSemana(form) {
+  const r = estado.rascunho;
+  const erros = [];   // [elemento, mensagem]
+  const vistas = new Map(); // id -> número da parte onde apareceu primeiro
+
+  if (!r.data) erros.push([form.data, "erro-data", "Informe a data da reunião."]);
+
+  r.partes.forEach((p, i) => {
+    const el = (c) => document.getElementById(`${c}-${i}`);
+    if (p.tipo === "") erros.push([el("tipo"), `erro-tipo-${i}`, "Escolha qual é a parte."]);
+
+    if (!p.principal) erros.push([el("principal"), `erro-principal-${i}`, "Escolha quem foi a principal."]);
+    else {
+      const irma = acharIrma(p.principal);
+      if (p.tipo !== "" && !irma.partes.includes(Number(p.tipo)))
+        erros.push([el("principal"), `erro-principal-${i}`,
+          `${irma.nome} não faz ${PARTES[p.tipo]}, pelo cadastro dela.`]);
+      else if (vistas.has(p.principal))
+        erros.push([el("principal"), `erro-principal-${i}`,
+          `${irma.nome} já está na Parte ${vistas.get(p.principal)}. Ninguém faz duas partes na mesma reunião.`]);
+      else vistas.set(p.principal, i + 1);
+    }
+
+    if (!p.ajudante) erros.push([el("ajudante"), `erro-ajudante-${i}`, "Escolha quem foi a ajudante."]);
+    else if (p.ajudante === p.principal)
+      erros.push([el("ajudante"), `erro-ajudante-${i}`, "A ajudante precisa ser outra pessoa."]);
+    else if (vistas.has(p.ajudante))
+      erros.push([el("ajudante"), `erro-ajudante-${i}`,
+        `${acharIrma(p.ajudante).nome} já está na Parte ${vistas.get(p.ajudante)}. Ninguém faz duas partes na mesma reunião.`]);
+    else vistas.set(p.ajudante, i + 1);
+  });
+
+  // Limpa tudo, marca o que falhou, foca o primeiro.
+  form.querySelectorAll("[aria-invalid]").forEach((c) => c.removeAttribute("aria-invalid"));
+  form.querySelectorAll(".msg-erro").forEach((m) => { m.hidden = true; m.textContent = ""; });
+  erros.forEach(([campo, idMsg, texto]) => mostrarErro(campo, document.getElementById(idMsg), texto));
+  if (erros.length) { erros[0][0].focus(); return; }
+
+  enviando(document.getElementById("salvar-semana"), "Salvando…", () => {
+    r.partes.forEach((p) => estado.historico.push(
+      { data: r.data, tipo: Number(p.tipo), principal: p.principal, ajudante: p.ajudante }));
+    const n = r.partes.length;
+    const texto = `Semana de ${dataCurta(r.data)} registrada, com ${n} ${n === 1 ? "parte" : "partes"}. ` +
+                  "As páginas das irmãs já foram atualizadas.";
+    estado.rascunho = novoRascunho();
+    ir("#/semana", { texto });
+  });
+}
+
+document.getElementById("sair").addEventListener("click", () => {
+  ir("#/", { texto: "No Mii, Sair encerra a sessão e volta para a tela de login. No protótipo, nada acontece." });
+});
+
+// O atalho não pode mudar o hash: o roteamento leria "#conteudo" como
+// um endereço e mandaria para o Início.
+document.querySelector(".pular").addEventListener("click", (e) => {
+  e.preventDefault();
+  $conteudo.focus();
+});
+
+desenhar();
+</script>
+</body>
+</html>
