@@ -1066,15 +1066,21 @@ function atualizarOpcoes() {
     tipo.innerHTML = `<option value="">Escolha a parte</option>` +
       PARTES.map((nome, t) => `<option value="${t}" ${String(t) === p.tipo ? "selected" : ""}>${nome}</option>`).join("");
 
-    // Principal: só as regras duras filtram (ativa, não só ajudante,
-    // com a parte no cadastro). A escolha atual nunca some da lista.
-    const podem = ativas.filter((irma) => !irma.soAjudante &&
-      (p.tipo === "" || irma.partes.includes(Number(p.tipo))));
-    const atual = p.principal && !podem.some((x) => x.id === p.principal) ? acharIrma(p.principal) : null;
+    // Principal: todas as ativas aparecem, porque o sistema sinaliza e
+    // nunca bloqueia. Quem está fora do cadastro vai para um segundo
+    // grupo, com o motivo no próprio nome da opção.
+    const foraDoCadastro = (irma) => irma.soAjudante ? "só ajudante"
+      : p.tipo !== "" && !irma.partes.includes(Number(p.tipo)) ? "não faz esta parte" : null;
+    const podem = ativas.filter((irma) => !foraDoCadastro(irma));
+    const fora = ativas.filter((irma) => foraDoCadastro(irma));
     const principal = document.getElementById(`principal-${i}`);
     principal.innerHTML = `<option value="">Escolha a principal</option>` +
-      [...podem, ...(atual ? [atual] : [])].map((irma) => opcao(irma, p.principal, ondeEsta(irma.id, i),
-        atual && irma.id === atual.id ? "não faz esta parte" : null)).join("");
+      `<optgroup label="Pelo cadastro">` +
+      podem.map((irma) => opcao(irma, p.principal, ondeEsta(irma.id, i))).join("") +
+      `</optgroup>` +
+      (fora.length ? `<optgroup label="Fora do cadastro">` +
+        fora.map((irma) => opcao(irma, p.principal, ondeEsta(irma.id, i), foraDoCadastro(irma))).join("") +
+        `</optgroup>` : "");
 
     const ajudante = document.getElementById(`ajudante-${i}`);
     ajudante.innerHTML = `<option value="">Escolha a ajudante</option>` +
