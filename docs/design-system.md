@@ -5,6 +5,11 @@
 > e a etiqueta de regra afrouxada — tudo como **tokens e especificação**, com
 > cada razão de contraste calculada e declarada. Nenhuma linha de React foi
 > escrita ainda, e isso é de propósito.
+>
+> **Acrescentado em 29/09/2026:** a navegação entre seções, as telas do
+> piloto (Início, Irmãs, Registrar semana) e a linguagem de movimento. O
+> protótipo navegável está em
+> [`prototipo/navegacao.html`](../prototipo/navegacao.html).
 
 ---
 
@@ -298,9 +303,41 @@ deles o front vai usar ainda não foi tomada (veja "Lacunas", no fim).
   --toque-min:      2.75rem;  /* 44px — piso de qualquer alvo   */
   --altura-controle: 3rem;    /* 48px — botão e campo no celular */
 
-  /* ---------- Movimento ---------- */
-  --transicao-rapida: 120ms ease-out;
-  --transicao-padrao: 200ms ease-out;
+  /* ---------- Movimento ----------
+     Explicados na seção "Movimento". Os valores de origem vêm do IBM
+     Carbon e do Material Design 3, citados lá. */
+  --duracao-micro: 100ms;   /* cor de botão, pressão, marcar caixa      */
+  --duracao-curta: 150ms;   /* fade pequeno, item de lista, bloco novo  */
+  --duracao-media: 250ms;   /* troca de tela, indicador do menu, aviso  */
+  --duracao-longa: 400ms;   /* destaque de "salvo" se desfazendo        */
+  --escalonamento: 20ms;    /* atraso entre um item de lista e o outro  */
+
+  --curva-padrao:  cubic-bezier(0.2, 0, 0.38, 0.9);  /* muda de estado  */
+  --curva-entrada: cubic-bezier(0, 0, 0.38, 0.9);    /* aparece         */
+  --curva-saida:   cubic-bezier(0.2, 0, 1, 0.9);     /* some            */
+
+  --deslocamento-entrada: 0.5rem;   /* 8px — tela e aviso que entram   */
+  --deslocamento-item:    0.25rem;  /* 4px — item de lista que entra   */
+  --escala-pressao:       0.98;     /* botão sob o dedo                */
+  --escala-indicador:     0.6;      /* indicador do menu, ao nascer    */
+
+  /* Os dois tokens antigos continuam existindo, agora derivados. */
+  --transicao-rapida: var(--duracao-micro) var(--curva-padrao);
+  --transicao-padrao: var(--duracao-media) var(--curva-padrao);
+}
+
+/* Movimento reduzido: o que se move deixa de se mover; o que esmaece
+   continua, curto. Substitui a regra de 0.01ms — ver "Movimento". */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --deslocamento-entrada: 0rem;
+    --deslocamento-item:    0rem;
+    --escala-pressao:       1;
+    --escala-indicador:     1;
+    --duracao-media:        var(--duracao-curta);
+    --duracao-longa:        var(--duracao-curta);
+    --escalonamento:        0ms;
+  }
 }
 
 @media (prefers-color-scheme: dark) {
@@ -940,6 +977,13 @@ Animação pode provocar náusea e enxaqueca em pessoas com sensibilidade
 vestibular, e o sistema operacional já pergunta isso ao usuário. Respeitar a
 resposta custa cinco linhas.
 
+> **Atualizado em 29/09/2026.** Esta regra foi a primeira versão, escrita
+> quando o Mii não tinha animação nenhuma. Ela desliga *tudo*, inclusive os
+> esmaecimentos curtos que ajudam a pessoa a perceber que a tela mudou — e
+> esmaecer não é movimento, segundo o próprio WCAG. A seção
+> [Movimento](#movimento) substitui essa regra por uma versão baseada em
+> tokens, e explica a troca.
+
 ---
 
 ## A tela de login
@@ -1343,6 +1387,910 @@ dá aproximadamente `38rem`.
 
 ---
 
+## Navegação e estrutura
+
+### O problema: uma tela que faz tudo
+
+A primeira versão logada do Mii é um cabeçalho com "Sair" e um parágrafo.
+Quando o piloto chegar, a tentação é empilhar tudo ali: a lista de irmãs,
+o formulário de cadastro, o formulário da semana, um embaixo do outro. O
+dono olhou para essa direção e disse que não gostou — "tudo concentrado".
+
+Ele tem razão, e o motivo não é estética. Uma tela que faz tudo obriga a
+pessoa a **procurar** o que veio fazer, e procurar é justamente o que o
+usuário mensal faz mal: ele não lembra onde as coisas estavam. Uma tela por
+tarefa inverte a situação. Ele chega, lê três palavras no menu, e o menu
+responde "o que dá para fazer aqui?" antes que a pergunta seja feita.
+
+### A decisão: três seções
+
+| Seção | O que é | Endereço |
+| ----- | ------- | -------- |
+| **Início** | O painel. Conteúdo a definir; no piloto, um ponto de partida. | `/` |
+| **Irmãs** | A lista, o cadastro, a página de cada uma. | `/irmas` |
+| **Registrar semana** | Data e as partes daquela reunião. | `/semana` |
+
+Três é um bom número por uma razão prática: três destinos cabem numa barra
+de celular com rótulo por extenso, e cada um fica com um terço da largura
+da tela para o polegar acertar. Com cinco já fica apertado; com sete é
+impossível sem esconder rótulo — e esconder rótulo é proibido aqui.
+
+### No celular: barra inferior, e não gaveta
+
+Havia duas opções para o celular. A **gaveta** é o menu que mora escondido
+atrás de um botão de três tracinhos (☰) no topo e desliza da lateral quando
+tocado. A **barra inferior** é uma faixa fixa no pé da tela com os destinos
+sempre visíveis.
+
+**Escolhi a barra inferior**, e a decisão sai direto das três restrições do
+começo deste documento:
+
+- **Uso mensal.** A gaveta esconde a navegação atrás de um ícone. Quem abre
+  o sistema uma vez por mês precisa lembrar que ☰ significa "menu" e que o
+  que ele procura está lá dentro. A barra mostra os três destinos, com
+  nome, o tempo inteiro. Isso é o mesmo princípio que já proibiu tooltip e
+  menu de três pontinhos: informação escondida atrás de uma interação é
+  informação que o usuário mensal não encontra.
+- **Polegar.** A gaveta abre por um botão no canto superior — a região da
+  tela que exige reposicionar o celular na mão. A barra fica no terço
+  inferior, que é onde o polegar já está.
+- **Poucos destinos.** A gaveta existe para quando há muitos destinos e eles
+  não cabem numa barra. Com três, ela resolve um problema que o Mii não tem,
+  e cobra o custo (esconder) sem entregar o benefício (caber mais).
+
+O que a barra custa: uns 64px de altura permanente no pé da tela. É um preço
+real num celular pequeno, e é o motivo de o **cabeçalho do topo não ser
+fixo** — ele rola junto com o conteúdo, e só a barra inferior fica. Assim a
+tela nunca perde espaço em cima *e* embaixo ao mesmo tempo.
+
+**Consequência de ter escolhido a gaveta:** o dono abriria o Mii, veria uma
+tela com um título e um ícone ☰, e teria que tocar nele para descobrir que
+existe uma seção "Registrar semana". Toda visita começaria com essa
+redescoberta.
+
+### Em tela larga: menu lateral, a partir de 64rem
+
+O ponto de quebra é **`64rem` (1024px)**, o mesmo que já existia na seção de
+mobile primeiro. Não criei um terceiro: cada ponto de quebra é um layout a
+mais para testar.
+
+Entre 640px e 1024px (tablet em pé, celular deitado) a barra inferior
+continua. Ela funciona bem nessas larguras, e trocar para menu lateral em
+640px deixaria um celular deitado com um quarto da largura ocupado por um
+menu de três itens. A partir de 1024px, a tela sobra para os lados, a barra
+inferior pareceria um enfeite perdido no rodapé de um monitor, e o menu vai
+para a esquerda.
+
+**É o mesmo menu, não dois.** No HTML existe um único `<nav>`; o CSS decide
+se ele é barra ou coluna. Isso importa porque dois menus (um escondido em
+cada largura) são dois lugares para esquecer de atualizar o item ativo.
+
+### Anatomia
+
+No celular (abaixo de 1024px):
+
+```
+┌─────────────────────────────┐
+│ Mii                  [Sair] │  cabeçalho — rola com a página, não é fixo
+│                             │
+│ Irmãs                       │  h1
+│ ...conteúdo...              │
+│                             │
+├─────────────────────────────┤  borda --cor-borda + --sombra-2
+│   ╭───╮                     │
+│   │ ⌂ │     👥       🗓+     │  ícone 24px; indicador 64×32 atrás do ativo
+│   ╰───╯                     │
+│  Início    Irmãs  Registrar │  rótulo --fs-100, pode quebrar em 2 linhas
+│                    semana   │
+└─────────────────────────────┘  + env(safe-area-inset-bottom)
+```
+
+- Três colunas iguais. Cada item ocupa a coluna inteira e tem no mínimo 64px
+  de altura — bem acima dos 44px de `--toque-min`.
+- Fundo `--cor-superficie`, borda superior `--cor-borda`, `--sombra-2`.
+- **O rótulo nunca é truncado.** "Registrar semana" pode quebrar em duas
+  linhas numa tela de 320px; a barra cresce. É a mesma regra da etiqueta.
+  O piso de fonte continua `--fs-100` (14px) — não desci para 12px, como
+  muitos apps fazem, porque o rótulo é o que torna o ícone compreensível.
+- Rodapé com `padding-bottom: env(safe-area-inset-bottom)`, para o iPhone
+  sem botão não colocar a barra embaixo do traço de gesto. Isso só funciona
+  com `viewport-fit=cover` na meta `viewport` — sem ele, o `env()` vale
+  zero e ninguém avisa.
+- O conteúdo principal ganha espaço embaixo igual à altura da barra, senão o
+  último item da lista fica escondido atrás dela.
+
+Em tela larga (1024px ou mais):
+
+```
+┌──────────────┬──────────────────────────────┐
+│ Mii   [Sair] │                              │
+│              │  Irmãs                       │
+│ ┃⌂ Início    │  ...conteúdo, máx. 48rem...  │
+│ ┃👥 Irmãs  ◀ │                              │
+│  🗓 Registrar │                              │
+│     semana   │                              │
+└──────────────┴──────────────────────────────┘
+  15rem, fixo
+```
+
+- Coluna de `15rem`, fundo `--cor-superficie`, fixa enquanto o conteúdo rola.
+- Itens em linha (ícone à esquerda do rótulo), altura `--altura-controle`,
+  rótulo em `--fs-200`.
+
+### O item ativo, e por que não basta pintar
+
+O item da seção atual tem **quatro sinais ao mesmo tempo**:
+
+1. o **ícone troca de contorno para preenchido** — a forma muda;
+2. o rótulo passa de `--peso-medio` para `--peso-forte`;
+3. a cor passa de `--cor-texto-suave` para `--cor-primaria-texto`, com um
+   indicador em `--cor-primaria-suave` atrás do ícone (no menu lateral, atrás
+   do item inteiro, com uma barra de 3px em `--cor-primaria` na borda
+   esquerda);
+4. `aria-current="page"` no link, para o leitor de tela dizer "página atual".
+
+Por que quatro. O indicador lilás sobre a barra branca tem **1.22:1** — no
+teste da escala de cinza, ele desaparece. Se ele fosse o único sinal, quem não
+distingue bem a cor, ou está no sol, não saberia onde está. O ícone
+preenchido sobrevive à escala de cinza, o peso sobrevive à ausência de cor, e
+o `aria-current` sobrevive à ausência de tela. É o SC 1.4.1 de novo.
+
+As subtelas pertencem à seção de onde vieram: a página de uma irmã, o
+cadastro e a edição mantêm **Irmãs** ativo no menu.
+
+### Cada tela tem um endereço
+
+| Tela | Endereço |
+| ---- | -------- |
+| Início | `/` |
+| Lista de irmãs | `/irmas` |
+| Cadastrar irmã | `/irmas/nova` |
+| Página da irmã | `/irmas/<id>` |
+| Editar irmã | `/irmas/<id>/editar` |
+| Registrar semana | `/semana` |
+
+Parece detalhe de implementação, e é de interface. Sem endereço próprio, o
+botão **voltar** do Android — que é o gesto mais natural que existe no
+celular — sai do Mii inteiro em vez de voltar da página da irmã para a
+lista. E recarregar a página jogaria a pessoa de volta no Início. Qual
+biblioteca (ou código à mão) vai cuidar disso ainda não foi decidido; está
+em "Lacunas".
+
+### Ordem de foco e o atalho para o conteúdo
+
+A regra deste documento é "a ordem do DOM é a ordem visual". A barra
+inferior é a exceção consciente, e vale explicar em vez de esconder.
+
+No HTML, a ordem é: cabeçalho, `<nav>`, `<main>`. No celular, o `<nav>`
+aparece visualmente no pé da tela, depois do conteúdo. Por que não inverter o
+DOM? Porque o mesmo HTML serve ao menu lateral, onde a navegação vem antes
+visualmente — e porque "navegação antes do conteúdo" é a convenção que quem
+usa leitor de tela espera encontrar. A barra fixa funciona como uma barra de
+ferramentas: ela está fora do fluxo de leitura, sempre no mesmo lugar.
+
+A compensação é o **atalho "Pular para o conteúdo"**: o primeiro elemento
+focável da página, invisível até receber foco pelo teclado, que leva direto
+ao `<main>`. Quem navega por teclado não precisa passar pelos três itens do
+menu a cada tela.
+
+### O foco ao trocar de tela
+
+Numa aplicação React, trocar de tela não recarrega a página. O navegador
+não sabe que algo mudou, e o leitor de tela fica parado no link que acabou de
+ser tocado — a pessoa não ouve nada e acha que o toque falhou.
+
+Por isso, a cada troca de tela:
+
+- o foco vai para o **`<h1>` da tela nova** (com `tabindex="-1"`, para ser
+  focável por código sem entrar na ordem de tabulação);
+- o **título da aba** muda: "Irmãs · Mii", "Registrar semana · Mii". É o
+  que aparece na lista de abas e no histórico, e é o que o leitor de tela lê
+  primeiro.
+
+Na primeira carga da página, o foco não é movido — o navegador já anuncia a
+página inteira.
+
+### Para onde a navegação cresce
+
+O dono declarou que vai querer cadastrar **irmãos**, para outros tipos de
+designação. Hoje o item continua "Irmãs", porque é o que existe. A estrutura
+não impede o amanhã porque as seções são nomeadas por **coisa** (as pessoas)
+e por **ação** (registrar), e não por "dupla de quarta": quando os irmãos
+chegarem, a seção vira **"Pessoas"** (ou "Irmãos e irmãs"), a lista ganha um
+agrupamento pelo tipo de designação que cada pessoa pode fazer, e "Registrar
+semana" ganha um primeiro campo dizendo qual reunião ou qual tipo de
+designação está sendo registrado. A página da pessoa já é feita de seções
+empilhadas, então um tipo novo de designação é uma seção a mais, não uma
+página nova. A barra inferior comporta até cinco destinos com rótulo em 360px,
+então sobram dois lugares antes de qualquer redesenho; e, quando existir o
+papel "apenas consulta" previsto no `CLAUDE.md`, o menu simplesmente não
+mostra "Registrar semana" para quem não pode registrar. Renomear
+`/irmas` para `/pessoas` no futuro custa um redirecionamento — barato
+agora e depois, e por isso não vale antecipar.
+
+---
+
+## As telas do piloto
+
+As telas seguem os requisitos em
+[`requisitos-do-piloto.md`](requisitos-do-piloto.md). Onde precisei decidir
+algo que os requisitos não dizem, a decisão está marcada e repetida em "A
+confirmar com o dono". Os nomes são todos inventados — "Irmã Alfa", "Irmã
+Beta" — pela regra de dados pessoais do `CLAUDE.md`.
+
+### Início
+
+O conteúdo do painel ainda não foi decidido, e não inventei métricas para
+enchê-lo. O que ele precisa ter no piloto é um **estado vazio digno**, e o
+padrão do Mii para estado vazio já existe neste documento: o que está
+acontecendo, o que fazer, e o botão.
+
+```
+┌─────────────────────────────┐
+│ Olá, <nome da conta>.       │  h1, --fs-500
+│                             │
+│ ┌─────────────────────────┐ │  cartão
+│ │ Por onde começar        │ │  --fs-300, --peso-forte
+│ │ Registre as partes de   │ │  --cor-texto-suave
+│ │ uma reunião, ou veja as │ │
+│ │ irmãs cadastradas.      │ │
+│ │ [  Registrar semana   ] │ │  primário
+│ │ [      Ver irmãs      ] │ │  secundário
+│ └─────────────────────────┘ │
+└─────────────────────────────┘
+```
+
+**Variação sem nenhuma irmã cadastrada:** "Comece cadastrando as irmãs." /
+"Depois disso, você já pode registrar a primeira semana." / botão primário
+**Cadastrar irmã**, sem botão secundário. Oferecer "Registrar semana" para
+quem não tem ninguém para escolher seria mandar a pessoa para uma tela que
+não serve.
+
+**Por que repetir no painel os destinos que já estão no menu.** Porque o
+estado vazio é a tela de instrução mais importante do sistema, e ele fala em
+frases, coisa que um menu não faz. O menu diz "existe Registrar semana"; o
+painel diz "é por aqui que se começa". Quando o conteúdo real do painel for
+definido, este cartão sai.
+
+### Irmãs: a lista
+
+```
+┌─────────────────────────────┐
+│ Irmãs                       │  h1
+│ 12 ativas                   │  --fs-100, --cor-texto-suave
+│ [    Cadastrar irmã       ] │  primário, largura total
+│                             │
+│ ┌─────────────────────────┐ │
+│ │ Irmã Alfa             › │ │  --fs-300, --peso-forte
+│ │ Principal e ajudante    │ │  --fs-100, --cor-texto-suave
+│ ├─────────────────────────┤ │
+│ │ Irmã Beta             › │ │
+│ │ Só ajudante             │ │
+│ ├─────────────────────────┤ │
+│ │ ...                     │ │
+│ └─────────────────────────┘ │
+│                             │
+│ ▸ Mostrar desativadas (1)   │  <details>, fechado
+└─────────────────────────────┘
+```
+
+**O botão de cadastro fica no topo**, por preferência explícita do dono — e
+aqui vale registrar a tensão com a regra do polegar, em vez de fingir que ela
+não existe. A regra diz "ação primária embaixo". Mas ela foi escrita para
+formulários, onde a ação vem *depois* do preenchimento. Numa lista, a ação de
+acrescentar vem *antes* de percorrer, e colocá-la no fim de uma lista de 30
+nomes a esconderia atrás de uma rolagem longa. A alternativa comum — um botão
+redondo flutuante com "+" no canto inferior — foi recusada por dois motivos:
+é um ícone sem rótulo (proibido pelo uso mensal) e ficaria colado na barra
+inferior, disputando o polegar com a navegação.
+
+**A ordem é alfabética**, comparando como o português compara
+(`Intl.Collator('pt-BR')`), para que "Érica" fique junto de "Elisa" e não
+depois do "Z". Ordem por data de cadastro não significa nada para quem
+procura um nome.
+
+**Cada linha inteira é o alvo**, com no mínimo 64px de altura. A seta `›`
+em `--cor-texto-suave` diz "isto abre algo". A lista é um único cartão com
+divisórias decorativas — trinta cartões com borda seriam trinta molduras
+competindo com os nomes. A nota 3 da seção de contraste exige 3:1 no limite
+de um cartão clicável; aqui o limite de cada linha não é o que a identifica
+como clicável (o texto e a seta são), e a linha pressionada ganha fundo
+`--cor-primaria-suave`, que deixa claro o que foi tocado.
+
+#### A irmã "só ajudante" na lista
+
+Os requisitos dizem que quem é só ajudante **não tem página própria**. Mas
+os requisitos também dizem que todos os campos são editáveis, e o dono pediu
+que editar parta da página. Então, para essas irmãs, **tocar na linha abre
+direto a tela de edição**, que faz o papel de página. A segunda linha
+avisa antes do toque — "Só ajudante" em vez de "Principal e ajudante" — e o
+nome acessível do link também: "Irmã Beta, só ajudante, editar cadastro"
+contra "Irmã Alfa, abrir página".
+
+A alternativa seria uma linha que não abre nada, e ela é pior: a pessoa toca,
+nada acontece, e não há como corrigir o cadastro dela. **Decisão minha, a
+confirmar.**
+
+#### As desativadas
+
+Desativar tira da escala e nunca apaga. As desativadas ficam fora da lista
+principal — ela é a lista de quem está na escala — mas continuam acessíveis
+em **"Mostrar desativadas (N)"**, um `<details>` nativo no fim da lista, com
+o rótulo dizendo quantas são. Cada linha ali leva a etiqueta neutra
+**Desativada** (texto `--cor-texto-suave`, borda `--cor-borda-campo`,
+`--raio-1`), e abre a página ou a edição, como as outras. É de lá que se
+reativa.
+
+`<details>` e não um botão feito à mão porque ele já vem com teclado,
+estado aberto/fechado anunciado pelo leitor de tela, e zero JavaScript.
+
+#### Estados
+
+- **Carregando:** seis linhas-esqueleto no formato das linhas reais.
+- **Vazio:** "Nenhuma irmã cadastrada ainda." / "Cadastre a primeira para
+  começar a registrar semanas." / o botão **Cadastrar irmã**, que já está no
+  topo — o estado vazio não duplica o botão, aponta para ele pela frase.
+- **Erro ao carregar:** o bloco de erro do login (fundo `--cor-erro-fundo`,
+  borda, ícone de círculo) com "Não foi possível carregar as irmãs. Verifique
+  a internet." e um botão secundário **Tentar de novo**. O foco vai para o
+  bloco.
+
+### Cadastrar irmã
+
+```
+┌─────────────────────────────┐
+│ ‹ Irmãs                     │  link de volta, 44px de alvo
+│ Cadastrar irmã              │  h1
+│                             │
+│ Nome                        │
+│ [                         ] │
+│                             │
+│ [ ] Só ajudante             │  linha de 48px, caixa de 24px
+│     Pode ajudar em qualquer │  apoio, --cor-texto-suave
+│     parte e não tem página  │
+│     própria.                │
+│                             │
+│ Partes que pode fazer       │  <fieldset> + <legend>
+│ como principal              │
+│ [ ] Iniciando conversas     │
+│ [ ] Cultivando o interesse  │
+│ [ ] Explicando suas crenças │
+│ [ ] Fazendo discípulos      │
+│                             │
+│ [      Salvar irmã        ] │  primário
+│ [        Cancelar         ] │  secundário
+└─────────────────────────────┘
+```
+
+**"Só ajudante" vem antes das partes**, porque é ele que decide se as partes
+fazem sentido. Quando marcado, o grupo de partes **sai da tela** e no lugar
+fica a frase de apoio explicando por quê. Por que sair e não ficar
+desabilitado: controle desabilitado sem motivo aparente é o que este
+documento mais combate, e um grupo de quatro caixas apagadas parece defeito.
+Esconder com a explicação ao lado é mais honesto — as partes não se aplicam,
+e o texto diz isso. As marcações anteriores são preservadas em memória: se a
+pessoa desmarcar "Só ajudante", as caixas voltam como estavam.
+
+**Validação ao enviar**, como no login: "Informe o nome." e, se não for só
+ajudante e nenhuma parte estiver marcada, "Marque pelo menos uma parte, ou
+marque Só ajudante." — a mensagem oferece as duas saídas. O erro do grupo vai
+no `<fieldset>`, com `aria-describedby` apontando para a mensagem. Nenhuma
+caixa vem marcada de início; o cadastro é deliberado.
+
+**Depois de salvar:** volta para a lista, com o aviso de sucesso no topo
+("Irmã Gama cadastrada.") e a linha nova destacada por um instante (ver
+Movimento). Voltar para a lista, e não para a página da irmã nova, porque o
+caso mais comum de cadastrar é cadastrar várias em sequência. **A
+confirmar.**
+
+### Página da irmã
+
+Só para quem pode ser principal.
+
+```
+┌─────────────────────────────┐
+│ ‹ Irmãs                     │
+│ Irmã Alfa                   │  h1
+│ Principal e ajudante        │  --cor-texto-suave
+│ [         Editar          ] │  secundário
+│                             │
+│ Última parte                │  h2, --fs-400
+│ quarta-feira, 23/09/2026 —  │
+│ como principal              │
+│                             │
+│ Partes como principal       │  h2
+│ Iniciando conversas       3 │  número à direita, tabular-nums
+│ Cultivando o interesse    2 │
+│ Explicando suas crenças   1 │
+│ Fazendo discípulos        0 │
+│   Não faz esta parte        │  etiqueta neutra
+│                             │
+│ Ajudantes                   │  h2
+│ Ainda não foi ajudante      │  h3, com a contagem
+│ dela (8)                    │
+│   Irmã Delta    — Ainda não │
+│   ...                       │
+│ Já foi ajudante dela (3)    │  h3
+│   Irmã Beta     ✓ Já fez    │
+│   ...                       │
+└─────────────────────────────┘
+```
+
+**Três decisões sobre o que os requisitos pedem:**
+
+**As partes e a contagem viraram uma lista só.** Os requisitos pedem "as
+partes que ela pode fazer" e "a contagem por tipo como principal". Mostradas
+separadas, o nome "Fazendo discípulos" apareceria duas vezes. Juntas, cada
+parte aparece uma vez, com o número de vezes e, se ela não faz aquela parte,
+a etiqueta neutra "Não faz esta parte". O zero aparece sempre: uma parte
+omitida faria a pessoa se perguntar se o sistema esqueceu.
+
+**"Última parte" vazia é esperada, e a tela diz isso.** Os pares importados
+do Notion não têm data. Até a primeira semana registrada, o campo mostra:
+"Nenhuma parte com data ainda. Ela aparece aqui quando você registrar uma
+semana." Um traço solitário (—) pareceria erro de carregamento.
+
+**A lista de ajudantes está dividida em dois grupos**, "Ainda não" primeiro,
+cada grupo em ordem alfabética com a contagem no título. No Notion é uma
+lista única com caixinhas; aqui, a pergunta que a lista responde é "com quem
+ela ainda pode fazer?", e com 30 nomes a resposta ficaria espalhada entre
+caixas marcadas. Cada linha também diz em palavras "✓ Já fez" (ícone em
+`--cor-sucesso`) ou "Ainda não" (em `--cor-texto-suave`), para não depender
+do grupo nem da cor. **A confirmar** — a alternativa é a lista única,
+idêntica ao Notion.
+
+**As marcas são somente leitura**, e desenhadas para parecer isso: são texto
+com ícone, não caixas de seleção. Os requisitos dizem que a marca acende
+sozinha ao registrar a semana, mas não dizem se o dono pode marcar ou
+desmarcar à mão. Uma caixa de seleção convidaria ao toque; um "✓ Já fez"
+não. Registrei em "Lacunas".
+
+Irmãs desativadas aparecem no grupo "Já foi ajudante" (o histórico é um
+fato) com a etiqueta **Desativada**, e não aparecem em "Ainda não" (ela não
+está na escala). Irmãs só ajudante aparecem normalmente — elas são
+ajudantes.
+
+### Editar e desativar
+
+A mesma tela do cadastro, preenchida, com título "Editar Irmã Alfa" e botão
+**Salvar alterações**. Depois de salvar, volta para a página (ou para a
+lista, se for só ajudante), com o aviso "Alterações salvas."
+
+No fim da tela, separado por `--esp-7` e uma divisória, fica o bloco de
+desativar:
+
+```
+│ Desativar                   │  h2
+│ Ela sai da escala. O        │  --cor-texto-suave
+│ histórico continua guardado │
+│ e dá para reativar depois.  │
+│ [   Desativar Irmã Alfa   ] │  secundário
+```
+
+**Sem diálogo de confirmação**, e a razão é específica: desativar é
+**reversível**. Confirmação serve para o que não tem volta; pedir "tem
+certeza?" para uma ação que se desfaz com um toque ensina a pessoa a clicar
+em "sim" sem ler — e aí, no dia em que existir algo irreversível, a
+confirmação não protege mais nada. Depois de desativar, a tela volta para a
+lista com o aviso "Irmã Alfa desativada. Ela saiu da escala; o histórico
+continua guardado." Numa irmã desativada, o bloco vira **Reativar**, botão
+primário.
+
+O botão diz o nome ("Desativar Irmã Alfa") e não só "Desativar": no fim de
+uma tela longa, o título já saiu do alto, e o botão precisa dizer sozinho
+sobre quem ele age.
+
+### Registrar semana
+
+```
+┌─────────────────────────────┐
+│ Registrar semana            │  h1
+│ Copie do Hourglass as       │  apoio
+│ partes desta reunião.       │
+│                             │
+│ Data da reunião             │
+│ [ dd/mm/aaaa            ]   │  type="date"
+│                             │
+│ ┌─────────────────────────┐ │  cartão por parte
+│ │ Parte 1                 │ │  h2, --fs-300
+│ │ Qual parte              │ │
+│ │ [ Escolha a parte    ▾] │ │  <select>
+│ │ Principal               │ │
+│ │ [ Escolha a principal▾] │ │
+│ │ Ajudante                │ │
+│ │ [ Escolha a ajudante ▾] │ │
+│ │ Remover esta parte      │ │  botão de texto, só se houver 2+
+│ └─────────────────────────┘ │
+│                             │
+│ [   + Acrescentar parte   ] │  secundário
+│                             │
+│ [     Salvar semana       ] │  primário, depois de --esp-7
+└─────────────────────────────┘
+```
+
+**Seleção nativa (`<select>`), e não uma caixa de busca feita à mão.** No
+celular, o `<select>` abre o seletor do próprio sistema — a roda do iPhone,
+a lista do Android —, que a pessoa já sabe usar, é acessível de fábrica e
+não custa dependência. Com 30 nomes em ordem alfabética, ele é suficiente.
+Se a lista crescer muito com os irmãos, reavaliar.
+
+**A ordem dos campos é tipo, principal, ajudante**, porque o tipo restringe a
+principal: os requisitos dizem que a lista de partes da irmã "restringe de
+verdade" e que "só ajudante" é regra dura. Por isso a seleção de principal
+mostra **apenas quem pode ser principal naquela parte** (ativa, não só
+ajudante, com a parte no cadastro). Sem parte escolhida, mostra todas as que
+podem ser principal. A de ajudante mostra todas as ativas.
+
+Isso é a única filtragem, e vale ser honesto sobre a tensão: o `CLAUDE.md` diz
+que "toda escolha manual do usuário é aceita". Mas a mesma página diz que as
+regras duras são duras, e os requisitos confirmam. Filtrar só as regras duras
+— e nenhuma das preferências — é a leitura que concilia as duas coisas.
+**A confirmar com o dono.** Se ele preferir ver todas e ser avisado, a
+seleção volta a mostrar todas e o aviso vira mensagem de campo.
+
+**"Ninguém faz duas partes na mesma reunião" não some com nomes da lista** —
+o nome continua lá, com o sufixo "— já na Parte 1". Sumir com opções faz a
+pessoa achar que o cadastro está errado; o sufixo explica. Se ela escolher
+mesmo assim, o erro aparece ao salvar, no campo repetido: "Irmã Beta já está
+na Parte 1. Ninguém faz duas partes na mesma reunião." Aqui não há o que
+afrouxar: os requisitos dizem "sem exceção".
+
+**O que o piloto não avisa: par repetido.** Escolher uma dupla cuja direção
+já aconteceu seria o caso da etiqueta "Este par já aconteceu antes". Os
+requisitos põem as etiquetas para depois do piloto, e respeitei isso. Fica
+como observação: o aviso seria barato de mostrar aqui, porque o dado existe.
+
+**Validação ao salvar**, com o foco indo para o primeiro campo com problema:
+"Informe a data da reunião.", "Escolha qual é a parte.", "Escolha quem foi a
+principal.", "Escolha quem foi a ajudante.", "A ajudante precisa ser outra
+pessoa." e o da duplicidade acima.
+
+**Acrescentar e remover:** a parte nova entra no fim, e o foco vai para o
+campo "Qual parte" dela. Remover leva o foco para a parte seguinte (ou para
+"Acrescentar parte", se era a última). Não há confirmação para remover: nada
+foi salvo ainda.
+
+**A data começa vazia.** Preenchê-la com "a próxima quarta" pouparia um
+toque, mas o `CLAUDE.md` diz para não fixar "quarta" como verdade, e o dono
+também registra semanas passadas. **A confirmar.**
+
+**Depois de salvar:** a tela fica onde está, o formulário volta ao estado
+inicial (data vazia, uma parte em branco), e o aviso de sucesso aparece no
+topo, com o foco: "Semana de 23/09/2026 registrada, com 3 partes. As páginas
+das irmãs já foram atualizadas." A segunda frase existe porque o salvamento
+tem três efeitos invisíveis (marca, contagem, última parte), e dizer que eles
+aconteceram poupa a pessoa de ir conferir.
+
+**Estado vazio:** com menos de duas irmãs ativas, o formulário não aparece.
+No lugar: "Para registrar uma semana, cadastre as irmãs primeiro." e o botão
+**Cadastrar irmã**.
+
+### O aviso de sucesso
+
+Um padrão para as quatro telas acima:
+
+- cartão `--cor-superficie`, borda `--cor-borda`, **borda esquerda de 4px em
+  `--cor-sucesso`**, ícone de visto em `--cor-sucesso` com
+  `aria-hidden="true"`, texto em `--cor-texto`;
+- `role="status"` (educado: anuncia sem interromper) e `tabindex="-1"`, com
+  o foco movido para ele;
+- **fica** até a pessoa sair da tela. Não some sozinho em cinco segundos.
+
+Por que não um *toast* que some. Pelo mesmo motivo que a etiqueta não é
+toast: o usuário mensal pode ter desviado o olho para o Hourglass exatamente
+nos cinco segundos em que o aviso existiu. Um aviso que espera é um aviso que
+é lido.
+
+---
+
+## Movimento
+
+### O problema: animação sem gramática
+
+Hoje o Mii tem dois tokens de movimento — `--transicao-rapida` e
+`--transicao-padrao` — e nenhuma regra sobre quando usá-los. O dono pediu
+fluidez, e essa é a hora mais perigosa para o movimento: sem gramática, cada
+tela anima do seu jeito, com duração e curva escolhidas no gosto do dia, e o
+resultado é uma interface que se mexe muito e não diz nada.
+
+A pergunta certa não é "o que anima bonito?", e sim:
+
+> "Que informação este movimento dá que a tela parada não daria?"
+
+Movimento bom responde uma de três perguntas: **"o toque pegou?"** (o botão
+afunda), **"o que mudou?"** (a tela nova entra, o item novo acende) e **"de
+onde veio isto?"** (o aviso desce do topo). Se ele não responde nenhuma, é
+enfeite — e enfeite repetido a cada toque vira espera.
+
+### As referências, e de onde vem cada número
+
+O dono perguntou se valia consultar referências. Vale, e a escolha foi
+**guias de sistema de design**, não sites de produto: um site mostra o
+resultado, um guia explica o porquê do número. Consultados em 29/09/2026:
+
+| Fonte | O que forneceu | Como foi obtido |
+| ----- | -------------- | --------------- |
+| **IBM Carbon — Motion** | As curvas (produtiva), as durações por tipo de elemento, o escalonamento de 20ms e o teto de 500ms | O texto da página, lido do repositório público do site (`carbon-website`, `overview.mdx` e `choreography.mdx`) — a página renderizada não carregou pela ferramenta |
+| **Material Design 3 — Easing and duration** | Os tokens de duração e curva, para conferir as do Carbon | Os valores, lidos do arquivo de tokens do `material-web` (`_md-sys-motion.scss`). **A página do guia não carregou** (é montada por JavaScript), então o texto explicativo do M3 não foi lido e não é citado aqui |
+| **Apple HIG — Motion** | Os princípios: brevidade, motivo, movimento opcional | O conteúdo da página, pelo endereço de dados da documentação — a página renderizada não carregou |
+| **W3C — Understanding SC 2.3.3** | O que conta como "movimento" para acessibilidade | Página do W3C, lida diretamente |
+
+O que cada uma diz, nas palavras delas:
+
+- Carbon separa movimento **produtivo** — que "creates a sense of efficiency
+  and responsiveness, while remaining subtle and out of the way" — do
+  **expressivo**, reservado a "significant moments". E: "the larger the
+  change in distance or size of the element, the longer the animation
+  takes." Para celular: "Consider simplified or reduced motion designs for
+  mobile and tablet."
+- Carbon, sobre listas: "Staggering the entrance of table content by 20 ms
+  significantly reduces the cognitive load", com a sequência inteira
+  "within 500 ms".
+- Apple: "Don't add motion for the sake of adding motion", "Aim for brevity
+  and precision in feedback animations" e "Make motion optional […] avoid
+  using it as the only way to communicate important information."
+- W3C: o SC 2.3.3 (nível AAA) exclui do conceito de movimento as
+  "changes of color, blurring, or opacity which do not change the perceived
+  size, shape, or position of the element". Esmaecer não é movimento.
+
+### A decisão de fundo: o Mii é produtivo
+
+O Carbon oferece duas famílias de curva. A **expressiva** tem mais
+personalidade e é pensada para momentos raros e marcantes. A **produtiva** é
+discreta e rápida, pensada para ferramentas de trabalho.
+
+O Mii é ferramenta: a pessoa entra, registra a semana, sai. Todo movimento
+dele é produtivo. Não há curva com "quique" (*overshoot*), não há mola, não
+há nada que passe do ponto e volte. O argumento é o do uso mensal ao
+contrário: um efeito expressivo encanta na primeira vez, e o Mii é usado
+sempre como se fosse a primeira — mas por alguém que veio **trabalhar**, não
+passear.
+
+### As curvas
+
+```css
+--curva-padrao:  cubic-bezier(0.2, 0, 0.38, 0.9);  /* Carbon: standard, productive */
+--curva-entrada: cubic-bezier(0, 0, 0.38, 0.9);    /* Carbon: entrance, productive */
+--curva-saida:   cubic-bezier(0.2, 0, 1, 0.9);     /* Carbon: exit, productive     */
+```
+
+Os três valores são do Carbon, sem ajuste. Conferi a forma contra o
+Material 3 (`standard` = `cubic-bezier(0.2, 0, 0, 1)`, `standard-decelerate`
+= `cubic-bezier(0, 0, 0, 1)`, `standard-accelerate` =
+`cubic-bezier(0.3, 0, 1, 1)`): as duas famílias concordam no desenho — a
+entrada começa sem aceleração nenhuma (primeiro par `0, 0`), a saída termina
+em velocidade (terceiro valor `1`). O M3 é um pouco mais abrupto nas pontas;
+escolhi o Carbon por ele declarar explicitamente a família produtiva, que é o
+caso do Mii.
+
+**Por que entrada desacelera e saída acelera.** Pense em alguém entrando numa
+sala: chega andando e para. Um elemento que entra deve chegar rápido e
+**frear** no lugar, para o olho ver onde ele parou — é a curva de entrada. Um
+elemento que sai deve **ganhar velocidade** e ir embora, porque ninguém
+precisa acompanhar o que está saindo — é a curva de saída. O Carbon diz o
+mesmo da saída: o elemento "speeds up as it exits". Inverter as duas dá a
+sensação de algo que hesita para entrar e se arrasta para sair.
+
+**Por que não `ease-out` do CSS.** Funciona, e era o que os tokens antigos
+usavam. Mas é uma curva genérica, a mesma de toda página da internet, e ela
+não separa entrar de mudar de estado. Com três curvas nomeadas, quem
+implementa escolhe pelo **papel** (entra, sai, muda), como escolhe cor.
+
+### As durações
+
+| Token | Valor | Uso no Mii | De onde |
+| ----- | ----- | ---------- | ------- |
+| `--duracao-micro` | 100ms | Cor do botão, pressão, marcar caixa | Carbon: botão 70ms, fade 110ms; M3 `short2` = 100ms |
+| `--duracao-curta` | 150ms | Item de lista entrando, bloco que aparece | Carbon `moderate-01` = 150ms; M3 `short3` = 150ms |
+| `--duracao-media` | 250ms | Troca de tela, indicador do menu, aviso de sucesso | Carbon: "expansion, system communication, toast" = 240ms; M3 `medium1` = 250ms |
+| `--duracao-longa` | 400ms | Destaque da linha salva se desfazendo | Carbon: "important system notifications" = 400ms |
+| `--escalonamento` | 20ms | Atraso entre itens de lista | Carbon, citado acima |
+
+**Adaptei, não copiei.** O Carbon usa 70ms para botão; subi para 100ms,
+porque no celular o dedo cobre o botão enquanto pressiona, e 70ms termina
+antes de o dedo sair — a pessoa nunca vê. Arredondei 240 para 250 para
+coincidir com o M3 e com a escala de 50ms que o resto da tabela segue.
+
+**O teto é 400ms, e só para cor.** Nada que **se move** no Mii dura mais que
+250ms. A tela nova, o item, o aviso: todos chegam em até um quarto de
+segundo. Movimento lento parece elegante na primeira vez e parece lentidão na
+décima; e a pessoa não pode interagir direito com uma tela que ainda está
+chegando.
+
+**Os tokens antigos continuam.** `--transicao-rapida` passa de `120ms
+ease-out` para `100ms` com a curva padrão, e `--transicao-padrao` de `200ms`
+para `250ms`. A tela de login usa `--transicao-rapida` no botão; a diferença
+de 20ms não é perceptível, e ganha-se um vocabulário só.
+
+### O catálogo: o que anima, e como
+
+| Momento | O que acontece | Duração e curva | Com movimento reduzido |
+| ------- | -------------- | --------------- | ---------------------- |
+| **Botão: passar o mouse** | fundo vai para `--cor-primaria-forte` (primário) ou `--cor-primaria-suave` (secundário) | `--duracao-micro`, padrão | igual (é cor) |
+| **Botão: pressionar** | fundo escurece e o botão encolhe para 98% | `--duracao-micro`, padrão | só a cor; não encolhe |
+| **Botão: foco** | anel aparece | **instantâneo** | igual |
+| **Botão: carregando** | spinner gira | 800ms, linear, contínuo | spinner para; o texto "Salvando…" informa |
+| **Caixa de seleção** | preenchimento e visto esmaecem para dentro — o "fade quando seleciona" que o dono citou | `--duracao-micro`, padrão | igual |
+| **Linha da lista: toque** | fundo `--cor-primaria-suave` | `--duracao-micro`, padrão | igual |
+| **Menu: troca de item ativo** | o indicador nasce esmaecendo e se abrindo de 60% para 100% da largura; ícone e peso trocam na hora | `--duracao-media`, entrada | só esmaece, em 150ms |
+| **Troca de tela** | a tela nova esmaece e sobe 8px até o lugar; a antiga some na hora | `--duracao-media`, entrada | só esmaece, em 150ms |
+| **Lista carregada** | cada linha esmaece e sobe 4px, uma 20ms depois da outra; só as 10 primeiras escalonam | `--duracao-curta`, entrada, `--escalonamento` | todas juntas, só esmaecendo |
+| **Esqueleto** | pulsa de opacidade enquanto espera | 1s, alternado | parado |
+| **Parte acrescentada** (Registrar semana) | o cartão novo esmaece e sobe 8px | `--duracao-media`, entrada | só esmaece |
+| **"Só ajudante" marcado/desmarcado** | o texto que aparece esmaece; o que sai some na hora | `--duracao-curta`, entrada | igual (é opacidade) |
+| **Aviso de sucesso** | esmaece e desce 8px do topo até o lugar | `--duracao-media`, entrada | só esmaece |
+| **Linha recém-salva** | fundo `--cor-primaria-suave` que fica 1s e se desfaz | espera 1s, depois `--duracao-longa`, padrão | igual (é cor), em 150ms |
+
+Três detalhes dessa tabela que valem a explicação:
+
+**A tela antiga não anima a saída.** Uma animação de saída obriga a nova a
+esperar a velha terminar, e a troca passa a custar o dobro. Só entrar já dá
+a informação ("mudou"), e a pessoa pode tocar na tela nova imediatamente.
+
+**A troca de tela não desliza para o lado.** Deslizar horizontalmente diz
+"isto é o próximo de uma sequência", como páginas de um livro — e as três
+seções não são sequência, são vizinhas. Além disso, no celular o deslize
+lateral compete com o gesto de voltar do sistema, que é justamente um
+arrastar da borda. Subir 8px diz só "chegou", que é o que é verdade. Usei o
+mesmo movimento para ir da lista à página da irmã, em vez de um segundo tipo
+de transição: um vocabulário menor é mais fácil de aprender que um preciso.
+
+**O escalonamento tem teto.** Com 30 irmãs e 20ms de atraso, a última linha
+começaria a entrar 600ms depois da primeira — acima dos 500ms do Carbon e
+lento para ler. Só as dez primeiras escalonam (a última começa em 180ms e
+termina em 330ms); o resto entra junto com a décima, e de todo modo está fora
+da tela. A lista também **só anima quando os dados chegam**, substituindo o
+esqueleto; voltar para a lista já carregada não anima de novo — a Apple
+recomenda evitar movimento em interações frequentes, e voltar para a lista é
+a mais frequente de todas.
+
+### O que não anima
+
+Tão importante quanto a tabela acima, e a lista que o `revisor-front` deve
+conferir:
+
+- **O anel de foco.** Aparece instantaneamente. Quem navega por teclado
+  precisa saber onde está *agora*; um anel que surge em 150ms fica sempre um
+  passo atrás de quem aperta Tab rápido. Por isso nenhuma regra de
+  `transition` usa `all` — ela pegaria o `outline` junto.
+- **O erro.** Mensagem de erro e bloco de erro aparecem na hora, sem fade e,
+  principalmente, **sem sacudir**. O "tremido" de campo errado é movimento
+  (reprova no 2.3.3) e tem tom de bronca; o Mii nunca repreende.
+- **A etiqueta de regra afrouxada**, quando existir. Ela é um fato
+  permanente, não um evento. Animá-la ao aparecer a transformaria em alerta.
+- **Texto.** Nada de número "contando" até o valor, nada de letra surgindo.
+  A contagem de partes aparece pronta.
+- **Tamanho e posição de layout** (`height`, `width`, `top`, `margin`).
+  Animar essas propriedades obriga o navegador a recalcular a página inteira
+  a cada quadro, e no celular isso engasga. **Só `opacity`, `transform` e
+  cores.** É também por isso que o grupo de partes, ao sair, some na hora em
+  vez de encolher.
+- **A rolagem.** Nada anima conforme a página rola; nada tem paralaxe.
+- **O menu lateral** no desktop. Ele é fixo, não abre nem fecha. (Não há
+  gaveta no celular, então não há abertura de gaveta para especificar.)
+- **Nada impede o toque.** Durante qualquer animação, a tela aceita toque e
+  teclado. Animação que bloqueia interação é espera disfarçada.
+
+### Movimento reduzido: de "desligar tudo" para "parar de mover"
+
+A regra atual, no `global.css`, zera a duração de toda animação e transição
+quando o sistema pede movimento reduzido. Ela é segura e é grosseira: desliga
+também os esmaecimentos, que o próprio WCAG diz que não são movimento, e que
+são justamente o que ajuda a pessoa a perceber que a tela trocou.
+
+A proposta é trocar essa regra pelos tokens:
+
+```css
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --deslocamento-entrada: 0rem;
+    --deslocamento-item:    0rem;
+    --escala-pressao:       1;
+    --escala-indicador:     1;
+    --duracao-media:        var(--duracao-curta);
+    --duracao-longa:        var(--duracao-curta);
+    --escalonamento:        0ms;
+  }
+}
+```
+
+Toda animação do Mii escreve o deslocamento e a escala **pelos tokens**
+(`translateY(var(--deslocamento-entrada))`, `scale(var(--escala-pressao))`).
+No modo reduzido, os tokens valem zero e um, e a mesma animação vira um
+esmaecimento curto, sem uma linha a mais em cada componente. O que é
+contínuo e de rotação — spinner e esqueleto — declara `animation: none`
+explicitamente dentro do mesmo `@media`, porque não há token que o desligue.
+
+**O preço dessa troca**, dito com clareza: a regra antiga protegia até a
+animação escrita errado. A nova só protege quem usa os tokens. Um componente
+que escrever `translateY(8px)` literal escapa do modo reduzido em silêncio.
+Por isso a regra deste documento vale também para movimento: **deslocamento
+e escala literais em animação são proibidos, como cor literal** — e é item
+de revisão.
+
+### Como o front implementa, sem biblioteca
+
+Nada disto precisa de biblioteca de animação. A troca de tela é uma
+`@keyframes` aplicada ao contêiner da tela quando ele monta — no React, a
+tela nova é um elemento novo, e a animação de entrada roda sozinha. O
+indicador do menu é uma `@keyframes` que dispara quando o atributo
+`aria-current` passa a existir. O escalonamento é uma variável `--i` por
+linha, usada em `animation-delay: calc(var(--i) * var(--escalonamento))`.
+Existe uma API do navegador para transições entre telas (*View Transitions*);
+ela não é necessária para nada do que está aqui e, por isso, não entra.
+
+---
+
+## Contraste dos elementos novos
+
+Calculados pela mesma fórmula da seção de contraste. Onde o par já estava
+medido lá, o número foi repetido para a tabela ficar completa.
+
+### Tema claro
+
+| Elemento | Frente | Fundo | Razão | Limiar | Veredito |
+| -------- | ------ | ----- | -----:| ------ | -------- |
+| Item de menu inativo | `--cor-texto-suave` `#4D4D6E` | `#FFFFFF` | **8.07:1** | 4.5 | passa AA |
+| Item de menu ativo (rótulo) | `--cor-primaria-texto` `#6E1FBD` | `#FFFFFF` | **8.10:1** | 4.5 | passa AA |
+| Ícone/rótulo ativo sobre o indicador | `#6E1FBD` | `--cor-primaria-suave` `#EDE5FD` | **6.64:1** | 4.5 | passa AA |
+| Barra do item ativo (menu lateral) | `--cor-primaria` `#802DD1` | `#EDE5FD` | **5.36:1** | 3.0 | passa AA |
+| Indicador contra a barra | `#EDE5FD` | `#FFFFFF` | **1.22:1** | — | decorativo — não é o único sinal |
+| Item de menu em hover (lateral) | `#4D4D6E` | `--cor-fundo` `#F5EDFD` | **7.08:1** | 4.5 | passa AA |
+| Linha pressionada: nome | `--cor-texto` `#2D1F3D` | `#EDE5FD` | **12.53:1** | 4.5 | passa AA |
+| Linha pressionada: apoio | `#4D4D6E` | `#EDE5FD` | **6.62:1** | 4.5 | passa AA |
+| Anel de foco interno da linha | `--cor-foco` `#6E1FBD` | `#FFFFFF` / `#EDE5FD` | **8.10:1** / **6.64:1** | 3.0 | passa AA |
+| Botão primário em hover/pressão | `#FFFFFF` | `--cor-primaria-forte` `#6E1FBD` | **8.10:1** | 4.5 | passa AA |
+| Botão secundário em hover | `#6E1FBD` | `#EDE5FD` | **6.64:1** | 4.5 | passa AA |
+| Marca "Mii" e link "‹ Irmãs" | `#6E1FBD` | `#F5EDFD` | **7.10:1** | 4.5 | passa AA |
+| Borda do botão Sair (sobre o fundo) | `--cor-borda-campo` `#8080A8` | `#F5EDFD` | **3.31:1** | 3.0 | passa AA |
+| Aviso de sucesso: borda e ícone | `--cor-sucesso` `#1A6E4D` | `#FFFFFF` | **6.21:1** | 3.0 | passa AA |
+| Borda de sucesso contra o fundo | `#1A6E4D` | `#F5EDFD` | **5.45:1** | 3.0 | passa AA |
+| "✓ Já fez" | `#1A6E4D` | `#FFFFFF` | **6.21:1** | 4.5 | passa AA |
+| Caixa de seleção desmarcada | `#8080A8` (borda) | `#FFFFFF` | **3.77:1** | 3.0 | passa AA |
+| Caixa marcada: contra a superfície | `#802DD1` | `#FFFFFF` | **6.53:1** | 3.0 | passa AA |
+| Caixa marcada: o visto | `#FFFFFF` | `#802DD1` | **6.53:1** | 3.0 | passa AA |
+| Etiqueta neutra (Desativada, Não faz esta parte) | `#4D4D6E` | `#FFFFFF` | **8.07:1** | 4.5 | passa AA |
+
+### Tema escuro
+
+| Elemento | Frente | Fundo | Razão | Limiar | Veredito |
+| -------- | ------ | ----- | -----:| ------ | -------- |
+| Item de menu inativo | `#D1D1E5` | `#2D1F3D` | **10.16:1** | 4.5 | passa AA |
+| Item de menu ativo (rótulo) | `#BDA8F5` | `#2D1F3D` | **7.33:1** | 4.5 | passa AA |
+| Ícone/rótulo ativo sobre o indicador | `#BDA8F5` | `--cor-primaria-suave` `#4D1A94` | **5.33:1** | 4.5 | passa AA |
+| Barra do item ativo (menu lateral) | `#BDA8F5` | `#4D1A94` | **5.33:1** | 3.0 | passa AA |
+| Indicador contra a barra | `#4D1A94` | `#2D1F3D` | **1.38:1** | — | decorativo — não é o único sinal |
+| Item de menu em hover (lateral) | `#D1D1E5` | `#1A141F` | **12.00:1** | 4.5 | passa AA |
+| Linha pressionada: nome | `#F5F5FA` | `#4D1A94` | **10.22:1** | 4.5 | passa AA |
+| Linha pressionada: apoio | `#D1D1E5` | `#4D1A94` | **7.38:1** | 4.5 | passa AA |
+| Anel de foco interno da linha | `#BDA8F5` | `#2D1F3D` / `#4D1A94` | **7.33:1** / **5.33:1** | 3.0 | passa AA |
+| Botão primário em hover/pressão | `#1F142D` | `--cor-primaria-forte` `#D1BDFA` | **10.34:1** | 4.5 | passa AA |
+| Botão secundário em hover | `#BDA8F5` | `#4D1A94` | **5.33:1** | 4.5 | passa AA |
+| Marca "Mii" e link "‹ Irmãs" | `#BDA8F5` | `#1A141F` | **8.66:1** | 4.5 | passa AA |
+| Borda do botão Sair (sobre o fundo) | `#8080A8` | `#1A141F` | **4.79:1** | 3.0 | passa AA |
+| Aviso de sucesso: borda e ícone | `#80D1A8` | `#2D1F3D` | **8.44:1** | 3.0 | passa AA |
+| Borda de sucesso contra o fundo | `#80D1A8` | `#1A141F` | **9.97:1** | 3.0 | passa AA |
+| "✓ Já fez" | `#80D1A8` | `#2D1F3D` | **8.44:1** | 4.5 | passa AA |
+| Caixa de seleção desmarcada | `#8080A8` (borda) | `#2D1F3D` | **4.05:1** | 3.0 | passa AA |
+| Caixa marcada: contra a superfície | `#BDA8F5` | `#2D1F3D` | **7.33:1** | 3.0 | passa AA |
+| Caixa marcada: o visto | `#1F142D` | `#BDA8F5` | **8.43:1** | 3.0 | passa AA |
+| Etiqueta neutra | `#D1D1E5` | `#2D1F3D` | **10.16:1** | 4.5 | passa AA |
+
+Luminâncias novas usadas nesta tabela, para quem quiser refazer a conta:
+`#EDE5FD` = 0.8113, `#4D1A94` = 0.0446, `#D1BDFA` = 0.5685,
+`#1A6E4D` = 0.1191, `#80D1A8` = 0.5302.
+
+**Um par novo que pede cuidado: o anel de foco dentro da lista.** A lista é
+um cartão com `overflow: hidden` (para os cantos arredondados cortarem as
+linhas). O anel padrão, com `outline-offset: 2px`, fica **fora** da linha — e
+é cortado pelo cartão, sumindo justamente nas bordas. Nas linhas da lista, o
+anel usa `outline-offset: -3px`, desenhado para dentro. Por isso o contraste
+medido acima é contra o fundo da própria linha, e não contra o fundo da
+página. É o tipo de falha que só aparece navegando por teclado, e por isso
+vive anos sem ninguém notar.
+
+---
+
 ## Armadilhas desta parte
 
 **Escrever `#` dentro de um componente.** É o equivalente visual de fixar
@@ -1378,6 +2326,32 @@ tela pula no meio da digitação.
 vezes por ano, é quase garantir que a pessoa não vai conseguir entrar.
 
 **`tabindex` positivo.** Um só desorganiza a ordem de foco da página inteira.
+
+**`transition: all`.** Anima o anel de foco junto, e qualquer propriedade de
+layout que mudar. Liste as propriedades: `background-color`, `transform`,
+`opacity`.
+
+**`:hover` sem `@media (hover: hover)`.** No celular, o toque aciona o
+`:hover` e ele **fica preso** até tocar em outro lugar — o botão parece
+pressionado para sempre. Estilo de hover mora dentro de
+`@media (hover: hover)`; o de pressão (`:active`) vale em todo lugar.
+
+**Deslocamento literal em animação.** `translateY(8px)` escapa do modo de
+movimento reduzido. Use `var(--deslocamento-entrada)`.
+
+**Esquecer `viewport-fit=cover`.** Sem ele, `env(safe-area-inset-bottom)`
+vale zero e a barra inferior fica embaixo do traço de gesto do iPhone.
+
+**Trocar de tela sem mover o foco.** O leitor de tela fica parado no link do
+menu e a pessoa não sabe que a tela mudou.
+
+**`outline-offset` positivo dentro de `overflow: hidden`.** O anel de foco é
+cortado nas bordas do cartão.
+
+**`animation-fill-mode: both` numa animação de cor.** O estado final da
+animação vence qualquer regra comum — inclusive `:hover` e `:active`. O
+destaque da linha salva, com `both`, deixaria o fundo transparente preso na
+linha e ela nunca mais reagiria ao toque. Para o destaque, use `backwards`.
 
 ---
 
@@ -1465,6 +2439,26 @@ interface novo**, e ampliar escopo por conta própria contraria o `CLAUDE.md`.
 Fica registrado como sugestão para quando a tela "Montar a semana" entrar na
 Fase 5.
 
+### 6. Navegação e telas do piloto (29/09/2026)
+
+Estas decisões foram tomadas por mim durante a especificação e estão
+descritas nas seções acima. Todas são reversíveis sem redesenho; cada uma
+tem a recomendação e a alternativa.
+
+| Decisão | Recomendação | Alternativa |
+| ------- | ------------ | ----------- |
+| Menu no celular | **Barra inferior** com os três destinos visíveis | Gaveta atrás de ☰ — recusada pelo uso mensal |
+| Linha de irmã só ajudante | **Abre direto a edição** | Linha que não abre nada |
+| Ajudantes na página da irmã | **Dois grupos**, "Ainda não" primeiro | Lista única alfabética, como no Notion |
+| Seleção de principal | **Filtra pelas regras duras** (só ajudante, partes do cadastro, ativa) | Mostra todas e avisa no campo |
+| Data em Registrar semana | **Começa vazia** | Próxima quarta-feira, preenchida |
+| Depois de cadastrar | **Volta para a lista** | Vai para a página da irmã nova |
+| Curvas de movimento | **Carbon produtivo** | Material 3 `standard`, um pouco mais abrupto nas pontas |
+
+O protótipo em [`prototipo/navegacao.html`](../prototipo/navegacao.html)
+mostra as recomendações funcionando, nos dois temas (segue o sistema
+operacional) e com um controle para simular movimento reduzido.
+
 ---
 
 ## Lacunas
@@ -1507,6 +2501,41 @@ biblioteca nem tamanho em pixels. Como qualquer dependência nova no projeto,
 isso é decisão do dono — e a restrição "só ferramenta gratuita" do
 `CLAUDE.md` vale aqui também.
 
+**O roteador.** Cada tela precisa de endereço próprio (ver "Cada tela tem um
+endereço"). Se isso será feito com uma biblioteca de rotas ou à mão ainda não
+foi decidido — e, em produção, o servidor precisa devolver o `index.html`
+para qualquer endereço que não seja `/api`, senão abrir `/irmas/alfa`
+diretamente dá 404. Isso é da Fase 4.
+
+**Corrigir uma semana registrada errada.** Os requisitos do piloto não têm
+tela para ver ou editar semanas já salvas. Se o dono escolher a ajudante
+errada e salvar, hoje não há caminho de volta pela interface — e o erro
+acende uma marca e sobe uma contagem. Não desenhei a tela porque ela não está
+no escopo; mas é a lacuna mais provável de doer no primeiro mês.
+
+**A mesma data registrada duas vezes.** Registrar a semana de 23/09 e,
+depois, registrar 23/09 de novo: acrescenta partes, substitui, ou é erro? A
+regra "ninguém faz duas partes na mesma reunião" depende da resposta, e ela
+é do backend e do dono.
+
+**Marcar par à mão na página da irmã.** No Notion, o dono marca o checkbox.
+No piloto, a marca é derivada do histórico e desenhada como somente leitura.
+Se ele precisar marcar à mão (por exemplo, corrigir algo que o export não
+trouxe), isso significaria criar uma designação sem data — e o formato disso
+não foi decidido.
+
+**Rascunho de Registrar semana ao trocar de seção.** Se a pessoa preencher
+três partes, tocar em "Irmãs" para conferir um nome e voltar, o formulário
+deveria estar como ela deixou. Recomendo que sim, guardado em memória
+enquanto a aba estiver aberta, sem confirmação ao sair — mas isso é uma
+decisão de comportamento que o front precisa implementar de propósito, e o
+dono deve concordar.
+
+**A regra de movimento reduzido no `global.css`.** A spec propõe substituir a
+regra atual de 0.01ms pelos tokens de movimento (ver "Movimento reduzido").
+Isso é mudança no front, fora de `docs/`, e depende de aceitar o preço
+descrito lá.
+
 **Nenhum dado real.** Os nomes usados nos exemplos são "Irmã Alfa" e
 "Irmã Beta", inventados. Quando o front for implementado, os dados de exemplo
 e de teste seguem a mesma regra do `CLAUDE.md`: nomes fictícios, sempre.
@@ -1536,6 +2565,17 @@ e de teste seguem a mesma regra do `CLAUDE.md`: nomes fictícios, sempre.
   um só não basta.
 - Desabilitar é quase sempre a resposta errada num sistema que propõe e
   sinaliza em vez de bloquear.
+- Navegação visível vence navegação escondida: no celular, barra inferior
+  com três destinos rotulados; a partir de 64rem, o mesmo `<nav>` vira menu
+  lateral. O item ativo tem quatro sinais, porque o indicador lilás sozinho
+  some na escala de cinza.
+- Cada tela tem endereço, e trocar de tela move o foco para o `<h1>` — senão
+  o botão voltar e o leitor de tela se perdem.
+- Movimento responde "o toque pegou?", "o que mudou?" ou "de onde veio?";
+  se não responde nada, não existe. O Mii é produtivo: curvas do Carbon, nada
+  que se mova passa de 250ms, só `opacity`, `transform` e cor.
+- Movimento reduzido para de **mover**, não de **mudar**: os tokens de
+  deslocamento e escala viram zero e um, e o esmaecimento curto continua.
 
 ---
 

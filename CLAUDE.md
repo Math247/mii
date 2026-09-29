@@ -313,3 +313,15 @@ recebeu o papel no Salão do Reino.
 12. [ ] As regras de rodízio, com os testes de volta
 13. [ ] Montar a semana
 14. [ ] Mensagens
+
+**No radar** *(pedidos do dono, sem fase definida)*
+
+- **Cadastro de conta a partir da tela de login.** Precisa ser decidido
+  antes quem pode se cadastrar. Um cadastro aberto deixaria qualquer
+  pessoa da internet criar conta e ver dados pessoais das irmãs; o caminho
+  provável é um cadastro por convite, em que quem monta a escala libera o
+  acesso e define o papel. Conversa com o ADR 0005.
+- **Esqueci minha senha.** Exige mandar e-mail, o que pede um serviço de
+  envio que caiba em plano gratuito. O link precisa de token de uso único
+  e com validade curta, e a resposta da tela não pode revelar se o e-mail
+  existe — a mesma defesa contra enumeração que o login já tem.
