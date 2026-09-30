@@ -32,7 +32,7 @@ comandos, as armadilhas e um resumo.
 | 12 | [O cadastro de pessoas](12-o-cadastro-de-pessoas.md) | Esquema pensado para crescer, tabela de ligação, transação e leitura na mesma conexão, papel e controle de acesso, teste estrutural, Unicode invisível, mutação como prova do teste |
 | 13 | [As designações](13-as-designacoes.md) | Histórico no lugar da matriz, dado derivado × armazenado, a semana como unidade de escrita, trava consultiva, regra fora do banco e teste que a vigia, teste que observa em vez de supor, fuso e data sem hora |
 | 14 | [A carga do Notion](14-a-carga-do-notion.md) | Importação como simulação por padrão, decisão por código sem expor nomes, histórico sem data em tabela própria, uma regra só para quem grava, privacidade que não depende de máscara, bomba de zip, teste que mexe em dado alheio |
-| 15 | As regras de rodízio | *a escrever* |
+| 15 | [As regras do rodízio](15-as-regras-do-rodizio.md) | Fila como dado derivado, histórico sem data não ordena, regra dura × forte × preferência, a ordem entre as regras, etiqueta como código, ordem alfabética com NFD, núcleo puro e borda fina, checagem que esconde outra, gerador lido duas vezes |
 | 16 | Montar a semana | *a escrever* |
 | 17 | Mensagens | *a escrever* |
 
@@ -190,7 +190,15 @@ inteiro, no único modo feito para escondê-lo. **Privacidade que depende de
 máscara falha no primeiro caractere inesperado**; a correção fez cada aviso
 nascer com as duas versões. E o teste do `UNION` só prova alguma coisa
 porque insere de propósito o mesmo par nas duas fontes: sem valor
-repetido, a mutação para `UNION ALL` passaria verde.
+repetido, a mutação para `UNION ALL` passaria verde. Na Parte 15 a mesma
+lição apareceu sem banco nenhum: tirar a regra "quem é só ajudante nunca é
+principal" não quebrou teste algum, porque no teste quem é só ajudante
+nascia sem partes, e a falta de parte a barrava sozinha. **Quando duas
+checagens barram o mesmo caso, o teste só prova que uma delas funciona.**
+E a mesma parte mostrou o limite do método: depois de dezoito mutações
+pegas, uma revisão lida por gente achou três comportamentos que nenhuma
+mutação tocava — mutação mede a suíte contra os defeitos que alguém
+imaginou.
 
 **O caminho preguiçoso deve ser o caminho correto.** Quando a segurança de
 um arranjo depende de alguém lembrar de fazer a coisa certa, ela vai falhar
@@ -227,4 +235,8 @@ futuro — e renomear uma tabela com o histórico apontando para ela é o
 tipo de migração que esta ideia existe para evitar. Com o limite do
 outro lado também registrado: nenhuma coluna de sexo ou de tipo de pessoa
 entrou, porque coluna sem regra que a use é futuro construído antes da
-hora.
+hora. Na Parte 15 a conta foi feita pelo avesso: quando o dono decidiu
+zerar o histórico do Notion, as tabelas foram **esvaziadas**, e não
+apagadas. O código continua lendo as duas fontes, e recarregar a cópia
+guardada traria a memória do Notion de volta sem migração nem deploy. **A
+decisão mais barata de desfazer é a que não mexe no esquema.**

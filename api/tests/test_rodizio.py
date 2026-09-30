@@ -1,0 +1,464 @@
+"""Testes das regras do rodízio: a fila e a sugestão de duplas.
+
+A maior parte não toca no banco: o `Rodizio` recebe o cadastro e o
+histórico como listas, e cada teste monta só o pedaço de histórico que a
+regra precisa. Os testes da rota, no fim, rodam no banco de dev com as
+pessoas criadas pelo próprio teste e datas em 2999.
+
+Vêm da versão anterior do Mii (commit 840809c) os testes da fila, do par
+direcionado, de quem só faz ajudante, da alternância, da mesma noite, do
+rascunho e do beco sem saída. Dois ficaram para trás de propósito: o do
+"ciclo", conceito que o dono tirou do modelo em 26/09/2026, e o das
+"parcerias restantes", que nenhuma tela pede.
+
+Os nomes são inventados, pela regra de dados pessoais do projeto.
+"""
+
+import datetime
+from typing import Any
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app import pessoas
+from app.csrf import CABECALHO
+from app.rodizio import Feita, Rodizio
+from app.sessoes import COOKIE_CSRF
+
+TIPO = 1
+OUTRO_TIPO = 2
+TODOS_OS_TIPOS = (1, 2, 3, 4)
+
+A, B, C, D, E, F = 1, 2, 3, 4, 5, 6
+NOMES = {
+    A: "Irmã Alfa",
+    B: "Irmã Bravo",
+    C: "Irmã Charlie",
+    D: "Irmã Delta",
+    E: "Irmã Echo",
+    F: "Irmã Foxtrot",
+}
+
+
+def irma(
+    id_: int,
+    *,
+    so_ajudante: bool = False,
+    partes: tuple[int, ...] = TODOS_OS_TIPOS,
+    ativa: bool = True,
+    nome: str | None = None,
+) -> pessoas.Pessoa:
+    return pessoas.Pessoa(
+        id=id_,
+        nome=nome or NOMES[id_],
+        so_ajudante=so_ajudante,
+        ativa=ativa,
+        partes=() if so_ajudante else partes,
+    )
+
+
+def feita(data: str, principal: int, ajudante: int) -> Feita:
+    return Feita(datetime.date.fromisoformat(data), principal, ajudante)
+
+
+def ids(fila: list[pessoas.Pessoa]) -> list[int]:
+    return [p.id for p in fila]
+
+
+def dupla(rodizio: Rodizio, **kwargs: Any) -> tuple[int, int, tuple[str, ...]]:
+    sugestao = rodizio.sugerir(TIPO, **kwargs)
+    assert sugestao is not None
+    return (sugestao.principal_id, sugestao.ajudante_id, sugestao.etiquetas)
+
+
+# ---------------------------------------------------------------------
+# A fila
+# ---------------------------------------------------------------------
+
+
+def test_fila_poe_quem_nunca_fez_na_frente() -> None:
+    rodizio = Rodizio([irma(A), irma(B), irma(C)], [feita("2026-10-07", A, B)])
+
+    assert ids(rodizio.fila()) == [C, A, B]
+
+
+def test_fila_vai_de_quem_fez_ha_mais_tempo_para_a_mais_recente() -> None:
+    cadastro = [irma(A), irma(B), irma(C), irma(D)]
+
+    antes = Rodizio(cadastro, [feita("2026-10-07", A, B), feita("2026-10-14", C, D)])
+    depois = Rodizio(cadastro, [feita("2026-10-14", A, B), feita("2026-10-07", C, D)])
+
+    assert ids(antes.fila()) == [A, B, C, D]
+    assert ids(depois.fila()) == [C, D, A, B]
+
+
+def test_empate_se_desfaz_pela_ordem_alfabetica_do_portugues() -> None:
+    # "Épsilon" vai entre "Delta" e "Zeta". Comparando códigos de
+    # caractere, ela iria para o fim: o É vem depois de todo o alfabeto.
+    cadastro = [
+        irma(1, nome="Irmã Zeta"),
+        irma(2, nome="Irmã Épsilon"),
+        irma(3, nome="Irmã Delta"),
+    ]
+
+    assert ids(Rodizio(cadastro, []).fila()) == [3, 2, 1]
+
+
+def test_ultima_parte_e_a_mais_recente_com_o_papel() -> None:
+    rodizio = Rodizio(
+        [irma(A), irma(B), irma(C)],
+        [feita("2026-10-14", B, A), feita("2026-10-07", A, C)],
+    )
+
+    ultima = rodizio.ultima(A)
+    assert ultima is not None
+    assert (ultima.data, ultima.papel) == (datetime.date(2026, 10, 14), "ajudante")
+    assert rodizio.ultima(D) is None
+
+
+def test_desativada_sai_da_fila_mas_o_par_dela_continua_valendo() -> None:
+    rodizio = Rodizio(
+        [irma(A), irma(B, ativa=False), irma(C)], [feita("2026-10-07", A, B)]
+    )
+
+    assert ids(rodizio.fila()) == [C, A]
+    assert rodizio.par_feito(A, B)
+    sugestao = rodizio.sugerir(TIPO)
+    assert sugestao is not None
+    assert B not in (sugestao.principal_id, sugestao.ajudante_id)
+
+
+# ---------------------------------------------------------------------
+# Regra 1: o par não se repete na mesma direção
+# ---------------------------------------------------------------------
+
+
+def test_o_par_e_direcionado() -> None:
+    rodizio = Rodizio([irma(A), irma(B)], [feita("2026-10-07", A, B)])
+
+    assert rodizio.par_feito(A, B)
+    assert not rodizio.par_feito(B, A)
+
+
+def test_a_sugestao_nunca_repete_um_par_ja_feito_na_mesma_direcao() -> None:
+    # Todas empatadas, e a primeira da fila (Alfa) já foi principal com a
+    # segunda (Bravo). A sugestão pula para a terceira.
+    rodizio = Rodizio([irma(A), irma(B), irma(C)], [], importados=[(A, B)])
+
+    assert dupla(rodizio) == (A, C, ())
+
+
+def test_o_par_importado_do_notion_conta_mas_nao_mexe_na_fila() -> None:
+    rodizio = Rodizio([irma(A), irma(B)], [], importados=[(A, B)])
+
+    assert rodizio.par_feito(A, B)
+    assert ids(rodizio.fila()) == [A, B]
+    # A direção que falta é a que a sugestão oferece.
+    assert dupla(rodizio) == (B, A, ())
+
+
+def test_antes_de_repetir_um_par_a_sugestao_tenta_outra_principal() -> None:
+    # Alfa já fez com as duas, nas duas direções. Bravo e Charlie, não.
+    rodizio = Rodizio(
+        [irma(A), irma(B), irma(C)],
+        [],
+        importados=[(A, B), (B, A), (A, C), (C, A)],
+    )
+
+    assert dupla(rodizio) == (B, C, ())
+
+
+# ---------------------------------------------------------------------
+# Regra 2: o rodízio
+# ---------------------------------------------------------------------
+
+
+def test_com_todas_empatadas_a_sugestao_e_o_topo_da_fila() -> None:
+    rodizio = Rodizio([irma(D), irma(C), irma(B), irma(A)], [])
+
+    assert dupla(rodizio) == (A, B, ())
+
+
+def test_pular_a_fila_por_causa_do_par_e_sinalizado() -> None:
+    # Fila: Alfa (nunca fez), Bravo (07/10), Charlie (14/10). Alfa já foi
+    # principal com Bravo, então a parceira é Charlie -- e Bravo, que fez parte
+    # há mais tempo que Charlie, ficou de fora. Delta e Echo só existem no
+    # histórico: estão desativadas.
+    rodizio = Rodizio(
+        [irma(A), irma(B), irma(C), irma(D, ativa=False), irma(E, ativa=False)],
+        [feita("2026-10-07", B, D), feita("2026-10-14", C, E)],
+        importados=[(A, B)],
+    )
+
+    assert dupla(rodizio) == (A, C, ("fora_da_ordem",))
+
+
+def test_ficar_de_fora_de_um_empate_nao_e_furar_a_fila() -> None:
+    rodizio = Rodizio([irma(A), irma(B), irma(C)], [], importados=[(A, B)])
+
+    _, _, etiquetas = dupla(rodizio)
+    assert "fora_da_ordem" not in etiquetas
+
+
+def test_quem_ja_esta_na_reuniao_fica_de_fora() -> None:
+    rodizio = Rodizio([irma(A), irma(B), irma(C)], [])
+
+    assert dupla(rodizio, ocupadas=[A]) == (B, C, ())
+
+
+def test_ninguem_e_sugerida_duas_vezes_na_mesma_semana() -> None:
+    rodizio = Rodizio([irma(A), irma(B), irma(C), irma(D)], [])
+
+    semana = rodizio.sugerir_semana([TIPO, TIPO])
+
+    assert [(s.principal_id, s.ajudante_id) for s in semana if s] == [(A, B), (C, D)]
+
+
+def test_parte_sem_dupla_possivel_fica_vazia_e_a_semana_segue() -> None:
+    # Delta já está noutra parte; das três que sobram, a primeira dupla
+    # leva duas, e a segunda parte não tem com quem ser feita.
+    rodizio = Rodizio([irma(A), irma(B), irma(C), irma(D)], [])
+    ocupadas = [D]
+
+    semana = rodizio.sugerir_semana([TIPO, TIPO], ocupadas)
+
+    assert len(semana) == 2
+    assert semana[0] is not None
+    assert (semana[0].principal_id, semana[0].ajudante_id) == (A, B)
+    assert semana[1] is None
+    # A lista de quem chamou não é mexida: ela é da tela, não do motor.
+    assert ocupadas == [D]
+
+
+def test_os_pares_do_rascunho_contam_como_feitos() -> None:
+    rodizio = Rodizio([irma(A), irma(B), irma(C)], [])
+
+    assert dupla(rodizio, rascunho=iter([(A, B)])) == (A, C, ())
+
+
+# ---------------------------------------------------------------------
+# Regras duras: quem pode ser principal
+# ---------------------------------------------------------------------
+
+
+def test_quem_so_faz_ajudante_nunca_e_sugerida_como_principal() -> None:
+    rodizio = Rodizio([irma(A, so_ajudante=True), irma(B)], [])
+
+    assert dupla(rodizio) == (B, A, ())
+
+
+def test_so_ajudante_vale_mesmo_com_partes_marcadas() -> None:
+    # A API grava quem é só ajudante sem partes, mas a regra não pode
+    # depender disso: um cadastro inconsistente -- marcado "só ajudante"
+    # e com partes que sobraram -- ainda não a faz principal. Sem este
+    # teste, a lista vazia de partes escondia a regra: tirá-la do código
+    # não quebrava nada.
+    inconsistente = pessoas.Pessoa(
+        id=A, nome=NOMES[A], so_ajudante=True, ativa=True, partes=TODOS_OS_TIPOS
+    )
+    rodizio = Rodizio([inconsistente, irma(B)], [])
+
+    assert dupla(rodizio) == (B, A, ())
+
+
+def test_a_principal_precisa_ter_a_parte_no_cadastro() -> None:
+    rodizio = Rodizio([irma(A, partes=(OUTRO_TIPO,)), irma(B)], [])
+
+    assert dupla(rodizio) == (B, A, ())
+
+
+def test_sem_principal_possivel_a_sugestao_nao_inventa() -> None:
+    so_ajudantes = Rodizio([irma(A, so_ajudante=True), irma(B, so_ajudante=True)], [])
+    uma_so = Rodizio([irma(A)], [])
+
+    assert so_ajudantes.sugerir(TIPO) is None
+    assert uma_so.sugerir(TIPO) is None
+
+
+# ---------------------------------------------------------------------
+# Regra 3: alternar principal e ajudante
+# ---------------------------------------------------------------------
+
+
+def test_quem_foi_principal_da_ultima_vez_entra_como_ajudante() -> None:
+    # Alfa é a primeira da fila e foi principal: entra como ajudante.
+    # Bravo e Charlie empatam (14/10); Bravo foi principal e Charlie, ajudante --
+    # então é Charlie quem alterna para principal.
+    rodizio = Rodizio(
+        [irma(A), irma(B), irma(C), irma(D, ativa=False)],
+        [feita("2026-10-07", A, D), feita("2026-10-14", B, C)],
+    )
+
+    assert dupla(rodizio) == (C, A, ())
+
+
+def test_a_do_topo_troca_de_papel_antes_de_perder_a_vez() -> None:
+    # Alfa está no topo e foi principal: preferiria ser ajudante. Mas
+    # Bravo e Charlie já foram principais com ela. Em vez de pular Alfa, a
+    # sugestão a mantém como principal -- o rodízio vem antes da
+    # alternância -- e a etiqueta avisa. Pular para a seguinte daria
+    # Bravo com Charlie, e Alfa, a que fez parte há mais tempo, ficaria
+    # de fora.
+    rodizio = Rodizio(
+        [
+            irma(A),
+            irma(B),
+            irma(C),
+            irma(D, ativa=False),
+            irma(E, ativa=False),
+            irma(F, ativa=False),
+        ],
+        [
+            feita("2026-10-07", A, D),
+            feita("2026-10-14", E, B),
+            feita("2026-10-21", C, F),
+        ],
+        importados=[(B, A), (C, A)],
+    )
+
+    assert dupla(rodizio) == (A, B, ("repetiu_principal", "repetiu_ajudante"))
+
+
+def test_a_alternancia_nao_passa_na_frente_da_fila() -> None:
+    # Bravo (14/10) está à frente de Charlie (21/10). Charlie alternaria, Bravo
+    # não -- mas Bravo fez parte há mais tempo, e o rodízio vem antes da
+    # alternância. Bravo repete o papel, e a etiqueta avisa.
+    rodizio = Rodizio(
+        [
+            irma(A),
+            irma(B),
+            irma(C),
+            irma(D, ativa=False),
+            irma(E, ativa=False),
+            irma(F, ativa=False),
+        ],
+        [
+            feita("2026-10-07", A, D),
+            feita("2026-10-14", B, E),
+            feita("2026-10-21", F, C),
+        ],
+    )
+
+    assert dupla(rodizio) == (B, A, ("repetiu_principal",))
+
+
+def test_repetir_o_papel_de_ajudante_tambem_e_sinalizado() -> None:
+    # Bravo não tem esta parte no cadastro, então só pode entrar como
+    # ajudante -- e ela foi ajudante da última vez. É preferência que
+    # cede, não regra que bloqueia: a dupla sai, com a etiqueta.
+    rodizio = Rodizio(
+        [irma(A), irma(B, partes=(OUTRO_TIPO,)), irma(D, ativa=False)],
+        [feita("2026-10-07", D, A), feita("2026-10-14", D, B)],
+    )
+
+    assert dupla(rodizio) == (A, B, ("repetiu_ajudante",))
+
+
+def test_quem_so_faz_ajudante_nao_ganha_etiqueta_por_repetir_o_papel() -> None:
+    rodizio = Rodizio([irma(A), irma(B, so_ajudante=True)], [feita("2026-10-07", C, B)])
+
+    assert dupla(rodizio) == (A, B, ())
+
+
+# ---------------------------------------------------------------------
+# O beco sem saída
+# ---------------------------------------------------------------------
+
+
+def test_sem_par_inedito_repete_o_mais_antigo_e_sinaliza() -> None:
+    rodizio = Rodizio(
+        [irma(A), irma(B)],
+        [feita("2026-10-07", A, B), feita("2026-10-14", B, A)],
+    )
+
+    assert dupla(rodizio) == (A, B, ("par_repetido",))
+
+
+def test_no_beco_o_par_importado_conta_como_o_mais_antigo() -> None:
+    # O Notion não sabe quando Bravo foi principal com Alfa, mas foi antes
+    # de o Mii existir: antes de qualquer data registrada.
+    rodizio = Rodizio(
+        [irma(A), irma(B)], [feita("2026-10-07", A, B)], importados=[(B, A)]
+    )
+
+    assert dupla(rodizio) == (B, A, ("par_repetido",))
+
+
+def test_no_beco_o_par_do_rascunho_conta_como_o_mais_novo() -> None:
+    # Sem o rascunho, o par mais antigo seria Bravo com Alfa (importado).
+    # Mas ele já está noutra dupla desta semana: repeti-lo seria a mesma
+    # dupla duas vezes na mesma noite. O mais antigo que sobra é Alfa com
+    # Bravo, de 07/10.
+    rodizio = Rodizio(
+        [irma(A), irma(B)], [feita("2026-10-07", A, B)], importados=[(B, A)]
+    )
+
+    assert dupla(rodizio, rascunho=[(B, A)]) == (
+        A,
+        B,
+        ("par_repetido", "repetiu_principal", "repetiu_ajudante"),
+    )
+
+
+# ---------------------------------------------------------------------
+# A rota
+# ---------------------------------------------------------------------
+
+# Uma quarta só deste arquivo. Gravar uma semana apaga o que houver
+# naquela data, e dividir a data com outro arquivo de teste faria um
+# apagar a semana do outro se um dia rodarem ao mesmo tempo.
+DATA = "2999-03-06"
+
+
+@pytest.mark.banco
+def test_a_fila_exige_sessao(cliente: TestClient) -> None:
+    cliente.cookies.clear()
+
+    assert cliente.get("/api/fila").status_code == 401
+
+
+@pytest.mark.banco
+def test_quem_so_consulta_tambem_le_a_fila(cliente: TestClient, consulta: None) -> None:
+    assert cliente.get("/api/fila").status_code == 200
+
+
+@pytest.mark.banco
+def test_a_fila_pela_rota(
+    cliente: TestClient, administrador: None, tipos: list[int], criadas: list[int]
+) -> None:
+    novas = []
+    for letra in "ABC":
+        pessoa = pessoas.criar(f"Irmã Teste Rodízio {letra}", False, tipos)
+        criadas.append(pessoa.id)
+        novas.append(pessoa.id)
+    alfa, beta, gama = novas
+
+    gravada = cliente.put(
+        f"/api/semanas/{DATA}",
+        json={
+            "partes": [
+                {
+                    "tipo_de_parte_id": tipos[0],
+                    "principal_id": alfa,
+                    "ajudante_id": beta,
+                }
+            ]
+        },
+        headers={CABECALHO: cliente.cookies[COOKIE_CSRF]},
+    )
+    assert gravada.status_code == 200
+
+    resposta = cliente.get("/api/fila")
+
+    assert resposta.status_code == 200
+    assert resposta.headers["Cache-Control"] == "no-store"
+    fila = resposta.json()
+    assert [p["posicao"] for p in fila] == list(range(1, len(fila) + 1))
+
+    por_id = {p["pessoa_id"]: p for p in fila}
+    assert por_id[gama]["ultima"] is None
+    assert por_id[alfa]["ultima"] == {"data": DATA, "papel": "principal"}
+    assert por_id[beta]["ultima"] == {"data": DATA, "papel": "ajudante"}
+    # Quem nunca fez vem antes de quem fez; entre as duas de 2999, a
+    # ordem alfabética.
+    assert por_id[gama]["posicao"] < por_id[alfa]["posicao"] < por_id[beta]["posicao"]

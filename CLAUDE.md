@@ -208,9 +208,10 @@ dentro do repositório.
 
 ## As regras do domínio
 
-Ainda não implementadas nesta reconstrução — entram na Fase 5. Estão aqui
-porque são o coração do sistema e a ordem entre elas foi decidida com o
-usuário.
+Implementadas em `api/app/rodizio.py` desde a parte 15, como funções
+puras (a classe `Rodizio`; só `carregar()` fala com o banco), com os
+testes em `api/tests/test_rodizio.py`. Estão descritas aqui porque são o
+coração do sistema e a ordem entre elas foi decidida com o usuário.
 
 O projeto nasceu para substituir um controle manual no Notion, onde cada
 irmã tem uma página com a lista de todas as outras e um checkbox marcando
@@ -225,6 +226,16 @@ acrescentar um checkbox em outras 30.
 > checkboxes são as possíveis ajudantes, então o dado sempre foi
 > direcionado. A consequência é boa — a carga inicial do histórico nasce
 > com direção e nada se perde.
+
+> **Histórico zerado em 30/09/2026, por decisão do dono.** Todas as irmãs
+> começam como "nunca fez". O Notion serve só para dizer quem são as irmãs
+> e quem é só ajudante. As tabelas `historico_importado_*` foram
+> **esvaziadas** no banco de desenvolvimento (com cópia guardada fora do
+> repositório), mas as tabelas e o código que as lê continuam: a regra 1
+> ainda consulta as duas fontes. O motivo é que o histórico importado não
+> tem data, e a fila por "quem fez há mais tempo" não teria como ordenar
+> quem só tinha par importado. O custo aceito: a regra 1 esquece os pares
+> do Notion.
 
 A virada foi trocar a **matriz** por um **histórico**. O sistema guarda
 apenas as designações (data, parte, principal, ajudante). "Quem já fez com
