@@ -1,7 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
+import { Route, Routes } from "react-router";
 import estilo from "./App.module.css";
 import { quemSouEu, sair, type Usuario } from "./api/cliente";
+import { Estrutura } from "./componentes/Estrutura";
 import { TelaDeLogin } from "./componentes/TelaDeLogin";
+import { EmConstrucao } from "./telas/EmConstrucao";
+import { Inicio } from "./telas/Inicio";
+import { NaoEncontrada } from "./telas/NaoEncontrada";
 
 /**
  * A raiz da aplicação.
@@ -70,19 +75,33 @@ export function App() {
     return <TelaDeLogin aoEntrar={conferir} />;
   }
 
+  // As rotas só existem para quem está logado. Deslogado, qualquer
+  // endereço mostra o login -- e, depois de entrar, a pessoa continua no
+  // endereço que tinha aberto, porque ele nunca mudou.
   return (
-    <main className={estilo.tela}>
-      <header className={estilo.cabecalho}>
-        <p className={estilo.marca}>Mii</p>
-        <button type="button" className={estilo.sair} onClick={encerrar}>
-          Sair
-        </button>
-      </header>
-
-      <p className={estilo.saudacao}>Olá, {estado.usuario.nome}.</p>
-      <p className={estilo.apoio}>
-        A montagem da escala entra aqui na Fase 5 do roteiro.
-      </p>
-    </main>
+    <Routes>
+      <Route element={<Estrutura aoSair={encerrar} />}>
+        <Route index element={<Inicio nome={estado.usuario.nome} />} />
+        <Route
+          path="irmas"
+          element={
+            <EmConstrucao
+              titulo="Irmãs"
+              texto="O cadastro das irmãs ainda está sendo construído. Esta seção já tem o seu lugar no menu; a lista e o cadastro chegam em seguida."
+            />
+          }
+        />
+        <Route
+          path="semana"
+          element={
+            <EmConstrucao
+              titulo="Registrar semana"
+              texto="O registro das semanas depende do cadastro das irmãs e chega depois dele."
+            />
+          }
+        />
+        <Route path="*" element={<NaoEncontrada />} />
+      </Route>
+    </Routes>
   );
 }

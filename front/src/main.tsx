@@ -1,5 +1,6 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { BrowserRouter } from "react-router";
 import { App } from "./App";
 import "./estilos/global.css";
 
@@ -27,6 +28,11 @@ if (raiz === null) {
 
 createRoot(raiz).render(
   <StrictMode>
-    <App />
+    {/* O roteador fica aqui, e não dentro do App, para que os testes
+        possam trocá-lo por um MemoryRouter e abrir o App em qualquer
+        endereço sem mexer no histórico do navegador. */}
+    <BrowserRouter>
+      <App />
+    </BrowserRouter>
   </StrictMode>,
 );

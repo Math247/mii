@@ -1,0 +1,97 @@
+import type { ReactNode } from "react";
+import { NavLink } from "react-router";
+import estilo from "./Menu.module.css";
+
+/**
+ * O menu das seções.
+ *
+ * **É um só `<nav>`, e não dois.** No celular ele é a barra inferior; a
+ * partir de 64rem, a coluna da esquerda. Quem decide é o CSS. Dois menus
+ * -- um escondido em cada largura -- seriam dois lugares para esquecer de
+ * atualizar o item ativo.
+ *
+ * O item ativo é marcado pelo `NavLink`, que põe `aria-current="page"` no
+ * link sozinho. O CSS pendura os outros três sinais nesse atributo (cor,
+ * peso e ícone preenchido), e isso é de propósito: o estilo não tem como
+ * dizer "ativo" sem que o leitor de tela também diga.
+ *
+ * As subtelas pertencem à seção de onde vieram. `/irmas/12` mantém
+ * **Irmãs** aceso porque o `NavLink` casa o começo do endereço; só o
+ * Início precisa de `end`, senão casaria com tudo.
+ */
+
+type Item = {
+  para: string;
+  rotulo: string;
+  icone: ReactNode;
+};
+
+/*
+ * Os ícones têm uma parte com a classe `preenche`, que o CSS pinta
+ * quando o item está ativo. É o sinal que sobrevive à escala de cinza: a
+ * forma muda de contorno para cheia.
+ */
+const ITENS: Item[] = [
+  {
+    para: "/",
+    rotulo: "Início",
+    icone: (
+      <path
+        className={estilo.preenche}
+        d="M3.5 10.5 12 3.5l8.5 7V20a1 1 0 0 1-1 1H15v-6H9v6H4.5a1 1 0 0 1-1-1z"
+      />
+    ),
+  },
+  {
+    para: "/irmas",
+    rotulo: "Irmãs",
+    icone: (
+      <>
+        <circle className={estilo.preenche} cx="9" cy="8" r="3.5" />
+        <path
+          className={estilo.preenche}
+          d="M2.5 20c0-3.8 2.9-6.2 6.5-6.2s6.5 2.4 6.5 6.2z"
+        />
+        <circle cx="17" cy="8.5" r="2.5" />
+        <path d="M17.5 13.9c2.4.4 4 2.4 4 5.6" />
+      </>
+    ),
+  },
+  {
+    para: "/semana",
+    rotulo: "Registrar semana",
+    icone: (
+      <>
+        <rect x="3.5" y="5" width="17" height="15.5" rx="2" />
+        <path
+          className={estilo.preenche}
+          d="M3.5 7a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2v3h-17z"
+        />
+        <path d="M8 3v4M16 3v4M12 12.5v5M9.5 15h5" />
+      </>
+    ),
+  },
+];
+
+export function Menu() {
+  return (
+    <nav className={estilo.menu} aria-label="Seções">
+      <ul className={estilo.itens}>
+        {ITENS.map((item) => (
+          <li key={item.para}>
+            <NavLink to={item.para} end={item.para === "/"} className={estilo.item}>
+              <span className={estilo.icone}>
+                {/* Decorativo: o rótulo ao lado já diz tudo, e o leitor de
+                    tela leria o ícone como "imagem" sem nome. */}
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  {item.icone}
+                </svg>
+              </span>
+              <span>{item.rotulo}</span>
+            </NavLink>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}

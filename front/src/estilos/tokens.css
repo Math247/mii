@@ -138,9 +138,51 @@
   --toque-min: 2.75rem; /* 44px — piso de qualquer alvo   */
   --altura-controle: 3rem; /* 48px — botão e campo no celular */
 
-  /* ---------- Movimento ---------- */
-  --transicao-rapida: 120ms ease-out;
-  --transicao-padrao: 200ms ease-out;
+  /* ---------- Movimento ----------
+     Valores e origem na seção "Movimento" do design-system.md. As curvas
+     são as da família produtiva do IBM Carbon, sem ajuste. */
+  --duracao-micro: 100ms; /* cor, pressão, marcar caixa          */
+  --duracao-curta: 150ms; /* item de lista, bloco que aparece    */
+  --duracao-media: 250ms; /* troca de tela, indicador do menu    */
+  --duracao-longa: 400ms; /* só cor: destaque que se desfaz      */
+  --escalonamento: 20ms; /* atraso entre itens de lista         */
+
+  --curva-padrao: cubic-bezier(0.2, 0, 0.38, 0.9); /* muda de estado */
+  --curva-entrada: cubic-bezier(0, 0, 0.38, 0.9); /* chega e freia   */
+  --curva-saida: cubic-bezier(0.2, 0, 1, 0.9); /* acelera e vai    */
+
+  /* Deslocamento e escala moram em token, e não escritos em cada
+     animação, porque é por eles que o movimento reduzido age: lá embaixo
+     eles viram 0 e 1, e toda animação vira um esmaecimento curto.
+     Deslocamento literal numa animação escapa dessa proteção. */
+  --deslocamento-entrada: 0.5rem; /* 8px */
+  --deslocamento-item: 0.25rem; /* 4px */
+  --escala-pressao: 0.98;
+  --escala-indicador: 0.6;
+
+  /* Os nomes antigos continuam, agora apontando para o vocabulário novo. */
+  --transicao-rapida: var(--duracao-micro) var(--curva-padrao);
+  --transicao-padrao: var(--duracao-media) var(--curva-padrao);
+}
+
+/*
+ * Movimento reduzido: o que se move para de se mover; o que esmaece
+ * continua, curto.
+ *
+ * Esmaecer não é movimento para o WCAG (SC 2.3.3), e é justamente o que
+ * ajuda a perceber que a tela trocou. Por isso esta regra mexe nos
+ * tokens em vez de zerar toda animação.
+ */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --deslocamento-entrada: 0rem;
+    --deslocamento-item: 0rem;
+    --escala-pressao: 1;
+    --escala-indicador: 1;
+    --duracao-media: var(--duracao-curta);
+    --duracao-longa: var(--duracao-curta);
+    --escalonamento: 0ms;
+  }
 }
 
 @media (prefers-color-scheme: dark) {

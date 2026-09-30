@@ -309,10 +309,11 @@ recebeu o papel no Salão do Reino.
 10. [ ] Backup com restauração testada
 
 **Fase 5 — O produto** *(requisitos em docs/requisitos-do-piloto.md)*
-11. [ ] Irmãs e designações
-12. [ ] As regras de rodízio, com os testes de volta
-13. [ ] Montar a semana
-14. [ ] Mensagens
+11. [x] A navegação entre as telas (React Router, ADR 0008)
+12. [ ] Irmãs e designações
+13. [ ] As regras de rodízio, com os testes de volta
+14. [ ] Montar a semana
+15. [ ] Mensagens
 
 **No radar** *(pedidos do dono, sem fase definida)*
 
