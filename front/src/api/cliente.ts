@@ -251,6 +251,9 @@ export type Parte = {
   tipo_de_parte_id: number;
   principal_id: number;
   ajudante_id: number;
+  /** Se ela só cobriu a parte de outra: a fila ignora, o par conta. */
+  principal_substituta?: boolean;
+  ajudante_substituta?: boolean;
 };
 
 export type Historico = {
@@ -259,6 +262,10 @@ export type Historico = {
   ultima: UltimaParte | null;
   /** Quem já foi ajudante dela. O par é direcionado. */
   ajudantes: number[];
+  /** A parte mais recente em que ela só cobriu outra irmã. */
+  ultima_substituicao: UltimaParte | null;
+  /** Quantas ela cobriu depois da `ultima`. */
+  substituicoes_depois: number;
 };
 
 /** As partes registradas numa data. Semana sem registro vem vazia. */

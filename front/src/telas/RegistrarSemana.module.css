@@ -298,3 +298,9 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+/* A legenda do grupo da substituição: uma pergunta, no tamanho do corpo
+   pequeno. O desenho está em docs/design-system.md, "A substituição". */
+.legendaDaMarca {
+  font-size: var(--fs-200);
+}

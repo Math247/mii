@@ -14,7 +14,7 @@ import {
 import { ausenteAte, hojeLocal, textoDeAusente } from "../ausencias";
 import { Aviso } from "../componentes/Aviso";
 import { Cabecalho } from "../componentes/Cabecalho";
-import { dataLonga } from "../datas";
+import { dataCurta, dataLonga } from "../datas";
 import botoes from "../estilos/botoes.module.css";
 import { ordenarPorNome } from "../ordenar";
 import { useRecado } from "./Irmas";
@@ -171,6 +171,13 @@ function Conteudo({
     historico.contagem.map((c) => [c.tipo_de_parte_id, c.quantidade]),
   );
   const jaFoi = new Set(historico.ajudantes);
+  const cobertas =
+    historico.substituicoes_depois > 0 && historico.ultima_substituicao
+      ? {
+          quantas: historico.substituicoes_depois,
+          ...historico.ultima_substituicao,
+        }
+      : null;
 
   // Irmãs desativadas aparecem em "Já foi" -- o histórico é um fato --,
   // mas não em "Ainda não", porque ela não está mais na escala.
@@ -213,12 +220,23 @@ function Conteudo({
           <p className={estilo.texto}>
             {dataLonga(historico.ultima.data)} — como {historico.ultima.papel}
           </p>
+        ) : cobertas ? (
+          // "Nenhuma parte com data" seria falso: ela fez, só que cobrindo.
+          <p className={telas.apoio}>Nenhuma parte que conte para a fila ainda.</p>
         ) : (
           // Um traço solitário pareceria erro de carregamento. A frase diz
           // que o vazio é esperado.
           <p className={telas.apoio}>
             Nenhuma parte com data ainda. Ela aparece aqui quando você registrar uma
             semana.
+          </p>
+        )}
+        {/* A "Última parte" ignora a substituição, como a fila. Sem esta
+            linha, quem lembra que ela fez parte semana passada acharia que
+            o sistema perdeu o registro. */}
+        {cobertas && (
+          <p className={telas.apoio}>
+            {fraseDaSubstituicao(cobertas, historico.ultima !== null)}
           </p>
         )}
       </section>
@@ -316,4 +334,23 @@ function Grupo({
       )}
     </div>
   );
+}
+
+/**
+ * A linha das substituições feitas depois da última parte que conta. Com
+ * uma parte "que conte", ela começa por "Depois"; sem nenhuma, é o fato
+ * sozinho.
+ */
+function fraseDaSubstituicao(
+  cobertas: { quantas: number; data: string; papel: string },
+  depoisDeOutra: boolean,
+): string {
+  const quando =
+    cobertas.quantas === 1
+      ? `cobriu uma parte em ${dataCurta(cobertas.data)}, como ${cobertas.papel}.`
+      : `cobriu ${cobertas.quantas} partes, a mais recente em ${dataCurta(cobertas.data)}, como ${cobertas.papel}.`;
+  const inicio = depoisDeOutra
+    ? `Depois, ${quando}`
+    : quando.charAt(0).toUpperCase() + quando.slice(1);
+  return `${inicio} Substituição não mexe no lugar dela na fila.`;
 }

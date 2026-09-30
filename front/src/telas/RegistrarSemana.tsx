@@ -21,6 +21,7 @@ import {
 import { Aviso } from "../componentes/Aviso";
 import { BotaoOcupavel } from "../componentes/BotaoOcupavel";
 import { Cabecalho } from "../componentes/Cabecalho";
+import { Caixa } from "../componentes/Caixa";
 import { IconeDeAlerta } from "../componentes/IconeDeAlerta";
 import { IconeDeAtencao, IconeDeLapis } from "../componentes/IconesDaEtiqueta";
 import { dataCurta, dataDaFila } from "../datas";
@@ -73,7 +74,10 @@ type LinhaNeutra =
   | "outra_data"
   | "semana_mudou"
   | "consultando"
-  | "consulta_falhou";
+  | "consulta_falhou"
+  | "marca_principal_saiu"
+  | "marca_ajudante_saiu"
+  | "marcas_sairam";
 
 const TEXTO_DA_LINHA: Record<LinhaNeutra, string> = {
   sem_sugestao: "O Mii não encontrou dupla para esta parte. Escolha as irmãs à mão.",
@@ -85,7 +89,17 @@ const TEXTO_DA_LINHA: Record<LinhaNeutra, string> = {
     "Ainda conferindo se esta data já tem registro. Tente de novo em instantes.",
   consulta_falhou:
     'Não foi possível conferir se esta data já tem registro. Use "Tentar de novo" ao lado da data antes de pedir outra sugestão.',
+  marca_principal_saiu: "A marca da principal saiu, porque o nome mudou.",
+  marca_ajudante_saiu: "A marca da ajudante saiu, porque o nome mudou.",
+  marcas_sairam: "As marcas saíram, porque a dupla mudou.",
 };
+
+/** As linhas que falam das marcas moram no grupo delas, e não embaixo da ajudante. */
+const LINHAS_DA_MARCA: ReadonlySet<LinhaNeutra> = new Set([
+  "marca_principal_saiu",
+  "marca_ajudante_saiu",
+  "marcas_sairam",
+]);
 
 const FALTA_DATA = "Informe a data da reunião. A sugestão depende dela.";
 const FALTA_TIPO = "Escolha qual é a parte. A sugestão depende dela.";
@@ -100,6 +114,15 @@ type Rascunho = {
   tipo: string;
   principal: string;
   ajudante: string;
+  /** Se a principal ou a ajudante só cobriram a parte de outra irmã. */
+  principalSubstituta: boolean;
+  ajudanteSubstituta: boolean;
+  /**
+   * Se o grupo "Quem fez a parte no lugar de outra irmã?" está aberto. Não
+   * se fecha sozinho: fechar debaixo do dedo tiraria da vista o que a
+   * pessoa acabou de abrir. Recomeça fechado com o formulário.
+   */
+  substituicaoAberta: boolean;
   sugerida: Sugerida | null;
   /** As duplas recusadas nesta parte com Outra sugestão. Não aparecem. */
   recusadas: ParFeito[];
@@ -150,6 +173,9 @@ const vazia = (): Rascunho => ({
   tipo: "",
   principal: "",
   ajudante: "",
+  principalSubstituta: false,
+  ajudanteSubstituta: false,
+  substituicaoAberta: false,
   sugerida: null,
   recusadas: [],
   linha: null,
@@ -475,20 +501,41 @@ function Formulario({ tipos, pessoas }: { tipos: TipoDeParte[]; pessoas: Pessoa[
   }
 
   function mudar(indice: number, campo: Campo, valor: string) {
+    // Fora do atualizador, que precisa ser puro: o React pode chamá-lo duas
+    // vezes. Gasta um número à toa quando nenhuma marca sai; só importa
+    // que ele seja único.
+    const vez = ++sugestoes.current;
     setPartes((antes) =>
-      antes.map((p, i) =>
-        i === indice
-          ? {
-              ...p,
-              [campo]: valor,
-              // As linhas neutras e o erro falam de um momento que passou.
-              linha: null,
-              erroDaSugestao: null,
-              // Recusas eram para aquela parte; com outro tipo, é outra.
-              recusadas: campo === "tipo" ? [] : p.recusadas,
-            }
-          : p,
-      ),
+      antes.map((p, i) => {
+        if (i !== indice) return p;
+        const nova: Rascunho = {
+          ...p,
+          [campo]: valor,
+          // As linhas neutras e o erro falam de um momento que passou.
+          linha: null,
+          erroDaSugestao: null,
+          // Recusas eram para aquela parte; com outro tipo, é outra.
+          recusadas: campo === "tipo" ? [] : p.recusadas,
+        };
+        // A marca de substituta é sobre uma pessoa, e não sobre o papel:
+        // trocar o nome a tira. O caso mais comum é corrigir um nome
+        // copiado errado, e a marca não pode passar, calada, para outra.
+        const saiu =
+          campo === "principal" && p.principalSubstituta
+            ? "marca_principal_saiu"
+            : campo === "ajudante" && p.ajudanteSubstituta
+              ? "marca_ajudante_saiu"
+              : null;
+        if (saiu) {
+          nova.linha = saiu;
+          if (saiu === "marca_principal_saiu") nova.principalSubstituta = false;
+          else nova.ajudanteSubstituta = false;
+          // A região viva tira a pessoa do cartão: o anúncio diz de qual
+          // parte fala, como o de Outra sugestão.
+          nova.anuncio = { texto: `Parte ${indice + 1}: ${TEXTO_DA_LINHA[saiu]}`, vez };
+        }
+        return nova;
+      }),
     );
     mudouASemana();
     // Se a conferência dos pares falhou, trocar um nome tenta de novo: é
@@ -497,6 +544,38 @@ function Formulario({ tipos, pessoas }: { tipos: TipoDeParte[]; pessoas: Pessoa[
     if ((campo === "principal" || campo === "ajudante") && pares.nome === "erro") {
       setVersaoDosPares((v) => v + 1);
     }
+  }
+
+  /**
+   * Marca ou desmarca quem só cobriu a parte de outra irmã. Não passa pelo
+   * `mudouASemana`: não é troca de nome nem de tipo, e não deve descartar
+   * uma sugestão em andamento nem apagar o resumo do Preencher.
+   */
+  function abrirSubstituicao(indice: number) {
+    setPartes((antes) =>
+      antes.map((p, i) => (i === indice ? { ...p, substituicaoAberta: true } : p)),
+    );
+  }
+
+  function marcarSubstituta(
+    indice: number,
+    papel: "principal" | "ajudante",
+    marcada: boolean,
+  ) {
+    setPartes((antes) =>
+      antes.map((p, i) =>
+        i === indice
+          ? {
+              ...p,
+              linha: null,
+              ...(papel === "principal"
+                ? { principalSubstituta: marcada }
+                : { ajudanteSubstituta: marcada }),
+            }
+          : p,
+      ),
+    );
+    setAviso(null);
   }
 
   function acrescentar() {
@@ -634,7 +713,24 @@ function Formulario({ tipos, pessoas }: { tipos: TipoDeParte[]; pessoas: Pessoa[
           },
         };
       });
-      setPartes(novas);
+      // Aplicada sobre o estado de agora, e não sobre a foto do pedido: a
+      // marca de substituta e a abertura do grupo não contam como edição
+      // (não descartam a sugestão no ar), então podem ter mudado durante a
+      // espera -- e gravar a foto por cima as desfaria em silêncio.
+      const porChave = new Map(novas.map((p) => [p.chave, p]));
+      setPartes((atuais) =>
+        atuais.map((p) => {
+          const nova = porChave.get(p.chave);
+          return nova
+            ? {
+                ...nova,
+                principalSubstituta: p.principalSubstituta,
+                ajudanteSubstituta: p.ajudanteSubstituta,
+                substituicaoAberta: p.substituicaoAberta,
+              }
+            : p;
+        }),
+      );
       setRegiao({ erro: false, texto: resumoDoPreencher(resultados) });
       // Preencher fica embaixo, e o resultado está em cima: a revisão
       // começa pela primeira parte sugerida.
@@ -731,24 +827,42 @@ function Formulario({ tipos, pessoas }: { tipos: TipoDeParte[]; pessoas: Pessoa[
       const principal = String(dupla.principal_id);
       const ajudante = String(dupla.ajudante_id);
       const nome = (id: string) => porId.get(Number(id))?.nome ?? "";
-      mudarParte(chave, (p) => ({
-        ...p,
-        principal,
-        ajudante,
-        recusadas,
-        sugerida: { tipo: p.tipo, principal, ajudante, etiquetas: dupla.etiquetas },
-        linha: null,
-        destaque: { principal: numero, ajudante: numero },
-        anuncio: {
-          texto: anuncioDaOutra(
-            indice + 1,
-            nome(principal),
-            nome(ajudante),
-            dupla.etiquetas,
-          ),
-          vez: numero,
-        },
-      }));
+      mudarParte(chave, (p) => {
+        // A marca é sobre a pessoa: sai do papel cujo nome mudou.
+        const principalSubstituta = p.principalSubstituta && p.principal === principal;
+        const ajudanteSubstituta = p.ajudanteSubstituta && p.ajudante === ajudante;
+        const saiuPrincipal = p.principalSubstituta && !principalSubstituta;
+        const saiuAjudante = p.ajudanteSubstituta && !ajudanteSubstituta;
+        const linha: LinhaNeutra | null =
+          saiuPrincipal && saiuAjudante
+            ? "marcas_sairam"
+            : saiuPrincipal
+              ? "marca_principal_saiu"
+              : saiuAjudante
+                ? "marca_ajudante_saiu"
+                : null;
+        const texto = anuncioDaOutra(
+          indice + 1,
+          nome(principal),
+          nome(ajudante),
+          dupla.etiquetas,
+        );
+        return {
+          ...p,
+          principal,
+          ajudante,
+          principalSubstituta,
+          ajudanteSubstituta,
+          recusadas,
+          sugerida: { tipo: p.tipo, principal, ajudante, etiquetas: dupla.etiquetas },
+          linha,
+          destaque: { principal: numero, ajudante: numero },
+          anuncio: {
+            texto: linha ? `${texto} ${TEXTO_DA_LINHA[linha]}` : texto,
+            vez: numero,
+          },
+        };
+      });
     } catch (erro) {
       const texto = mensagemDaSugestao(erro);
       const numero = ++sugestoes.current;
@@ -895,10 +1009,21 @@ function Formulario({ tipos, pessoas }: { tipos: TipoDeParte[]; pessoas: Pessoa[
     setEnviando(true);
     try {
       const gravadas = await gravarSemana(data, partes.map(comoParte));
+      // O aviso já existe para contar os efeitos invisíveis do salvamento;
+      // a substituta é mais um: ela não sai do lugar na fila.
+      const substitutas = partes.reduce(
+        (n, p) => n + Number(p.principalSubstituta) + Number(p.ajudanteSubstituta),
+        0,
+      );
       setAviso(
         `Semana de ${dataCurta(data)} ${registradas > 0 ? "corrigida" : "registrada"}, ` +
           `com ${gravadas.length} ${gravadas.length === 1 ? "parte" : "partes"}. ` +
-          "As páginas das irmãs já foram atualizadas.",
+          "As páginas das irmãs já foram atualizadas." +
+          (substitutas === 1
+            ? " A substituta continua no mesmo lugar da fila."
+            : substitutas > 1
+              ? " As substitutas continuam no mesmo lugar da fila."
+              : ""),
       );
       recomecar();
     } catch (erro) {
@@ -1054,6 +1179,8 @@ function Formulario({ tipos, pessoas }: { tipos: TipoDeParte[]; pessoas: Pessoa[
               ocupada={sugerindo === parte.chave}
               inerte={sugerindo !== null}
               aoPedirOutra={(indice) => void outraSugestao(indice)}
+              aoMarcarSubstituta={marcarSubstituta}
+              aoAbrirSubstituicao={abrirSubstituicao}
               erros={erros}
               entrando={i === nova}
               podeRemover={partes.length > 1}
@@ -1167,6 +1294,8 @@ function CartaoDaParte({
   ocupada,
   inerte,
   aoPedirOutra,
+  aoMarcarSubstituta,
+  aoAbrirSubstituicao,
   erros,
   entrando,
   podeRemover,
@@ -1188,6 +1317,12 @@ function CartaoDaParte({
   /** Algum pedido de sugestão está no ar: os botões ficam inertes. */
   inerte: boolean;
   aoPedirOutra: (indice: number) => void;
+  aoMarcarSubstituta: (
+    indice: number,
+    papel: "principal" | "ajudante",
+    marcada: boolean,
+  ) => void;
+  aoAbrirSubstituicao: (indice: number) => void;
   erros: Erros;
   entrando: boolean;
   podeRemover: boolean;
@@ -1204,7 +1339,9 @@ function CartaoDaParte({
     ausenciaNaoConferida: `ausencia-nao-conferida-${indice}`,
     linha: `linha-${indice}`,
     erro: `erro-da-sugestao-${indice}`,
+    apoioDaMarca: `apoio-da-marca-${indice}`,
   };
+  const linhaDaMarca = parte.linha !== null && LINHAS_DA_MARCA.has(parte.linha);
   // O que descreve as duas seleções: as etiquetas e as linhas neutras,
   // para serem ouvidas de novo ao voltar a qualquer um dos campos.
   const descricao =
@@ -1289,6 +1426,18 @@ function CartaoDaParte({
   const tipoForaDaLista =
     tipoEscolhido !== null && !tipos.some((t) => t.id === tipoEscolhido);
   const completa = Boolean(parte.principal && parte.ajudante);
+
+  // Ao tocar "Marcar substituição", o botão deixa de existir: o foco vai
+  // para a primeira caixa, e não cai no topo do documento.
+  const grupoDaMarca = useRef<HTMLFieldSetElement>(null);
+  const focarNaMarca = useRef(false);
+  useEffect(() => {
+    if (focarNaMarca.current && parte.substituicaoAberta) {
+      focarNaMarca.current = false;
+      grupoDaMarca.current?.querySelector("input")?.focus();
+    }
+  }, [parte.substituicaoAberta]);
+  const nomeDe = (id: string) => porId.get(Number(id))?.nome ?? "";
 
   return (
     <section
@@ -1423,12 +1572,67 @@ function CartaoDaParte({
             Não foi possível conferir se as irmãs escolhidas estão ausentes nesta data.
           </p>
         )}
-        {parte.linha && (
+        {parte.linha && !linhaDaMarca && (
           <p id={ids.linha} className={`${campos.apoio} ${estilo.linhaNeutra}`}>
             {TEXTO_DA_LINHA[parte.linha]}
           </p>
         )}
       </div>
+
+      {/* A substituição é exceção rara: fechada, custa uma linha de texto
+          por cartão. Só com a dupla completa, como Outra sugestão, porque
+          a caixa é rotulada com o nome de quem cobriu. Aberto, o grupo fica
+          mesmo com a dupla pela metade, com a caixa que restou. */}
+      {parte.substituicaoAberta ? (
+        <fieldset
+          ref={grupoDaMarca}
+          className={`${campos.conjunto} ${campos.aparece}`}
+          aria-describedby={ids.apoioDaMarca}
+        >
+          <legend className={`${campos.rotulo} ${estilo.legendaDaMarca}`}>
+            Quem fez a parte no lugar de outra irmã?
+          </legend>
+          {parte.principal && (
+            <Caixa
+              marcada={parte.principalSubstituta}
+              aoMudar={(marcada) => aoMarcarSubstituta(indice, "principal", marcada)}
+            >
+              {nomeDe(parte.principal)}, como principal
+            </Caixa>
+          )}
+          {parte.ajudante && (
+            <Caixa
+              marcada={parte.ajudanteSubstituta}
+              aoMudar={(marcada) => aoMarcarSubstituta(indice, "ajudante", marcada)}
+            >
+              {nomeDe(parte.ajudante)}, como ajudante
+            </Caixa>
+          )}
+          <p id={ids.apoioDaMarca} className={campos.apoio}>
+            Quem for marcada continua no mesmo lugar da fila. O par e a contagem de
+            partes contam normalmente.
+          </p>
+          {parte.linha && linhaDaMarca && (
+            <p id={ids.linha} className={`${campos.apoio} ${estilo.linhaNeutra}`}>
+              {TEXTO_DA_LINHA[parte.linha]}
+            </p>
+          )}
+        </fieldset>
+      ) : (
+        completa && (
+          <button
+            type="button"
+            className={estilo.remover}
+            onClick={() => {
+              focarNaMarca.current = true;
+              aoAbrirSubstituicao(indice);
+            }}
+          >
+            Marcar substituição{" "}
+            <span className={estilo.soLeitor}>na Parte {numero}</span>
+          </button>
+        )
+      )}
 
       {parte.erroDaSugestao && (
         <p id={ids.erro} className={estilo.erroDaSugestao}>
@@ -1633,14 +1837,28 @@ function comoRascunho(parte: Parte): Rascunho {
     tipo: String(parte.tipo_de_parte_id),
     principal: String(parte.principal_id),
     ajudante: String(parte.ajudante_id),
+    principalSubstituta: parte.principal_substituta ?? false,
+    ajudanteSubstituta: parte.ajudante_substituta ?? false,
+    // A semana reaberta com substituta já chega com o grupo aberto: a
+    // caixa marcada é o único lugar do cartão que diz isso.
+    substituicaoAberta: Boolean(
+      parte.principal_substituta || parte.ajudante_substituta,
+    ),
   };
 }
 
+/**
+ * A parte como a API a grava. As marcas de substituta vão sempre: uma
+ * semana reaberta e salva de novo sem elas perderia a substituição sem
+ * ninguém perceber.
+ */
 function comoParte(rascunho: Rascunho): Parte {
   return {
     tipo_de_parte_id: Number(rascunho.tipo),
     principal_id: Number(rascunho.principal),
     ajudante_id: Number(rascunho.ajudante),
+    principal_substituta: rascunho.principalSubstituta,
+    ajudante_substituta: rascunho.ajudanteSubstituta,
   };
 }
 

@@ -70,6 +70,10 @@ class Feita:
     data: datetime.date
     principal_id: int
     ajudante_id: int
+    # Quem só cobriu a parte de outra irmã: a participação dela não conta
+    # para a fila, mas o par conta.
+    principal_substituta: bool = False
+    ajudante_substituta: bool = False
 
 
 @dataclass(frozen=True)
@@ -147,8 +151,15 @@ class Rodizio:
         self._quando: dict[Par, datetime.date | None] = dict.fromkeys(importados)
 
         for d in sorted(designacoes, key=lambda d: d.data):
-            self._ultima[d.principal_id] = UltimaParte(d.data, "principal")
-            self._ultima[d.ajudante_id] = UltimaParte(d.data, "ajudante")
+            # A substituta não sai do lugar na fila: "já que foi
+            # substituição, não é justo retirá-la". A última parte dela
+            # continua sendo a anterior -- e, com ela, o papel que conta
+            # para a alternância.
+            if not d.principal_substituta:
+                self._ultima[d.principal_id] = UltimaParte(d.data, "principal")
+            if not d.ajudante_substituta:
+                self._ultima[d.ajudante_id] = UltimaParte(d.data, "ajudante")
+            # O par aconteceu, e conta para a regra 1, substituta ou não.
             self._quando[(d.principal_id, d.ajudante_id)] = d.data
 
         self._fila = sorted((p for p in cadastro if p.ativa), key=self._chave_de_fila)
@@ -474,9 +485,18 @@ def carregar(
         # a fila e a página da irmã não podem discordar sobre a última
         # parte se a premissa de um papel por reunião um dia falhar.
         cursor.execute(
-            "SELECT data, principal_id, ajudante_id FROM designacao ORDER BY data, id"
+            """
+            SELECT data, principal_id, ajudante_id,
+                   principal_substituta, ajudante_substituta
+              FROM designacao
+             ORDER BY data, id
+            """
         )
-        feitas = [Feita(d, int(p), int(a)) for d, p, a in cursor.fetchall() if d != sem]
+        feitas = [
+            Feita(d, int(p), int(a), bool(ps), bool(as_))
+            for d, p, a, ps, as_ in cursor.fetchall()
+            if d != sem
+        ]
         cursor.execute("SELECT principal_id, ajudante_id FROM historico_importado_par")
         importados = [(int(p), int(a)) for p, a in cursor.fetchall()]
         ausentes = (
