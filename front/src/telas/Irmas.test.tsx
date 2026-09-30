@@ -67,6 +67,11 @@ beforeEach(() => {
         return json(nova, 201);
       }
 
+      if (caminho.match(/^\/api\/pessoas\/\d+\/historico$/)) {
+        return json({ contagem: [], ultima: null, ajudantes: [] });
+      }
+      if (caminho.startsWith("/api/semanas/")) return json({ partes: [] });
+
       const porId = caminho.match(/^\/api\/pessoas\/(\d+)$/);
       if (porId) {
         const indice = pessoas.findIndex((p) => p.id === Number(porId[1]));
@@ -114,7 +119,7 @@ describe("a lista", () => {
 
     await abrirEm("/irmas");
 
-    const linhas = await screen.findAllByRole("link", { name: /editar cadastro/ });
+    const linhas = await screen.findAllByRole("link", { name: /abrir página/ });
     expect(linhas.map((l) => l.textContent)).toEqual([
       expect.stringContaining("Irmã Elisa"),
       expect.stringContaining("Irmã Érica"),
@@ -396,7 +401,7 @@ describe("a edição", () => {
 
     expect(
       await screen.findByRole("link", {
-        name: "Irmã Ômicron, principal e ajudante, desativada, editar cadastro",
+        name: "Irmã Ômicron, principal e ajudante, desativada, abrir página",
       }),
     ).toBeInTheDocument();
   });

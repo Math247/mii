@@ -1,0 +1,211 @@
+"""Leitura e escrita das designações, e o que se calcula a partir delas.
+
+Uma designação é o fato "nesta data, nesta parte, esta foi a principal e
+esta a ajudante". Tudo o que a página de uma irmã mostra -- com quem ela
+já fez, quantas partes de cada tipo, qual foi a última -- é **calculado**
+daqui a cada leitura, e nunca guardado. Guardar seria voltar à matriz do
+Notion: um dado derivado que alguém precisa lembrar de atualizar.
+
+**A semana é a unidade de escrita.** Não há rota para gravar uma parte
+solta: a tela manda a semana inteira, e ela substitui o que havia naquela
+data. É isso que torna simples duas coisas que seriam difíceis parte a
+parte -- corrigir uma semana registrada errada, e garantir que ninguém
+faça duas partes na mesma reunião.
+"""
+
+import datetime
+from collections.abc import Sequence
+from dataclasses import dataclass
+from typing import Any, Literal
+
+import psycopg
+
+from .banco import conexao
+
+# Primeira metade da chave da trava de semana. A trava do PostgreSQL é
+# identificada por um par de números, e este primeiro diz "é uma trava de
+# semana do Mii" -- para não colidir com outra trava que um dia use o
+# mesmo segundo número para outra coisa.
+_TRAVA_DE_SEMANA = 247
+
+
+@dataclass(frozen=True)
+class Parte:
+    """Uma parte de uma semana."""
+
+    tipo_de_parte_id: int
+    principal_id: int
+    ajudante_id: int
+
+
+@dataclass(frozen=True)
+class UltimaParte:
+    data: datetime.date
+    papel: Literal["principal", "ajudante"]
+
+
+@dataclass(frozen=True)
+class Historico:
+    """O que a página de uma irmã mostra, calculado das designações.
+
+    - `contagem`: quantas partes de cada tipo ela fez **como principal**
+      (só os tipos com pelo menos uma; quem mostra o zero é a tela);
+    - `ultima`: a parte mais recente, em qualquer papel;
+    - `ajudantes`: quem já foi ajudante dela -- a direção do par importa.
+    """
+
+    contagem: dict[int, int]
+    ultima: UltimaParte | None
+    ajudantes: tuple[int, ...]
+
+
+class PessoaInexistente(ValueError):
+    """Uma das pessoas pedidas não está cadastrada."""
+
+
+class TipoInexistente(ValueError):
+    """Um dos tipos de parte pedidos não existe."""
+
+
+def buscar_semana(data: datetime.date) -> list[Parte]:
+    """As partes registradas numa data, na ordem em que foram gravadas."""
+    with conexao() as conn, conn.cursor() as cursor:
+        return _buscar_semana(cursor, data)
+
+
+def substituir_semana(
+    data: datetime.date, partes: Sequence[Parte]
+) -> tuple[int, list[Parte]]:
+    """Grava a semana inteira, no lugar do que houvesse naquela data.
+
+    Uma lista vazia apaga o registro da semana. Devolve quantas partes a
+    semana tinha antes, para quem chamou poder registrar o que mudou, e as
+    partes como ficaram.
+
+    **A trava.** Duas gravações da mesma semana ao mesmo tempo -- dois
+    administradores, ou um duplo clique que escapou -- poderiam se
+    intercalar: as duas apagam a semana antiga, as duas gravam, e a semana
+    fica com as partes das duas, com alguém fazendo duas partes na mesma
+    noite. `pg_advisory_xact_lock` faz a segunda esperar a primeira
+    terminar, e é solta sozinha no fim da transação.
+
+    As pessoas precisam existir, mas não precisam estar **ativas**:
+    corrigir uma semana antiga tem de funcionar mesmo que uma das irmãs
+    tenha sido desativada depois. É a tela que oferece só as ativas.
+    """
+    with conexao() as conn, conn.cursor() as cursor:
+        cursor.execute(
+            "SELECT pg_advisory_xact_lock(%s, %s)",
+            (_TRAVA_DE_SEMANA, data.toordinal()),
+        )
+        _conferir(cursor, partes)
+        cursor.execute("DELETE FROM designacao WHERE data = %s", (data,))
+        antes = cursor.rowcount
+        if partes:
+            cursor.executemany(
+                """
+                INSERT INTO designacao
+                    (data, tipo_de_parte_id, principal_id, ajudante_id)
+                VALUES (%s, %s, %s, %s)
+                """,
+                [
+                    (data, p.tipo_de_parte_id, p.principal_id, p.ajudante_id)
+                    for p in partes
+                ],
+            )
+        return antes, _buscar_semana(cursor, data)
+
+
+def historico(pessoa_id: int) -> Historico | None:
+    """O histórico de uma pessoa, ou `None` se ela não existir.
+
+    São quatro consultas pequenas numa conexão só -- a existência da
+    pessoa e as três perguntas da página --, em vez de uma consulta grande:
+    separadas, cada uma é fácil de ler e de conferir.
+    """
+    with conexao() as conn, conn.cursor() as cursor:
+        cursor.execute("SELECT 1 FROM pessoa WHERE id = %s", (pessoa_id,))
+        if cursor.fetchone() is None:
+            return None
+
+        cursor.execute(
+            """
+            SELECT tipo_de_parte_id, count(*)
+              FROM designacao
+             WHERE principal_id = %s
+             GROUP BY tipo_de_parte_id
+            """,
+            (pessoa_id,),
+        )
+        contagem = {int(tipo): int(n) for tipo, n in cursor.fetchall()}
+
+        # Em qualquer papel. Pela API, numa mesma data ela só tem um papel e
+        # não há empate; o `id` no ORDER BY desempata mesmo assim, para a
+        # resposta não depender da sorte se a premissa um dia falhar.
+        cursor.execute(
+            """
+            SELECT data,
+                   CASE WHEN principal_id = %s THEN 'principal' ELSE 'ajudante' END
+              FROM designacao
+             WHERE principal_id = %s OR ajudante_id = %s
+             ORDER BY data DESC, id DESC
+             LIMIT 1
+            """,
+            (pessoa_id, pessoa_id, pessoa_id),
+        )
+        linha = cursor.fetchone()
+        ultima = None if linha is None else UltimaParte(data=linha[0], papel=linha[1])
+
+        cursor.execute(
+            """
+            SELECT DISTINCT ajudante_id
+              FROM designacao
+             WHERE principal_id = %s
+             ORDER BY ajudante_id
+            """,
+            (pessoa_id,),
+        )
+        ajudantes = tuple(int(linha[0]) for linha in cursor.fetchall())
+
+    return Historico(contagem=contagem, ultima=ultima, ajudantes=ajudantes)
+
+
+def _buscar_semana(cursor: psycopg.Cursor[Any], data: datetime.date) -> list[Parte]:
+    cursor.execute(
+        """
+        SELECT tipo_de_parte_id, principal_id, ajudante_id
+          FROM designacao
+         WHERE data = %s
+         ORDER BY id
+        """,
+        (data,),
+    )
+    return [
+        Parte(tipo_de_parte_id=int(t), principal_id=int(p), ajudante_id=int(a))
+        for t, p, a in cursor.fetchall()
+    ]
+
+
+def _conferir(cursor: psycopg.Cursor[Any], partes: Sequence[Parte]) -> None:
+    """Recusa pessoas e tipos que não existem.
+
+    As chaves estrangeiras já recusariam, mas com um erro do banco que
+    teria de ser traduzido. Conferindo aqui, a resposta diz qual das duas
+    coisas estava errada.
+    """
+    if not partes:
+        return
+
+    pessoas = {p.principal_id for p in partes} | {p.ajudante_id for p in partes}
+    cursor.execute("SELECT count(*) FROM pessoa WHERE id = ANY(%s)", (list(pessoas),))
+    linha = cursor.fetchone()
+    if linha is None or linha[0] != len(pessoas):
+        raise PessoaInexistente("pessoa não cadastrada")
+
+    tipos = {p.tipo_de_parte_id for p in partes}
+    cursor.execute(
+        "SELECT count(*) FROM tipo_de_parte WHERE id = ANY(%s)", (list(tipos),)
+    )
+    linha = cursor.fetchone()
+    if linha is None or linha[0] != len(tipos):
+        raise TipoInexistente("tipo de parte inexistente")

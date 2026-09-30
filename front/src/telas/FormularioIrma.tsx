@@ -88,7 +88,7 @@ export function FormularioIrma() {
   // mesmo.
   return (
     <>
-      <Voltar />
+      <Voltar pessoa={pessoa} />
       <Cabecalho titulo={pessoa ? `Editar ${pessoa.nome}` : aba} aba={aba} />
 
       {carga.nome === "carregando" && <p className={telas.apoio}>Carregando…</p>}
@@ -114,10 +114,22 @@ export function FormularioIrma() {
   );
 }
 
-function Voltar() {
+/**
+ * Para onde "voltar" e "cancelar" levam: a página da irmã, na edição de
+ * quem pode ser principal; a lista, no cadastro e para quem só ajuda (que
+ * não tem página).
+ */
+function origem(pessoa: Pessoa | null): { para: string; rotulo: string } {
+  return pessoa && !pessoa.so_ajudante
+    ? { para: `/irmas/${pessoa.id}`, rotulo: pessoa.nome }
+    : { para: "/irmas", rotulo: "Irmãs" };
+}
+
+function Voltar({ pessoa }: { pessoa: Pessoa | null }) {
+  const { para, rotulo } = origem(pessoa);
   return (
-    <Link to="/irmas" className={estilo.voltar}>
-      <span aria-hidden="true">‹</span> Irmãs
+    <Link to={para} className={estilo.voltar}>
+      <span aria-hidden="true">‹</span> {rotulo}
     </Link>
   );
 }
@@ -225,9 +237,16 @@ function Preenchimento({
         aviso: editando ? "Alterações salvas." : `${salva.nome} cadastrada.`,
         destaque: salva.id,
       };
+      // Cadastrar volta para a lista, porque o caso comum é cadastrar
+      // várias em sequência. Editar volta para de onde se veio -- a
+      // página dela, ou a lista, se ela só ajuda.
+      //
       // `replace`: o voltar do navegador não deve reabrir o formulário
       // com os dados de antes de salvar.
-      navegar("/irmas", { replace: true, state: recado });
+      navegar(editando ? origem(salva).para : "/irmas", {
+        replace: true,
+        state: recado,
+      });
     } catch (erro) {
       setEnviando(false);
       setErroGeral(mensagemDe(erro));
@@ -359,7 +378,10 @@ function Preenchimento({
           >
             {enviando ? "Salvando…" : editando ? "Salvar alterações" : "Salvar irmã"}
           </button>
-          <Link to="/irmas" className={`${botoes.botao} ${botoes.secundario}`}>
+          <Link
+            to={origem(pessoa).para}
+            className={`${botoes.botao} ${botoes.secundario}`}
+          >
             Cancelar
           </Link>
         </div>

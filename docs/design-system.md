@@ -2528,22 +2528,25 @@ foi decidido — e, em produção, o servidor precisa devolver o `index.html`
 para qualquer endereço que não seja `/api`, senão abrir `/irmas/alfa`
 diretamente dá 404. Isso é da Fase 4.
 
-**Corrigir uma semana registrada errada.** Os requisitos do piloto não têm
-tela para ver ou editar semanas já salvas. Se o dono escolher a ajudante
-errada e salvar, hoje não há caminho de volta pela interface — e o erro
-acende uma marca e sobe uma contagem. Não desenhei a tela porque ela não está
-no escopo; mas é a lacuna mais provável de doer no primeiro mês.
+**Corrigir uma semana, e a mesma data duas vezes.** *Resolvido em
+30/09/2026, na Parte 13, com o dono.* Escolher em Registrar semana uma data
+que já tem registro **reabre a semana**: as partes gravadas voltam para a
+tela, com o aviso "Esta semana já está registrada", e salvar **substitui** a
+semana inteira. A mesma resposta cobre as duas lacunas: não há como
+registrar a mesma data duas vezes, porque registrar de novo é corrigir. Para
+a semana gravada na data errada, há "Apagar a semana", o único ponto do
+sistema com confirmação, por ser irreversível.
 
-**A mesma data registrada duas vezes.** Registrar a semana de 23/09 e,
-depois, registrar 23/09 de novo: acrescenta partes, substitui, ou é erro? A
-regra "ninguém faz duas partes na mesma reunião" depende da resposta, e ela
-é do backend e do dono.
+Uma regra que apareceu na revisão e não estava aqui: **as partes carregadas
+de uma semana pertencem àquela semana.** Trocar a data as tira da tela --
+senão, abrir 23/09 e trocar para 30/09 deixaria as partes de 23/09 prontas
+para serem gravadas em 30/09, sem aviso. O que foi preenchido do zero,
+numa data sem registro, fica.
 
-**Marcar par à mão na página da irmã.** No Notion, o dono marca o checkbox.
-No piloto, a marca é derivada do histórico e desenhada como somente leitura.
-Se ele precisar marcar à mão (por exemplo, corrigir algo que o export não
-trouxe), isso significaria criar uma designação sem data — e o formato disso
-não foi decidido.
+**Marcar par à mão na página da irmã.** *Resolvido: não.* As marcas são só
+leitura e calculadas do histórico. Para um par acender, registra-se a
+semana. O histórico do Notion, que não tem data, entra por tabelas próprias
+na Parte 14, e não por marcação à mão.
 
 **Rascunho de Registrar semana ao trocar de seção.** Se a pessoa preencher
 três partes, tocar em "Irmãs" para conferir um nome e voltar, o formulário

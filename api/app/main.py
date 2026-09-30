@@ -18,6 +18,7 @@ from psycopg_pool import PoolTimeout
 from .banco import abrir_pool, fechar_pool, versao_do_banco
 from .config import config
 from .respostas import sobrecarregado
+from .rotas_designacoes import roteador as roteador_designacoes
 from .rotas_login import roteador as roteador_login
 from .rotas_pessoas import roteador as roteador_pessoas
 
@@ -62,10 +63,13 @@ app = FastAPI(
 
 app.include_router(roteador_login)
 app.include_router(roteador_pessoas)
+app.include_router(roteador_designacoes)
 
-# Teto para o corpo de uma requisição. Quatro quilobytes é folgado para o
-# maior corpo que esta API recebe hoje — um e-mail de até 254 caracteres e
-# uma senha de até 128.
+# Teto para o corpo de uma requisição. O maior corpo legítimo hoje é o
+# de uma semana com o máximo de 20 partes, que mede cerca de 1,7 KB; o
+# login e o cadastro de pessoa ficam bem abaixo disso. Quatro quilobytes
+# deixam folga -- quem for baixar este número precisa conferir aquela
+# conta antes.
 TAMANHO_MAXIMO_DO_CORPO = 4096
 
 

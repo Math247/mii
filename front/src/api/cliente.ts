@@ -242,3 +242,44 @@ export async function atualizarPessoa(
   });
   return (await resposta.json()) as Pessoa;
 }
+
+// ---------------------------------------------------------------------
+// Semanas e histórico
+// ---------------------------------------------------------------------
+
+export type Parte = {
+  tipo_de_parte_id: number;
+  principal_id: number;
+  ajudante_id: number;
+};
+
+export type Historico = {
+  /** Só os tipos com pelo menos uma parte. O zero é a tela que mostra. */
+  contagem: { tipo_de_parte_id: number; quantidade: number }[];
+  ultima: { data: string; papel: "principal" | "ajudante" } | null;
+  /** Quem já foi ajudante dela. O par é direcionado. */
+  ajudantes: number[];
+};
+
+/** As partes registradas numa data. Semana sem registro vem vazia. */
+export async function buscarSemana(data: string): Promise<Parte[]> {
+  const resposta = await pedir(`/api/semanas/${data}`);
+  return ((await resposta.json()) as { partes: Parte[] }).partes;
+}
+
+/**
+ * Grava a semana inteira, no lugar do que houvesse naquela data. Uma
+ * lista vazia apaga o registro.
+ */
+export async function gravarSemana(data: string, partes: Parte[]): Promise<Parte[]> {
+  const resposta = await pedir(`/api/semanas/${data}`, {
+    method: "PUT",
+    body: JSON.stringify({ partes }),
+  });
+  return ((await resposta.json()) as { partes: Parte[] }).partes;
+}
+
+export async function buscarHistorico(pessoaId: number): Promise<Historico> {
+  const resposta = await pedir(`/api/pessoas/${pessoaId}/historico`);
+  return (await resposta.json()) as Historico;
+}

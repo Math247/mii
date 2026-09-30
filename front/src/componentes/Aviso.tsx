@@ -13,9 +13,25 @@ import estilo from "./Aviso.module.css";
  * título: quem acabou de salvar quer saber se deu certo, e o leitor de
  * tela lê o aviso primeiro.
  */
-export function Aviso({ texto }: { texto: string }) {
+export function Aviso({
+  texto,
+  ref,
+}: {
+  texto: string;
+  ref?: React.Ref<HTMLDivElement>;
+}) {
+  // `ref` como propriedade comum, sem `forwardRef`: é assim desde o
+  // React 19. Serve às telas em que o aviso aparece sem troca de tela --
+  // Registrar semana, depois de salvar --, onde é a própria tela que
+  // precisa levar o foco até ele.
   return (
-    <div className={estilo.aviso} role="status" tabIndex={-1} data-foco-inicial>
+    <div
+      className={estilo.aviso}
+      role="status"
+      tabIndex={-1}
+      data-foco-inicial
+      ref={ref}
+    >
       <span className={estilo.visto} aria-hidden="true">
         ✓
       </span>

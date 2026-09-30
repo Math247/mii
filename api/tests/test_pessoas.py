@@ -41,53 +41,6 @@ NOME = "Irmã Teste Alfa"
 
 
 @pytest.fixture
-def criadas() -> Iterator[list[int]]:
-    """Anota o id de cada pessoa criada no teste e apaga só essas no fim."""
-    ids: list[int] = []
-    yield ids
-    if ids:
-        with conexao() as conn, conn.cursor() as cursor:
-            cursor.execute("DELETE FROM pessoa WHERE id = ANY(%s)", (ids,))
-
-
-def _entrar(cliente: TestClient, usuario: dict[str, str]) -> None:
-    cliente.cookies.clear()
-    resposta = cliente.post("/api/login", json=usuario)
-    assert resposta.status_code == 204
-
-
-@pytest.fixture
-def administrador(cliente: TestClient, usuario: dict[str, str]) -> Iterator[None]:
-    """Uma sessão de administrador aberta no cliente, fechada no fim."""
-    _entrar(cliente, usuario)
-    yield
-    cliente.cookies.clear()
-
-
-@pytest.fixture
-def consulta(cliente: TestClient, usuario: dict[str, str]) -> Iterator[None]:
-    """Uma sessão de quem só consulta.
-
-    A conta de teste nasce administradora; aqui ela é rebaixada antes de
-    entrar. O `usuario` a apaga no fim, então não sobra nada rebaixado.
-    """
-    with conexao() as conn, conn.cursor() as cursor:
-        cursor.execute(
-            "UPDATE usuario SET papel = 'consulta' WHERE email = %s",
-            (usuario["email"],),
-        )
-    _entrar(cliente, usuario)
-    yield
-    cliente.cookies.clear()
-
-
-@pytest.fixture
-def tipos(cliente: TestClient, administrador: None) -> list[int]:
-    """Os ids dos tipos de parte ativos, na ordem da reunião."""
-    return [t["id"] for t in cliente.get("/api/tipos-de-parte").json()]
-
-
-@pytest.fixture
 def pessoa(cliente: TestClient, tipos: list[int], criadas: list[int]) -> dict[str, Any]:
     """Uma pessoa já cadastrada, com a primeira parte."""
     return _cadastrar(cliente, criadas, partes=[tipos[0]])
@@ -264,7 +217,11 @@ def test_toda_rota_que_grava_exige_papel_e_csrf() -> None:
             faltando.append(f"{sorted(metodos)} {rota.path}")
 
     assert faltando == []
-    assert {("POST", "/api/pessoas"), ("PUT", "/api/pessoas/{pessoa_id}")} <= conferidas
+    assert {
+        ("POST", "/api/pessoas"),
+        ("PUT", "/api/pessoas/{pessoa_id}"),
+        ("PUT", "/api/semanas/{data}"),
+    } <= conferidas
 
 
 def test_nao_existe_rota_de_apagar(

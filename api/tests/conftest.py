@@ -117,3 +117,69 @@ def limpar_tentativas(cliente: TestClient) -> Iterator[None]:
 def _esvaziar() -> None:
     with conexao() as conn, conn.cursor() as cursor:
         cursor.execute("DELETE FROM tentativa_login")
+
+
+# ---------------------------------------------------------------------
+# Sessões e pessoas, para os testes das rotas do domínio
+# ---------------------------------------------------------------------
+
+
+@pytest.fixture
+def criadas() -> Iterator[list[int]]:
+    """Anota o id de cada pessoa criada no teste e apaga só essas no fim.
+
+    Os testes rodam no banco do desenvolvimento, então nada aqui apaga uma
+    tabela inteira: só as linhas que o próprio teste criou.
+
+    As designações dessas pessoas saem primeiro. A chave estrangeira da
+    designação é RESTRICT -- quem aparece no histórico não pode ser
+    apagado --, e sem isso a limpeza falharia justamente por causa da
+    regra que ela existe para respeitar.
+    """
+    ids: list[int] = []
+    yield ids
+    if ids:
+        with conexao() as conn, conn.cursor() as cursor:
+            cursor.execute(
+                "DELETE FROM designacao"
+                " WHERE principal_id = ANY(%s) OR ajudante_id = ANY(%s)",
+                (ids, ids),
+            )
+            cursor.execute("DELETE FROM pessoa WHERE id = ANY(%s)", (ids,))
+
+
+def _entrar(cliente: TestClient, usuario: dict[str, str]) -> None:
+    cliente.cookies.clear()
+    resposta = cliente.post("/api/login", json=usuario)
+    assert resposta.status_code == 204
+
+
+@pytest.fixture
+def administrador(cliente: TestClient, usuario: dict[str, str]) -> Iterator[None]:
+    """Uma sessão de administrador aberta no cliente, fechada no fim."""
+    _entrar(cliente, usuario)
+    yield
+    cliente.cookies.clear()
+
+
+@pytest.fixture
+def consulta(cliente: TestClient, usuario: dict[str, str]) -> Iterator[None]:
+    """Uma sessão de quem só consulta.
+
+    A conta de teste nasce administradora; aqui ela é rebaixada antes de
+    entrar. O `usuario` a apaga no fim, então não sobra nada rebaixado.
+    """
+    with conexao() as conn, conn.cursor() as cursor:
+        cursor.execute(
+            "UPDATE usuario SET papel = 'consulta' WHERE email = %s",
+            (usuario["email"],),
+        )
+    _entrar(cliente, usuario)
+    yield
+    cliente.cookies.clear()
+
+
+@pytest.fixture
+def tipos(cliente: TestClient, administrador: None) -> list[int]:
+    """Os ids dos tipos de parte ativos, na ordem da reunião."""
+    return [t["id"] for t in cliente.get("/api/tipos-de-parte").json()]
