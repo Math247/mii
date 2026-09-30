@@ -1,0 +1,171 @@
+/*
+ * A seção de ausências da página da irmã. O desenho está em
+ * docs/design-system.md, "### Ausências".
+ */
+
+.lista {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lista > li + li {
+  border-top: 1px solid var(--cor-borda);
+}
+
+.linha {
+  padding: var(--esp-2) 0;
+}
+
+.cabecaDaLinha {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--esp-3);
+}
+
+/* Algarismos de largura igual: os períodos se alinham um sob o outro. */
+.periodo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-2);
+
+  font-size: var(--fs-300);
+  font-weight: var(--peso-medio);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Um botão de texto, como "Remover a Parte N": o alvo tem 44px, o peso
+   visual é pequeno. */
+.remover {
+  flex: none;
+  min-height: var(--toque-min);
+  padding: 0 var(--esp-2);
+
+  background: none;
+  color: var(--cor-primaria-texto);
+  border: 0;
+  border-radius: var(--raio-2);
+
+  font: inherit;
+  font-weight: var(--peso-medio);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.passadas > summary {
+  display: flex;
+  align-items: center;
+  min-height: var(--altura-controle);
+
+  color: var(--cor-primaria-texto);
+  font-weight: var(--peso-medio);
+  border-radius: var(--raio-2);
+  cursor: pointer;
+}
+
+.formulario {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-4);
+}
+
+/* Uma data curta num campo enorme parece um campo de texto. */
+.data {
+  max-width: 14rem;
+}
+
+.confirmacao {
+  margin: 0;
+  color: var(--cor-texto);
+}
+
+.confirmacao:empty {
+  display: none;
+}
+
+.visto {
+  color: var(--cor-sucesso);
+}
+
+/* ---------- Erros ---------- */
+
+.blocoDeErro {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-3);
+  padding: var(--esp-4);
+
+  background: var(--cor-erro-fundo);
+  border: 1px solid var(--cor-erro);
+  border-radius: var(--raio-2);
+}
+
+.textoDoErro,
+.erro {
+  display: flex;
+  gap: var(--esp-2);
+  margin: 0;
+  color: var(--cor-texto);
+}
+
+.erro {
+  margin-top: var(--esp-2);
+  padding: var(--esp-3);
+  background: var(--cor-erro-fundo);
+  border: 1px solid var(--cor-erro);
+  border-radius: var(--raio-2);
+}
+
+.erro:focus {
+  outline: none;
+}
+
+.iconeDoErro {
+  margin-top: 0.2em;
+  color: var(--cor-erro);
+}
+
+/* ---------- Esqueleto ---------- */
+
+.esqueleto {
+  height: 1.25rem;
+  margin: var(--esp-2) 0;
+  width: 50%;
+  background: var(--cor-primaria-suave);
+  border-radius: var(--raio-1);
+  animation: pulsar 1s ease-in-out infinite alternate;
+}
+
+@keyframes pulsar {
+  from {
+    opacity: 0.55;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .esqueleto {
+    animation: none;
+  }
+}
+
+/* A linha recém-salva acende e se desfaz, como na lista de irmãs. É cor,
+   não movimento. */
+.destaque {
+  animation: destaque var(--duracao-longa) var(--curva-padrao) 1s backwards;
+}
+
+@keyframes destaque {
+  from {
+    background: var(--cor-primaria-suave);
+  }
+
+  to {
+    background: transparent;
+  }
+}

@@ -7,7 +7,10 @@ const pessoa = (id: number, nome: string) => ({ id, nome });
 
 function fila(...ids: number[]): Map<number, PosicaoNaFila> {
   return new Map(
-    ids.map((id, i) => [id, { pessoa_id: id, posicao: i + 1, ultima: null }]),
+    ids.map((id, i) => [
+      id,
+      { pessoa_id: id, posicao: i + 1, ultima: null, ausente_ate: null },
+    ]),
   );
 }
 

@@ -874,4 +874,5 @@ Anterior: [Parte 7 — A tela de login em React](07-a-tela-de-login-em-react.md)
 Próximo: [Parte 11 — A navegação em React](11-a-navegacao-em-react.md)
 
 Na ordem em que foi escrito, este capítulo vem depois da
-[Parte 16 — Montar a semana](16-montar-a-semana.md).
+[Parte 16 — Montar a semana](16-montar-a-semana.md), e antes da
+[Parte 18 — As ausências](18-as-ausencias.md).

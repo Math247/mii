@@ -1,0 +1,28 @@
+/* Os dois rótulos do botão ocupado no mesmo lugar: o botão fica na
+   largura do maior e não cresce ao mudar. */
+.rotulos {
+  display: inline-grid;
+}
+
+.rotulos > span {
+  grid-area: 1 / 1;
+}
+
+.escondido {
+  visibility: hidden;
+}
+
+.ocupavel[aria-disabled="true"] {
+  cursor: default;
+}
+
+/* Texto só para leitor de tela: fora da vista por recorte, e não por
+   `display: none`, que o tiraria também da árvore de acessibilidade. */
+.soLeitor {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

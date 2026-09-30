@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
-import { listarPessoas, type Pessoa } from "../api/cliente";
+import { buscarFila, listarPessoas, type Pessoa } from "../api/cliente";
+import { hojeLocal, textoDeAusente } from "../ausencias";
 import { nomeContem } from "../busca";
 import { Aviso } from "../componentes/Aviso";
 import { Cabecalho } from "../componentes/Cabecalho";
@@ -32,9 +33,13 @@ type Estado =
  * A lista de irmãs.
  *
  * As ativas vêm em ordem alfabética do português; as desativadas ficam
- * num `<details>` no fim, fora da escala mas ao alcance. A linha de quem
- * pode ser principal abre a página dela; a de quem só ajuda, que não tem
- * página, abre direto a edição do cadastro.
+ * num `<details>` no fim, fora da escala mas ao alcance. Toda linha abre
+ * a página da irmã -- também a de quem só ajuda, desde que as ausências
+ * passaram a morar lá.
+ *
+ * Quem está ausente **hoje** ganha a marca "Ausente até 12/10". Hoje, e
+ * não uma reunião: a lista é o diretório, e hoje é a única data que ela
+ * tem. As ausências vêm da fila, perguntada na data do aparelho.
  *
  * A busca filtra as duas listas enquanto se digita. Ela mora só aqui, no
  * navegador: a lista inteira já chegou, e com algumas dezenas de nomes
@@ -45,6 +50,29 @@ export function Irmas({ podeAlterar }: { podeAlterar: boolean }) {
   const recado = useRecado();
   const blocoDeErro = useRef<HTMLDivElement>(null);
   const [busca, setBusca] = useState("");
+  // Quem está ausente hoje, e até quando. `erro` quando não deu para
+  // conferir: a falta de marca precisa querer dizer "conferi".
+  const [ausentes, setAusentes] = useState<Map<number, string> | "erro" | null>(null);
+  const hoje = hojeLocal();
+
+  useEffect(() => {
+    let vale = true;
+    buscarFila(null, hoje)
+      .then((fila) => {
+        if (!vale) return;
+        setAusentes(
+          new Map(
+            fila.flatMap((p) => (p.ausente_ate ? [[p.pessoa_id, p.ausente_ate]] : [])),
+          ),
+        );
+      })
+      .catch(() => vale && setAusentes("erro"));
+    return () => {
+      vale = false;
+    };
+  }, [hoje]);
+  const ausenteAte = (id: number) =>
+    ausentes instanceof Map ? (ausentes.get(id) ?? null) : null;
   const campoDeBusca = useRef<HTMLInputElement>(null);
   const idBusca = useId();
 
@@ -116,6 +144,10 @@ export function Irmas({ podeAlterar }: { podeAlterar: boolean }) {
             : undefined
         }
       />
+
+      {estado.nome === "pronta" && ausentes === "erro" && (
+        <p className={telas.apoio}>Não foi possível conferir quem está ausente hoje.</p>
+      )}
 
       {podeAlterar && (
         <Link to="/irmas/nova" className={`${botoes.botao} ${botoes.primario}`}>
@@ -207,6 +239,8 @@ export function Irmas({ podeAlterar }: { podeAlterar: boolean }) {
               animar={estado.nome === "pronta" && estado.animar && !buscando}
               destacar={recado?.destaque === pessoa.id}
               podeAlterar={podeAlterar}
+              ausenteAte={ausenteAte(pessoa.id)}
+              hoje={hoje}
             />
           ))}
         </ul>
@@ -224,6 +258,8 @@ export function Irmas({ podeAlterar }: { podeAlterar: boolean }) {
                 animar={false}
                 destacar={recado?.destaque === pessoa.id}
                 podeAlterar={podeAlterar}
+                ausenteAte={ausenteAte(pessoa.id)}
+                hoje={hoje}
               />
             ))}
           </ul>
@@ -239,7 +275,11 @@ function Linha({
   animar,
   destacar,
   podeAlterar,
+  ausenteAte,
+  hoje,
 }: {
+  ausenteAte: string | null;
+  hoje: string;
   pessoa: Pessoa;
   indice: number;
   animar: boolean;
@@ -247,12 +287,18 @@ function Linha({
   podeAlterar: boolean;
 }) {
   const papel = pessoa.so_ajudante ? "Só ajudante" : "Principal e ajudante";
+  const ausente = ausenteAte
+    ? textoDeAusente(ausenteAte, hoje, new Date().getFullYear())
+    : null;
 
   const conteudo = (
     <>
       <span className={estilo.texto}>
         <span className={estilo.nome}>{pessoa.nome}</span>
         <span className={estilo.papel}>{papel}</span>
+        {/* Neutra, e não uma severidade: ausência não é regra afrouxada,
+            é um fato, como "Desativada". */}
+        {ausente && <span className={estilo.etiqueta}>{ausente}</span>}
         {!pessoa.ativa && <span className={estilo.etiqueta}>Desativada</span>}
       </span>
       {podeAlterar && (
@@ -272,13 +318,14 @@ function Linha({
     <li className={animar ? estilo.entra : undefined} style={estiloDaLinha}>
       {podeAlterar ? (
         <Link
-          to={pessoa.so_ajudante ? `/irmas/${pessoa.id}/editar` : `/irmas/${pessoa.id}`}
+          to={`/irmas/${pessoa.id}`}
           className={`${estilo.linha} ${destacar ? estilo.destaque : ""}`}
           aria-label={[
             pessoa.nome,
             papel.toLowerCase(),
+            ausente?.toLowerCase(),
             pessoa.ativa ? null : "desativada",
-            pessoa.so_ajudante ? "editar cadastro" : "abrir página",
+            "abrir página",
           ]
             .filter(Boolean)
             .join(", ")}

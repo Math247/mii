@@ -115,12 +115,12 @@ export function FormularioIrma() {
 }
 
 /**
- * Para onde "voltar" e "cancelar" levam: a página da irmã, na edição de
- * quem pode ser principal; a lista, no cadastro e para quem só ajuda (que
- * não tem página).
+ * Para onde "voltar" e "cancelar" levam: a página da irmã, na edição; a
+ * lista, no cadastro. Desde as ausências (30/09/2026), quem é só ajudante
+ * também tem página, e o caminho é o mesmo para todas.
  */
 function origem(pessoa: Pessoa | null): { para: string; rotulo: string } {
-  return pessoa && !pessoa.so_ajudante
+  return pessoa
     ? { para: `/irmas/${pessoa.id}`, rotulo: pessoa.nome }
     : { para: "/irmas", rotulo: "Irmãs" };
 }
@@ -239,7 +239,7 @@ function Preenchimento({
       };
       // Cadastrar volta para a lista, porque o caso comum é cadastrar
       // várias em sequência. Editar volta para de onde se veio -- a
-      // página dela, ou a lista, se ela só ajuda.
+      // página dela.
       //
       // `replace`: o voltar do navegador não deve reabrir o formulário
       // com os dados de antes de salvar.

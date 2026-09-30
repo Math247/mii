@@ -295,6 +295,8 @@ export type PosicaoNaFila = {
   /** A partir de 1, como a tela mostra: "1º". */
   posicao: number;
   ultima: UltimaParte | null;
+  /** O último dia da ausência, se ela está ausente na data `em`. */
+  ausente_ate: string | null;
 };
 
 export type ParFeito = { principal_id: number; ajudante_id: number };
@@ -308,9 +310,22 @@ function comSem(caminho: string, sem: string | null): string {
   return sem ? `${caminho}?sem=${encodeURIComponent(sem)}` : caminho;
 }
 
-/** As ativas na ordem do rodízio: quem fez parte há mais tempo primeiro. */
-export async function buscarFila(sem: string | null = null): Promise<PosicaoNaFila[]> {
-  const resposta = await pedir(comSem("/api/fila", sem));
+/**
+ * As ativas na ordem do rodízio: quem fez parte há mais tempo primeiro.
+ *
+ * `em` é a data em que se pergunta quem está ausente -- a da reunião, ou
+ * hoje. Vai da tela, e não do servidor, porque é a tela que sabe a data de
+ * quem está usando: o servidor roda em UTC.
+ */
+export async function buscarFila(
+  sem: string | null = null,
+  em: string | null = null,
+): Promise<PosicaoNaFila[]> {
+  const parametros = new URLSearchParams();
+  if (sem) parametros.set("sem", sem);
+  if (em) parametros.set("em", em);
+  const consulta = parametros.toString();
+  const resposta = await pedir(consulta ? `/api/fila?${consulta}` : "/api/fila");
   return (await resposta.json()) as PosicaoNaFila[];
 }
 
@@ -360,4 +375,34 @@ export async function sugerirSemana(
     body: JSON.stringify({ data, partes, ocupadas }),
   });
   return ((await resposta.json()) as { partes: (DuplaSugerida | null)[] }).partes;
+}
+
+// ---------------------------------------------------------------------
+// Ausências
+// ---------------------------------------------------------------------
+
+export type Ausencia = { id: number; inicio: string; fim: string };
+
+export async function listarAusencias(pessoaId: number): Promise<Ausencia[]> {
+  const resposta = await pedir(`/api/pessoas/${pessoaId}/ausencias`);
+  return (await resposta.json()) as Ausencia[];
+}
+
+export async function criarAusencia(
+  pessoaId: number,
+  inicio: string,
+  fim: string,
+): Promise<Ausencia> {
+  const resposta = await pedir(`/api/pessoas/${pessoaId}/ausencias`, {
+    method: "POST",
+    body: JSON.stringify({ inicio, fim }),
+  });
+  return (await resposta.json()) as Ausencia;
+}
+
+export async function apagarAusencia(
+  pessoaId: number,
+  ausenciaId: number,
+): Promise<void> {
+  await pedir(`/api/pessoas/${pessoaId}/ausencias/${ausenciaId}`, { method: "DELETE" });
 }

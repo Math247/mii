@@ -1,10 +1,12 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { StrictMode } from "react";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "../App";
 import type { Parte, Pessoa } from "../api/cliente";
+import { hojeLocal } from "../ausencias";
+import { dataDaFila } from "../datas";
 
 /**
  * Testes de Registrar semana e da página da irmã.
@@ -44,6 +46,12 @@ let falharSugestao: boolean;
 let segurarSugestao: Promise<void> | null;
 let semSugestao: boolean;
 let etiquetasDaSugestao: string[];
+// As ausências de cada pessoa, como o servidor as guardaria.
+let ausencias: Map<number, { id: number; inicio: string; fim: string }[]>;
+let proximaAusencia: number;
+// Segura a resposta da fila para uma data, para o teste olhar o instante
+// em que a fila da data anterior ainda está na tela.
+let segurarFila: { data: string; ate: Promise<void> } | null;
 let pedidos: { metodo: string; caminho: string; corpo: unknown }[];
 let usuario: UserEvent;
 
@@ -111,7 +119,18 @@ function fila(sem: string | null) {
       pessoa_id: p.id,
       posicao: i + 1,
       ultima: ultima.get(p.id) ?? null,
+      ausente_ate: null as string | null,
     }));
+}
+
+/** A ausência que cobre a data, com o maior fim. (Os testes não colam períodos.) */
+function ausenteEm(pessoaId: number, data: string | null): string | null {
+  if (!data) return null;
+  const fins = (ausencias.get(pessoaId) ?? [])
+    .filter((a) => a.inicio <= data && a.fim >= data)
+    .map((a) => a.fim)
+    .sort();
+  return fins.at(-1) ?? null;
 }
 
 function pares(sem: string | null) {
@@ -231,6 +250,9 @@ beforeEach(() => {
   segurarSugestao = null;
   semSugestao = false;
   etiquetasDaSugestao = [];
+  ausencias = new Map();
+  proximaAusencia = 1;
+  segurarFila = null;
   pedidos = [];
   usuario = userEvent.setup();
   vi.stubGlobal("scrollTo", vi.fn());
@@ -250,7 +272,40 @@ beforeEach(() => {
       const endereco = new URL(caminho, "https://mii.teste");
       const sem = endereco.searchParams.get("sem");
       if (endereco.pathname === "/api/fila") {
-        return falharFila ? json({ detail: "erro" }, 500) : json(fila(sem));
+        const em = endereco.searchParams.get("em");
+        if (segurarFila && (em ?? "") === segurarFila.data) await segurarFila.ate;
+        return falharFila
+          ? json({ detail: "erro" }, 500)
+          : json(
+              fila(sem).map((p) => ({ ...p, ausente_ate: ausenteEm(p.pessoa_id, em) })),
+            );
+      }
+      const daPessoa = endereco.pathname.match(
+        /^\/api\/pessoas\/(\d+)\/ausencias(?:\/(\d+))?$/,
+      );
+      if (daPessoa) {
+        const pessoaId = Number(daPessoa[1]);
+        const lista = ausencias.get(pessoaId) ?? [];
+        if (metodo === "POST") {
+          const nova = {
+            id: proximaAusencia++,
+            ...(corpo as { inicio: string; fim: string }),
+          };
+          ausencias.set(pessoaId, [...lista, nova]);
+          return json(nova, 201);
+        }
+        if (metodo === "DELETE") {
+          const alvo = Number(daPessoa[2]);
+          if (!lista.some((a) => a.id === alvo)) {
+            return json({ detail: "ausencia_nao_encontrada" }, 404);
+          }
+          ausencias.set(
+            pessoaId,
+            lista.filter((a) => a.id !== alvo),
+          );
+          return new Response(null, { status: 204 });
+        }
+        return json(lista);
       }
       if (endereco.pathname === "/api/sugestao" && metodo === "POST") {
         if (segurarSugestao) await segurarSugestao;
@@ -735,7 +790,9 @@ describe("a fila do rodízio e o par repetido", () => {
       expect(pedidos.some((p) => p.caminho === "/api/pares?sem=2026-09-23")).toBe(true),
     );
     await waitFor(() =>
-      expect(pedidos.some((p) => p.caminho === "/api/fila?sem=2026-09-23")).toBe(true),
+      expect(
+        pedidos.some((p) => p.caminho.startsWith("/api/fila?sem=2026-09-23")),
+      ).toBe(true),
     );
     // Espera a fila da data chegar: Alfa volta a "nunca fez".
     await waitFor(() => expect(linhasDaFila()[0]).toMatch(/Irmã Alfa.*nunca fez/));
@@ -1326,6 +1383,234 @@ describe("a sugestão de duplas", () => {
   });
 });
 
+describe("as ausências", () => {
+  const hoje = hojeLocal();
+  const anoAtual = new Date().getFullYear();
+
+  /** Uma data a `n` dias de hoje, em ISO. */
+  function daquiA(n: number): string {
+    const [ano = 0, mes = 1, dia = 1] = hoje.split("-").map(Number);
+    return new Date(Date.UTC(ano, mes - 1, dia + n)).toISOString().slice(0, 10);
+  }
+
+  const curta = (iso: string) => dataDaFila(iso, anoAtual);
+
+  async function abrirPagina(id = 1) {
+    await abrirEm(`/irmas/${id}`);
+    return screen.findByRole("heading", { name: "Ausências" });
+  }
+
+  it("acrescenta uma ausência, que aparece na lista e no cabeçalho", async () => {
+    await abrirPagina();
+    expect(await screen.findByText("Nenhuma ausência marcada.")).toBeInTheDocument();
+
+    await usuario.click(screen.getByRole("button", { name: "Acrescentar ausência" }));
+    const primeiro = screen.getByLabelText("Primeiro dia");
+    expect(primeiro).toHaveFocus();
+    await usuario.type(primeiro, hoje);
+    await usuario.type(screen.getByLabelText("Último dia"), daquiA(5));
+    await usuario.click(screen.getByRole("button", { name: "Salvar ausência" }));
+
+    const periodo = `${curta(hoje)} a ${curta(daquiA(5))}`;
+    expect(
+      await screen.findByText(`Ausência de ${periodo} acrescentada.`),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Em andamento")).toBeInTheDocument();
+    expect(screen.getByText(`Ausente até ${curta(daquiA(5))}`)).toBeInTheDocument();
+    // Marcar duas viagens seguidas custa um toque.
+    expect(screen.getByRole("button", { name: "Acrescentar ausência" })).toHaveFocus();
+    expect(pedidos.find((p) => p.metodo === "POST")?.corpo).toEqual({
+      inicio: hoje,
+      fim: daquiA(5),
+    });
+  });
+
+  it("recusa um período que termina antes de começar, sem gravar", async () => {
+    await abrirPagina();
+    await usuario.click(
+      await screen.findByRole("button", { name: "Acrescentar ausência" }),
+    );
+
+    await usuario.click(screen.getByRole("button", { name: "Salvar ausência" }));
+    expect(screen.getByLabelText("Primeiro dia")).toHaveFocus();
+    expect(screen.getByText("Informe o primeiro dia.")).toBeInTheDocument();
+
+    await usuario.type(screen.getByLabelText("Primeiro dia"), daquiA(5));
+    await usuario.type(screen.getByLabelText("Último dia"), daquiA(2));
+    await usuario.click(screen.getByRole("button", { name: "Salvar ausência" }));
+
+    const ultimo = screen.getByLabelText("Último dia");
+    expect(ultimo).toHaveFocus();
+    expect(ultimo).toHaveAccessibleDescription(
+      /O último dia não pode vir antes do primeiro\./,
+    );
+    expect(pedidos.some((p) => p.metodo === "POST")).toBe(false);
+  });
+
+  it("avisa quando a nova cobre parte de uma que já existe, e deixa salvar", async () => {
+    ausencias.set(1, [{ id: 90, inicio: daquiA(10), fim: daquiA(15) }]);
+    await abrirPagina();
+    await usuario.click(
+      await screen.findByRole("button", { name: "Acrescentar ausência" }),
+    );
+
+    await usuario.type(screen.getByLabelText("Primeiro dia"), daquiA(14));
+    await usuario.type(screen.getByLabelText("Último dia"), daquiA(20));
+
+    expect(
+      screen.getByText(/que cobre parte destes dias\. Dá para salvar assim mesmo\./),
+    ).toBeInTheDocument();
+    await usuario.click(screen.getByRole("button", { name: "Salvar ausência" }));
+    expect(await screen.findByText(/acrescentada\./)).toBeInTheDocument();
+  });
+
+  it("remove sem pedir confirmação, e o foco vai para o título", async () => {
+    ausencias.set(1, [{ id: 91, inicio: daquiA(10), fim: daquiA(12) }]);
+    await abrirPagina();
+    const periodo = `${curta(daquiA(10))} a ${curta(daquiA(12))}`;
+
+    await usuario.click(
+      await screen.findByRole("button", { name: `Remover a ausência de ${periodo}` }),
+    );
+
+    expect(
+      await screen.findByText(`Ausência de ${periodo} removida.`),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Ausências" })).toHaveFocus();
+    expect(screen.getByText("Nenhuma ausência marcada.")).toBeInTheDocument();
+  });
+
+  it("as passadas ficam recolhidas, ao alcance", async () => {
+    ausencias.set(1, [{ id: 92, inicio: daquiA(-20), fim: daquiA(-15) }]);
+    await abrirPagina();
+
+    const passadas = await screen.findByText("Ausências passadas (1)");
+    expect(passadas.closest("details")).not.toHaveAttribute("open");
+    expect(screen.getByText("Nenhuma ausência marcada.")).toBeInTheDocument();
+  });
+
+  it("no Registrar semana, a opção e o cartão avisam, e salvar grava mesmo assim", async () => {
+    ausencias.set(1, [{ id: 93, inicio: "2026-09-20", fim: "2026-09-27" }]);
+    const data = await abrirSemana();
+    await usuario.type(data, "2026-09-23");
+    await screen.findByText(/Ausente até 27\/09/);
+
+    const parte = screen.getByRole("region", { name: "Parte 1" });
+    await usuario.selectOptions(
+      within(parte).getByLabelText("Qual parte"),
+      "Iniciando conversas",
+    );
+    const pelo = within(parte).getByRole("group", { name: "Pelo cadastro" });
+    expect(
+      within(pelo).getByRole("option", { name: /^Irmã Alfa · ausente até 27\/09 · / }),
+    ).toBeInTheDocument();
+
+    await escolher(within(parte).getByLabelText("Principal"), "Irmã Alfa");
+    await escolher(within(parte).getByLabelText("Ajudante"), "Irmã Beta");
+    expect(
+      within(parte).getByText("Irmã Alfa está ausente nesta data"),
+    ).toBeInTheDocument();
+    expect(within(parte).getByLabelText("Principal")).toHaveAccessibleDescription(
+      /Irmã Alfa está ausente nesta data/,
+    );
+
+    await usuario.click(screen.getByRole("button", { name: "Salvar semana" }));
+    expect(await avisoDeSucesso(/Semana de 23\/09\/2026 registrada/)).toBeTruthy();
+  });
+
+  it("enquanto a fila da data nova não chega, a ausência da anterior não vale", async () => {
+    // Alfa está ausente em 23/09, e não em 30/09. Ao trocar a data, a fila
+    // de 23/09 continua na tela até a de 30/09 chegar -- e o cartão não
+    // pode dizer, nesse instante, que ela está ausente em 30/09.
+    ausencias.set(1, [{ id: 95, inicio: "2026-09-20", fim: "2026-09-27" }]);
+    const data = await abrirSemana();
+    await usuario.type(data, "2026-09-23");
+    const parte = screen.getByRole("region", { name: "Parte 1" });
+    await escolher(within(parte).getByLabelText("Principal"), "Irmã Alfa");
+    expect(
+      await within(parte).findByText("Irmã Alfa está ausente nesta data"),
+    ).toBeInTheDocument();
+
+    let soltar = () => {};
+    segurarFila = {
+      data: "2026-09-30",
+      ate: new Promise((resolver) => {
+        soltar = resolver;
+      }),
+    };
+    // De uma data para a outra de uma vez, como o seletor do navegador faz.
+    // Apagar e digitar passaria pelo campo vazio, a fila sem data chegaria
+    // no meio, e o teste não veria o instante que importa.
+    fireEvent.change(data, { target: { value: "2026-09-30" } });
+
+    expect(within(parte).queryByText("Irmã Alfa está ausente nesta data")).toBeNull();
+    soltar();
+    await waitFor(() =>
+      expect(pedidos.some((p) => p.caminho.includes("em=2026-09-30"))).toBe(true),
+    );
+    expect(within(parte).queryByText("Irmã Alfa está ausente nesta data")).toBeNull();
+  });
+
+  it("a mesma irmã nos dois campos vira uma etiqueta só", async () => {
+    ausencias.set(1, [{ id: 96, inicio: "2026-09-20", fim: "2026-09-27" }]);
+    const data = await abrirSemana();
+    await usuario.type(data, "2026-09-23");
+    await screen.findByText(/Ausente até 27\/09/);
+    const parte = screen.getByRole("region", { name: "Parte 1" });
+
+    await escolher(within(parte).getByLabelText("Principal"), "Irmã Alfa");
+    await escolher(within(parte).getByLabelText("Ajudante"), "Irmã Alfa");
+
+    expect(
+      within(parte).getAllByText("Irmã Alfa está ausente nesta data"),
+    ).toHaveLength(1);
+  });
+
+  it("ao apagar a data, as marcas somem na hora, mesmo com a fila antiga na tela", async () => {
+    ausencias.set(1, [{ id: 97, inicio: "2026-09-20", fim: "2026-09-27" }]);
+    const data = await abrirSemana();
+    fireEvent.change(data, { target: { value: "2026-09-23" } });
+    await screen.findByText(/Ausente até 27\/09/);
+    // A fila sem data não chega enquanto o teste olha: fica a da data antiga.
+    segurarFila = { data: "", ate: new Promise(() => {}) };
+
+    fireEvent.change(data, { target: { value: "" } });
+
+    expect(screen.queryByText(/Ausente até/)).toBeNull();
+    const parte = screen.getByRole("region", { name: "Parte 1" });
+    const opcoes = within(within(parte).getByLabelText("Principal")).getAllByRole(
+      "option",
+    );
+    expect(opcoes.some((o) => o.textContent?.includes("ausente até"))).toBe(false);
+  });
+
+  it("sem data, a fila não marca ninguém e diz por quê", async () => {
+    ausencias.set(1, [{ id: 94, inicio: daquiA(-1), fim: daquiA(5) }]);
+    await abrirSemana();
+
+    expect(
+      screen.getByText(
+        /Com a data escolhida, a fila mostra também quem está ausente nela\./,
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Ausente até/)).toBeNull();
+  });
+
+  it("se a fila falha, o cartão diz que não conferiu as ausências", async () => {
+    falharFila = true;
+    const data = await abrirSemana({ esperarFila: false });
+    await usuario.type(data, "2026-09-23");
+    const parte = screen.getByRole("region", { name: "Parte 1" });
+    await escolher(within(parte).getByLabelText("Principal"), "Irmã Alfa");
+
+    expect(
+      await within(parte).findByText(
+        "Não foi possível conferir se as irmãs escolhidas estão ausentes nesta data.",
+      ),
+    ).toBeInTheDocument();
+  });
+});
+
 describe("a página da irmã", () => {
   it("mostra todas as partes, com o zero e o que ela não faz", async () => {
     await abrirEm("/irmas/1");
@@ -1389,9 +1674,20 @@ describe("a página da irmã", () => {
     expect(within(ja).getByText("Irmã Gama")).toBeInTheDocument();
   });
 
-  it("quem é só ajudante não tem página: o endereço leva à edição", async () => {
+  it("quem é só ajudante tem uma página mínima: só as ausências", async () => {
+    // Antes, o endereço levava à edição. Desde as ausências (decisão do
+    // dono, 30/09/2026), ela tem página, com uma seção só: nada do
+    // histórico de principal se aplica a ela.
     await abrirEm("/irmas/2");
 
-    expect(await screen.findByLabelText("Nome")).toHaveValue("Irmã Beta");
+    expect(
+      await screen.findByRole("heading", { name: "Irmã Beta", level: 1 }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Só ajudante")).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: "Ausências" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Partes como principal" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Ajudantes" })).toBeNull();
   });
 });

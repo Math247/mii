@@ -123,3 +123,8 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+/* A marca de ausente hoje, logo abaixo do apoio do cabeçalho. */
+.marca {
+  margin: 0;
+}

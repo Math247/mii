@@ -1264,7 +1264,7 @@ Cada etiqueta é uma linha com:
 | Severidade | Ícone (forma) | Quando aparece | Claro: texto / fundo / borda | Escuro: texto / fundo / borda |
 | ---------- | ------------- | -------------- | ---------------------------- | ----------------------------- |
 | **Preferência cedeu** | Triângulo com `!` | Regra 3 (alternância de papel) ou ordem do rodízio pulada | `#6E4D00` / `#FDF5E5` / `#A86E00` | `#F5BD6E` / `#4D2D00` / `#F5BD6E` |
-| **Regra forte cedeu** | Círculo com `!` | Par repetido: no beco sem saída da sugestão, ou escolhido à mão em Registrar semana | `#BD1F26` / `#FDE5E5` / `#BD1F26` | `#FDA8A8` / `#4D1F1F` / `#FDA8A8` |
+| **Regra forte cedeu** | Círculo com `!` | Par repetido: no beco sem saída da sugestão, ou escolhido à mão em Registrar semana. Irmã ausente na data, escolhida à mão *(30/09/2026)* | `#BD1F26` / `#FDE5E5` / `#BD1F26` | `#FDA8A8` / `#4D1F1F` / `#FDA8A8` |
 | **Escolha manual** | Lápis | O usuário trocou o nome à mão | `#4D1A94` / `#EDE5FD` / `#6E1FBD` | `#D1BDFA` / `#4D1A94` / `#BDA8F5` |
 
 > **Tokens da escolha manual** *(acrescentado em 30/09/2026, com a parte
@@ -1314,6 +1314,7 @@ dupla** — não citando o número da regra.
 | Fila do rodízio pulada | "Fora da ordem do rodízio" | Preferência cedeu |
 | Par repetido na mesma direção | "Este par já aconteceu antes" | Regra forte cedeu |
 | Troca feita pelo usuário | "Trocado por você" | Escolha manual |
+| Escolhida à mão uma irmã ausente na data da reunião *(30/09/2026)* | "Irmã Alfa está ausente nesta data" | Regra forte cedeu |
 
 "Viola a regra 3" seria incompreensível para quem abre o sistema uma vez por
 mês. Ele não decorou a numeração das regras — nem deveria precisar.
@@ -1737,6 +1738,14 @@ A alternativa seria uma linha que não abre nada, e ela é pior: a pessoa toca,
 nada acontece, e não há como corrigir o cadastro dela. **Decisão minha, a
 confirmar.**
 
+> **Proposta de 30/09/2026, a confirmar com o dono.** Se a página mínima
+> de "Ausências" for aprovada, esta regra cai: a linha de quem é só
+> ajudante abre a página, como as outras, com o nome acessível "Irmã Beta,
+> só ajudante, abrir página", e a frase de apoio de "Só ajudante" no
+> cadastro perde o "e não tem página própria". Na lista, quem está ausente
+> hoje ganha a etiqueta neutra "Ausente até 12/10" (ver "A marca na lista
+> de irmãs").
+
 #### As desativadas
 
 Desativar tira da escala e nunca apaga. As desativadas ficam fora da lista
@@ -1812,6 +1821,12 @@ confirmar.**
 ### Página da irmã
 
 Só para quem pode ser principal.
+
+> **Proposta de 30/09/2026, a confirmar com o dono.** Com as ausências, quem
+> é só ajudante passa a ter uma página mínima, só com o cabeçalho, Editar e
+> a seção Ausências. Na página de quem é principal, a seção entra entre
+> "Última parte" e "Partes como principal", e a etiqueta "Ausente até…"
+> aparece no cabeçalho. Ver "Ausências".
 
 ```
 ┌─────────────────────────────┐
@@ -1905,6 +1920,572 @@ primário.
 O botão diz o nome ("Desativar Irmã Alfa") e não só "Desativar": no fim de
 uma tela longa, o título já saiu do alto, e o botão precisa dizer sozinho
 sobre quem ele age.
+
+### Ausências
+
+*(Acrescentado em 30/09/2026.)*
+
+**O problema.** Uma irmã viaja, fica doente, tem um compromisso de família.
+Hoje o Mii não sabe disso, e a sugestão pode propor justamente quem não vai
+estar lá — e o dono só descobre quando manda a mensagem, ou pior, na
+quarta-feira. O que o dono decidiu, e que esta seção não reabre:
+
+- uma ausência é **uma irmã, de uma data a outra, as duas inclusive**; pode
+  haver várias por irmã;
+- **não há campo de motivo, de propósito**: o motivo pode ser de saúde, que
+  é dado sensível, e o sistema não precisa dele para nada;
+- o cadastro das ausências fica **na página da irmã**, sem item novo no menu;
+- **a sugestão nunca escolhe quem está ausente** na data da reunião, nem em
+  Preencher nem em Outra sugestão;
+- **na escolha manual, avisa e aceita**: a opção diz "Irmã Alfa · ausente
+  até 12/10", e, se o dono escolher, a tela avisa e salva mesmo assim;
+- **a fila mostra "ausente até…"**, e ninguém sai do lugar. Quando ela
+  voltar, estará no topo naturalmente, porque não fez parte no período.
+
+O resto são decisões de **como**, e são minhas. A mais sensível vem
+primeiro.
+
+#### Quem é só ajudante passa a ter página
+
+**O impasse.** As ausências moram na página da irmã. Mas quem é só ajudante
+**não tem página** (é o que os requisitos dizem, e o dono confirmou em
+29/09/2026): a linha dela na lista abre direto a edição do cadastro, e a
+página foi desenhada como o histórico "como principal". Uma ajudante também
+viaja. Onde ficam as ausências dela?
+
+Pesei três caminhos.
+
+**A. Dar a quem é só ajudante uma página mínima.** Mesmo endereço das outras
+(`/irmas/:id`), mesmo cabeçalho, o mesmo botão **Editar**, e uma seção só:
+**Ausências**. Sem "Última parte", sem "Partes como principal", sem
+"Ajudantes", porque nada disso se aplica a ela.
+
+**B. Pôr as ausências também no formulário de edição.** Para quem pode ser
+principal, na página; para quem é só ajudante, na edição, que já "faz o
+papel de página" para ela.
+
+**C. Uma página completa para quem é só ajudante,** com o histórico dela
+como ajudante (com quem já fez, quantas vezes, a última parte).
+
+**Recomendo A.** E a razão principal é uma que este documento repete desde a
+navegação: **a mesma coisa tem de morar no mesmo lugar.** Com B, as
+ausências teriam dois endereços, conforme um detalhe do cadastro da irmã, e
+o usuário mensal teria de lembrar, a cada vez, se aquela irmã é do tipo que
+tem página ou do tipo que tem formulário. Pior: o mesmo dado **mudaria de
+lugar** no dia em que alguém desmarcasse "Só ajudante" — as ausências dela
+sairiam da edição e iriam para uma página que ela passou a ter. Uma regra de
+onde as coisas ficam que depende de outra regra é uma regra que ninguém
+decora.
+
+Há mais três motivos contra B, cada um suficiente sozinho:
+
+- **Dois jeitos de salvar na mesma tela.** O formulário de edição tem um
+  botão no fim, **Salvar alterações**, e nada é gravado antes dele. As
+  ausências, pelo desenho abaixo, se gravam uma a uma, na hora. Juntas na
+  mesma tela, a pessoa não saberia responder à pergunta mais básica: "se eu
+  tocar em Cancelar, a ausência que acabei de pôr some?". Qualquer resposta
+  surpreende alguém. Dá para fazer as ausências esperarem o "Salvar
+  alterações", mas aí elas passam a se comportar diferente na página e na
+  edição — de novo, duas regras para a mesma coisa.
+- **Ausência não é cadastro.** O cadastro diz **quem ela é** na escala: o
+  nome, se faz principal, que partes faz. Isso muda raramente. A ausência diz
+  **quando ela não pode**, é um fato datado, como a última parte e o
+  histórico, e esses moram na página. Pôr um fato datado num formulário de
+  atributos é como anotar as férias de alguém na ficha de cadastro dela.
+- **Quem só consulta nunca veria.** A edição é só de quem monta a escala. Se
+  as ausências da ajudante morassem lá, uma conta de consulta não teria como
+  saber que ela está fora — e é justamente o tipo de informação que quem
+  consulta precisa.
+
+**Contra C, o escopo.** O histórico como ajudante seria útil e é derivável
+do que o sistema já guarda, mas é uma tela nova com contas novas no
+backend, e ninguém pediu. A página mínima de A **não impede** C: se um dia
+o dono quiser o histórico dela, as seções entram na mesma página, sem mudar
+endereço nem caminho. É o equilíbrio do `CLAUDE.md`: não construir o que
+ainda não é preciso, sem fechar a porta.
+
+**O custo de A, dito com clareza, e é por isso que ele vai ao dono:** A
+**desfaz uma decisão confirmada**. "Quem é só ajudante não tem página" está
+nos requisitos do piloto e no item 6 de "A confirmar com o dono" ("Linha de
+irmã só ajudante: abre direto a edição"). Se o dono aprovar, mudam juntos:
+
+- na lista, a linha de quem é só ajudante passa a abrir a página, como as
+  outras, e o nome acessível passa a "Irmã Beta, só ajudante, abrir página";
+- o redirecionamento de `/irmas/:id` para a edição deixa de existir;
+- "‹ Voltar", "Cancelar" e o destino depois de salvar a edição passam a
+  levar à página para todas, e não mais à lista para quem é só ajudante;
+- a frase de apoio de "Só ajudante" no cadastro, que no desenho desta spec
+  diz "...e não tem página própria", perde a segunda metade;
+- os requisitos do piloto precisam registrar a mudança (arquivo que não é
+  meu de editar; ficou em "Lacunas").
+
+A página mínima, no celular:
+
+```
+┌─────────────────────────────┐
+│ ‹ Irmãs                     │
+│ Irmã Beta                   │  h1
+│ Só ajudante                 │  --cor-texto-suave
+│ [Ausente até 12/10]         │  etiqueta neutra, só se ausente hoje
+│ [         Editar          ] │  secundário
+│                             │
+│ ┌─────────────────────────┐ │
+│ │ Ausências               │ │  h2, --fs-400
+│ │ ...                     │ │  a seção descrita abaixo
+│ └─────────────────────────┘ │
+└─────────────────────────────┘
+```
+
+Nenhuma frase explicando "por que não há histórico aqui". O apoio "Só
+ajudante" no cabeçalho já responde, e a página de quem é principal não
+explica por que tem o que tem.
+
+#### A seção de ausências na página
+
+**Onde: logo depois de "Última parte", antes de "Partes como principal".**
+As duas seções curtas, que falam de tempo ("quando fez por último", "quando
+não pode"), ficam em cima; as duas listas longas, embaixo. Se as ausências
+fossem para o fim, ficariam atrás de uma lista de 40 ajudantes, e o dono
+que abriu a página justamente para marcar uma viagem teria de rolar até lá
+toda vez. Na página mínima, ela é a única seção.
+
+```
+┌─────────────────────────────┐
+│ Ausências                   │  h2, --fs-400
+│ ✓ Ausência de 20/10 a 25/10 │  confirmação, só depois de um gesto
+│   acrescentada.             │
+│                             │
+│ 05/10 a 12/10               │  --fs-300, --peso-medio, tabular-nums
+│ [Em andamento]     Remover  │  etiqueta neutra; botão de texto
+│─────────────────────────────│  divisória --cor-borda
+│ 20/10 a 25/10      Remover  │
+│                             │
+│ ▸ Ausências passadas (2)    │  <details>, fechado
+│                             │
+│ [  Acrescentar ausência   ] │  secundário
+└─────────────────────────────┘
+```
+
+**O que a lista mostra: as atuais e as futuras, em ordem de início**, a mais
+próxima primeiro — a que está em andamento, se houver, abre a lista. Cada
+linha diz o período, "05/10 a 12/10", e a de um dia só diz apenas o dia,
+"07/10". As datas seguem a regra da fila: sem o ano quando é do ano
+corrente, com o ano quando não é ("28/12/2026 a 04/01/2027"). A que está em
+andamento ganha a **etiqueta neutra "Em andamento"** (a mesma de
+"Desativada"), porque é a única que já está valendo, e o texto diz isso sem
+depender de cor nem de posição.
+
+**As passadas não somem: ficam recolhidas.** Um `<details>` fechado,
+"Ausências passadas (N)", no fim da lista, pelo mesmo desenho e pelos mesmos
+motivos de "Mostrar desativadas". Pesei o caminho mais simples, fazê-las
+sumir, e recusei por um motivo específico do Mii: **o dono registra semanas
+passadas**. Ao copiar do Hourglass uma semana de três semanas atrás, uma
+ausência daquele período ainda produz aviso em Registrar semana, e um aviso
+cuja causa não se encontra em lugar nenhum da tela é o pior tipo de aviso:
+a pessoa não tem como conferir nem corrigir. Recolhidas, elas não pesam na
+leitura do dia a dia e continuam ao alcance, inclusive para remover a que
+foi marcada errado. Se as passadas devem ser **apagadas** depois de um
+tempo — é dado pessoal, e guardar menos é proteger mais — é decisão de
+produto, não de tela, e ficou em "Lacunas".
+
+**A referência de "atual", "futura" e "passada" é hoje**, a data do
+aparelho. Uma ausência está em andamento se começa hoje ou antes e termina
+hoje ou depois; é passada se terminou antes de hoje.
+
+**Não há editar.** Para mudar um período, remove-se e acrescenta-se de
+novo. Uma ausência são duas datas: um formulário de edição custaria mais
+tela do que economiza de toque, e seria mais um estado a desenhar e manter.
+
+**Acrescentar.** O botão **Acrescentar ausência** (secundário) abre, no
+lugar dele, um pequeno formulário dentro da própria seção:
+
+```
+│ Primeiro dia                │
+│ [ dd/mm/aaaa            ]   │  type="date"
+│ Último dia                  │
+│ [ dd/mm/aaaa            ]   │  type="date"
+│ Os dois dias contam. Nesse  │  apoio, --fs-100, --cor-texto-suave
+│ período, o Mii não a sugere.│
+│ Não é preciso dizer o       │
+│ motivo.                     │
+│ [    Salvar ausência      ] │  primário
+│ [        Cancelar         ] │  secundário
+```
+
+Cinco decisões nesse pedaço:
+
+- **Formulário no lugar, e não em janela.** Um modal no celular cobre a
+  página, e a pessoa perde de vista as ausências que já existem, que são
+  exatamente o que ela quer conferir para não marcar duas vezes. No lugar,
+  a lista continua logo acima. Ao abrir, o foco vai para "Primeiro dia".
+- **Escondido atrás de um botão, e não sempre aberto.** Dois campos de data
+  vazios em cada uma das 44 páginas pareceriam uma pendência — algo a
+  preencher —, e a ausência é exceção. A alternativa sempre aberta pouparia
+  um toque numa tarefa rara; recusei.
+- **"Primeiro dia" e "Último dia", e não "De" e "Até".** "Até 12/10" é
+  ambíguo em português: há quem leia "até o dia 12, exclusive". "Último dia"
+  não deixa dúvida de que 12/10 é dia de ausência. A primeira frase do apoio,
+  "Os dois dias contam", fecha a questão; a segunda diz o **efeito**, que é o
+  que dá sentido ao cadastro; a terceira responde, antes de ser perguntada,
+  onde se escreve o motivo. Ela também ensina, sem sermão, que o sistema não
+  quer esse dado.
+- **Os campos começam vazios**, como a data de Registrar semana, e pelo
+  mesmo motivo: nenhuma data "provável" é provável o bastante. Com o
+  primeiro dia preenchido, o campo "Último dia" recebe `min` igual a ele,
+  para o seletor do sistema abrir no mês certo, e não em hoje.
+- **Salvar grava na hora**, cada ausência por si. Não há um "salvar a
+  página": a página não é formulário.
+
+**A validação é ao salvar**, como em todo o Mii, com a mensagem no campo,
+`aria-invalid` e o foco no primeiro campo com problema:
+
+- "Informe o primeiro dia.";
+- "Informe o último dia. Se for um dia só, repita o primeiro." — a segunda
+  frase ensina o caso de um dia só sem precisar de um terceiro controle;
+- "O último dia não pode vir antes do primeiro." — no campo "Último dia",
+  porque é ele que se corrige na maioria das vezes.
+
+Este é um erro, e não um aviso, e a diferença importa para o princípio do
+Mii. "Nunca bloqueia" vale para **escolhas**: o dono pode escolher quem
+quiser, e o sistema só conta o que custou. Um período que termina antes de
+começar não é uma escolha; é um dado que não existe. Recusá-lo não tira
+nenhuma decisão do dono.
+
+**Uma ausência que se sobrepõe a outra é aceita, com aviso**, no padrão do
+nome repetido do cadastro: abaixo de "Último dia", em `--fs-100`,
+`--cor-texto-suave`, "Já existe uma ausência de 05/10 a 12/10 que cobre
+parte destes dias. Dá para salvar assim mesmo." Sobrepor não faz mal
+nenhum (ausente é ausente), mas quase sempre é sinal de que a pessoa não
+viu a que já estava lá. Uma ausência inteira no passado também é aceita,
+sem aviso: pode ser o registro de uma semana antiga. Se o backend vai
+aceitar a sobreposição é **a confirmar** (ver "Lacunas").
+
+**Depois de salvar**, o formulário fecha, a linha nova entra no lugar dela
+na ordem, com o destaque da "Linha recém-salva" do catálogo de movimento, e
+a confirmação aparece no alto da seção: "✓ Ausência de 20/10 a 25/10
+acrescentada." (ícone em `--cor-sucesso`, `aria-hidden="true"`; texto em
+`--cor-texto`). O foco volta para **Acrescentar ausência**, que reaparece
+onde o formulário estava: marcar duas viagens seguidas custa um toque. Se a
+ausência nova está valendo hoje, a etiqueta do cabeçalho aparece ou muda
+junto.
+
+**Cancelar** fecha o formulário, descarta o que foi digitado, sem pergunta
+(nada foi salvo), e devolve o foco a Acrescentar ausência.
+
+**Remover: sem confirmação.** É a mesma régua de "Desativar": confirmação é
+para o que não tem volta. Remover uma ausência apaga um registro, é verdade,
+mas o registro são duas datas, e a confirmação de sucesso **diz as duas**:
+"✓ Ausência de 05/10 a 12/10 removida." Quem removeu por engano tem, na tela,
+tudo o que precisa para acrescentar de novo, em dez segundos. Pedir "tem
+certeza?" aqui gastaria a confirmação que o Mii guarda para "Apagar a
+semana", o único ponto realmente irreversível.
+
+O botão é **de texto**, "Remover", alinhado à direita da linha, com o alvo
+de 44px e nome acessível completo: "Remover a ausência de 05/10 a 12/10"
+(o período como texto só para leitor de tela). Na lista de botões do leitor,
+três "Remover" iguais seriam indistinguíveis. Depois de remover, a linha
+sai na hora (o que sai não anima) e o foco vai para o título "Ausências"
+(`tabindex="-1"`): a linha que tinha o foco deixou de existir, e mandar o
+foco para o Remover da linha seguinte é convidar o segundo toque a apagar
+outra ausência.
+
+**Um pedido por vez.** Enquanto uma ausência é salva ou removida, o botão
+tocado mostra "Salvando…" ou "Removendo…" (largura reservada, duração
+mínima de ~300ms), e os outros botões da seção ficam inertes com
+`aria-disabled="true"`, como Preencher. Sem isso, dois toques rápidos em
+Remover apagariam duas ausências: a lista sobe, e o segundo Remover chega
+exatamente onde estava o primeiro.
+
+**A ordem de foco na seção:** o título (só por programa), os Remover na
+ordem da lista, o `<summary>` das passadas, e Acrescentar ausência. Com o
+formulário aberto: Primeiro dia, Último dia, Salvar ausência, Cancelar.
+
+**Estado vazio**, sem ausência nenhuma: "Nenhuma ausência marcada." e, para
+quem monta a escala, o apoio "Marque aqui os dias em que ela não pode fazer
+parte. Nesses dias, o Mii não a sugere." acima do botão. Se só há passadas,
+a frase é a mesma, e o `<details>` continua lá.
+
+**Quem só consulta** vê a lista inteira, com as passadas recolhidas, e nada
+de Remover nem de Acrescentar, como já acontece com Editar. O estado vazio
+fica só com "Nenhuma ausência marcada." Há um porém de hoje, que registro
+sem redesenhar: na lista de irmãs, as linhas de quem só consulta **não são
+links**, e essa conta nunca chega à página. Para ela, a ausência de hoje
+aparece na lista (abaixo), e a página só se abre pelo endereço. Ver
+"Lacunas".
+
+**Irmã desativada:** a seção é a mesma. Nada a bloquear, e, se ela for
+reativada, as ausências dela continuam valendo.
+
+#### A marca na lista de irmãs
+
+**Sim, e só para quem está ausente hoje.** A linha ganha, na segunda linha,
+depois de "Principal e ajudante" ou "Só ajudante", a **etiqueta neutra
+"Ausente até 12/10"** — a mesma de "Desativada". Quando o último dia é o
+próprio hoje, o texto é **"Ausente hoje"**: "ausente até hoje" soaria, em
+português, como "esteve ausente até agora".
+
+- **A referência é hoje**, a data do aparelho. A lista de irmãs é o
+  diretório da congregação, e não está falando de nenhuma reunião; hoje é a
+  única data que ela tem.
+- **Por que não mostrar também as futuras.** O dono monta o mês seguinte
+  durante o corrente, e uma viagem daqui a três semanas importa. Mas importa
+  **em Registrar semana, na data em que cai**, e lá ela vai aparecer. Na
+  lista, uma segunda espécie de marca ("ausente de 20/10 a 25/10") faria
+  a pessoa comparar datas de cabeça, linha por linha, para descobrir quem
+  está fora quando. A marca de hoje responde uma pergunta só, "quem está
+  fora agora?", e responde sem conta.
+- **Neutra, e não uma severidade.** Ausência não é regra afrouxada; é um
+  fato, como "Só ajudante" e "Desativada".
+- **O "até" é o fim do período contínuo.** Se há uma ausência de 05/10 a
+  12/10 e outra de 13/10 a 20/10 (ou que se sobrepõem), o texto é "Ausente
+  até 20/10". "Até 12/10" seria verdade no registro e mentira na vida.
+- **O nome acessível ganha o fato:** "Irmã Alfa, principal e ajudante,
+  ausente até 12/10, abrir página". A mesma marca aparece no cabeçalho da
+  página, abaixo do apoio, com o mesmo texto.
+
+#### Na seleção de Registrar semana
+
+**O fato entra em terceiro, depois do impedimento e antes do cadastro.** A
+tabela de "A posição nas seleções" passa a ter seis fatos:
+
+| Ordem | O quê | Textos |
+| ----: | ----- | ------ |
+| 1 | Nome | "Irmã Alfa" |
+| 2 | Impedimento nesta reunião | "já na Parte 2", "principal desta parte" |
+| 3 | **Ausente nesta data** | "ausente até 12/10" |
+| 4 | Fora do cadastro | "só ajudante", "não faz esta parte", "desativada" |
+| 5 | Posição | "3º na fila" |
+| 6 | Última vez | "foi principal", "foi ajudante", "nunca fez" |
+
+Exemplos: "Irmã Alfa · ausente até 12/10 · 1º na fila · nunca fez"; "Irmã
+Bravo · já na Parte 1 · ausente até 07/10 · 4º na fila · foi ajudante".
+
+**Não é um impedimento**, e é por isso que não divide a posição 2 com eles.
+Impedimento, nesta spec, é o que vira **erro ao salvar**, sem exceção
+("ninguém faz duas partes na mesma reunião"). A ausência o dono decidiu que
+**avisa e aceita**. Juntar as duas coisas na mesma posição ensinaria a
+pessoa a ler "ausente" como "não pode", e o Mii diz o contrário: pode, e
+custa.
+
+**E vem antes do cadastro pela mesma lógica do corte.** O celular corta o
+fim do texto, e o que vai para o fim é o que tem reserva em outro lugar. O
+cadastro tem: o grupo "Fora do cadastro" já o anuncia no título do
+`<optgroup>`. A ausência não tem reserva na seleção, e no celular a fila,
+onde ela também aparece, está recolhida lá em cima. Nessa ordem, "Irmã Alfa
+· ausente até 12/10" tem 29 caracteres e cabe inteiro no campo fechado a
+360px.
+
+**Ela não muda de lugar na lista.** A ausente continua na posição dela na
+fila, no seu grupo, com o número dela. Pesei movê-la para o fim do grupo,
+ou para um grupo "Ausentes nesta data", já que o topo do seletor virou a
+recomendação e uma ausente no topo contradiz isso. Recusei, por duas
+razões: a ordem da fila nas seleções é decisão do dono, e a fila mantém a
+ausente no lugar (também decisão dele) — seletor e fila discordando
+ensinariam a desconfiar dos dois; e o número mentiria, "1º na fila" no pé
+da lista. O fato logo depois do nome é o que resolve: o topo continua sendo
+a fila, e a primeira coisa lida na opção diz que aquela não serve nesta data.
+
+**A referência é a data da reunião no campo.** Está ausente quem tem uma
+ausência que cobre aquela data, e o "até" é o fim do período contínuo, como
+na lista. **Sem data, o fato não aparece** em nenhuma opção. Ver "Sem data,
+sem ausência", abaixo.
+
+#### O aviso no cartão da parte
+
+**Quando:** a principal ou a ajudante escolhida está ausente na data da
+reunião. Como a sugestão nunca escolhe quem está ausente, isso só acontece
+numa escolha feita à mão — desde o início, numa troca sobre uma sugestão, ou
+numa semana reaberta cuja ausência foi marcada depois.
+
+**O quê: uma etiqueta, na severidade "Regra forte cedeu"** (vermelho, ícone
+de círculo com "!"), com o texto **"Irmã Alfa está ausente nesta data"**.
+
+**Por que uma etiqueta, e não uma linha neutra.** As linhas neutras do
+cartão ("Não foi possível conferir…", "Não há outra dupla…") falam **da
+conferência** ou **das possibilidades**. Este aviso fala **da dupla**, e do
+risco mais prático que ela pode ter: a parte não acontecer, porque uma das
+duas não vai estar lá. Isso é exatamente o que a etiqueta existe para dizer,
+um fato permanente daquela dupla, visível até o fim.
+
+**Por que vermelho, e não âmbar.** Âmbar é preferência: "fora da ordem do
+rodízio" acontece todo mês e está dentro do previsto. A ausência é uma
+restrição que a sugestão **nunca** cruza, nem no beco sem saída — mais firme
+até que o par repetido. Pintá-la de âmbar a igualaria a uma coisa de rotina.
+Vale de novo o que foi dito do par repetido: **a cor diz qual regra cedeu,
+não quem errou**. E o texto ajuda: ele descreve a irmã e a data, não a
+escolha do dono. Não há "Você escolheu uma irmã ausente".
+
+**Por que o nome no texto.** O cartão tem duas pessoas. "Está ausente nesta
+data", sem sujeito, deixaria a pessoa conferindo as duas seleções. Se as
+duas estiverem ausentes, são **duas etiquetas**, a da principal primeiro:
+uma frase por fato é o que deixa a lista de etiquetas ser lida batendo o
+olho. O período não entra na etiqueta ("até 12/10"): ele está na opção, e o
+que decide aqui é só o dia da reunião.
+
+**Onde, e em que ordem.** Na lista de etiquetas do cartão, a mesma de "As
+etiquetas no cartão da parte", **em primeiro lugar**: ausência da principal,
+ausência da ajudante, "Este par já aconteceu antes", as de preferência, e
+"Trocado por você" por último. Dentro da severidade vermelha, a ausência
+vem antes do par repetido porque é a que tem consequência na própria
+quarta-feira; o par repetido é sobre o histórico.
+
+**Com "Trocado por você".** A ausência não vem da sugestão (a sugestão
+nunca a produz), então ela é conferida **pela tela**, em qualquer dupla,
+como o par repetido. Na troca de um nome sugerido por uma ausente: as
+etiquetas da sugestão saem, entram "Irmã X está ausente nesta data", no
+topo, e "Trocado por você", no fim. Voltar à dupla sugerida tira as duas.
+
+**"Salvar semana" grava sem pergunta.** Nenhum diálogo, nenhum segundo
+toque. O aviso já estava na opção antes da escolha e no cartão depois dela;
+uma terceira vez, num modal, só ensinaria a fechá-lo sem ler.
+
+**Quando muda.** A etiqueta é recalculada a cada troca de nome na parte e,
+em todas as partes, quando a data muda e as ausências da data nova chegam.
+Aparece esmaecendo em `--duracao-curta`, some na hora, como as outras.
+
+#### Na fila
+
+**Onde: na linha de cima, depois do nome, como etiqueta neutra**, antes de
+"Só ajudante" se houver as duas — a mesma ordem da seleção, ausência antes
+do cadastro:
+
+```
+│  1º  Irmã Alfa              │
+│      [Ausente até 12/10]    │  etiqueta neutra, quebra para baixo
+│      nunca fez              │
+│─────────────────────────────│
+│  2º  Irmã Bravo             │
+│      [Ausente até 07/10]    │
+│      [Só ajudante]          │
+│      23/09 · ajudante       │
+```
+
+A posição continua a mesma, o número continua em roxo, e a linha **não
+esmaece**. Esmaecer uma linha é baixar o contraste do texto e fazê-la
+parecer desabilitada, e ela não está: o dono pode escolhê-la. A etiqueta diz
+tudo.
+
+O leitor de tela ouve: "1º, Irmã Alfa, ausente até 12/10, nunca fez".
+
+#### Sem data, sem ausência
+
+**A referência, na tela inteira de Registrar semana, é a data da reunião no
+campo. Sem data, nenhuma marca de ausência**, nem na fila, nem nas opções,
+nem nos cartões. E a frase de apoio da fila ganha, enquanto a data estiver
+vazia, uma frase a mais: **"Com a data escolhida, a fila mostra também quem
+está ausente nela."**
+
+A alternativa era usar hoje, como a lista de irmãs, e recusei. O dono monta
+o mês seguinte durante o corrente, então **a data da reunião quase nunca é
+hoje**. Uma marca calculada para hoje estaria errada justamente no uso
+principal da tela: mostraria como ausente quem já terá voltado na quarta que
+ele vai montar, e esconderia quem só viaja semana que vem. E ela trocaria
+sozinha no instante em que a data fosse digitada, que é o tipo de mudança
+sem gesto que este documento evita. Sem data, a tela não tem a pergunta, e
+a resposta honesta é não responder, dizendo por quê. A frase existe porque
+a data **começa vazia** em toda visita: sem ela, quem abre a fila antes da
+data concluiria que ninguém está ausente.
+
+A lista de irmãs pode usar hoje, e a fila não, porque as duas perguntam
+coisas diferentes: a lista, "quem está fora agora?"; Registrar semana, "quem
+está fora **nesta reunião**?".
+
+#### Quando a data muda
+
+As ausências são pedidas para a data do campo, **nos mesmos momentos da fila
+e dos pares** (ao mudar a data, quando ela estiver completa; depois de
+salvar ou apagar; em "Tentar de novo"), e a resposta de uma data anterior é
+descartada, pela mesma razão. Se elas vêm num pedido próprio ou dentro da
+resposta da fila é contrato de API, e ficou em "Lacunas"; o comportamento
+abaixo vale para os dois casos.
+
+- **Na fila e nas opções**, enquanto a data nova não chega, fica o que
+  estava, como a fila já faz na recarga; quando chega, as marcas trocam de
+  uma vez.
+- **Nos cartões**, enquanto as ausências da data nova carregam, **nenhuma
+  etiqueta de ausência**, como os pares: a de antes era de outra data, e
+  seria um fato falso sobre esta.
+- **Quem estava escolhido fica**, ausente ou não. A data mudar não tira
+  ninguém da tela; só muda o que se diz dela.
+- **O anúncio, para quem usa leitor de tela.** Mudar a data não é um gesto
+  numa parte, e as regiões dos cartões não anunciam nada (é a regra de
+  "Leitor de tela na sugestão"). Mas uma escolhida pode **passar** a estar
+  ausente só porque a data mudou, e quem não vê não teria como saber. Por
+  isso, quando isso acontece, a região que já informa a situação da data
+  acrescenta **uma** frase: "Com esta data, há irmã escolhida ausente: veja
+  a Parte 2." (ou "as partes 2 e 3"). Uma frase só, e não uma por parte,
+  para não virar avalanche. **A confirmar** com o `revisor-front`, porque
+  depende de como essa região foi implementada.
+
+#### Os estados
+
+**Na página da irmã.**
+
+- **Carregando:** as ausências são pedidas junto com o resto da página, mas
+  a página não espera por elas. A seção mostra duas linhas-esqueleto, com
+  `aria-busy="true"` e "Carregando as ausências…" só para leitor de tela.
+  A etiqueta do cabeçalho aparece quando elas chegam.
+- **Erro ao carregar:** no lugar da lista, o bloco de erro do design system
+  (fundo `--cor-erro-fundo`, borda, ícone de círculo) com "Não foi possível
+  carregar as ausências." e **Tentar de novo**, secundário. Acrescentar
+  ausência **não aparece** enquanto isso: sem a lista, a pessoa acrescentaria
+  sem ver o que já existe. O foco **não** vai para o erro — a tela é a página
+  inteira, e o resto dela funciona —, e o bloco não usa `role="alert"`, como
+  o erro da fila. Tentando de novo e dando certo, o foco vai para o título
+  "Ausências".
+- **Erro ao salvar:** o formulário continua aberto, **com as datas
+  digitadas**, e o bloco de erro aparece dentro dele, acima dos botões, com
+  o foco, como no cadastro. Os textos seguem os do resto do Mii:
+
+| Causa | Texto |
+| ----- | ----- |
+| Sem rede | "Sem conexão, e a ausência não foi salva. Verifique a internet e tente de novo." |
+| Sessão expirada | "A sessão expirou, e a ausência não foi salva. Entre de novo para continuar." |
+| Sem permissão (sessão ou CSRF recusados) | "Não foi possível salvar com esta sessão. Recarregue a página e tente de novo." |
+| Irmã não existe mais | "Esta irmã não existe mais." |
+| Sistema ocupado | "O sistema está ocupado. Tente de novo em instantes." |
+| Pedido recusado | "O servidor recusou as datas. Confira os dois dias e tente de novo." |
+| Qualquer outra | "Algo deu errado, e a ausência não foi salva. Tente de novo." |
+
+- **Erro ao remover:** a linha **fica**, e o bloco de erro aparece logo
+  abaixo dela, com o Remover apontando para ele por `aria-describedby`. O
+  foco fica no Remover, que continua existindo. Texto: "Não foi possível
+  remover a ausência de 05/10 a 12/10." seguido da mesma segunda frase da
+  tabela acima, conforme a causa. Um caso à parte: se a resposta for "não
+  encontrada" (outra sessão já a removeu), **isso é sucesso** do ponto de
+  vista de quem tocou; a linha sai, e a confirmação diz "Esta ausência já
+  tinha sido removida."
+
+**Na lista de irmãs.** Se as irmãs chegam e as ausências não, a lista
+aparece normalmente, sem marcas, e abaixo do "12 ativas" entra a linha
+neutra "Não foi possível conferir quem está ausente hoje." É o princípio do
+par não conferido: **a falta de marca precisa querer dizer "conferi"**.
+
+**Em Registrar semana.** Se as ausências da data não carregam: nas opções,
+nenhum fato de ausência; na fila, o que ela já faz ao falhar, se as
+ausências vierem com ela, ou, se vierem à parte, a lista sem marcas e a
+linha neutra "Não foi possível conferir quem está ausente nesta data." no
+alto da fila; e, em cada cartão com um nome escolhido, a linha neutra "Não
+foi possível conferir se as irmãs escolhidas estão ausentes nesta data.",
+no mesmo lugar e com o mesmo desenho da de pares. Numa parte sugerida e não
+trocada, essa linha **não aparece**: a sugestão foi calculada no backend,
+que conferiu a ausência, pelo mesmo raciocínio que dispensa ali a linha de
+pares. O formulário e "Salvar semana" continuam funcionando: as ausências
+são apoio, não condição.
+
+#### Leitor de tela, em resumo
+
+- A etiqueta do cartão entra na lista comum de etiquetas, ligada às duas
+  seleções por `aria-describedby`, e é anunciada pela região só para leitor
+  do cartão quando nasce de uma troca de nome: "Irmã Alfa está ausente
+  nesta data."
+- Na opção, o fato é texto, e entra sozinho no nome acessível, como a
+  posição.
+- Na fila e na lista, a etiqueta neutra é texto da linha; nada mais é
+  preciso.
+- Na página, os Remover têm o período no nome acessível, e as confirmações
+  de acrescentar e remover moram numa região `role="status"` que existe
+  sempre no alto da seção, vazia até o primeiro gesto.
 
 ### Registrar semana
 
@@ -2292,6 +2873,11 @@ decisão**, todos separados por " · ", cada um só quando se aplica:
 | 3 | Fora do cadastro | "só ajudante", "não faz esta parte" (principal); "desativada" (ajudante) | como hoje |
 | 4 | Posição | "3º na fila" | as duas, para as ativas, quando a fila carregou |
 | 5 | Última vez | "foi principal", "foi ajudante", "nunca fez" | idem |
+
+> **Atualizado em 30/09/2026, com as ausências.** Um fato novo entra em
+> terceiro, "ausente até 12/10", entre o impedimento e o cadastro, e a
+> tabela passa a ter seis posições. Ver "Na seleção de Registrar semana",
+> em "Ausências".
 
 Exemplos, do mais curto ao mais longo:
 
@@ -2799,6 +3385,12 @@ backend (`par_repetido`, `fora_da_ordem`, `repetiu_principal`,
 | `repetiu_ajudante` | "Repetiu o papel de ajudante" | Preferência cedeu |
 | (da tela) | "Trocado por você" | Escolha manual |
 
+> **Atualizado em 30/09/2026, com as ausências.** Antes de todas entra,
+> conferida pela tela e nunca vinda da sugestão, **"Irmã Alfa está ausente
+> nesta data"**, na severidade "Regra forte cedeu": uma por irmã ausente, a
+> da principal primeiro, e só então "Este par já aconteceu antes". Ver "O
+> aviso no cartão da parte", em "Ausências".
+
 Código desconhecido (o backend acrescentou um e a tela ainda não o conhece):
 não aparece etiqueta para ele, e o front registra o fato para quem mantém o
 sistema. Uma etiqueta com o código cru ("fora_da_ordem") seria pior que
@@ -3278,6 +3870,7 @@ de 20ms não é perceptível, e ganha-se um vocabulário só.
 | **Etiquetas da sugestão e "Trocado por você"** (Registrar semana) | aparecem esmaecendo, junto com os nomes; saem na hora | `--duracao-curta`, entrada | igual (é opacidade) |
 | **Campo preenchido pela sugestão** (Registrar semana) | fundo `--cor-primaria-suave` que fica 1s e se desfaz, só nos campos que a sugestão tocou | espera 1s, depois `--duracao-longa`, padrão | igual (é cor), em 150ms |
 | **Fila recarregada depois de salvar** | as linhas trocam de lugar sem deslizar; a lista nova esmaece para dentro | `--duracao-curta`, entrada | igual (é opacidade) |
+| **Ausências** (página da irmã) | o formulário que abre e a confirmação esmaecem para dentro; a linha nova ganha o destaque da "Linha recém-salva"; a linha removida e o formulário fechado saem na hora; a etiqueta "está ausente nesta data" segue as da sugestão | `--duracao-curta`, entrada | igual (é opacidade) |
 | **"Só ajudante" marcado/desmarcado** | o texto que aparece esmaece; o que sai some na hora | `--duracao-curta`, entrada | igual (é opacidade) |
 | **Aviso de sucesso** | esmaece e desce 8px do topo até o lugar | `--duracao-media`, entrada | só esmaece |
 | **Linha recém-salva** | fundo `--cor-primaria-suave` que fica 1s e se desfaz | espera 1s, depois `--duracao-longa`, padrão | igual (é cor), em 150ms |
@@ -3432,6 +4025,16 @@ medido lá, o número foi repetido para a tabela ficar completa.
 | Frase de apoio e resumo de Preencher, sobre o fundo | `#4D4D6E` | `--cor-fundo` `#F5EDFD` | **7.08:1** | 4.5 | passa AA |
 | Bloco de erro de Preencher: borda contra o fundo | `--cor-erro` `#BD1F26` | `#F5EDFD` | **5.44:1** | 3.0 | passa AA |
 | Anel de foco no título da parte | `--cor-foco` `#6E1FBD` | `#FFFFFF` | **8.10:1** | 3.0 | passa AA |
+| Ausências: etiqueta neutra "Ausente até…" e "Em andamento", no cartão e na linha da lista | `--cor-texto-suave` `#4D4D6E` | `#FFFFFF` | **8.07:1** | 4.5 | passa AA |
+| Ausências: a mesma etiqueta na linha da lista pressionada | `#4D4D6E` | `--cor-primaria-suave` `#EDE5FD` | **6.62:1** | 4.5 | passa AA |
+| Ausências: etiqueta no cabeçalho da página, sobre o fundo | `#4D4D6E` | `--cor-fundo` `#F5EDFD` | **7.08:1** | 4.5 | passa AA |
+| Ausências: período da linha e confirmação | `--cor-texto` `#2D1F3D` | `#FFFFFF` | **15.27:1** | 4.5 | passa AA |
+| Ausências: ícone ✓ da confirmação | `--cor-sucesso` `#1A6E4D` | `#FFFFFF` | **6.21:1** | 3.0 | passa AA |
+| Ausências: botão de texto "Remover" e seu anel de foco | `--cor-primaria-texto` `#6E1FBD` | `#FFFFFF` | **8.10:1** | 4.5 / 3.0 | passa AA |
+| Ausências: borda dos campos de data contra o cartão | `--cor-borda-campo` `#8080A8` | `#FFFFFF` | **3.77:1** | 3.0 | passa AA |
+| "Irmã Alfa está ausente nesta data": texto e ícone | `--cor-erro` `#BD1F26` | `--cor-erro-fundo` `#FDE5E5` | **5.17:1** | 4.5 | passa AA |
+| "Irmã Alfa está ausente nesta data": borda contra o cartão | `#BD1F26` | `#FFFFFF` | **6.20:1** | 3.0 | passa AA |
+| "Não foi possível conferir quem está ausente hoje", sobre o fundo | `#4D4D6E` | `#F5EDFD` | **7.08:1** | 4.5 | passa AA |
 
 ### Tema escuro
 
@@ -3478,6 +4081,26 @@ medido lá, o número foi repetido para a tabela ficar completa.
 | Frase de apoio e resumo de Preencher, sobre o fundo | `#D1D1E5` | `--cor-fundo` `#1A141F` | **12.00:1** | 4.5 | passa AA |
 | Bloco de erro de Preencher: borda contra o fundo | `--cor-erro` `#FDA8A8` | `#1A141F` | **9.75:1** | 3.0 | passa AA |
 | Anel de foco no título da parte | `--cor-foco` `#BDA8F5` | `#2D1F3D` | **7.33:1** | 3.0 | passa AA |
+| Ausências: etiqueta neutra "Ausente até…" e "Em andamento", no cartão e na linha da lista | `--cor-texto-suave` `#D1D1E5` | `#2D1F3D` | **10.16:1** | 4.5 | passa AA |
+| Ausências: a mesma etiqueta na linha da lista pressionada | `#D1D1E5` | `--cor-primaria-suave` `#4D1A94` | **7.38:1** | 4.5 | passa AA |
+| Ausências: etiqueta no cabeçalho da página, sobre o fundo | `#D1D1E5` | `--cor-fundo` `#1A141F` | **12.00:1** | 4.5 | passa AA |
+| Ausências: período da linha e confirmação | `--cor-texto` `#F5F5FA` | `#2D1F3D` | **14.05:1** | 4.5 | passa AA |
+| Ausências: ícone ✓ da confirmação | `--cor-sucesso` `#80D1A8` | `#2D1F3D` | **8.44:1** | 3.0 | passa AA |
+| Ausências: botão de texto "Remover" e seu anel de foco | `--cor-primaria-texto` `#BDA8F5` | `#2D1F3D` | **7.33:1** | 4.5 / 3.0 | passa AA |
+| Ausências: borda dos campos de data contra o cartão | `--cor-borda-campo` `#8080A8` | `#2D1F3D` | **4.05:1** | 3.0 | passa AA |
+| "Irmã Alfa está ausente nesta data": texto e ícone | `--cor-erro` `#FDA8A8` | `--cor-erro-fundo` `#4D1F1F` | **7.41:1** | 4.5 | passa AA |
+| "Irmã Alfa está ausente nesta data": borda contra o cartão | `#FDA8A8` | `#2D1F3D` | **8.25:1** | 3.0 | passa AA |
+| "Não foi possível conferir quem está ausente hoje", sobre o fundo | `#D1D1E5` | `#1A141F` | **12.00:1** | 4.5 | passa AA |
+
+**Os pares das ausências (30/09/2026) não trazem cor nova.** Todos reusam
+papéis já medidos — a etiqueta neutra, a severidade vermelha, o sucesso, o
+botão de texto, a borda de campo —, e os números foram repetidos nas
+tabelas para ficarem completas. Conferi o que mais pesa, a etiqueta neutra
+na linha pressionada: `#4D4D6E` tem luminância **0.0802** (canais 77, 77 e
+110: 0.0743, 0.0743 e 0.1559), e contra `#EDE5FD` dá (0.8113 + 0.05) /
+(0.0802 + 0.05) = **6.62:1**. A borda dessa etiqueta, `--cor-borda-campo`,
+dá 3.09:1 sobre a linha pressionada e não precisa de 3:1: a etiqueta não é
+clicável e o texto é que informa.
 
 **Os pares da sugestão (parte 16).** Quase todos já estavam medidos, porque
 as três severidades da etiqueta foram calculadas antes de existir tela que as
@@ -3767,6 +4390,38 @@ são reversíveis sem redesenho.
   dupla", o dono não tem como rever as que recusou, exceto escolhendo à mão.
   Um "recomeçar" resolveria, ao preço de mais um botão no cartão.
 
+### 9. As ausências (30/09/2026)
+
+O dono decidiu o quê: a ausência é um período de datas inclusivas, sem
+motivo, cadastrado na página da irmã; a sugestão nunca escolhe quem está
+ausente; a escolha manual avisa e aceita; a fila mostra "ausente até…" sem
+tirar ninguém do lugar. As escolhas abaixo são de **como**, e foram minhas.
+**A primeira desfaz uma decisão confirmada em 29/09/2026 e precisa do
+dono**; as outras são reversíveis sem redesenho.
+
+| Decisão | Escolha | Alternativa |
+| ------- | ------- | ----------- |
+| **Onde ficam as ausências de quem é só ajudante** | **Uma página mínima para ela** (cabeçalho, Editar, Ausências), no mesmo endereço das outras; a linha da lista passa a abrir a página | No formulário de edição — recusada: dois lugares para a mesma coisa, que ainda muda de lugar ao desmarcar "Só ajudante"; dois jeitos de salvar na mesma tela; e quem só consulta não veria. Página completa com o histórico como ajudante — recusada por escopo, e continua possível depois |
+| Lugar da seção na página | **Entre "Última parte" e "Partes como principal"** | No fim, atrás da lista de ajudantes |
+| Ausências passadas | **Recolhidas num `<details>`** | Somem — recusada: o dono registra semanas passadas, e um aviso sem causa visível não se confere |
+| Acrescentar | **Botão que abre o formulário no lugar** | Formulário sempre aberto; modal |
+| Rótulos | **"Primeiro dia" e "Último dia"**, com "Os dois dias contam." | "De" e "Até" — "até" é ambíguo |
+| Remover | **Sem confirmação**, com as datas na mensagem de sucesso | "Tem certeza?" — gastaria a confirmação guardada para o irreversível |
+| Sobreposição | **Aceita, com aviso**, como o nome repetido | Recusar como erro |
+| Marca na lista de irmãs | **"Ausente até 12/10" só para quem está ausente hoje** | Mostrar também as futuras |
+| Posição do fato na opção | **Em 3º**: nome · impedimento · ausência · cadastro · posição · última vez | Junto do impedimento — recusada: impedimento é erro ao salvar, ausência é aviso |
+| Lugar da ausente na seleção | **Fica na posição dela na fila** | Ir para o fim do grupo, ou para um grupo "Ausentes" — recusada: contradiz a fila e faria o número mentir |
+| Aviso no cartão | **Etiqueta "Regra forte cedeu"**, "Irmã Alfa está ausente nesta data", antes de todas | Âmbar, igual a "fora da ordem"; linha neutra, que fala da conferência e não da dupla |
+| Referência de data em Registrar semana | **A data da reunião; sem data, nenhuma marca**, e uma frase dizendo por quê | Hoje — recusada: a reunião montada quase nunca é hoje |
+
+**Duas observações que não desenhei**, por serem funcionalidade nova:
+
+- **O histórico como ajudante** na página de quem é só ajudante (com quem
+  fez, quantas vezes, a última parte). A página mínima já é o lugar dele.
+- **Uma visão das ausências de todas**, por período ("quem está fora em
+  outubro?"). Pouparia abrir página por página ao montar o mês, mas é uma
+  tela nova, e o dono pediu as ausências sem item novo no menu.
+
 ---
 
 ## Lacunas
@@ -3891,6 +4546,37 @@ esmaecendo em `--duracao-curta`, e a parte 16 segue o catálogo. As duas
 regras precisam virar uma: a leitura que proponho é que a etiqueta **não se
 move nem pisca**, mas pode esmaecer, que não é movimento. O item da lista
 fica como está até o dono e o `revisor-front` concordarem.
+
+**As ausências e os requisitos do piloto.** *(30/09/2026.)* Se o dono
+aprovar a página mínima para quem é só ajudante, `requisitos-do-piloto.md`
+precisa deixar de dizer que ela não tem página. Não é arquivo que esta spec
+edite.
+
+**O contrato das ausências.** *(30/09/2026.)* A spec supõe, sem que exista
+ainda: listar as ausências de uma irmã; criar e remover uma; a lista de
+irmãs saber quem está ausente **hoje** e até quando (período contínuo); e
+Registrar semana saber quem está ausente **numa data**. Para este último,
+recomendo que venha **dentro da resposta da fila**, que já é pedida por data
+e nos mesmos momentos: um pedido a menos, e um estado de falha a menos para
+desenhar. Mas é decisão do backend, e a spec cobre os dois casos. Três
+perguntas ficam para ele: se a sobreposição de ausências é aceita (a spec
+recomenda que sim), se remover uma que não existe mais responde "não
+encontrada" (a spec trata como sucesso), e qual a data de "hoje" — a spec
+usa a do aparelho, e a diferença para a do servidor só aparece perto da
+meia-noite.
+
+**Por quanto tempo guardar as ausências passadas.** *(30/09/2026.)* Sem
+motivo, uma ausência já é pouco dado; mas continua sendo dado pessoal de
+terceiros, e guardar menos é proteger mais. Apagá-las depois de um tempo, ou
+nunca, é regra de produto, e o dono decide. A spec as mostra recolhidas e
+removíveis, e não muda se elas passarem a ser apagadas sozinhas.
+
+**Quem só consulta não chega à página da irmã.** *(30/09/2026.)* Na lista,
+as linhas dessa conta não são links (Parte 12), e a página, que já sabe se
+mostrar sem os botões de alterar, só se abre pelo endereço. Com as
+ausências, a página passa a ter o que interessa a quem consulta. Abrir a
+página em modo de leitura para essa conta seria uma mudança pequena, mas é
+mudança de comportamento, e não a desenhei por conta.
 
 **Nenhum dado real.** Os nomes usados nos exemplos são "Irmã Alfa" e
 "Irmã Beta", inventados. Quando o front for implementado, os dados de exemplo

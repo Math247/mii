@@ -19,10 +19,11 @@ import {
   type TipoDeParte,
 } from "../api/cliente";
 import { Aviso } from "../componentes/Aviso";
+import { BotaoOcupavel } from "../componentes/BotaoOcupavel";
 import { Cabecalho } from "../componentes/Cabecalho";
 import { IconeDeAlerta } from "../componentes/IconeDeAlerta";
 import { IconeDeAtencao, IconeDeLapis } from "../componentes/IconesDaEtiqueta";
-import { dataCurta } from "../datas";
+import { dataCurta, dataDaFila } from "../datas";
 import botoes from "../estilos/botoes.module.css";
 import campos from "../estilos/formulario.module.css";
 import { chaveDoPar, conjuntoDePares, ordenarPelaFila } from "../fila";
@@ -126,6 +127,16 @@ type EstadoDosPares =
   | { nome: "pronta"; conjunto: Set<string> };
 
 type SituacaoDoPar = "repetido" | "nao_conferido" | null;
+
+/** O que o cartão de uma parte mostra abaixo da ajudante. */
+type EtiquetasDaParte = {
+  lista: (Etiqueta | "trocado")[];
+  daSugestao: boolean;
+  naoConferido: boolean;
+  /** As escolhidas que estão ausentes na data. */
+  ausentes: { id: number; nome: string }[];
+  ausenciaNaoConferida: boolean;
+};
 type Campo = "tipo" | "principal" | "ajudante";
 type Erros = Record<string, string>;
 
@@ -318,7 +329,9 @@ function Formulario({ tipos, pessoas }: { tipos: TipoDeParte[]; pessoas: Pessoa[
         ? { ...antes, atualizando: true }
         : { nome: "carregando" },
     );
-    buscarFila(sem)
+    // `em` é a própria data da reunião: é nela que se pergunta quem está
+    // ausente. Sem data, ninguém é marcado -- a tela não tem a pergunta.
+    buscarFila(sem, sem)
       .then(
         (lista) => vale && setFila({ nome: "pronta", fila: lista, atualizando: false }),
       )
@@ -758,13 +771,10 @@ function Formulario({ tipos, pessoas }: { tipos: TipoDeParte[]; pessoas: Pessoa[
    * início, vale a conferência de pares. Nunca as duas: duas etiquetas de
    * par repetido fariam a pessoa perguntar se ele aconteceu duas vezes.
    */
-  function etiquetasDaParte(parte: Rascunho): {
-    lista: (Etiqueta | "trocado")[];
-    daSugestao: boolean;
-    naoConferido: boolean;
-  } {
+  function etiquetasDaParte(parte: Rascunho): EtiquetasDaParte {
+    const ausencia = ausenciaDaParte(parte);
     if (!completa(parte) || parte.principal === parte.ajudante) {
-      return { lista: [], daSugestao: false, naoConferido: false };
+      return { lista: [], daSugestao: false, naoConferido: false, ...ausencia };
     }
     const s = parte.sugerida;
     if (
@@ -777,13 +787,54 @@ function Formulario({ tipos, pessoas }: { tipos: TipoDeParte[]; pessoas: Pessoa[
         lista: etiquetasConhecidas(s.etiquetas),
         daSugestao: true,
         naoConferido: false,
+        ...ausencia,
+        // A sugestão foi calculada no backend, que conferiu as ausências:
+        // numa parte sugerida e intacta, "não foi possível conferir" não
+        // cabe, pelo mesmo motivo que não cabe para os pares.
+        ausenciaNaoConferida: false,
       };
     }
     const situacao = situacaoDoPar(parte);
     const lista: (Etiqueta | "trocado")[] = [];
     if (situacao === "repetido") lista.push("par_repetido");
     if (s) lista.push("trocado");
-    return { lista, daSugestao: false, naoConferido: situacao === "nao_conferido" };
+    return {
+      lista,
+      daSugestao: false,
+      naoConferido: situacao === "nao_conferido",
+      ...ausencia,
+    };
+  }
+
+  /**
+   * Quem desta parte está ausente na data, pelo nome, e se não deu para
+   * conferir. Vale para qualquer nome escolhido, mesmo com o outro campo
+   * vazio, e para qualquer dupla: a ausência é conferida pela tela, e a
+   * sugestão nunca a produz.
+   *
+   * Enquanto a fila da data nova não chega, nenhuma ausência: a que está
+   * na tela é da data anterior, e seria um fato falso sobre esta.
+   */
+  function ausenciaDaParte(parte: Rascunho): {
+    ausentes: { id: number; nome: string }[];
+    ausenciaNaoConferida: boolean;
+  } {
+    // Cada irmã uma vez: a mesma nos dois campos é erro que só aparece ao
+    // salvar, e até lá ela não pode virar duas etiquetas iguais.
+    const escolhidas = [
+      ...new Set([parte.principal, parte.ajudante].filter(Boolean).map(Number)),
+    ];
+    if (!sem || escolhidas.length === 0) {
+      return { ausentes: [], ausenciaNaoConferida: false };
+    }
+    if (fila.nome === "erro") return { ausentes: [], ausenciaNaoConferida: true };
+    if (fila.nome !== "pronta" || fila.atualizando || !naFila) {
+      return { ausentes: [], ausenciaNaoConferida: false };
+    }
+    const ausentes = escolhidas
+      .filter((id) => naFila.get(id)?.ausente_ate)
+      .map((id) => ({ id, nome: porId.get(id)?.nome ?? "Esta irmã" }));
+    return { ausentes, ausenciaNaoConferida: false };
   }
 
   function validar(): Erros {
@@ -902,6 +953,7 @@ function Formulario({ tipos, pessoas }: { tipos: TipoDeParte[]; pessoas: Pessoa[
       estado={fila}
       porId={porId}
       larga={larga}
+      comData={sem !== null}
       anoAtual={new Date().getFullYear()}
       aoTentarDeNovo={() => {
         setVersaoDaFila((v) => v + 1);
@@ -997,6 +1049,7 @@ function Formulario({ tipos, pessoas }: { tipos: TipoDeParte[]; pessoas: Pessoa[
               ativas={ativas}
               porId={porId}
               naFila={naFila}
+              comData={sem !== null}
               etiquetas={etiquetasDaParte(parte)}
               ocupada={sugerindo === parte.chave}
               inerte={sugerindo !== null}
@@ -1109,6 +1162,7 @@ function CartaoDaParte({
   ativas,
   porId,
   naFila,
+  comData,
   etiquetas,
   ocupada,
   inerte,
@@ -1126,11 +1180,9 @@ function CartaoDaParte({
   ativas: Pessoa[];
   porId: Map<number, Pessoa>;
   naFila: Map<number, PosicaoNaFila> | null;
-  etiquetas: {
-    lista: (Etiqueta | "trocado")[];
-    daSugestao: boolean;
-    naoConferido: boolean;
-  };
+  /** Se há data da reunião: sem ela, nenhuma opção diz "ausente". */
+  comData: boolean;
+  etiquetas: EtiquetasDaParte;
   /** Outra sugestão desta parte está no ar. */
   ocupada: boolean;
   /** Algum pedido de sugestão está no ar: os botões ficam inertes. */
@@ -1144,10 +1196,12 @@ function CartaoDaParte({
   aoRemover: (indice: number) => void;
 }) {
   const numero = indice + 1;
+  const anoAtual = new Date().getFullYear();
   const tipoEscolhido = parte.tipo ? Number(parte.tipo) : null;
   const ids = {
     etiquetas: `etiquetas-${indice}`,
     naoConferido: `nao-conferido-${indice}`,
+    ausenciaNaoConferida: `ausencia-nao-conferida-${indice}`,
     linha: `linha-${indice}`,
     erro: `erro-da-sugestao-${indice}`,
   };
@@ -1155,8 +1209,9 @@ function CartaoDaParte({
   // para serem ouvidas de novo ao voltar a qualquer um dos campos.
   const descricao =
     [
-      etiquetas.lista.length > 0 && ids.etiquetas,
+      (etiquetas.lista.length > 0 || etiquetas.ausentes.length > 0) && ids.etiquetas,
       etiquetas.naoConferido && ids.naoConferido,
+      etiquetas.ausenciaNaoConferida && ids.ausenciaNaoConferida,
       parte.linha && ids.linha,
     ]
       .filter(Boolean)
@@ -1170,6 +1225,7 @@ function CartaoDaParte({
     `${parte.tipo}|${parte.principal}|${parte.ajudante}`,
     trocado,
     repetidoConferido,
+    etiquetas.ausentes.map((a) => a.nome),
   );
 
   /**
@@ -1192,6 +1248,13 @@ function CartaoDaParte({
     const outra = ondeEsta(String(pessoa.id), indice);
     if (outra !== null) fatos.push(`já na Parte ${outra}`);
     if (impedimento) fatos.push(impedimento);
+    // Em terceiro, antes do cadastro: não é impedimento (avisa e aceita,
+    // e não vira erro ao salvar), e não tem reserva em outro lugar da
+    // seleção, como o cadastro tem no título do grupo.
+    // Sem data, nenhuma: ao apagar a data, a fila da data anterior fica na
+    // tela até a nova chegar, e as marcas dela seriam de outra reunião.
+    const ausenteAte = comData ? naFila?.get(pessoa.id)?.ausente_ate : null;
+    if (ausenteAte) fatos.push(`ausente até ${dataDaFila(ausenteAte, anoAtual)}`);
     if (cadastro) fatos.push(cadastro);
     const posicao = naFila?.get(pessoa.id);
     if (posicao) {
@@ -1324,9 +1387,22 @@ function CartaoDaParte({
             São conteúdo comum, e não região viva: num Preencher, quatro
             cartões anunciando juntos atropelariam a leitura. Quem anuncia
             é a região do fim do cartão. */}
-        {etiquetas.lista.length > 0 && (
+        {(etiquetas.lista.length > 0 || etiquetas.ausentes.length > 0) && (
           // biome-ignore lint/a11y/noRedundantRoles: o Safari tira a semântica de lista de quem tem list-style: none
           <ul role="list" id={ids.etiquetas} className={estilo.etiquetas}>
+            {/* Primeiro, antes até do par repetido: é a que tem consequência
+                na própria quarta-feira. Uma por irmã, com o nome, porque o
+                cartão tem duas pessoas. */}
+            {/* A chave é o id, e não o nome: o cadastro aceita nomes
+                repetidos. */}
+            {etiquetas.ausentes.map(({ id, nome }) => (
+              <li key={`ausente-${id}`}>
+                <span className={`${estilo.etiqueta} ${estilo.forte}`}>
+                  <IconeDeAlerta />
+                  {nome} está ausente nesta data
+                </span>
+              </li>
+            ))}
             {etiquetas.lista.map((codigo) => (
               <li key={codigo}>
                 <EtiquetaDaRegra codigo={codigo} />
@@ -1337,6 +1413,14 @@ function CartaoDaParte({
         {etiquetas.naoConferido && (
           <p id={ids.naoConferido} className={`${campos.apoio} ${estilo.linhaNeutra}`}>
             Não foi possível conferir se este par já aconteceu.
+          </p>
+        )}
+        {etiquetas.ausenciaNaoConferida && (
+          <p
+            id={ids.ausenciaNaoConferida}
+            className={`${campos.apoio} ${estilo.linhaNeutra}`}
+          >
+            Não foi possível conferir se as irmãs escolhidas estão ausentes nesta data.
           </p>
         )}
         {parte.linha && (
@@ -1486,27 +1570,27 @@ function useFala(
   dupla: string,
   trocado: boolean,
   repetidoConferido: boolean,
+  ausentes: string[],
 ): { texto: string; vez: number } | null {
   const [fala, setFala] = useState<{ texto: string; vez: number } | null>(null);
   const antes = useRef({ dupla, trocado });
   const vez = useRef(0);
 
+  // `ausentes` é lido, mas não dispara: a lista muda também quando as
+  // ausências da data nova chegam, e isso não é gesto do dono nesta
+  // parte. Anunciar ali seria um anúncio por cartão ao mesmo tempo.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `ausentes` fica de fora de propósito, como explicado acima
   useEffect(() => {
     const anterior = antes.current;
     antes.current = { dupla, trocado };
     if (dupla === anterior.dupla) return;
+    const frases: string[] = [];
     if (trocado && !anterior.trocado) {
-      setFala({
-        texto:
-          "Trocado por você. As observações da sugestão saíram." +
-          (repetidoConferido ? " Este par já aconteceu antes." : ""),
-        vez: ++vez.current,
-      });
-    } else if (repetidoConferido) {
-      setFala({ texto: "Este par já aconteceu antes.", vez: ++vez.current });
-    } else {
-      setFala(null);
+      frases.push("Trocado por você. As observações da sugestão saíram.");
     }
+    for (const nome of ausentes) frases.push(`${nome} está ausente nesta data.`);
+    if (repetidoConferido) frases.push("Este par já aconteceu antes.");
+    setFala(frases.length > 0 ? { texto: frases.join(" "), vez: ++vez.current } : null);
   }, [dupla, trocado, repetidoConferido]);
 
   // Depois do efeito da dupla, de propósito: Outra sugestão muda a dupla
@@ -1532,70 +1616,6 @@ function EtiquetaDaRegra({ codigo }: { codigo: Etiqueta | "trocado" }) {
       <Icone />
       {texto}
     </span>
-  );
-}
-
-/**
- * Um botão que fica ocupado enquanto a sugestão vem do servidor.
- *
- * Inerte com `aria-disabled`, e não `disabled`: com `disabled`, o botão
- * que tem o foco o perderia no instante do toque, e o foco cairia no topo
- * da página. Os dois rótulos ocupam o mesmo lugar, e o botão fica na
- * largura do maior, para não crescer ao mudar.
- */
-function BotaoOcupavel({
-  rotulo,
-  paraLeitor,
-  rotuloOcupado,
-  ocupado,
-  inerte,
-  aoTocar,
-  descricao,
-}: {
-  rotulo: string;
-  /** Texto só para leitor de tela, depois do rótulo visível. */
-  paraLeitor?: string;
-  rotuloOcupado: string;
-  ocupado: boolean;
-  inerte: boolean;
-  aoTocar: () => void;
-  descricao?: string;
-}) {
-  return (
-    <button
-      type="button"
-      className={`${botoes.botao} ${botoes.secundario} ${estilo.ocupavel}`}
-      aria-disabled={inerte || undefined}
-      aria-busy={ocupado || undefined}
-      aria-describedby={descricao}
-      onClick={() => {
-        if (!inerte) aoTocar();
-      }}
-    >
-      <span className={estilo.rotulos}>
-        <span className={ocupado ? estilo.escondido : undefined} aria-hidden={ocupado}>
-          {rotulo}
-          {/* O espaço fica fora do trecho escondido: o cálculo do nome
-              acessível apara o texto de cada elemento, e um espaço no
-              começo do trecho sumiria, colando "sugestãopara". */}
-          {paraLeitor && (
-            <>
-              {" "}
-              <span className={estilo.soLeitor}>{paraLeitor}</span>
-            </>
-          )}
-        </span>
-        <span className={ocupado ? undefined : estilo.escondido} aria-hidden={!ocupado}>
-          {rotuloOcupado}
-          {paraLeitor && (
-            <>
-              {" "}
-              <span className={estilo.soLeitor}>{paraLeitor}</span>
-            </>
-          )}
-        </span>
-      </span>
-    </button>
   );
 }
 

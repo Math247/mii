@@ -20,6 +20,9 @@ export type EstadoDaFila =
 
 const APOIO =
   "Quem nunca fez vem primeiro; depois, quem fez há mais tempo. No empate, ordem alfabética.";
+// A data começa vazia em toda visita. Sem esta frase, quem abre a fila
+// antes da data concluiria que ninguém está ausente.
+const SEM_DATA = " Com a data escolhida, a fila mostra também quem está ausente nela.";
 const EMPATE =
   " Ainda não há semana registrada, então todas estão empatadas. A fila se ordena conforme as semanas forem salvas.";
 
@@ -41,12 +44,15 @@ export function FilaDoRodizio({
   estado,
   porId,
   larga,
+  comData,
   anoAtual,
   aoTentarDeNovo,
 }: {
   estado: EstadoDaFila;
   porId: Map<number, Pessoa>;
   larga: boolean;
+  /** Se há data da reunião: sem ela, a fila não sabe quem está ausente. */
+  comData: boolean;
   anoAtual: number;
   aoTentarDeNovo: () => void;
 }) {
@@ -88,6 +94,7 @@ export function FilaDoRodizio({
     <p className={estilo.apoio}>
       {APOIO}
       {empatadas && EMPATE}
+      {!comData && SEM_DATA}
     </p>
   );
 
@@ -144,6 +151,7 @@ export function FilaDoRodizio({
                 posicao={posicao}
                 pessoa={pessoa}
                 anoAtual={anoAtual}
+                comData={comData}
               />
             );
           })}
@@ -181,10 +189,12 @@ function Linha({
   posicao,
   pessoa,
   anoAtual,
+  comData,
 }: {
   posicao: PosicaoNaFila;
   pessoa: Pessoa;
   anoAtual: number;
+  comData: boolean;
 }) {
   const { ultima } = posicao;
   return (
@@ -192,6 +202,14 @@ function Linha({
       <span className={estilo.posicao}>{posicao.posicao}º</span>
       <span className={estilo.texto}>
         <span className={estilo.nome}>{pessoa.nome}</span>
+        {/* Neutra, e antes de "Só ajudante", na mesma ordem da seleção. A
+            linha não esmaece: ela pode ser escolhida, e a etiqueta diz
+            tudo. */}
+        {comData && posicao.ausente_ate && (
+          <span className={estilo.etiqueta}>
+            Ausente até {dataDaFila(posicao.ausente_ate, anoAtual)}
+          </span>
+        )}
         {pessoa.so_ajudante && <span className={estilo.etiqueta}>Só ajudante</span>}
         {/* O que se vê é "07/10 · principal"; o que se ouve é "última
             parte em 07/10, como principal". Fora do contexto visual,

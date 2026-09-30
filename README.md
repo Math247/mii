@@ -291,5 +291,7 @@ logout.
 14. [x] [A carga inicial, a partir do export do Notion](docs/14-a-carga-do-notion.md)
 15. [x] [As regras de rodízio, com os testes de volta](docs/15-as-regras-do-rodizio.md)
 16. [x] [Montar a semana](docs/16-montar-a-semana.md)
+18. [x] [Ausências](docs/18-as-ausencias.md)
+19. [ ] Substituição ao editar uma semana
 
 O item 17, Mensagens, foi adiado: uma integração com o WhatsApp é cara e, por ora, desnecessária.

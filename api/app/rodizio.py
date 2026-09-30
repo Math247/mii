@@ -30,11 +30,11 @@ regra com meia dúzia de linhas, sem banco nenhum.
 
 import datetime
 import unicodedata
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Literal
 
-from . import pessoas
+from . import ausencias, pessoas
 from .banco import conexao
 from .designacoes import UltimaParte
 
@@ -132,8 +132,12 @@ class Rodizio:
         cadastro: Iterable[pessoas.Pessoa],
         designacoes: Iterable[Feita],
         importados: Iterable[Par] = (),
+        ausentes: Mapping[int, datetime.date] | None = None,
     ) -> None:
         cadastro = list(cadastro)
+        # Quem está ausente na data de referência, com o último dia da
+        # ausência. A sugestão não a escolhe; a fila e a tela a mostram.
+        self._ausentes = dict(ausentes or {})
         # Todas, ativas ou não: quem o dono escolheu à mão numa semana
         # antiga pode ter sido desativada depois, e a escolha dele vale.
         self._por_id = {p.id: p for p in cadastro}
@@ -169,6 +173,10 @@ class Rodizio:
     def pares(self) -> list[Par]:
         """Todos os pares que já aconteceram, nas duas fontes, em ordem."""
         return sorted(self._quando)
+
+    def ausente_ate(self, pessoa_id: int) -> datetime.date | None:
+        """O último dia da ausência de quem está ausente na data, ou `None`."""
+        return self._ausentes.get(pessoa_id)
 
     def conhece(self, pessoa_id: int) -> bool:
         """Se a pessoa está no cadastro, ativa ou não."""
@@ -240,7 +248,9 @@ class Rodizio:
             return Sugestao(principal, ajudante, ())
 
         fixas = {i for i in (principal, ajudante) if i is not None}
-        fora = set(ocupadas) - fixas
+        # Quem está ausente fica de fora da escolha do sistema -- mas não da
+        # do dono: se ele a fixou, a escolha dele vale, e a tela avisa.
+        fora = (set(ocupadas) | self._ausentes.keys()) - fixas
         livres = [p for p in self._fila if p.id not in fora]
         # Quem o dono escolheu entra mesmo fora da fila -- desativada numa
         # semana antiga reaberta. Vai para o fim: a posição dela na fila
@@ -433,7 +443,9 @@ class Rodizio:
         return Sugestao(principal.id, ajudante.id, tuple(etiquetas))
 
 
-def carregar(sem: datetime.date | None = None) -> Rodizio:
+def carregar(
+    sem: datetime.date | None = None, ausentes_em: datetime.date | None = None
+) -> Rodizio:
     """O rodízio com o cadastro e o histórico do banco, nas duas fontes.
 
     O histórico inteiro vem para a memória. São algumas partes por semana
@@ -451,6 +463,10 @@ def carregar(sem: datetime.date | None = None) -> Rodizio:
     continuam contando: corrigir a semana de 23/09 não desfaz o que
     aconteceu em 30/09. E o histórico importado nunca sai, porque não tem
     data -- o filtro só alcança as designações.
+
+    `ausentes_em` é a data em que se pergunta quem está ausente: a da
+    reunião, para a sugestão; para a fila, a que a tela pedir. Sem ela,
+    ninguém é tratado como ausente.
     """
     cadastro = pessoas.listar()
     with conexao() as conn, conn.cursor() as cursor:
@@ -463,7 +479,12 @@ def carregar(sem: datetime.date | None = None) -> Rodizio:
         feitas = [Feita(d, int(p), int(a)) for d, p, a in cursor.fetchall() if d != sem]
         cursor.execute("SELECT principal_id, ajudante_id FROM historico_importado_par")
         importados = [(int(p), int(a)) for p, a in cursor.fetchall()]
-    return Rodizio(cadastro, feitas, importados)
+        ausentes = (
+            ausencias.ausentes_em(cursor, ausentes_em)
+            if ausentes_em is not None
+            else {}
+        )
+    return Rodizio(cadastro, feitas, importados, ausentes)
 
 
 def _sem_acento(nome: str) -> str:

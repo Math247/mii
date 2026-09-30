@@ -79,6 +79,13 @@ Criar, editar e desativar. Todos os campos são editáveis depois.
 Existe **apenas para quem pode ser principal**. Quem é só ajudante aparece
 como checkbox nas páginas das outras, e não tem página própria.
 
+> **Mudança de 30/09/2026.** Com as ausências, quem é só ajudante passou a
+> ter uma **página mínima**: o cabeçalho, o Editar e as ausências dela. As
+> ausências moram na página da irmã, e precisam morar no mesmo lugar para
+> todas. O histórico daqui continua sendo o de principal, e não aparece
+> para ela. Decisão do dono; o desenho está em `design-system.md`,
+> "### Ausências".
+
 Mostra:
 
 - **Contagem de partes por tipo, apenas como principal.** Foi decisão
