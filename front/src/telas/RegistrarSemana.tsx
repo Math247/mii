@@ -4,31 +4,48 @@ import {
   buscarFila,
   buscarPares,
   buscarSemana,
+  type Etiqueta,
   FalhaNaApi,
   gravarSemana,
   listarPessoas,
   listarTiposDeParte,
+  MAXIMO_DE_RECUSAS,
+  type ParFeito,
   type Parte,
+  type ParteParaSugerir,
   type Pessoa,
   type PosicaoNaFila,
+  sugerirSemana,
   type TipoDeParte,
 } from "../api/cliente";
 import { Aviso } from "../componentes/Aviso";
 import { Cabecalho } from "../componentes/Cabecalho";
 import { IconeDeAlerta } from "../componentes/IconeDeAlerta";
+import { IconeDeAtencao, IconeDeLapis } from "../componentes/IconesDaEtiqueta";
 import { dataCurta } from "../datas";
 import botoes from "../estilos/botoes.module.css";
 import campos from "../estilos/formulario.module.css";
 import { chaveDoPar, conjuntoDePares, ordenarPelaFila } from "../fila";
 import { useTelaLarga } from "../largura";
+import {
+  anuncioDaOutra,
+  ETIQUETAS,
+  etiquetasConhecidas,
+  recusasNoTeto,
+  resumoDoPreencher,
+} from "../sugestao";
 import { type EstadoDaFila, FilaDoRodizio } from "./FilaDoRodizio";
 import estilo from "./RegistrarSemana.module.css";
 import telas from "./telas.module.css";
 
 /**
- * Registrar semana: a data da reunião e as partes dela, escolhidas pelo
- * dono, sem sugestão -- mas com a fila do rodízio à vista, na ordem das
- * opções e num painel próprio, e com o aviso de par repetido.
+ * Registrar semana: a data da reunião e as partes dela. O dono escolhe as
+ * duplas, com a fila do rodízio à vista e o aviso de par repetido -- ou
+ * pede que o Mii as sugira, com Preencher e Outra sugestão. Sugerir não
+ * grava nada: é o mesmo rascunho, e só "Salvar semana" grava.
+ *
+ * A sugestão é ajuda, e o formulário não depende dela: se ela falha, tudo
+ * o mais continua funcionando à mão.
  *
  * **Escolher uma data que já tem registro reabre a semana.** As partes
  * gravadas voltam para a tela, e salvar substitui a semana inteira. É o
@@ -36,7 +53,66 @@ import telas from "./telas.module.css";
  * que impede a mesma data de ser registrada duas vezes.
  */
 
-type Rascunho = { tipo: string; principal: string; ajudante: string };
+/**
+ * O que a sugestão propôs para uma parte. Fica guardado para comparar com
+ * o que está na tela: as etiquetas valem para essa combinação exata de
+ * tipo, principal e ajudante, e trocá-la à mão vira "Trocado por você".
+ */
+type Sugerida = {
+  tipo: string;
+  principal: string;
+  ajudante: string;
+  etiquetas: Etiqueta[];
+};
+
+/** As linhas neutras do cartão: fatos sobre a sugestão, não regras. */
+type LinhaNeutra =
+  | "sem_sugestao"
+  | "sem_outra"
+  | "outra_data"
+  | "semana_mudou"
+  | "consultando"
+  | "consulta_falhou";
+
+const TEXTO_DA_LINHA: Record<LinhaNeutra, string> = {
+  sem_sugestao: "O Mii não encontrou dupla para esta parte. Escolha as irmãs à mão.",
+  sem_outra:
+    "Não há outra dupla possível para esta parte. Esta continua; você pode trocar os nomes à mão.",
+  outra_data: "Sugerida para outra data. Peça Outra sugestão para conferir.",
+  semana_mudou: "A semana mudou enquanto o Mii sugeria. Toque de novo para sugerir.",
+  consultando:
+    "Ainda conferindo se esta data já tem registro. Tente de novo em instantes.",
+  consulta_falhou:
+    'Não foi possível conferir se esta data já tem registro. Use "Tentar de novo" ao lado da data antes de pedir outra sugestão.',
+};
+
+const FALTA_DATA = "Informe a data da reunião. A sugestão depende dela.";
+const FALTA_TIPO = "Escolha qual é a parte. A sugestão depende dela.";
+
+type Rascunho = {
+  /**
+   * A identidade da parte enquanto ela está na tela. O número ("Parte 2")
+   * muda quando uma parte acima é removida; a chave, não. É ela que diz
+   * onde aplicar uma resposta que chegou depois.
+   */
+  chave: number;
+  tipo: string;
+  principal: string;
+  ajudante: string;
+  sugerida: Sugerida | null;
+  /** As duplas recusadas nesta parte com Outra sugestão. Não aparecem. */
+  recusadas: ParFeito[];
+  linha: LinhaNeutra | null;
+  /** Erro de Outra sugestão nesta parte. */
+  erroDaSugestao: string | null;
+  /**
+   * O destaque passageiro dos campos que a sugestão preencheu. O número
+   * muda a cada sugestão, para o destaque recomeçar mesmo no mesmo campo.
+   */
+  destaque: { principal: number; ajudante: number };
+  /** O que o leitor de tela ouve depois de Outra sugestão nesta parte. */
+  anuncio: { texto: string; vez: number } | null;
+};
 
 /**
  * Os pares que já aconteceram. Ficam separados da fila porque cada um
@@ -50,10 +126,34 @@ type EstadoDosPares =
   | { nome: "pronta"; conjunto: Set<string> };
 
 type SituacaoDoPar = "repetido" | "nao_conferido" | null;
-type Campo = keyof Rascunho;
+type Campo = "tipo" | "principal" | "ajudante";
 type Erros = Record<string, string>;
 
-const vazia = (): Rascunho => ({ tipo: "", principal: "", ajudante: "" });
+/** O que a região ao lado de Preencher diz: um texto, ou um erro. */
+type RegiaoDoPreencher = { erro: boolean; texto: string } | null;
+
+let proximaChave = 1;
+
+const vazia = (): Rascunho => ({
+  chave: proximaChave++,
+  tipo: "",
+  principal: "",
+  ajudante: "",
+  sugerida: null,
+  recusadas: [],
+  linha: null,
+  erroDaSugestao: null,
+  destaque: { principal: 0, ajudante: 0 },
+  anuncio: null,
+});
+
+/**
+ * A espera mínima do botão ocupado: sem ela, uma resposta rápida faria o
+ * "Preenchendo…" piscar por um instante, e um pisca não informa nada.
+ */
+const ESPERA_MINIMA = 300;
+
+const esperar = (ms: number) => new Promise((resolver) => setTimeout(resolver, ms));
 
 export function RegistrarSemana({ podeAlterar }: { podeAlterar: boolean }) {
   const [base, setBase] = useState<
@@ -76,7 +176,11 @@ export function RegistrarSemana({ podeAlterar }: { podeAlterar: boolean }) {
     <>
       <Cabecalho
         titulo="Registrar semana"
-        apoio={podeAlterar ? "Copie do Hourglass as partes desta reunião." : undefined}
+        apoio={
+          podeAlterar
+            ? "Copie do Hourglass as partes desta reunião. Preencher sugere as duplas."
+            : undefined
+        }
       />
 
       {!podeAlterar && (
@@ -132,7 +236,8 @@ type Consulta =
 
 function Formulario({ tipos, pessoas }: { tipos: TipoDeParte[]; pessoas: Pessoa[] }) {
   const [data, setData] = useState("");
-  const [partes, setPartes] = useState<Rascunho[]>([vazia()]);
+  // Função, e não valor: `vazia()` numa expressão rodaria a cada desenho.
+  const [partes, setPartes] = useState<Rascunho[]>(() => [vazia()]);
   // O que se sabe sobre a data escolhida: se ainda está sendo conferida,
   // se a conferência falhou, ou quantas partes ela já tinha gravadas.
   const [consulta, setConsulta] = useState<Consulta>({ estado: "sem_data" });
@@ -168,6 +273,23 @@ function Formulario({ tipos, pessoas }: { tipos: TipoDeParte[]; pessoas: Pessoa[
   // vazia.
   const [versaoDaFila, setVersaoDaFila] = useState(0);
   const [versaoDosPares, setVersaoDosPares] = useState(0);
+
+  // Qual pedido de sugestão está no ar: o do Preencher, ou o de Outra
+  // sugestão numa parte (pela chave dela). Um por vez: é a proteção contra
+  // o duplo toque, e dura menos de um segundo.
+  const [sugerindo, setSugerindo] = useState<"preencher" | number | null>(null);
+  const [regiao, setRegiao] = useState<RegiaoDoPreencher>(null);
+  // Conta cada mudança na semana. Uma resposta de sugestão que chega
+  // depois de alguma mudança é descartada: aplicá-la por cima poderia pôr
+  // na Parte 2 a irmã que o dono acabou de pôr na Parte 3.
+  const edicoes = useRef(0);
+  // Conta os recomeços (salvar, apagar). Uma resposta que chega depois de
+  // um recomeço é descartada em silêncio: dizer "a semana mudou" logo
+  // abaixo de "Semana registrada" confundiria.
+  const recomecos = useRef(0);
+  // Numera cada sugestão aplicada, para o destaque dos campos recomeçar.
+  const sugestoes = useRef(0);
+  const idPreencher = useId();
 
   const porId = new Map(pessoas.map((p) => [p.id, p]));
   const naFila =
@@ -285,6 +407,28 @@ function Formulario({ tipos, pessoas }: { tipos: TipoDeParte[]; pessoas: Pessoa[
     };
   }, [data, tentativa]);
 
+  // A sugestão foi calculada para a data anterior; na nova, as contas
+  // seriam outras. As etiquetas dela saem, e a parte diz por quê -- a
+  // falta de etiqueta precisa querer dizer "conferi", e uma sugestão de
+  // outra data não conferiu nada nesta. As recusas também são esquecidas:
+  // eram para a outra data.
+  const dataDaSugestao = useRef(data);
+  useEffect(() => {
+    if (dataDaSugestao.current === data) return;
+    dataDaSugestao.current = data;
+    edicoes.current++;
+    setRegiao(null);
+    setPartes((antes) =>
+      antes.map((p) =>
+        p.sugerida
+          ? { ...p, sugerida: null, recusadas: [], linha: "outra_data" }
+          : p.recusadas.length > 0
+            ? { ...p, recusadas: [] }
+            : p,
+      ),
+    );
+  }, [data]);
+
   useEffect(() => {
     if (aviso) refAviso.current?.focus();
   }, [aviso]);
@@ -305,11 +449,35 @@ function Formulario({ tipos, pessoas }: { tipos: TipoDeParte[]; pessoas: Pessoa[
     setFocoPara((antes) => ({ id, vez: (antes?.vez ?? 0) + 1 }));
   }
 
+  /** Muda uma parte pela chave, se ela ainda estiver na tela. */
+  function mudarParte(chave: number, mudanca: (p: Rascunho) => Rascunho) {
+    setPartes((antes) => antes.map((p) => (p.chave === chave ? mudanca(p) : p)));
+  }
+
+  /** Toda mudança feita pelo dono na semana passa por aqui. */
+  function mudouASemana() {
+    edicoes.current++;
+    setRegiao(null);
+    setAviso(null);
+  }
+
   function mudar(indice: number, campo: Campo, valor: string) {
     setPartes((antes) =>
-      antes.map((p, i) => (i === indice ? { ...p, [campo]: valor } : p)),
+      antes.map((p, i) =>
+        i === indice
+          ? {
+              ...p,
+              [campo]: valor,
+              // As linhas neutras e o erro falam de um momento que passou.
+              linha: null,
+              erroDaSugestao: null,
+              // Recusas eram para aquela parte; com outro tipo, é outra.
+              recusadas: campo === "tipo" ? [] : p.recusadas,
+            }
+          : p,
+      ),
     );
-    setAviso(null);
+    mudouASemana();
     // Se a conferência dos pares falhou, trocar um nome tenta de novo: é
     // o gesto que a pessoa faria de qualquer jeito, e sem ele a linha
     // "não foi possível conferir" ficaria até a data mudar.
@@ -319,6 +487,7 @@ function Formulario({ tipos, pessoas }: { tipos: TipoDeParte[]; pessoas: Pessoa[
   }
 
   function acrescentar() {
+    mudouASemana();
     setPartes((antes) => [...antes, vazia()]);
     setNova(partes.length);
     // A parte recém-acrescentada recebe o foco no primeiro campo.
@@ -326,6 +495,7 @@ function Formulario({ tipos, pessoas }: { tipos: TipoDeParte[]; pessoas: Pessoa[
   }
 
   function remover(indice: number) {
+    mudouASemana();
     setPartes((antes) => antes.filter((_, i) => i !== indice));
     setErros({});
     setNova(null);
@@ -340,6 +510,280 @@ function Formulario({ tipos, pessoas }: { tipos: TipoDeParte[]; pessoas: Pessoa[
       (p, j) => j !== exceto && (p.principal === pessoaId || p.ajudante === pessoaId),
     );
     return i === -1 ? null : i + 1;
+  }
+
+  /**
+   * O que falta para sugerir, na forma dos erros de Salvar. Falta algo e
+   * nada é sugerido: é a regra de Salvar, e a pessoa aprende uma só.
+   */
+  function faltaParaSugerir(indices: number[]): Erros {
+    const novos: Erros = {};
+    if (!data) novos.data = FALTA_DATA;
+    for (const i of indices) {
+      if (!partes[i]?.tipo) novos[`tipo-${i}`] = FALTA_TIPO;
+    }
+    return novos;
+  }
+
+  function completa(p: Rascunho): boolean {
+    return Boolean(p.principal && p.ajudante);
+  }
+
+  // "Um pedido por vez" mora no botão, que fica inerte enquanto um pedido
+  // está no ar. Checar de novo aqui seria um segundo guarda que nenhum
+  // teste distinguiria do primeiro.
+  async function preencher() {
+    setRegiao(null);
+
+    const aPreencher = partes.flatMap((p, i) => (completa(p) ? [] : [i]));
+    const novos = faltaParaSugerir(aPreencher);
+    setErros(novos);
+    const primeiro = ordemDosCampos(partes.length).find((chave) => novos[chave]);
+    if (primeiro) {
+      focar(primeiro);
+      return;
+    }
+    // A data pode reabrir uma semana gravada, e as partes dela
+    // atropelariam as sugestões um instante depois. Como em Salvar, só
+    // depois de conferir.
+    if (consulta.estado === "consultando") {
+      setRegiao({ erro: false, texto: TEXTO_DA_LINHA.consultando });
+      return;
+    }
+    if (consulta.estado === "falhou") {
+      setRegiao({
+        erro: false,
+        texto:
+          'Não foi possível conferir se esta data já tem registro. Use "Tentar de novo" ao lado da data antes de preencher.',
+      });
+      return;
+    }
+    if (aPreencher.length === 0) {
+      setRegiao({
+        erro: false,
+        texto:
+          "Nada a preencher: todas as partes já têm principal e ajudante. Para trocar uma dupla, use Outra sugestão nela.",
+      });
+      return;
+    }
+
+    const vez = edicoes.current;
+    const recomeco = recomecos.current;
+    const pedidas = partes;
+    const recusas = recusasNoTeto(
+      pedidas.map((p) => (completa(p) ? [] : p.recusadas)),
+      MAXIMO_DE_RECUSAS,
+    );
+    const pedido: ParteParaSugerir[] = pedidas.map((p, i) => ({
+      tipo_de_parte_id: p.tipo ? Number(p.tipo) : null,
+      principal_id: p.principal ? Number(p.principal) : null,
+      ajudante_id: p.ajudante ? Number(p.ajudante) : null,
+      evitar: recusas[i] ?? [],
+    }));
+
+    setSugerindo("preencher");
+    try {
+      const [resposta] = await Promise.all([
+        sugerirSemana(data, pedido),
+        esperar(ESPERA_MINIMA),
+      ]);
+      if (recomeco !== recomecos.current) return;
+      if (vez !== edicoes.current) {
+        setRegiao({ erro: false, texto: TEXTO_DA_LINHA.semana_mudou });
+        return;
+      }
+      const numero = ++sugestoes.current;
+      const resultados: { numero: number; etiquetas: string[] | null }[] = [];
+      let primeiraSugerida = -1;
+      const novas = pedidas.map((p, i): Rascunho => {
+        if (completa(p)) return p;
+        const dupla = resposta[i];
+        if (!dupla) {
+          resultados.push({ numero: i + 1, etiquetas: null });
+          return { ...p, linha: "sem_sugestao" };
+        }
+        resultados.push({ numero: i + 1, etiquetas: dupla.etiquetas });
+        if (primeiraSugerida < 0) primeiraSugerida = i;
+        const principal = String(dupla.principal_id);
+        const ajudante = String(dupla.ajudante_id);
+        return {
+          ...p,
+          principal,
+          ajudante,
+          sugerida: { tipo: p.tipo, principal, ajudante, etiquetas: dupla.etiquetas },
+          linha: null,
+          erroDaSugestao: null,
+          // Só o campo que a sugestão preencheu se acende: é o que prova,
+          // a olho, que o que o dono escolheu ficou.
+          destaque: {
+            principal: p.principal ? p.destaque.principal : numero,
+            ajudante: p.ajudante ? p.destaque.ajudante : numero,
+          },
+        };
+      });
+      setPartes(novas);
+      setRegiao({ erro: false, texto: resumoDoPreencher(resultados) });
+      // Preencher fica embaixo, e o resultado está em cima: a revisão
+      // começa pela primeira parte sugerida.
+      if (primeiraSugerida >= 0) focar(`titulo-parte-${primeiraSugerida}`);
+    } catch (erro) {
+      setRegiao({ erro: true, texto: mensagemDaSugestao(erro) });
+    } finally {
+      setSugerindo(null);
+    }
+  }
+
+  async function outraSugestao(indice: number) {
+    const parte = partes[indice];
+    if (!parte) return;
+
+    const novos = faltaParaSugerir([indice]);
+    if (Object.keys(novos).length > 0) {
+      setErros(novos);
+      focar(novos.data ? "data" : `tipo-${indice}`);
+      return;
+    }
+    const { chave } = parte;
+    if (consulta.estado === "consultando" || consulta.estado === "falhou") {
+      const linha =
+        consulta.estado === "consultando" ? "consultando" : "consulta_falhou";
+      mudarParte(chave, (p) => ({ ...p, linha }));
+      return;
+    }
+
+    // A dupla na tela conta como recusada, venha da sugestão ou da mão do
+    // dono: tocar de novo nunca devolve a dupla que ele acabou de ver.
+    const atual = {
+      principal_id: Number(parte.principal),
+      ajudante_id: Number(parte.ajudante),
+    };
+    // Tocar de novo depois de "não há outra dupla" não empilha a mesma
+    // recusa: repetida, ela empurraria para fora do teto as mais antigas.
+    const jaRecusada = parte.recusadas.some(
+      (r) =>
+        r.principal_id === atual.principal_id && r.ajudante_id === atual.ajudante_id,
+    );
+    const recusadas = (
+      jaRecusada ? parte.recusadas : [...parte.recusadas, atual]
+    ).slice(-MAXIMO_DE_RECUSAS);
+    // As irmãs das outras partes continuam ocupadas, mesmo as de uma
+    // parte pela metade.
+    const ocupadas = partes
+      .flatMap((p, i) => (i === indice ? [] : [p.principal, p.ajudante]))
+      .filter(Boolean)
+      .map(Number);
+
+    const vez = edicoes.current;
+    const recomeco = recomecos.current;
+    mudarParte(chave, (p) => ({ ...p, linha: null, erroDaSugestao: null }));
+    setSugerindo(chave);
+    try {
+      const [resposta] = await Promise.all([
+        sugerirSemana(
+          data,
+          [
+            {
+              tipo_de_parte_id: Number(parte.tipo),
+              principal_id: null,
+              ajudante_id: null,
+              evitar: recusadas,
+            },
+          ],
+          ocupadas,
+        ),
+        esperar(ESPERA_MINIMA),
+      ]);
+      const numero = ++sugestoes.current;
+      if (recomeco !== recomecos.current) return;
+      if (vez !== edicoes.current) {
+        mudarParte(chave, (p) => ({
+          ...p,
+          linha: "semana_mudou",
+          anuncio: { texto: TEXTO_DA_LINHA.semana_mudou, vez: numero },
+        }));
+        return;
+      }
+      const dupla = resposta[0];
+      if (!dupla) {
+        // A parte fica como está: tirar a dupla da tela para mostrar que
+        // não há outra seria destruir a única resposta que existe.
+        mudarParte(chave, (p) => ({
+          ...p,
+          recusadas,
+          linha: "sem_outra",
+          anuncio: { texto: TEXTO_DA_LINHA.sem_outra, vez: numero },
+        }));
+        return;
+      }
+      const principal = String(dupla.principal_id);
+      const ajudante = String(dupla.ajudante_id);
+      const nome = (id: string) => porId.get(Number(id))?.nome ?? "";
+      mudarParte(chave, (p) => ({
+        ...p,
+        principal,
+        ajudante,
+        recusadas,
+        sugerida: { tipo: p.tipo, principal, ajudante, etiquetas: dupla.etiquetas },
+        linha: null,
+        destaque: { principal: numero, ajudante: numero },
+        anuncio: {
+          texto: anuncioDaOutra(
+            indice + 1,
+            nome(principal),
+            nome(ajudante),
+            dupla.etiquetas,
+          ),
+          vez: numero,
+        },
+      }));
+    } catch (erro) {
+      const texto = mensagemDaSugestao(erro);
+      const numero = ++sugestoes.current;
+      mudarParte(chave, (p) => ({
+        ...p,
+        erroDaSugestao: texto,
+        anuncio: { texto, vez: numero },
+      }));
+    } finally {
+      setSugerindo(null);
+    }
+  }
+
+  /**
+   * As etiquetas de uma parte, e se o par ficou sem conferência.
+   *
+   * Numa parte sugerida e intacta, valem as etiquetas da sugestão -- ela
+   * foi calculada sobre o mesmo histórico, então ela **é** a conferência,
+   * e o par repetido vem dela. Trocada à mão, ou escolhida à mão desde o
+   * início, vale a conferência de pares. Nunca as duas: duas etiquetas de
+   * par repetido fariam a pessoa perguntar se ele aconteceu duas vezes.
+   */
+  function etiquetasDaParte(parte: Rascunho): {
+    lista: (Etiqueta | "trocado")[];
+    daSugestao: boolean;
+    naoConferido: boolean;
+  } {
+    if (!completa(parte) || parte.principal === parte.ajudante) {
+      return { lista: [], daSugestao: false, naoConferido: false };
+    }
+    const s = parte.sugerida;
+    if (
+      s &&
+      s.tipo === parte.tipo &&
+      s.principal === parte.principal &&
+      s.ajudante === parte.ajudante
+    ) {
+      return {
+        lista: etiquetasConhecidas(s.etiquetas),
+        daSugestao: true,
+        naoConferido: false,
+      };
+    }
+    const situacao = situacaoDoPar(parte);
+    const lista: (Etiqueta | "trocado")[] = [];
+    if (situacao === "repetido") lista.push("par_repetido");
+    if (s) lista.push("trocado");
+    return { lista, daSugestao: false, naoConferido: situacao === "nao_conferido" };
   }
 
   function validar(): Erros {
@@ -437,6 +881,11 @@ function Formulario({ tipos, pessoas }: { tipos: TipoDeParte[]; pessoas: Pessoa[
   }
 
   function recomecar() {
+    // Não pelo `mudouASemana`, que apagaria o aviso de sucesso que acabou
+    // de ser escrito: aqui só a resposta pendente e a região envelhecem.
+    edicoes.current++;
+    recomecos.current++;
+    setRegiao(null);
     // A semana salva (ou apagada) muda a fila e os pares, e é limpar a
     // data que os pede de novo: o `sem` muda de "a data salva" para
     // nenhuma. Pedir também por aqui seria um segundo gatilho que nenhum
@@ -541,17 +990,17 @@ function Formulario({ tipos, pessoas }: { tipos: TipoDeParte[]; pessoas: Pessoa[
         <div className={estilo.partes}>
           {partes.map((parte, i) => (
             <CartaoDaParte
-              // A posição é a identidade da parte nesta tela: ela é
-              // "Parte 1", "Parte 2". Não há id até ser gravada.
-              // biome-ignore lint/suspicious/noArrayIndexKey: a posição é o nome da parte
-              key={i}
+              key={parte.chave}
               indice={i}
               parte={parte}
               tipos={tipos}
               ativas={ativas}
               porId={porId}
               naFila={naFila}
-              par={situacaoDoPar(parte)}
+              etiquetas={etiquetasDaParte(parte)}
+              ocupada={sugerindo === parte.chave}
+              inerte={sugerindo !== null}
+              aoPedirOutra={(indice) => void outraSugestao(indice)}
               erros={erros}
               entrando={i === nova}
               podeRemover={partes.length > 1}
@@ -562,14 +1011,44 @@ function Formulario({ tipos, pessoas }: { tipos: TipoDeParte[]; pessoas: Pessoa[
           ))}
         </div>
 
-        <button
-          type="button"
-          className={`${botoes.botao} ${botoes.secundario}`}
-          onClick={acrescentar}
-          data-acrescentar
-        >
-          <span aria-hidden="true">+</span> Acrescentar parte
-        </button>
+        <div className={estilo.blocoDoPreencher}>
+          <div className={estilo.acoesDasPartes}>
+            <button
+              type="button"
+              className={`${botoes.botao} ${botoes.secundario}`}
+              onClick={acrescentar}
+              data-acrescentar
+            >
+              <span aria-hidden="true">+</span> Acrescentar parte
+            </button>
+            <BotaoOcupavel
+              rotulo="Preencher"
+              rotuloOcupado="Preenchendo…"
+              ocupado={sugerindo === "preencher"}
+              inerte={sugerindo !== null}
+              aoTocar={() => void preencher()}
+              descricao={`${idPreencher}-apoio ${idPreencher}-regiao`}
+            />
+          </div>
+          {/* Sem esta frase, a primeira reação ao botão seria o medo de
+              apagar o que já foi escolhido. */}
+          <p className={campos.apoio} id={`${idPreencher}-apoio`}>
+            Sugere duplas para o que estiver em branco. O que você já escolheu fica.
+          </p>
+          {/* O único anúncio de um Preencher: o resumo. Quatro cartões
+              anunciando juntos seriam uma avalanche. */}
+          <div role="status" id={`${idPreencher}-regiao`}>
+            {regiao &&
+              (regiao.erro ? (
+                <p className={estilo.erroDaSugestao}>
+                  <IconeDeAlerta className={estilo.iconeDoErro} />
+                  {regiao.texto}
+                </p>
+              ) : (
+                <p className={campos.apoio}>{regiao.texto}</p>
+              ))}
+          </div>
+        </div>
 
         <div className={estilo.salvar}>
           <button
@@ -630,7 +1109,10 @@ function CartaoDaParte({
   ativas,
   porId,
   naFila,
-  par,
+  etiquetas,
+  ocupada,
+  inerte,
+  aoPedirOutra,
   erros,
   entrando,
   podeRemover,
@@ -644,7 +1126,16 @@ function CartaoDaParte({
   ativas: Pessoa[];
   porId: Map<number, Pessoa>;
   naFila: Map<number, PosicaoNaFila> | null;
-  par: SituacaoDoPar;
+  etiquetas: {
+    lista: (Etiqueta | "trocado")[];
+    daSugestao: boolean;
+    naoConferido: boolean;
+  };
+  /** Outra sugestão desta parte está no ar. */
+  ocupada: boolean;
+  /** Algum pedido de sugestão está no ar: os botões ficam inertes. */
+  inerte: boolean;
+  aoPedirOutra: (indice: number) => void;
   erros: Erros;
   entrando: boolean;
   podeRemover: boolean;
@@ -653,8 +1144,33 @@ function CartaoDaParte({
   aoRemover: (indice: number) => void;
 }) {
   const numero = indice + 1;
-  const idDoPar = `par-${indice}`;
   const tipoEscolhido = parte.tipo ? Number(parte.tipo) : null;
+  const ids = {
+    etiquetas: `etiquetas-${indice}`,
+    naoConferido: `nao-conferido-${indice}`,
+    linha: `linha-${indice}`,
+    erro: `erro-da-sugestao-${indice}`,
+  };
+  // O que descreve as duas seleções: as etiquetas e as linhas neutras,
+  // para serem ouvidas de novo ao voltar a qualquer um dos campos.
+  const descricao =
+    [
+      etiquetas.lista.length > 0 && ids.etiquetas,
+      etiquetas.naoConferido && ids.naoConferido,
+      parte.linha && ids.linha,
+    ]
+      .filter(Boolean)
+      .join(" ") || undefined;
+
+  const trocado = etiquetas.lista.includes("trocado");
+  const repetidoConferido =
+    !etiquetas.daSugestao && etiquetas.lista.includes("par_repetido");
+  const fala = useFala(
+    parte.anuncio,
+    `${parte.tipo}|${parte.principal}|${parte.ajudante}`,
+    trocado,
+    repetidoConferido,
+  );
 
   /**
    * O nome da opção, seguido do que for preciso saber antes de escolher,
@@ -709,13 +1225,16 @@ function CartaoDaParte({
 
   const tipoForaDaLista =
     tipoEscolhido !== null && !tipos.some((t) => t.id === tipoEscolhido);
+  const completa = Boolean(parte.principal && parte.ajudante);
 
   return (
     <section
       className={`${estilo.parte} ${entrando ? estilo.entra : ""}`}
       aria-labelledby={`titulo-parte-${indice}`}
     >
-      <h2 id={`titulo-parte-${indice}`} className={telas.tituloDoCartao}>
+      {/* `tabIndex={-1}`: depois de Preencher, o foco vem para cá -- a
+          revisão começa pela primeira parte sugerida. */}
+      <h2 id={`titulo-parte-${indice}`} className={telas.tituloDoCartao} tabIndex={-1}>
         Parte {numero}
       </h2>
 
@@ -739,7 +1258,8 @@ function CartaoDaParte({
         id={`principal-${indice}`}
         rotulo="Principal"
         erro={erros[`principal-${indice}`]}
-        descricao={par ? idDoPar : undefined}
+        descricao={descricao}
+        destaque={parte.destaque.principal}
         valor={parte.principal}
         aoMudar={(v) => aoMudar(indice, "principal", v)}
       >
@@ -774,7 +1294,8 @@ function CartaoDaParte({
           id={`ajudante-${indice}`}
           rotulo="Ajudante"
           erro={erros[`ajudante-${indice}`]}
-          descricao={par ? idDoPar : undefined}
+          descricao={descricao}
+          destaque={parte.destaque.ajudante}
           valor={parte.ajudante}
           aoMudar={(v) => aoMudar(indice, "ajudante", v)}
         >
@@ -797,34 +1318,73 @@ function CartaoDaParte({
           )}
         </Selecao>
 
-        {/* O par é dos dois campos juntos, e não erro de nenhum deles: a
-          etiqueta mora logo abaixo da ajudante, onde o olho está quando
-          o par se completa, e nenhum campo ganha `aria-invalid`. A região
-          existe sempre, vazia quando não há aviso, para o leitor de tela
-          anunciar a etiqueta quando ela entra. */}
-        <div role="status" id={idDoPar}>
-          {par === "repetido" && (
-            <p className={estilo.parRepetido}>
-              <IconeDeAlerta />
-              Este par já aconteceu antes
-            </p>
-          )}
-          {par === "nao_conferido" && (
-            <p className={`${campos.apoio} ${estilo.parNaoConferido}`}>
-              Não foi possível conferir se este par já aconteceu.
-            </p>
-          )}
-        </div>
+        {/* O par é dos dois campos juntos, e não erro de nenhum deles: as
+            etiquetas moram logo abaixo da ajudante, onde o olho está
+            quando o par se completa, e nenhum campo ganha `aria-invalid`.
+            São conteúdo comum, e não região viva: num Preencher, quatro
+            cartões anunciando juntos atropelariam a leitura. Quem anuncia
+            é a região do fim do cartão. */}
+        {etiquetas.lista.length > 0 && (
+          // biome-ignore lint/a11y/noRedundantRoles: o Safari tira a semântica de lista de quem tem list-style: none
+          <ul role="list" id={ids.etiquetas} className={estilo.etiquetas}>
+            {etiquetas.lista.map((codigo) => (
+              <li key={codigo}>
+                <EtiquetaDaRegra codigo={codigo} />
+              </li>
+            ))}
+          </ul>
+        )}
+        {etiquetas.naoConferido && (
+          <p id={ids.naoConferido} className={`${campos.apoio} ${estilo.linhaNeutra}`}>
+            Não foi possível conferir se este par já aconteceu.
+          </p>
+        )}
+        {parte.linha && (
+          <p id={ids.linha} className={`${campos.apoio} ${estilo.linhaNeutra}`}>
+            {TEXTO_DA_LINHA[parte.linha]}
+          </p>
+        )}
       </div>
 
-      {podeRemover && (
-        <button
-          type="button"
-          className={estilo.remover}
-          onClick={() => aoRemover(indice)}
-        >
-          Remover a Parte {numero}
-        </button>
+      {parte.erroDaSugestao && (
+        <p id={ids.erro} className={estilo.erroDaSugestao}>
+          <IconeDeAlerta className={estilo.iconeDoErro} />
+          {parte.erroDaSugestao}
+        </p>
+      )}
+
+      {/* Só para o leitor de tela: o que aconteceu com esta parte depois de
+          um gesto feito nela. Existe sempre, e o texto entra; a chave nova
+          faz o mesmo texto ser lido de novo quando se repete. */}
+      <p role="status" className={estilo.soLeitor}>
+        {fala && <span key={fala.vez}>{fala.texto}</span>}
+      </p>
+
+      {(completa || podeRemover) && (
+        <div className={estilo.pe}>
+          {/* Só com a dupla completa: "outra" pressupõe uma dupla na tela.
+              Pela metade, quem completa é Preencher. */}
+          {completa && (
+            <BotaoOcupavel
+              rotulo="Outra sugestão"
+              paraLeitor={`para a Parte ${numero}`}
+              rotuloOcupado="Sugerindo…"
+              ocupado={ocupada}
+              inerte={inerte}
+              aoTocar={() => aoPedirOutra(indice)}
+              descricao={parte.erroDaSugestao ? ids.erro : undefined}
+            />
+          )}
+          {podeRemover && (
+            <button
+              type="button"
+              className={estilo.remover}
+              onClick={() => aoRemover(indice)}
+            >
+              Remover a Parte {numero}
+            </button>
+          )}
+        </div>
       )}
     </section>
   );
@@ -840,6 +1400,7 @@ function Selecao({
   rotulo,
   erro,
   descricao,
+  destaque = 0,
   valor,
   aoMudar,
   children,
@@ -847,12 +1408,33 @@ function Selecao({
   id: string;
   rotulo: string;
   erro?: string;
-  /** O id de um texto que também descreve o campo, depois do erro. */
+  /** Os ids dos textos que também descrevem o campo, depois do erro. */
   descricao?: string;
+  /**
+   * Muda a cada sugestão que preencheu este campo. O fundo se acende e se
+   * desfaz, mostrando onde a tela mudou; a chave nova recomeça o efeito.
+   */
+  destaque?: number;
   valor: string;
   aoMudar: (valor: string) => void;
   children: React.ReactNode;
 }) {
+  // O destaque recomeça tirando e repondo a classe no próprio campo. Uma
+  // chave nova recomeçaria também, mas recriando o `<select>` -- e quem
+  // estivesse com o foco nele o perderia no instante em que a sugestão
+  // chegasse.
+  const campo = useRef<HTMLSelectElement>(null);
+  useEffect(() => {
+    const elemento = campo.current;
+    const classe = estilo.destacado;
+    if (!destaque || !elemento || !classe) return;
+    elemento.classList.remove(classe);
+    // Ler a largura obriga o navegador a notar que a classe saiu; sem
+    // isso, tirar e repor no mesmo instante não recomeçaria a animação.
+    elemento.getBoundingClientRect();
+    elemento.classList.add(classe);
+  }, [destaque]);
+
   return (
     <div className={campos.grupo}>
       <label className={campos.rotulo} htmlFor={id}>
@@ -860,6 +1442,7 @@ function Selecao({
       </label>
       <div className={estilo.selecao}>
         <select
+          ref={campo}
           id={id}
           className={campos.campo}
           value={valor}
@@ -881,6 +1464,141 @@ function Selecao({
   );
 }
 
+/**
+ * O que a região de um cartão diz, e quando. Três fontes: Outra
+ * sugestão (a parte traz o anúncio pronto), a primeira troca à mão numa
+ * parte sugerida, e o par que passa a se repetir numa troca à mão.
+ *
+ * **Só se anuncia o que veio de um gesto do dono nesta parte.** Por isso a
+ * comparação é pela dupla (tipo, principal e ajudante), e não pelas
+ * etiquetas: ao trocar a data, os pares são pedidos de novo, e toda parte
+ * manual com par repetido perderia a etiqueta e a recuperaria -- e cada
+ * cartão anunciaria ao mesmo tempo, a avalanche que a spec proíbe.
+ *
+ * O anúncio anterior sai na próxima mudança da parte: no modo de leitura,
+ * "Parte 2: Irmã X com Irmã Y" continuaria lá depois da troca, e falso.
+ *
+ * O par repetido que vem **da sugestão** não é anunciado aqui: ele chega
+ * em lote, num Preencher, e quem anuncia o lote é o resumo.
+ */
+function useFala(
+  anuncio: Rascunho["anuncio"],
+  dupla: string,
+  trocado: boolean,
+  repetidoConferido: boolean,
+): { texto: string; vez: number } | null {
+  const [fala, setFala] = useState<{ texto: string; vez: number } | null>(null);
+  const antes = useRef({ dupla, trocado });
+  const vez = useRef(0);
+
+  useEffect(() => {
+    const anterior = antes.current;
+    antes.current = { dupla, trocado };
+    if (dupla === anterior.dupla) return;
+    if (trocado && !anterior.trocado) {
+      setFala({
+        texto:
+          "Trocado por você. As observações da sugestão saíram." +
+          (repetidoConferido ? " Este par já aconteceu antes." : ""),
+        vez: ++vez.current,
+      });
+    } else if (repetidoConferido) {
+      setFala({ texto: "Este par já aconteceu antes.", vez: ++vez.current });
+    } else {
+      setFala(null);
+    }
+  }, [dupla, trocado, repetidoConferido]);
+
+  // Depois do efeito da dupla, de propósito: Outra sugestão muda a dupla
+  // e traz o anúncio no mesmo desenho, e o anúncio precisa prevalecer.
+  useEffect(() => {
+    if (anuncio) setFala({ texto: anuncio.texto, vez: ++vez.current });
+  }, [anuncio]);
+
+  return fala;
+}
+
+/** Uma etiqueta de regra afrouxada: ícone da severidade e texto inteiro. */
+function EtiquetaDaRegra({ codigo }: { codigo: Etiqueta | "trocado" }) {
+  const { texto, severidade } = ETIQUETAS[codigo];
+  const Icone =
+    severidade === "forte"
+      ? IconeDeAlerta
+      : severidade === "preferencia"
+        ? IconeDeAtencao
+        : IconeDeLapis;
+  return (
+    <span className={`${estilo.etiqueta} ${estilo[severidade]}`}>
+      <Icone />
+      {texto}
+    </span>
+  );
+}
+
+/**
+ * Um botão que fica ocupado enquanto a sugestão vem do servidor.
+ *
+ * Inerte com `aria-disabled`, e não `disabled`: com `disabled`, o botão
+ * que tem o foco o perderia no instante do toque, e o foco cairia no topo
+ * da página. Os dois rótulos ocupam o mesmo lugar, e o botão fica na
+ * largura do maior, para não crescer ao mudar.
+ */
+function BotaoOcupavel({
+  rotulo,
+  paraLeitor,
+  rotuloOcupado,
+  ocupado,
+  inerte,
+  aoTocar,
+  descricao,
+}: {
+  rotulo: string;
+  /** Texto só para leitor de tela, depois do rótulo visível. */
+  paraLeitor?: string;
+  rotuloOcupado: string;
+  ocupado: boolean;
+  inerte: boolean;
+  aoTocar: () => void;
+  descricao?: string;
+}) {
+  return (
+    <button
+      type="button"
+      className={`${botoes.botao} ${botoes.secundario} ${estilo.ocupavel}`}
+      aria-disabled={inerte || undefined}
+      aria-busy={ocupado || undefined}
+      aria-describedby={descricao}
+      onClick={() => {
+        if (!inerte) aoTocar();
+      }}
+    >
+      <span className={estilo.rotulos}>
+        <span className={ocupado ? estilo.escondido : undefined} aria-hidden={ocupado}>
+          {rotulo}
+          {/* O espaço fica fora do trecho escondido: o cálculo do nome
+              acessível apara o texto de cada elemento, e um espaço no
+              começo do trecho sumiria, colando "sugestãopara". */}
+          {paraLeitor && (
+            <>
+              {" "}
+              <span className={estilo.soLeitor}>{paraLeitor}</span>
+            </>
+          )}
+        </span>
+        <span className={ocupado ? undefined : estilo.escondido} aria-hidden={!ocupado}>
+          {rotuloOcupado}
+          {paraLeitor && (
+            <>
+              {" "}
+              <span className={estilo.soLeitor}>{paraLeitor}</span>
+            </>
+          )}
+        </span>
+      </span>
+    </button>
+  );
+}
+
 function ordemDosCampos(quantas: number): string[] {
   const ordem = ["data"];
   for (let i = 0; i < quantas; i++) {
@@ -891,6 +1609,7 @@ function ordemDosCampos(quantas: number): string[] {
 
 function comoRascunho(parte: Parte): Rascunho {
   return {
+    ...vazia(),
     tipo: String(parte.tipo_de_parte_id),
     principal: String(parte.principal_id),
     ajudante: String(parte.ajudante_id),
@@ -903,6 +1622,30 @@ function comoParte(rascunho: Rascunho): Parte {
     principal_id: Number(rascunho.principal),
     ajudante_id: Number(rascunho.ajudante),
   };
+}
+
+/**
+ * O erro ao sugerir. Os textos seguem os de Salvar e acrescentam o que
+ * muda aqui: "o Mii não conseguiu sugerir", para a pessoa não achar que
+ * perdeu a semana, e a saída que sempre existe, escolher à mão. A sessão
+ * expirada não a oferece: sem sessão, Salvar também vai falhar.
+ */
+function mensagemDaSugestao(erro: unknown): string {
+  const motivo = erro instanceof FalhaNaApi ? erro.motivo : null;
+  switch (motivo) {
+    case "rede":
+      return "Sem conexão, e o Mii não conseguiu sugerir. Verifique a internet e tente de novo, ou escolha as irmãs à mão.";
+    case "credenciais_invalidas":
+      return "A sessão expirou, e o Mii não conseguiu sugerir. Entre de novo para continuar.";
+    case "sem_permissao":
+      return "Não foi possível sugerir com esta sessão. Recarregue a página e tente de novo.";
+    case "sobrecarregado":
+      return "O sistema está ocupado. Tente de novo em instantes, ou escolha as irmãs à mão.";
+    case "invalido":
+      return "O servidor recusou o pedido de sugestão. Confira a data e as partes e tente de novo.";
+    default:
+      return "Algo deu errado ao sugerir. Tente de novo, ou escolha as irmãs à mão.";
+  }
 }
 
 function mensagemDe(erro: unknown): string {

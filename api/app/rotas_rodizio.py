@@ -11,6 +11,13 @@
 As duas aceitam `?sem=AAAA-MM-DD`: a data da semana que está sendo
 registrada fica de fora da conta (veja `rodizio.carregar`).
 
+- `POST /api/sugestao`: as duplas sugeridas para as partes vazias da
+  semana, com as etiquetas do que foi afrouxado. Não grava nada: a
+  semana só é gravada pelo `PUT /api/semanas/{data}`, quando o dono
+  salva. É POST porque o pedido leva as partes da tela, e exige o mesmo
+  que uma escrita -- administrador e CSRF -- porque sugerir é trabalho
+  de quem monta a escala.
+
 A fila é calculada a cada pedido, do histórico inteiro, e nunca guardada.
 Ela só devolve ids: os nomes a tela já tem, da lista de pessoas.
 
@@ -22,10 +29,13 @@ import datetime
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query, Response
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, model_validator
+from pydantic_core import PydanticCustomError
 
-from . import rodizio
-from .dependencias import UsuarioAtual
+from . import pessoas, rodizio
+from .dependencias import ExigeAdministrador, ExigeCsrf, UsuarioAtual
+from .respostas import recusa
+from .rotas_designacoes import MAXIMO_DE_PARTES
 
 
 def _sem_cache(resposta: Response) -> None:
@@ -88,3 +98,114 @@ def pares(_: UsuarioAtual, sem: Sem = None) -> list[ParFeito]:
         ParFeito(principal_id=p, ajudante_id=a)
         for p, a in rodizio.carregar(sem).pares()
     ]
+
+
+# Quantas duplas recusadas, somadas todas as partes, um pedido pode levar.
+# A conta é a do teto de corpo do `main.py` (4 KB): o maior pedido
+# possível, com 20 partes e 30 recusas, fica abaixo dele -- e há um teste
+# que monta esse pedido e mede. Com mais recusas do que isso, a tela
+# guarda só as mais recentes; a mais antiga pode voltar a ser sugerida,
+# o que é aceitável depois de trinta "Outra sugestão".
+MAXIMO_DE_RECUSAS = 30
+
+
+class ParteParaSugerir(BaseModel):
+    # Só a parte a completar precisa do tipo, porque ele restringe a
+    # principal. A parte completa volta como está, e o dono pode não ter
+    # escolhido o tipo dela ainda -- Salvar é que vai pedir.
+    tipo_de_parte_id: int | None = Field(default=None, gt=0)
+    principal_id: int | None = Field(default=None, gt=0)
+    ajudante_id: int | None = Field(default=None, gt=0)
+    evitar: list[ParFeito] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def _duas_pessoas(self) -> "ParteParaSugerir":
+        if self.principal_id is not None and self.principal_id == self.ajudante_id:
+            raise PydanticCustomError(
+                "ajudante_igual_a_principal", "a ajudante precisa ser outra pessoa"
+            )
+        completa = self.principal_id is not None and self.ajudante_id is not None
+        if not completa and self.tipo_de_parte_id is None:
+            raise PydanticCustomError(
+                "tipo_obrigatorio", "a parte a completar precisa do tipo"
+            )
+        return self
+
+
+class PedidoDeSugestao(BaseModel):
+    # A data não muda a conta das regras -- o histórico inteiro vale, e o
+    # dono decidiu assim --, mas é ela que sai da conta como `sem`: a
+    # semana em edição vai ser substituída ao salvar.
+    data: datetime.date
+    partes: list[ParteParaSugerir] = Field(min_length=1, max_length=MAXIMO_DE_PARTES)
+    # Quem está em partes que ficam fora do pedido. "Outra sugestão" pede
+    # uma parte só, mas as irmãs das outras continuam ocupadas -- mesmo as
+    # de uma parte pela metade, que nem tipo tem ainda.
+    ocupadas: list[int] = Field(default_factory=list, max_length=2 * MAXIMO_DE_PARTES)
+
+    @model_validator(mode="after")
+    def _recusas_com_teto(self) -> "PedidoDeSugestao":
+        if sum(len(p.evitar) for p in self.partes) > MAXIMO_DE_RECUSAS:
+            raise PydanticCustomError("recusas_demais", "recusas demais no pedido")
+        return self
+
+
+class DuplaSugerida(BaseModel):
+    principal_id: int
+    ajudante_id: int
+    etiquetas: list[rodizio.Etiqueta]
+
+
+class SemanaSugerida(BaseModel):
+    # `None` na posição de uma parte para a qual não sobrou dupla: o
+    # sistema não inventa.
+    partes: list[DuplaSugerida | None]
+
+
+@roteador.post("/sugestao")
+def sugestao(
+    pedido: PedidoDeSugestao, _: ExigeAdministrador, __: ExigeCsrf
+) -> SemanaSugerida:
+    # O que é barato vem primeiro: um tipo desconhecido é recusado antes
+    # de o histórico inteiro ser lido.
+    tipos = {t.id for t in pessoas.listar_tipos()}
+    if any(
+        p.tipo_de_parte_id is not None and p.tipo_de_parte_id not in tipos
+        for p in pedido.partes
+    ):
+        raise recusa("tipo_nao_encontrado")
+
+    atual = rodizio.carregar(pedido.data)
+    ids = set(pedido.ocupadas) | {
+        i
+        for p in pedido.partes
+        for i in (p.principal_id, p.ajudante_id)
+        if i is not None
+    }
+    if not all(atual.conhece(i) for i in ids):
+        raise recusa("pessoa_nao_encontrada")
+
+    sugeridas = atual.sugerir_semana(
+        [
+            rodizio.PedidoDeParte(
+                tipo_de_parte_id=p.tipo_de_parte_id,
+                principal=p.principal_id,
+                ajudante=p.ajudante_id,
+                evitar=tuple((e.principal_id, e.ajudante_id) for e in p.evitar),
+            )
+            for p in pedido.partes
+        ],
+        pedido.ocupadas,
+    )
+    return SemanaSugerida(
+        partes=[
+            None
+            if s is None
+            else DuplaSugerida(
+                principal_id=s.principal_id,
+                ajudante_id=s.ajudante_id,
+                etiquetas=list(s.etiquetas),
+            )
+            for s in sugeridas
+        ]
+    )

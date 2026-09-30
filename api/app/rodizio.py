@@ -73,6 +73,39 @@ class Feita:
 
 
 @dataclass(frozen=True)
+class PedidoDeParte:
+    """Uma parte da semana como está na tela, antes de sugerir.
+
+    `principal` e `ajudante` são o que o dono já escolheu à mão, se
+    escolheu. `evitar` são as duplas que ele já recusou nesta parte, com
+    "Outra sugestão".
+    """
+
+    # `None` só na parte completa, que volta como está.
+    tipo_de_parte_id: int | None
+    principal: int | None = None
+    ajudante: int | None = None
+    evitar: tuple[Par, ...] = ()
+
+    @property
+    def completa(self) -> bool:
+        return self.principal is not None and self.ajudante is not None
+
+    @property
+    def tipo(self) -> int:
+        """O tipo da parte a completar.
+
+        Sem tipo não há como saber quem pode ser principal, e isso é um
+        erro de quem chamou -- a rota o recusa com 422. Responder "sem
+        dupla" aqui mascararia o erro como resultado, e a tela diria ao
+        dono que não há dupla possível por causa de um defeito.
+        """
+        if self.tipo_de_parte_id is None:
+            raise ValueError("a parte a completar precisa do tipo")
+        return self.tipo_de_parte_id
+
+
+@dataclass(frozen=True)
 class Sugestao:
     """Uma dupla sugerida e o que foi afrouxado para chegar nela."""
 
@@ -100,6 +133,10 @@ class Rodizio:
         designacoes: Iterable[Feita],
         importados: Iterable[Par] = (),
     ) -> None:
+        cadastro = list(cadastro)
+        # Todas, ativas ou não: quem o dono escolheu à mão numa semana
+        # antiga pode ter sido desativada depois, e a escolha dele vale.
+        self._por_id = {p.id: p for p in cadastro}
         self._ultima: dict[int, UltimaParte] = {}
         # A última vez que cada par aconteceu. `None` quando ele só existe
         # no histórico importado, que não sabe datas.
@@ -133,6 +170,10 @@ class Rodizio:
         """Todos os pares que já aconteceram, nas duas fontes, em ordem."""
         return sorted(self._quando)
 
+    def conhece(self, pessoa_id: int) -> bool:
+        """Se a pessoa está no cadastro, ativa ou não."""
+        return pessoa_id in self._por_id
+
     def par_feito(self, principal_id: int, ajudante_id: int) -> bool:
         """Se o par já aconteceu **nesta direção**, em qualquer fonte."""
         return (principal_id, ajudante_id) in self._quando
@@ -163,6 +204,10 @@ class Rodizio:
         tipo_de_parte_id: int,
         ocupadas: Iterable[int] = (),
         rascunho: Iterable[Par] = (),
+        *,
+        principal: int | None = None,
+        ajudante: int | None = None,
+        evitar: Iterable[Par] = (),
     ) -> Sugestao | None:
         """Uma dupla para uma parte, ou `None` se não houver dupla possível.
 
@@ -171,23 +216,55 @@ class Rodizio:
         semana em montagem: ainda não foram gravadas, mas contam como
         feitas para a regra 1.
 
+        `principal` ou `ajudante`, quando vêm, são a escolha do dono, e a
+        sugestão só completa o que falta. A escolha dele **não passa pelas
+        regras duras**: se ele pôs como principal quem é só ajudante, é
+        decisão dele, e o sistema não a desfaz. As regras duras valem para
+        quem o sistema escolhe.
+
+        `evitar` são duplas recusadas pelo dono nesta parte. Ao contrário
+        do rascunho, que só pesa, elas ficam **de fora** -- inclusive no
+        beco sem saída. Pedir outra sugestão e receber a mesma seria o
+        sistema não ouvir.
+
         As regras duras nunca cedem: quem é só ajudante nunca é principal,
         e a principal precisa ter este tipo de parte no cadastro.
 
-        `None` só quando não há ao menos duas pessoas livres, ou nenhuma
-        que possa ser principal nesta parte. O sistema não inventa.
+        `None` quando não sobra dupla: menos de duas pessoas livres,
+        nenhuma que possa ser principal, ou todas recusadas. O sistema não
+        inventa.
         """
-        fora = set(ocupadas)
+        # As duas escolhidas: não há o que sugerir, e a dupla volta como
+        # está, sem etiqueta -- quem escolheu foi o dono.
+        if principal is not None and ajudante is not None:
+            return Sugestao(principal, ajudante, ())
+
+        fixas = {i for i in (principal, ajudante) if i is not None}
+        fora = set(ocupadas) - fixas
         livres = [p for p in self._fila if p.id not in fora]
+        # Quem o dono escolheu entra mesmo fora da fila -- desativada numa
+        # semana antiga reaberta. Vai para o fim: a posição dela na fila
+        # não decide nada, porque ela já está escolhida.
+        na_fila = {p.id for p in livres}
+        livres += [
+            self._por_id[i] for i in sorted(fixas - na_fila) if i in self._por_id
+        ]
         # Um conjunto, lido uma vez: `rascunho` pode ser um gerador, e um
         # gerador lido duas vezes chega vazio na segunda.
         do_rascunho = set(rascunho)
+        recusados = set(evitar)
         feitos = self._quando.keys() | do_rascunho
 
         def pode(pessoa: pessoas.Pessoa, papel: Papel) -> bool:
-            if papel == "ajudante":
-                return True
-            return not pessoa.so_ajudante and tipo_de_parte_id in pessoa.partes
+            if papel == "principal":
+                if principal is not None:
+                    return pessoa.id == principal
+                if pessoa.id == ajudante:
+                    return False
+                return not pessoa.so_ajudante and tipo_de_parte_id in pessoa.partes
+            if ajudante is not None:
+                return pessoa.id == ajudante
+            return pessoa.id != principal
 
         # Primeiro, um par inédito. A do topo da fila tenta os dois papéis
         # -- o da alternância primeiro -- antes de a sugestão passar para a
@@ -203,11 +280,14 @@ class Rodizio:
                     if p.id != ancora.id
                     and pode(p, outro)
                     and _par(ancora, papel, p) not in feitos
+                    and _par(ancora, papel, p) not in recusados
                 ]
                 if validas:
                     parceira = self._pela_alternancia(validas, outro)
-                    principal, ajudante = _papeis(ancora, papel, parceira)
-                    return self._montar(principal, ajudante, livres, repetido=False)
+                    esta_principal, esta_ajudante = _papeis(ancora, papel, parceira)
+                    return self._montar(
+                        esta_principal, esta_ajudante, livres, fixas, repetido=False
+                    )
 
         # Beco sem saída: todo par possível já aconteceu. Repete o que
         # aconteceu há mais tempo, e a etiqueta avisa. O importado, sem
@@ -224,6 +304,8 @@ class Rodizio:
                     if parceira.id == ancora.id or not pode(parceira, _oposto(papel)):
                         continue
                     par = _par(ancora, papel, parceira)
+                    if par in recusados:
+                        continue
                     quando = _AGORA if par in do_rascunho else self._quando.get(par)
                     chave = (_NUNCA if quando is None else quando, i, j)
                     if melhor is None or chave < melhor[0]:
@@ -231,22 +313,46 @@ class Rodizio:
 
         if melhor is None:
             return None
-        return self._montar(melhor[1], melhor[2], livres, repetido=True)
+        return self._montar(melhor[1], melhor[2], livres, fixas, repetido=True)
 
     def sugerir_semana(
-        self, tipos: Sequence[int], ocupadas: Iterable[int] = ()
+        self, partes: Sequence[PedidoDeParte], ocupadas: Iterable[int] = ()
     ) -> list[Sugestao | None]:
         """Uma dupla para cada parte, na ordem pedida.
 
-        Cada dupla sugerida ocupa as duas pessoas para as partes seguintes
-        e entra no rascunho, para a mesma dupla não sair duas vezes.
+        O que o dono escolheu à mão fica, e pesa antes de tudo: as irmãs
+        escolhidas em **qualquer** parte estão ocupadas para as outras --
+        uma parte vazia no topo não pode levar quem ele já pôs na Parte 3.
+        Por isso a dupla que ele completou não precisa entrar no
+        rascunho: com as duas ocupadas, ela não tem como ser sugerida de
+        novo. Depois, cada dupla sugerida ocupa as duas pessoas para as
+        partes seguintes e entra no rascunho, para a mesma dupla não sair
+        duas vezes.
+
+        A parte completa volta como está, sem etiqueta: não há o que
+        sugerir nela.
         """
         fora = set(ocupadas)
+        for parte in partes:
+            fora.update(i for i in (parte.principal, parte.ajudante) if i is not None)
         rascunho: list[Par] = []
+
         sugestoes: list[Sugestao | None] = []
-        for tipo in tipos:
-            sugestao = self.sugerir(tipo, fora, rascunho)
+        for parte in partes:
+            sugestao = self.sugerir(
+                # A completa não precisa de tipo: `sugerir` a devolve como
+                # está antes de olhá-lo.
+                0 if parte.completa else parte.tipo,
+                fora,
+                rascunho,
+                principal=parte.principal,
+                ajudante=parte.ajudante,
+                evitar=parte.evitar,
+            )
             sugestoes.append(sugestao)
+            # A parte completa também passa por aqui, e é inofensivo: as
+            # duas já estavam ocupadas. Separá-la seria um guarda que
+            # nenhum teste distingue.
             if sugestao is not None:
                 fora.update((sugestao.principal_id, sugestao.ajudante_id))
                 rascunho.append((sugestao.principal_id, sugestao.ajudante_id))
@@ -280,16 +386,26 @@ class Rodizio:
         principal: pessoas.Pessoa,
         ajudante: pessoas.Pessoa,
         livres: list[pessoas.Pessoa],
+        fixas: set[int],
         repetido: bool,
     ) -> Sugestao:
+        """A dupla com as etiquetas do que foi afrouxado para chegar nela.
+
+        As etiquetas falam só de quem **o sistema** escolheu. Se o dono
+        fixou a principal, a posição dela na fila e o papel da última vez
+        dela foram decisão dele, e acusá-los seria o sistema reclamar da
+        escolha que ele mesmo declara ser direito do dono. O par repetido
+        continua valendo: ele é dos dois juntos.
+        """
+        sugeridas = [p for p in (principal, ajudante) if p.id not in fixas]
         etiquetas: list[Etiqueta] = []
         if repetido:
             etiquetas.append("par_repetido")
 
         # Fora da ordem: alguém livre fez parte há MAIS tempo que uma das
-        # duas escolhidas e ficou de fora. Estritamente mais tempo -- ficar
-        # de fora de um empate não é furar a fila.
-        altura = max(self._data_na_fila(principal), self._data_na_fila(ajudante))
+        # sugeridas e ficou de fora. Estritamente mais tempo -- ficar de
+        # fora de um empate não é furar a fila.
+        altura = max(self._data_na_fila(p) for p in sugeridas)
         escolhidas = {principal.id, ajudante.id}
         if any(
             p.id not in escolhidas and self._data_na_fila(p) < altura for p in livres
@@ -297,13 +413,18 @@ class Rodizio:
             etiquetas.append("fora_da_ordem")
 
         ultima_principal = self._ultima.get(principal.id)
-        if ultima_principal is not None and ultima_principal.papel == "principal":
+        if (
+            principal.id not in fixas
+            and ultima_principal is not None
+            and ultima_principal.papel == "principal"
+        ):
             etiquetas.append("repetiu_principal")
 
         # Quem é só ajudante repete o papel sempre, e não há o que avisar.
         ultima_ajudante = self._ultima.get(ajudante.id)
         if (
-            ultima_ajudante is not None
+            ajudante.id not in fixas
+            and ultima_ajudante is not None
             and ultima_ajudante.papel == "ajudante"
             and not ajudante.so_ajudante
         ):

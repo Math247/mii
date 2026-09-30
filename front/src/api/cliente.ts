@@ -319,3 +319,45 @@ export async function buscarPares(sem: string | null = null): Promise<ParFeito[]
   const resposta = await pedir(comSem("/api/pares", sem));
   return (await resposta.json()) as ParFeito[];
 }
+
+export type Etiqueta =
+  | "par_repetido"
+  | "fora_da_ordem"
+  | "repetiu_principal"
+  | "repetiu_ajudante";
+
+export type ParteParaSugerir = {
+  /** Só a parte a completar precisa do tipo; a completa volta como está. */
+  tipo_de_parte_id: number | null;
+  principal_id: number | null;
+  ajudante_id: number | null;
+  /** Duplas já recusadas nesta parte com "Outra sugestão". */
+  evitar: ParFeito[];
+};
+
+export type DuplaSugerida = {
+  principal_id: number;
+  ajudante_id: number;
+  etiquetas: Etiqueta[];
+};
+
+/** Quantas recusas, somadas todas as partes, cabem num pedido. */
+export const MAXIMO_DE_RECUSAS = 30;
+
+/**
+ * As duplas sugeridas para a semana. Não grava nada: a semana só é
+ * gravada ao salvar. Cada posição da resposta corresponde à parte pedida;
+ * `null` é a parte para a qual não sobrou dupla possível.
+ */
+export async function sugerirSemana(
+  data: string,
+  partes: ParteParaSugerir[],
+  /** Quem está em partes que ficaram fora do pedido. */
+  ocupadas: number[] = [],
+): Promise<(DuplaSugerida | null)[]> {
+  const resposta = await pedir("/api/sugestao", {
+    method: "POST",
+    body: JSON.stringify({ data, partes, ocupadas }),
+  });
+  return ((await resposta.json()) as { partes: (DuplaSugerida | null)[] }).partes;
+}

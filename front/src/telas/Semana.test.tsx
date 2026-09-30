@@ -38,6 +38,12 @@ let falharPares: boolean;
 // É o que deixa o teste olhar a tela no instante entre o pedido e a
 // resposta, que é onde mora a etiqueta errada.
 let segurarPares: Promise<void> | null;
+// A sugestão falsa: previsível de propósito. Estas variáveis a fazem
+// falhar, segurar a resposta, não achar dupla, ou dar etiquetas.
+let falharSugestao: boolean;
+let segurarSugestao: Promise<void> | null;
+let semSugestao: boolean;
+let etiquetasDaSugestao: string[];
 let pedidos: { metodo: string; caminho: string; corpo: unknown }[];
 let usuario: UserEvent;
 
@@ -120,6 +126,75 @@ function pares(sem: string | null) {
     });
 }
 
+type PedidoDeSugestao = {
+  data: string;
+  partes: {
+    tipo_de_parte_id: number | null;
+    principal_id: number | null;
+    ajudante_id: number | null;
+    evitar: { principal_id: number; ajudante_id: number }[];
+  }[];
+  ocupadas: number[];
+};
+
+/**
+ * Uma sugestão simples, para os testes preverem o resultado: a primeira da
+ * fila que pode ser principal naquela parte, com a primeira da fila que
+ * sobra como ajudante, sem repetir quem já está na semana nem as duplas
+ * recusadas. As regras de verdade são do backend, e são testadas lá.
+ */
+function sugerir(pedido: PedidoDeSugestao) {
+  const ordem = fila(pedido.data).flatMap((f) =>
+    pessoas.filter((p) => p.id === f.pessoa_id),
+  );
+  const naSemana = new Set(pedido.ocupadas);
+  for (const parte of pedido.partes) {
+    if (parte.principal_id) naSemana.add(parte.principal_id);
+    if (parte.ajudante_id) naSemana.add(parte.ajudante_id);
+  }
+  return pedido.partes.map((parte) => {
+    if (parte.principal_id && parte.ajudante_id) {
+      return {
+        principal_id: parte.principal_id,
+        ajudante_id: parte.ajudante_id,
+        etiquetas: [],
+      };
+    }
+    if (semSugestao) return null;
+    const recusadas = new Set(
+      parte.evitar.map((e) => `${e.principal_id}>${e.ajudante_id}`),
+    );
+    const principais = parte.principal_id
+      ? [parte.principal_id]
+      : ordem
+          .filter(
+            (p) =>
+              !naSemana.has(p.id) &&
+              !p.so_ajudante &&
+              p.partes.includes(parte.tipo_de_parte_id ?? 0),
+          )
+          .map((p) => p.id);
+    for (const principal of principais) {
+      const ajudantes = parte.ajudante_id
+        ? [parte.ajudante_id]
+        : ordem
+            .filter((p) => !naSemana.has(p.id) && p.id !== principal)
+            .map((p) => p.id);
+      for (const ajudante of ajudantes) {
+        if (recusadas.has(`${principal}>${ajudante}`)) continue;
+        naSemana.add(principal);
+        naSemana.add(ajudante);
+        return {
+          principal_id: principal,
+          ajudante_id: ajudante,
+          etiquetas: etiquetasDaSugestao,
+        };
+      }
+    }
+    return null;
+  });
+}
+
 beforeEach(() => {
   pessoas = [
     {
@@ -152,6 +227,10 @@ beforeEach(() => {
   falharFila = false;
   falharPares = false;
   segurarPares = null;
+  falharSugestao = false;
+  segurarSugestao = null;
+  semSugestao = false;
+  etiquetasDaSugestao = [];
   pedidos = [];
   usuario = userEvent.setup();
   vi.stubGlobal("scrollTo", vi.fn());
@@ -172,6 +251,11 @@ beforeEach(() => {
       const sem = endereco.searchParams.get("sem");
       if (endereco.pathname === "/api/fila") {
         return falharFila ? json({ detail: "erro" }, 500) : json(fila(sem));
+      }
+      if (endereco.pathname === "/api/sugestao" && metodo === "POST") {
+        if (segurarSugestao) await segurarSugestao;
+        if (falharSugestao) return json({ detail: "erro" }, 500);
+        return json({ partes: sugerir(corpo as PedidoDeSugestao) });
       }
       if (endereco.pathname === "/api/pares") {
         if (sem && segurarPares) await segurarPares;
@@ -819,6 +903,426 @@ describe("a fila do rodízio e o par repetido", () => {
     expect(screen.queryByText("Ver a fila do rodízio")).not.toBeInTheDocument();
     // Uma lista só: o leitor de tela não a lê duas vezes.
     expect(screen.getAllByText("1º")).toHaveLength(1);
+  });
+});
+
+describe("a sugestão de duplas", () => {
+  const FORA_DA_ORDEM = "Fora da ordem do rodízio";
+  const TROCADO = "Trocado por você";
+
+  function parte(n: number) {
+    return screen.getByRole("region", { name: `Parte ${n}` });
+  }
+
+  async function tipo(n: number, nome = "Iniciando conversas") {
+    await usuario.selectOptions(within(parte(n)).getByLabelText("Qual parte"), nome);
+  }
+
+  function valor(n: number, campo: "Principal" | "Ajudante") {
+    return within(parte(n)).getByLabelText(campo);
+  }
+
+  const nomeDe = (nome: string) => new RegExp(`^${nome}( · |$)`);
+
+  function pedidosDeSugestao() {
+    return pedidos.filter((p) => p.caminho === "/api/sugestao");
+  }
+
+  async function prontaParaPreencher() {
+    const data = await abrirSemana();
+    await usuario.type(data, "2026-09-23");
+    await screen.findByText("1º");
+    return data;
+  }
+
+  it("completa o que está em branco, mantém o que foi escolhido e leva o foco à primeira sugerida", async () => {
+    await prontaParaPreencher();
+    await tipo(1);
+    await escolher(valor(1, "Principal"), "Irmã Gama");
+    await usuario.click(screen.getByRole("button", { name: /Acrescentar parte/ }));
+    await tipo(2);
+
+    await usuario.click(screen.getByRole("button", { name: "Preencher" }));
+
+    // A Gama, escolhida à mão, ficou. O resto veio da fila, sem repetir
+    // ninguém: Alfa é a 1ª, Beta só ajuda, Delta vem depois.
+    await waitFor(() =>
+      expect(valor(1, "Ajudante")).toHaveDisplayValue(nomeDe("Irmã Alfa")),
+    );
+    expect(valor(1, "Principal")).toHaveDisplayValue(nomeDe("Irmã Gama"));
+    expect(valor(2, "Principal")).toHaveDisplayValue(nomeDe("Irmã Delta"));
+    expect(valor(2, "Ajudante")).toHaveDisplayValue(nomeDe("Irmã Beta"));
+
+    // Só o que a sugestão preencheu se acende; a Gama, escolhida à mão, não.
+    const acesa = (campo: HTMLElement) => campo.className.includes("destacado");
+    expect(acesa(valor(1, "Principal"))).toBe(false);
+    expect(acesa(valor(1, "Ajudante"))).toBe(true);
+    expect(acesa(valor(2, "Principal"))).toBe(true);
+
+    expect(screen.getByText("Sugestões para as partes 1 e 2.")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Parte 1" })).toHaveFocus();
+    const [pedido] = pedidosDeSugestao();
+    expect(pedido?.corpo).toMatchObject({
+      data: "2026-09-23",
+      partes: [{ principal_id: 3, ajudante_id: null }, { principal_id: null }],
+    });
+    // Sugerir não grava.
+    expect(pedidos.some((p) => p.metodo === "PUT")).toBe(false);
+  });
+
+  it("sem data ou sem tipo, não sugere nada e leva o foco ao que falta", async () => {
+    await abrirSemana();
+    await usuario.click(screen.getByRole("button", { name: "Preencher" }));
+
+    const data = screen.getByLabelText("Data da reunião");
+    expect(data).toHaveFocus();
+    expect(data).toHaveAccessibleDescription(
+      /Informe a data da reunião\. A sugestão depende dela\./,
+    );
+
+    await usuario.type(data, "2026-09-23");
+    await screen.findByText("1º");
+    await usuario.click(screen.getByRole("button", { name: "Preencher" }));
+
+    const qualParte = within(parte(1)).getByLabelText("Qual parte");
+    expect(qualParte).toHaveFocus();
+    expect(qualParte).toHaveAccessibleDescription(
+      "Escolha qual é a parte. A sugestão depende dela.",
+    );
+    expect(pedidosDeSugestao()).toHaveLength(0);
+  });
+
+  it("com tudo escolhido, diz que não há o que preencher", async () => {
+    await prontaParaPreencher();
+    await preencher(1, "Iniciando conversas", "Irmã Alfa", "Irmã Beta");
+
+    await usuario.click(screen.getByRole("button", { name: "Preencher" }));
+
+    expect(
+      screen.getByText(/Nada a preencher: todas as partes já têm/),
+    ).toBeInTheDocument();
+    expect(pedidosDeSugestao()).toHaveLength(0);
+  });
+
+  it("as etiquetas valem para a dupla sugerida; trocar vira Trocado por você, e voltar as devolve", async () => {
+    etiquetasDaSugestao = ["fora_da_ordem"];
+    await prontaParaPreencher();
+    await tipo(1);
+    await usuario.click(screen.getByRole("button", { name: "Preencher" }));
+    expect(await within(parte(1)).findByText(FORA_DA_ORDEM)).toBeInTheDocument();
+    expect(valor(1, "Ajudante")).toHaveAccessibleDescription(FORA_DA_ORDEM);
+
+    await escolher(valor(1, "Ajudante"), "Irmã Delta");
+    expect(within(parte(1)).queryByText(FORA_DA_ORDEM)).not.toBeInTheDocument();
+    expect(within(parte(1)).getByText(TROCADO)).toBeInTheDocument();
+
+    await escolher(valor(1, "Ajudante"), "Irmã Beta");
+    expect(within(parte(1)).getByText(FORA_DA_ORDEM)).toBeInTheDocument();
+    expect(within(parte(1)).queryByText(TROCADO)).not.toBeInTheDocument();
+  });
+
+  it("o par repetido da sugestão aparece uma vez só", async () => {
+    // A sugestão diz que o par se repete, e a conferência de pares também
+    // sabe disso. A tela mostra uma etiqueta, não duas.
+    // Duas partes em 16/09, para as quatro ficarem empatadas na fila e
+    // a sugestão falsa escolher Beta como ajudante da Alfa.
+    semanas.set("2026-09-16", [
+      { tipo_de_parte_id: INICIANDO, principal_id: 1, ajudante_id: 2 },
+      { tipo_de_parte_id: INICIANDO, principal_id: 3, ajudante_id: 4 },
+    ]);
+    etiquetasDaSugestao = ["par_repetido"];
+    await prontaParaPreencher();
+    await tipo(1);
+    await escolher(valor(1, "Principal"), "Irmã Alfa");
+    await usuario.click(screen.getByRole("button", { name: "Preencher" }));
+
+    await waitFor(() =>
+      expect(valor(1, "Ajudante")).toHaveDisplayValue(nomeDe("Irmã Beta")),
+    );
+    expect(within(parte(1)).getAllByText("Este par já aconteceu antes")).toHaveLength(
+      1,
+    );
+  });
+
+  it("Outra sugestão troca a dupla, evita a recusada e deixa o foco no botão", async () => {
+    await prontaParaPreencher();
+    await tipo(1);
+    await usuario.click(screen.getByRole("button", { name: "Preencher" }));
+    await waitFor(() =>
+      expect(valor(1, "Ajudante")).toHaveDisplayValue(nomeDe("Irmã Beta")),
+    );
+
+    const outra = within(parte(1)).getByRole("button", {
+      name: "Outra sugestão para a Parte 1",
+    });
+    await usuario.click(outra);
+
+    // Alfa com Beta foi recusada; a próxima é Alfa com Delta.
+    await waitFor(() =>
+      expect(valor(1, "Ajudante")).toHaveDisplayValue(nomeDe("Irmã Delta")),
+    );
+    expect(valor(1, "Principal")).toHaveDisplayValue(nomeDe("Irmã Alfa"));
+    expect(outra).toHaveFocus();
+    expect(pedidosDeSugestao().at(-1)?.corpo).toMatchObject({
+      partes: [{ evitar: [{ principal_id: 1, ajudante_id: 2 }] }],
+    });
+    // Quem não vê ouve a dupla nova, e que ela veio sem observações.
+    // O anúncio é escrito no desenho seguinte ao da dupla nova.
+    expect(
+      await within(parte(1)).findByText(
+        "Parte 1: Irmã Alfa com Irmã Delta, sem observações.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("Outra sugestão respeita quem está nas outras partes, mesmo pela metade", async () => {
+    await prontaParaPreencher();
+    await tipo(1);
+    await usuario.click(screen.getByRole("button", { name: "Preencher" }));
+    await waitFor(() =>
+      expect(valor(1, "Ajudante")).toHaveDisplayValue(nomeDe("Irmã Beta")),
+    );
+    // A Parte 2 tem só a Delta, e nem tipo.
+    await usuario.click(screen.getByRole("button", { name: /Acrescentar parte/ }));
+    await escolher(valor(2, "Principal"), "Irmã Delta");
+
+    await usuario.click(
+      within(parte(1)).getByRole("button", { name: "Outra sugestão para a Parte 1" }),
+    );
+
+    // Sem a Delta ocupada, a próxima seria ela; com, é a Gama.
+    await waitFor(() =>
+      expect(valor(1, "Ajudante")).toHaveDisplayValue(nomeDe("Irmã Gama")),
+    );
+    expect(pedidosDeSugestao().at(-1)?.corpo).toMatchObject({ ocupadas: [4] });
+  });
+
+  it("trocar o tipo esquece as duplas recusadas: eram para outra parte", async () => {
+    await prontaParaPreencher();
+    await tipo(1);
+    await usuario.click(screen.getByRole("button", { name: "Preencher" }));
+    await waitFor(() =>
+      expect(valor(1, "Ajudante")).toHaveDisplayValue(nomeDe("Irmã Beta")),
+    );
+    const outra = () =>
+      within(parte(1)).getByRole("button", { name: "Outra sugestão para a Parte 1" });
+    await usuario.click(outra());
+    await waitFor(() =>
+      expect(valor(1, "Ajudante")).toHaveDisplayValue(nomeDe("Irmã Delta")),
+    );
+
+    await tipo(1, "Cultivando o interesse");
+    await usuario.click(outra());
+
+    // Só a dupla que estava na tela; a recusada antes da troca de tipo, não.
+    await waitFor(() => expect(pedidosDeSugestao()).toHaveLength(3));
+    expect(pedidosDeSugestao().at(-1)?.corpo).toMatchObject({
+      partes: [{ evitar: [{ principal_id: 1, ajudante_id: 4 }] }],
+    });
+  });
+
+  function falaDaParte(n: number) {
+    return parte(n).querySelector("[role='status']") as HTMLElement;
+  }
+
+  it("recarregar os pares ao trocar a data não faz os cartões anunciarem de novo", async () => {
+    semanas.set("2026-09-16", [
+      { tipo_de_parte_id: INICIANDO, principal_id: 1, ajudante_id: 2 },
+    ]);
+    const data = await prontaParaPreencher();
+    await preencher(1, "Iniciando conversas", "Irmã Alfa", "Irmã Beta");
+    const anuncio = await within(falaDaParte(1)).findByText(
+      "Este par já aconteceu antes.",
+    );
+
+    await usuario.clear(data);
+    await usuario.type(data, "2026-09-30");
+    await waitFor(() =>
+      expect(pedidos.some((p) => p.caminho === "/api/pares?sem=2026-09-30")).toBe(true),
+    );
+    await within(parte(1)).findByText("Este par já aconteceu antes");
+
+    // O mesmo nó: nada foi anunciado de novo. Um nó novo seria o leitor
+    // de tela repetindo o aviso em cada cartão ao mesmo tempo.
+    expect(within(falaDaParte(1)).getByText("Este par já aconteceu antes.")).toBe(
+      anuncio,
+    );
+  });
+
+  it("o anúncio de uma parte sai na próxima mudança dela", async () => {
+    await prontaParaPreencher();
+    await tipo(1);
+    await usuario.click(screen.getByRole("button", { name: "Preencher" }));
+    await waitFor(() =>
+      expect(valor(1, "Ajudante")).toHaveDisplayValue(nomeDe("Irmã Beta")),
+    );
+    await usuario.click(
+      within(parte(1)).getByRole("button", { name: "Outra sugestão para a Parte 1" }),
+    );
+    const texto = "Parte 1: Irmã Alfa com Irmã Delta, sem observações.";
+    await within(falaDaParte(1)).findByText(texto);
+
+    await usuario.selectOptions(valor(1, "Ajudante"), "");
+
+    await waitFor(() => expect(within(falaDaParte(1)).queryByText(texto)).toBeNull());
+  });
+
+  it("tocar de novo depois de não haver outra dupla não repete a recusa", async () => {
+    await prontaParaPreencher();
+    await tipo(1);
+    await usuario.click(screen.getByRole("button", { name: "Preencher" }));
+    await waitFor(() =>
+      expect(valor(1, "Ajudante")).toHaveDisplayValue(nomeDe("Irmã Beta")),
+    );
+    semSugestao = true;
+    const outra = within(parte(1)).getByRole("button", {
+      name: "Outra sugestão para a Parte 1",
+    });
+
+    await usuario.click(outra);
+    await waitFor(() => expect(pedidosDeSugestao()).toHaveLength(2));
+    await within(parte(1)).findAllByText(/Não há outra dupla possível/);
+    await usuario.click(outra);
+    await waitFor(() => expect(pedidosDeSugestao()).toHaveLength(3));
+
+    expect(pedidosDeSugestao().at(-1)?.corpo).toMatchObject({
+      partes: [{ evitar: [{ principal_id: 1, ajudante_id: 2 }] }],
+    });
+    const corpo = pedidosDeSugestao().at(-1)?.corpo as PedidoDeSugestao | undefined;
+    expect(corpo?.partes[0]?.evitar).toHaveLength(1);
+  });
+
+  it("salvar com uma sugestão no ar descarta a resposta em silêncio", async () => {
+    let soltar = () => {};
+    segurarSugestao = new Promise((resolver) => {
+      soltar = resolver;
+    });
+    await prontaParaPreencher();
+    await tipo(1);
+    await usuario.click(screen.getByRole("button", { name: "Preencher" }));
+    await screen.findByRole("button", { name: "Preenchendo…" });
+
+    await escolher(valor(1, "Principal"), "Irmã Alfa");
+    await escolher(valor(1, "Ajudante"), "Irmã Beta");
+    await usuario.click(screen.getByRole("button", { name: "Salvar semana" }));
+    await avisoDeSucesso(/Semana de 23\/09\/2026 registrada/);
+    soltar();
+
+    await screen.findByRole("button", { name: "Preencher" });
+    expect(screen.queryByText(/A semana mudou enquanto o Mii sugeria/)).toBeNull();
+  });
+
+  it("o destaque da sugestão não tira o foco de quem está no campo", async () => {
+    await prontaParaPreencher();
+    await tipo(1);
+    await usuario.click(screen.getByRole("button", { name: "Preencher" }));
+    await waitFor(() =>
+      expect(valor(1, "Ajudante")).toHaveDisplayValue(nomeDe("Irmã Beta")),
+    );
+    let soltar = () => {};
+    segurarSugestao = new Promise((resolver) => {
+      soltar = resolver;
+    });
+    await usuario.click(
+      within(parte(1)).getByRole("button", { name: "Outra sugestão para a Parte 1" }),
+    );
+    // Enquanto o Mii sugere, o dono passa para o campo, sem mudar nada.
+    valor(1, "Principal").focus();
+
+    soltar();
+
+    await waitFor(() =>
+      expect(valor(1, "Ajudante")).toHaveDisplayValue(nomeDe("Irmã Delta")),
+    );
+    expect(valor(1, "Principal")).toHaveFocus();
+  });
+
+  it("quando não há outra dupla, a que estava fica e a parte diz por quê", async () => {
+    await prontaParaPreencher();
+    await tipo(1);
+    await usuario.click(screen.getByRole("button", { name: "Preencher" }));
+    await waitFor(() =>
+      expect(valor(1, "Ajudante")).toHaveDisplayValue(nomeDe("Irmã Beta")),
+    );
+
+    semSugestao = true;
+    await usuario.click(
+      within(parte(1)).getByRole("button", { name: "Outra sugestão para a Parte 1" }),
+    );
+
+    expect(
+      await within(parte(1)).findAllByText(
+        /Não há outra dupla possível para esta parte/,
+      ),
+    ).not.toHaveLength(0);
+    expect(valor(1, "Ajudante")).toHaveDisplayValue(nomeDe("Irmã Beta"));
+  });
+
+  it("se a sugestão falha, diz isso e o formulário segue à mão", async () => {
+    falharSugestao = true;
+    await prontaParaPreencher();
+    await tipo(1);
+    const botao = screen.getByRole("button", { name: "Preencher" });
+    await usuario.click(botao);
+
+    expect(
+      await screen.findByText(
+        "Algo deu errado ao sugerir. Tente de novo, ou escolha as irmãs à mão.",
+      ),
+    ).toBeInTheDocument();
+    // O foco não se move: o botão continua ali.
+    expect(botao).toHaveFocus();
+
+    await escolher(valor(1, "Principal"), "Irmã Alfa");
+    await escolher(valor(1, "Ajudante"), "Irmã Beta");
+    await usuario.click(screen.getByRole("button", { name: "Salvar semana" }));
+    expect(await avisoDeSucesso(/Semana de 23\/09\/2026 registrada/)).toBeTruthy();
+  });
+
+  it("um pedido por vez, e a resposta que chega depois de uma mudança é descartada", async () => {
+    let soltar = () => {};
+    segurarSugestao = new Promise((resolver) => {
+      soltar = resolver;
+    });
+    await prontaParaPreencher();
+    await tipo(1);
+    const botao = screen.getByRole("button", { name: "Preencher" });
+    await usuario.click(botao);
+
+    const ocupado = await screen.findByRole("button", { name: "Preenchendo…" });
+    expect(ocupado).toHaveAttribute("aria-disabled", "true");
+    await usuario.click(ocupado);
+    expect(pedidosDeSugestao()).toHaveLength(1);
+
+    // O dono mexe na semana enquanto o Mii sugere.
+    await escolher(valor(1, "Principal"), "Irmã Delta");
+    soltar();
+
+    expect(
+      await screen.findByText(
+        "A semana mudou enquanto o Mii sugeria. Toque de novo para sugerir.",
+      ),
+    ).toBeInTheDocument();
+    expect(valor(1, "Ajudante")).toHaveDisplayValue("Escolha a ajudante");
+  });
+
+  it("trocar a data depois de sugerir tira as etiquetas e diz que a sugestão era de outra data", async () => {
+    etiquetasDaSugestao = ["fora_da_ordem"];
+    const data = await prontaParaPreencher();
+    await tipo(1);
+    await usuario.click(screen.getByRole("button", { name: "Preencher" }));
+    expect(await within(parte(1)).findByText(FORA_DA_ORDEM)).toBeInTheDocument();
+
+    await usuario.clear(data);
+    await usuario.type(data, "2026-09-30");
+
+    expect(
+      await within(parte(1)).findByText(
+        "Sugerida para outra data. Peça Outra sugestão para conferir.",
+      ),
+    ).toBeInTheDocument();
+    expect(within(parte(1)).queryByText(FORA_DA_ORDEM)).not.toBeInTheDocument();
+    expect(within(parte(1)).queryByText(TROCADO)).not.toBeInTheDocument();
   });
 });
 

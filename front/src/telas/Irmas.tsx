@@ -48,15 +48,24 @@ export function Irmas({ podeAlterar }: { podeAlterar: boolean }) {
   const campoDeBusca = useRef<HTMLInputElement>(null);
   const idBusca = useId();
 
+  // Numera os pedidos da lista. Só a resposta do último vale: em modo
+  // estrito o React pede duas vezes na abertura, e o "Tentar de novo" pede
+  // uma terceira. Sem isso, o erro atrasado de um pedido antigo chegaria
+  // depois da lista do novo e a trocaria por "não foi possível carregar".
+  const ultimoPedido = useRef(0);
+
   const carregar = useCallback(async () => {
+    const este = ++ultimoPedido.current;
     setEstado({ nome: "carregando" });
     try {
       const pessoas = await listarPessoas();
+      if (este !== ultimoPedido.current) return;
       // A lista anima quando os dados chegam no lugar do esqueleto --
       // na abertura e depois de "Tentar de novo". Voltar para a lista já
       // carregada, sem esqueleto, não anima de novo.
       setEstado({ nome: "pronta", pessoas, animar: true });
     } catch {
+      if (este !== ultimoPedido.current) return;
       setEstado({ nome: "erro" });
     }
   }, []);

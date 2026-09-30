@@ -1267,6 +1267,13 @@ Cada etiqueta é uma linha com:
 | **Regra forte cedeu** | Círculo com `!` | Par repetido: no beco sem saída da sugestão, ou escolhido à mão em Registrar semana | `#BD1F26` / `#FDE5E5` / `#BD1F26` | `#FDA8A8` / `#4D1F1F` / `#FDA8A8` |
 | **Escolha manual** | Lápis | O usuário trocou o nome à mão | `#4D1A94` / `#EDE5FD` / `#6E1FBD` | `#D1BDFA` / `#4D1A94` / `#BDA8F5` |
 
+> **Tokens da escolha manual** *(acrescentado em 30/09/2026, com a parte
+> 16)*. A linha "Escolha manual" existe em `tokens.css` como
+> `--cor-manual` (texto), `--cor-manual-fundo` e `--cor-manual-borda`,
+> apontando para a escala roxa (`--roxo-800` / `--roxo-100` /
+> `--roxo-700` no claro; `--roxo-200` / `--roxo-800` / `--roxo-300` no
+> escuro). Os valores são os da tabela; os tokens só lhes dão nome.
+
 Todos os pares dessa tabela estão medidos nas tabelas de contraste acima. O
 pior caso de texto é **5.17:1** (erro no tema claro); o pior caso de borda é
 **3.96:1** (âmbar no tema claro). Ambos passam AA.
@@ -1323,6 +1330,11 @@ simétricas se reconhecem uma pela outra. Ela nasce para a tela "Montar a
 semana", na parte 16; **Registrar semana não a usa**. Ela é o sinal de uma
 sugestão que precisou ceder, e em Registrar semana não há sugestão: quem
 escolhe é o dono.
+
+> **Atualizado em 30/09/2026, com a parte 16.** Não há tela "Montar a
+> semana": a sugestão entrou **dentro** de Registrar semana, e esta etiqueta
+> passa a aparecer lá, nas partes sugeridas. A condição continua a mesma. Ver
+> "A sugestão de duplas".
 
 ### Três decisões que parecem detalhe e não são
 
@@ -2420,6 +2432,12 @@ diferença entre uma troca qualquer e uma repetição de par. Pela mesma
 razão, "Trocado por você" **não aparece** nesta tela: aqui toda escolha é
 manual, e uma etiqueta presente em todas as partes não informa nada.
 
+> **Atualizado em 30/09/2026, com a parte 16.** Com a sugestão, nem toda
+> escolha é manual, e "Trocado por você" passa a existir aqui, mas **só**
+> numa parte que recebeu sugestão e foi trocada pelo dono. O raciocínio de
+> cima continua valendo: numa parte escolhida à mão desde o início ela não
+> aparece. Ver "Trocado por você", em "A sugestão de duplas".
+
 **Onde fica: logo abaixo do campo Ajudante**, a `--esp-2` dele, e antes de
 "Remover a Parte N". Três motivos. O par só existe quando os dois nomes
 estão escolhidos, e a ordem do cartão é principal, depois ajudante — então a
@@ -2496,6 +2514,613 @@ semana inteira, e um anúncio por dupla atropelaria a leitura. Aqui nasce uma
 por vez, depois de um gesto da própria pessoa, e o anúncio é **educado**
 (`status`), não urgente (`alert`): ele espera o leitor terminar o que está
 dizendo.
+
+> **Atualizado em 30/09/2026, com a parte 16.** Com a sugestão, as etiquetas
+> passam a poder nascer em lote dentro desta tela, e o texto visível da
+> etiqueta sai da região `role="status"`: ela vira uma lista comum, e o
+> anúncio passa para uma região própria, só para leitor de tela. O efeito
+> para quem troca um nome à mão é o mesmo de antes. O desenho está em
+> "Leitor de tela na sugestão", abaixo.
+
+#### A sugestão de duplas
+
+*(Acrescentado em 30/09/2026, com a parte 16.)*
+
+**O problema.** Até aqui, Registrar semana punha a fila à vista e deixava a
+escolha inteira com o dono. A parte 16 traz o que o `CLAUDE.md` chama de
+"Montar a semana": o sistema **propõe** as duplas. O dono decidiu que isso
+**não vira uma tela nova**. Registrar semana ganha um botão **Preencher** e,
+em cada parte, **Outra sugestão**.
+
+Vale guardar por que essa é a decisão certa, porque ela é um princípio geral
+disfarçado de economia. As duas telas fariam a mesma coisa: uma data,
+partes, principal e ajudante, e um botão que grava. Só mudaria de onde vêm
+os nomes. Com duas telas para a mesma tarefa, o usuário mensal teria de
+lembrar qual das duas abrir, e as regras que já existem aqui (reabrir a
+semana, o par repetido, ninguém em duas partes) teriam de ser mantidas em
+dobro, com o risco de uma divergir da outra. E Registrar semana **já é um
+rascunho**: nada é gravado até o botão final. É o lugar exato onde uma
+sugestão entra sem risco. Sugerir não grava, e tudo o que o sistema puser
+ali o dono pode trocar.
+
+Como fica o fim do formulário no celular, depois de um Preencher:
+
+```
+┌─────────────────────────────┐
+│ ┌─────────────────────────┐ │
+│ │ Parte 2                 │ │  h2
+│ │ Qual parte              │ │
+│ │ [ Tipo escolhido     ▾] │ │
+│ │ Principal               │ │
+│ │ [ Irmã Charlie · 3º n▾] │ │  fundo --cor-primaria-suave por 1s,
+│ │ Ajudante                │ │  depois volta (ver "Parte sugerida
+│ │ [ Irmã Delta · 5º na ▾] │ │  ou escolhida à mão")
+│ │                         │ │  ← --esp-2
+│ │ (!) Este par já         │ │  etiquetas, em lista,
+│ │     aconteceu antes     │ │  na ordem de severidade
+│ │ /!\ Fora da ordem do    │ │
+│ │     rodízio             │ │
+│ │                         │ │  ← --esp-4
+│ │ [   Outra sugestão    ] │ │  secundário, só com a dupla completa
+│ │ Remover a Parte 2       │ │  botão de texto, só se houver 2+
+│ └─────────────────────────┘ │
+│                             │
+│ [   + Acrescentar parte   ] │  secundário
+│ [        Preencher        ] │  secundário, --esp-3 abaixo do anterior
+│ Sugere duplas para o que    │  apoio, --fs-100, --cor-texto-suave
+│ estiver em branco. O que    │
+│ você já escolheu fica.      │
+│ Sugestões para as partes    │  região role="status", vazia até
+│ 2 e 3. A Parte 2 tem        │  Preencher responder
+│ observações.                │
+│                             │  ← --esp-7
+│ [     Salvar semana       ] │  primário
+└─────────────────────────────┘
+```
+
+#### O botão final continua "Salvar semana"
+
+O `CLAUDE.md` descreve o fluxo com o botão *Confirmar semana*. Pesei a troca
+e **recomendo manter "Salvar semana"**, por um motivo concreto: esta tela faz
+três coisas, e só uma delas é confirmar uma proposta.
+
+- **Registrar uma semana passada**, copiada do Hourglass, sem sugestão
+  nenhuma. Não há o que "confirmar": o dono está anotando o que aconteceu.
+- **Corrigir uma semana gravada**, depois de reabri-la pela data. "Confirmar"
+  soaria como aceitar algo que o sistema propôs, quando é o contrário: o dono
+  está consertando.
+- **Aceitar as duplas sugeridas**, o caso novo. Aqui "Confirmar" caberia.
+
+Um rótulo tem de ser verdadeiro nos três casos, e "Salvar" é, porque nomeia
+o **efeito** (grava), não a **intenção** (aceitar). Nomear pelo efeito é a
+regra mais segura para quem usa a tela uma vez por mês: ela diz o que vai
+acontecer ao tocar, e não pede que a pessoa se reconheça numa intenção. Há
+também um custo de troca: o botão, o "Salvando…" e o aviso "Semana …
+registrada" já existem e já foram aprendidos, e trocar o nome do botão de uma
+tarefa que não mudou é desaprender por nada.
+
+O `CLAUDE.md` precisa ser atualizado nesse ponto e no nome "Montar a semana".
+Não é arquivo que eu edite; ficou em "Lacunas".
+
+#### Preencher
+
+**O que preenche.** Só o que está em branco, e **o que o dono escolheu
+fica** (decisão dele). Em cada parte:
+
+| A parte tem | Preencher faz |
+| ----------- | ------------- |
+| principal e ajudante | nada; a parte fica como está |
+| só a principal | sugere a ajudante |
+| só a ajudante | sugere a principal |
+| nenhuma das duas | sugere a dupla |
+
+As irmãs e os pares já escolhidos à mão **contam**: quem está na Parte 1 não é
+sugerida na Parte 3, e o par que já está na tela não é sugerido de novo. Para
+o dono, isso significa que Preencher pode ser usado **no meio** do trabalho,
+não só no começo: escolher de propósito as duas partes que ele já tem em
+mente e deixar o sistema completar o resto é um uso previsto.
+
+**A frase de apoio embaixo do botão** existe por causa dessa regra:
+"Sugere duplas para o que estiver em branco. O que você já escolheu fica." O
+rótulo continua **Preencher**, que é o nome que o dono deu, e a frase ensina o
+que ele não diz. Sem ela, a primeira reação ao botão, num sistema usado doze
+vezes por ano, seria o medo de apagar as escolhas feitas, e a pessoa
+esvaziaria as partes antes de tocar, ou não tocaria. A frase fica ligada ao
+botão por `aria-describedby`, para quem usa leitor de tela ouvir a mesma
+garantia.
+
+**O que Preencher precisa: a data e o tipo de cada parte a preencher.** A
+data, porque a sugestão tira do histórico o que estiver gravado nela (como a
+fila e os pares). O tipo, porque ele restringe a principal: a sugestão nunca
+propõe como principal quem é só ajudante ou quem não faz aquela parte. Uma
+parte **completa** não precisa de tipo para Preencher, porque ele não mexe
+nela (Salvar vai pedir, como hoje).
+
+Quando falta um deles, **nada é preenchido**, e a tela responde como Salvar
+responde: a mensagem no campo, `aria-invalid`, e o foco no primeiro campo com
+problema, na ordem da tela.
+
+- Data: "Informe a data da reunião. A sugestão depende dela."
+- Tipo: "Escolha qual é a parte. A sugestão depende dela."
+
+A segunda frase é o que distingue estas mensagens das de Salvar, e ela existe
+para responder à pergunta que a pessoa vai fazer: *por que preciso escolher a
+parte, se quero que o sistema escolha?*
+
+Pesei a alternativa de **preencher o que dá** (as partes que têm tipo) e
+marcar só as que não têm. Ela poupa um toque, e a regra "mantém o que já
+está" até a torna coerente: escolhido o tipo que faltava, um segundo
+Preencher completaria só aquela. Recomendo **tudo ou nada** mesmo assim,
+por três razões. É o mesmo comportamento de Salvar, e a pessoa aprende uma
+regra só: falta algo, o foco vai até lá. O resultado parcial obrigaria a
+tela a fazer duas coisas numa resposta (preencher umas partes e acusar
+erro nas outras), e o foco não teria destino claro. E há um efeito que o
+parcial esconde: as partes preenchidas primeiro ocupam irmãs de que a parte
+esquecida talvez precisasse mais, porque o tipo dela restringe a principal.
+Fica em "A confirmar com o dono".
+
+**Enquanto a data é conferida, e se a conferência falhou.** Uma data que já
+tem registro **reabre a semana**, e as partes gravadas substituem as da tela.
+Se Preencher respondesse antes dessa conferência terminar, as sugestões
+podiam chegar e ser atropeladas um instante depois pela semana gravada. Por
+isso Preencher segue as mesmas duas regras de Salvar, com a mensagem na
+região ao lado do botão (ver "A região ao lado de Preencher"):
+
+- conferindo: "Ainda conferindo se esta data já tem registro. Tente de novo
+  em instantes.";
+- a conferência falhou: 'Não foi possível conferir se esta data já tem
+  registro. Use "Tentar de novo" ao lado da data antes de preencher.'
+
+**Quando não há o que preencher**, como numa semana reaberta, em que todas
+as partes vêm completas, a região diz: "Nada a preencher: todas as partes já
+têm principal e ajudante. Para trocar uma dupla, use Outra sugestão nela." O
+botão **não some nem se apaga** nesse caso. É a regra do estado
+desabilitado: um botão apagado não explica nada, e o toque que responde com
+uma frase ensina onde está o que a pessoa procura.
+
+**Quando uma parte fica sem sugestão.** O backend não trava nem inventa:
+no beco sem saída ele cede regras e sinaliza. Mas pode haver parte **sem
+nenhuma** candidata (nenhuma ativa faz aquele tipo, por exemplo). Nesse caso
+a parte fica como estava, com os campos em branco, e o cartão ganha a linha
+neutra "O Mii não encontrou dupla para esta parte. Escolha as irmãs à mão."
+Se o backend pode ou não devolver "sem sugestão" também no Preencher é
+**a confirmar** com o contrato da API (ver "Lacunas"); a spec cobre o caso
+para ele não ser inventado na hora.
+
+**A sugestão olha o histórico inteiro, inclusive o que vem depois da data;
+só a data em edição fica de fora** (decisão do dono). Para a interface, a
+consequência é boa: fila, pares e sugestão olham **o mesmo histórico**. O topo
+da fila à vista e a dupla sugerida concordam, e, quando a sugestão pula a
+primeira da fila, a etiqueta "Fora da ordem do rodízio" diz que pulou. Três
+fontes que discordassem entre si ensinariam a pessoa a desconfiar das três.
+
+#### Outra sugestão
+
+**Quando aparece: só quando a parte tem principal e ajudante.** "Outra"
+pressupõe uma dupla na tela para ser trocada. Numa parte vazia ou pela
+metade, quem resolve é Preencher, que completa o que falta sem mexer no
+resto. Esconder o botão aqui não é bloquear: nenhuma escolha fica
+impossível, e é o mesmo padrão de "Remover a Parte N", que só existe quando
+há duas partes ou mais. A alternativa, mostrar sempre e fazer o botão agir
+como um Preencher da parte, daria dois nomes para a mesma ação.
+
+Numa parte completa mas **sem tipo** (escolhida à mão), Outra sugestão
+responde como Preencher: "Escolha qual é a parte. A sugestão depende dela."
+no campo, e o foco nele. E segue as mesmas regras da conferência da data.
+
+**O que refaz: a dupla inteira; o tipo fica.** Outra sugestão troca principal
+e ajudante juntas, e evita as duplas já recusadas **naquela parte**. A dupla
+que está na tela no momento do toque conta como recusada, venha ela da
+sugestão ou da mão do dono.
+
+Pesei a alternativa de trocar só o nome que veio da sugestão, preservando o
+que o dono escolheu à mão, e recomendo não fazer, porque ela exigiria que a
+tela lembrasse (e mostrasse) a origem de **cada campo**, e não só de cada
+parte. Uma regra que depende de uma informação invisível é uma regra que a
+pessoa não consegue prever. E o caso de uso existe por outro caminho, que
+fica documentado: **para manter uma irmã e trocar a outra, esvazie o campo
+da outra e toque em Preencher.** "O que você já escolheu fica" faz o resto.
+Vai para "A confirmar com o dono".
+
+**As recusadas de uma parte são esquecidas** quando o tipo dela muda (as
+recusas eram para outra parte), quando a parte é removida, quando a data
+muda e depois de salvar ou apagar. A lista não aparece na tela. Para o dono,
+o efeito visível é só este: tocar de novo nunca devolve uma dupla que ele
+acabou de ver ali.
+
+**Quando não há outra dupla possível**, o backend devolve "sem sugestão", e:
+
+- **a parte fica como está**, com a dupla, as etiquetas e o "Trocado por
+  você" que tivesse. Tirar a dupla da tela para mostrar que não há outra
+  seria destruir a única resposta que existe;
+- abaixo das etiquetas, uma linha neutra (`--fs-100`, `--cor-texto-suave`,
+  sem ícone, o mesmo desenho de "Não foi possível conferir se este par já
+  aconteceu."): **"Não há outra dupla possível para esta parte. Esta
+  continua; você pode trocar os nomes à mão."**;
+- o botão **continua lá**, com o foco. Tocar de novo refaz o pedido, e a
+  resposta será a mesma até alguma coisa mudar na semana;
+- a linha sai com a próxima mudança naquela parte ou no próximo Outra
+  sugestão.
+
+Por que neutra, e não uma etiqueta âmbar ou vermelha: nenhuma regra cedeu.
+É um fato sobre as possibilidades, não sobre a dupla. E por que a frase
+termina dizendo o que fazer: "não há outra" sozinha soa como beco sem saída,
+e o princípio do Mii é que ele nunca trava. A saída (escolher à mão) sempre
+existe, e dizê-la custa meia linha.
+
+#### Parte sugerida ou escolhida à mão
+
+A pergunta era se uma parte recém-preenchida deve se distinguir de uma
+escolhida à mão. **Recomendo: por um instante, sim; para sempre, não.**
+
+**No instante: os campos que a sugestão preencheu ganham um destaque
+passageiro.** O fundo da seleção vai para `--cor-primaria-suave`, fica 1s e
+volta a `--cor-superficie` em `--duracao-longa` com a curva padrão. É o
+mesmo gesto da "Linha recém-salva" do catálogo de movimento, e pelo mesmo
+motivo: mostrar **onde** a tela mudou. O destaque é por **campo**, não pelo
+cartão, porque numa parte pela metade só um campo mudou, e é justamente isso
+que prova, a olho, que "o que você já escolheu fica" é verdade. Com movimento
+reduzido, a volta dura `--duracao-curta`: é cor, não movimento. A borda do
+campo não muda, e ele não ganha `aria-invalid` nem nada que pareça erro. O
+contraste durante o destaque está medido em "Contraste dos elementos novos".
+
+**Para sempre: nenhuma marca de "sugerida".** Pensei numa etiqueta neutra
+permanente, "Sugestão do Mii". Ela seria ruído: depois de um Preencher, as
+quatro partes a teriam, e uma etiqueta presente em tudo não informa nada. É
+o mesmo raciocínio que deixava "Trocado por você" fora desta tela quando toda
+escolha era manual. O que importa de forma permanente não é **quem** escolheu
+a dupla, e sim **o que ela custou**, e isso as etiquetas dizem. A origem só
+vira informação quando muda, quando o dono troca o que o sistema propôs, e aí
+entra "Trocado por você".
+
+Uma consequência que fica declarada: numa parte escolhida à mão desde o
+início, a falta de "Fora da ordem do rodízio" ou de "Repetiu o papel…"
+**não quer dizer que a dupla foi conferida**. Essas regras só são avaliadas
+pela sugestão. Só o par repetido é conferido em qualquer dupla, como antes.
+Isso já valia antes da parte 16. Avaliar as preferências numa dupla manual
+seria funcionalidade nova, e ficou como observação em "A confirmar com o
+dono".
+
+#### As etiquetas no cartão da parte
+
+**Onde:** no mesmo lugar da etiqueta de par repetido, logo abaixo do campo
+Ajudante, a `--esp-2` dele, antes das linhas neutras e dos botões do cartão.
+Uma lista (`<ul role="list">`), uma etiqueta por item, empilhadas com
+`--esp-1` entre elas, **na ordem de severidade** da spec da etiqueta: regra
+forte, depois preferência, depois escolha manual. A ordem dos códigos do
+backend (`par_repetido`, `fora_da_ordem`, `repetiu_principal`,
+`repetiu_ajudante`) já é essa, e "Trocado por você" vem por último.
+
+| Código | Texto | Severidade |
+| ------ | ----- | ---------- |
+| `par_repetido` | "Este par já aconteceu antes" | Regra forte cedeu |
+| `fora_da_ordem` | "Fora da ordem do rodízio" | Preferência cedeu |
+| `repetiu_principal` | "Repetiu o papel de principal" | Preferência cedeu |
+| `repetiu_ajudante` | "Repetiu o papel de ajudante" | Preferência cedeu |
+| (da tela) | "Trocado por você" | Escolha manual |
+
+Código desconhecido (o backend acrescentou um e a tela ainda não o conhece):
+não aparece etiqueta para ele, e o front registra o fato para quem mantém o
+sistema. Uma etiqueta com o código cru ("fora_da_ordem") seria pior que
+nenhuma para o usuário mensal.
+
+**"Este par já aconteceu antes" aparece uma vez só**, venha de onde vier. Ele
+tem duas fontes: o código `par_repetido` da sugestão e a conferência de pares
+que já existe. A regra é:
+
+- **parte sugerida, sem troca:** a etiqueta aparece se o código veio. A
+  sugestão foi calculada pelo backend sobre o mesmo histórico da conferência,
+  então ela **é** a conferência daquela dupla. Por isso, nessa parte, a
+  linha "Não foi possível conferir se este par já aconteceu." **não
+  aparece**, mesmo que o pedido dos pares tenha falhado: a sugestão
+  conferiu;
+- **parte trocada à mão, ou escolhida à mão desde o início:** vale a
+  conferência de pares, exatamente como hoje, inclusive a linha de "não foi
+  possível conferir".
+
+Nunca são duas etiquetas iguais empilhadas. Duas fariam a pessoa perguntar
+se o par aconteceu duas vezes.
+
+**"Repetiu o papel de ajudante" entra nesta tela.** A spec da etiqueta dizia
+que Registrar semana não a usaria, porque aqui não havia sugestão. Agora há,
+e ela aparece nas mesmas condições do backend: só para quem poderia ter sido
+principal.
+
+**As etiquetas de uma parte descrevem aquela parte no momento da sugestão.**
+Trocar um nome na Parte 1 não recalcula as etiquetas da Parte 3, mesmo que,
+com a troca, a sugestão da Parte 3 pudesse ter sido outra. Recalcular
+faria etiquetas mudarem em partes em que o dono não tocou, e uma tela que muda
+onde a pessoa não mexeu é uma tela em que ela deixa de confiar. Quem quiser a
+conta refeita pede Outra sugestão naquela parte.
+
+**Aparecem com os nomes**, esmaecendo em `--duracao-curta` com a curva de
+entrada, como a etiqueta de par repetido no catálogo de movimento. Não se
+movem, não piscam, e sair é na hora.
+
+#### "Trocado por você"
+
+**O problema.** As etiquetas que a sugestão deu descrevem **a dupla
+sugerida**. Se o dono troca a ajudante, "Fora da ordem do rodízio" pode ter
+deixado de ser verdade, ou pode ter passado a ser verdade de outro jeito, e
+a tela não tem como saber: essas regras só são avaliadas pela sugestão.
+Deixar as etiquetas antigas seria mostrar um fato de outra dupla como se
+fosse desta.
+
+**A regra: as etiquetas valem para a combinação exata de tipo, principal e
+ajudante que a sugestão propôs.**
+
+- **O dono troca um dos nomes, ou o tipo, por outro valor:** as etiquetas da
+  sugestão **saem na hora**, e entra **"Trocado por você"** (lápis, roxo). O
+  par repetido passa a vir da conferência de pares, que confere qualquer
+  dupla, então ele continua aparecendo se a dupla nova repete par. O que
+  "Trocado por você" comunica, além do fato, é **por que as outras etiquetas
+  sumiram**: sem ela, a pessoa veria "Fora da ordem" desaparecer ao trocar o
+  nome e concluiria que a dupla nova está conferida e limpa, e ela não foi
+  conferida quanto ao rodízio.
+- **Trocar o tipo também conta.** "Fora da ordem" é calculado entre quem pode
+  fazer aquela parte, e com outro tipo a conta seria outra. O texto
+  "Trocado por você" continua honesto: a combinação na tela foi trocada pelo
+  dono.
+- **O dono volta exatamente à dupla sugerida** (mesmo tipo, mesmos nomes): as
+  etiquetas da sugestão **voltam**, e "Trocado por você" sai. A etiqueta
+  descreve a dupla, e a dupla voltou a ser a mesma. Sem isso, experimentar um
+  nome e desistir deixaria a parte marcada para sempre por uma troca que não
+  existe mais.
+- **O dono esvazia um dos campos:** não há dupla, então não há etiqueta
+  nenhuma, nem "Trocado por você". Ao completar à mão, entra "Trocado por
+  você". Ao completar por Preencher, a parte recebe uma sugestão nova e as
+  etiquetas dela.
+
+**"Trocado por você" some quando:** o dono volta à dupla sugerida; pede Outra
+sugestão (a parte passa a ter uma sugestão nova); esvazia um campo; a data
+muda (ver abaixo); ou a semana é salva ou apagada e o formulário recomeça.
+Uma parte escolhida à mão desde o início, ou que veio de uma semana reaberta,
+**nunca** tem "Trocado por você": não havia sugestão para trocar.
+
+**A cor continua sendo o roxo da escolha manual**, não âmbar nem vermelho.
+Trocar a sugestão é exatamente o direito que o princípio do Mii garante ao
+dono, e o que a spec da etiqueta já diz vale aqui ao pé da letra: escolha do
+usuário não é problema e não deve parecer um.
+
+#### Quando a data muda depois de sugerir
+
+As partes feitas do zero ficam na tela quando a data muda, como hoje. Mas a
+sugestão foi calculada sem a data **anterior**, e com a data nova as contas
+seriam outras. A regra é a mesma do "Trocado por você" levada à data: as
+etiquetas da sugestão **saem**, "Trocado por você" também (não há mais
+sugestão para contrastar), e cada parte que estava como sugerida ganha a
+linha neutra **"Sugerida para outra data. Peça Outra sugestão para
+conferir."** A linha sai na próxima mudança naquela parte.
+
+Por que uma linha, e não o silêncio: é o princípio do par não conferido.
+**A falta de etiqueta precisa querer dizer "conferi"**, e uma sugestão de
+outra data não conferiu nada nesta. O par repetido segue a conferência de
+pares da data nova, que é pedida de novo como sempre.
+
+#### A espera: "sugerindo"
+
+A sugestão vem do servidor, e a espera segue o estado "Carregando" do design
+system: o botão tocado fica ocupado, com o texto trocado, `aria-busy="true"`,
+largura reservada e duração mínima de ~300ms.
+
+- **Preencher** passa a "Preenchendo…". **Outra sugestão** passa a
+  "Sugerindo…". No celular os dois têm largura total, e a largura não muda;
+  a partir de 40rem, a largura do botão é a do texto mais longo, para ele
+  não crescer ao mudar.
+- **Um pedido de sugestão por vez.** Enquanto um está no ar, Preencher e
+  todos os Outra sugestão ficam inertes. É o único caso de "desabilitado" que
+  o design system aceita, a proteção contra duplo envio, e dura menos de um
+  segundo. **Inerte com `aria-disabled="true"`, não com `disabled`**: com
+  `disabled`, o botão que tem o foco o perde no instante do toque, o foco cai
+  no topo do documento e quem usa teclado ou leitor de tela fica perdido.
+- **O resto do formulário continua funcionando**, pela regra de que nada
+  impede o toque. Mas, se **qualquer** coisa da semana mudar enquanto o
+  pedido está no ar (a data, um tipo, um nome, uma parte acrescentada ou
+  removida), **a resposta é descartada**, e a região do botão tocado diz: "A
+  semana mudou enquanto o Mii sugeria. Toque de novo para sugerir." Aplicar a
+  resposta por cima poderia pôr na Parte 2 a irmã que o dono acabou de pôr na
+  Parte 3. É o mesmo raciocínio da fila de uma data antiga: resposta velha
+  não é aplicada.
+- **Nenhum esqueleto nos campos.** A espera é curta, e o botão ocupado já diz
+  que algo está acontecendo. Trocar os campos por blocos cinza tiraria da
+  vista, por meio segundo, justamente o que o dono tinha escolhido e que vai
+  ficar.
+
+**O foco depois de Preencher vai para o título da primeira parte que
+recebeu sugestão** (o `<h2>` "Parte N", com `tabindex="-1"`). Preencher fica
+**embaixo** das partes, e o resultado está **em cima**. Deixar o foco no botão
+obrigaria quem vê a rolar para cima para começar a conferir, e quem usa leitor
+de tela a voltar parte por parte. Com o foco na primeira parte sugerida, a
+revisão começa onde deve, e segue para baixo até Salvar. Se nenhuma parte
+recebeu sugestão (nada a preencher, todas sem sugestão, falha, resposta
+descartada), **o foco fica no botão**, e a região ao lado dele explica. Se
+faltou data ou tipo, o foco vai para o campo, como em Salvar.
+
+**O foco depois de Outra sugestão fica no próprio botão.** O que mudou está
+logo acima dele, no mesmo cartão e na mesma vista, e o gesto natural é tocar
+de novo se a dupla nova também não servir. Mover o foco obrigaria a pessoa a
+voltar ao botão a cada tentativa.
+
+#### O erro ao sugerir
+
+**A regra que manda aqui: sugerir é ajuda, e o formulário não depende dela.**
+Se a sugestão falha, as seleções, a fila, a conferência de pares e Salvar
+continuam funcionando, e a mensagem diz isso. É a mesma decisão da fila que
+não carregou.
+
+**Onde:** no bloco de erro do design system (fundo `--cor-erro-fundo`, borda
+1px `--cor-erro`, ícone de círculo, texto `--cor-texto`), **junto do botão
+tocado**: na região ao lado de Preencher, ou no cartão da parte, logo acima
+de Outra sugestão. O botão aponta para o bloco com `aria-describedby`. **O
+foco não se move**: a pessoa acabou de tocar no botão, ele continua ali, e o
+bloco é anunciado pela região (ver "Leitor de tela na sugestão"). Nenhuma
+parte é mexida, nem mesmo as que já estavam sugeridas.
+
+| Causa | Texto |
+| ----- | ----- |
+| Sem rede | "Sem conexão, e o Mii não conseguiu sugerir. Verifique a internet e tente de novo, ou escolha as irmãs à mão." |
+| Sessão expirada | "A sessão expirou, e o Mii não conseguiu sugerir. Entre de novo para continuar." |
+| Sem permissão (sessão ou CSRF recusados) | "Não foi possível sugerir com esta sessão. Recarregue a página e tente de novo." |
+| Sistema ocupado | "O sistema está ocupado. Tente de novo em instantes, ou escolha as irmãs à mão." |
+| Pedido recusado | "O servidor recusou o pedido de sugestão. Confira a data e as partes e tente de novo." |
+| Qualquer outra | "Algo deu errado ao sugerir. Tente de novo, ou escolha as irmãs à mão." |
+
+Os textos seguem os de Salvar e acrescentam o que muda aqui: "e o Mii não
+conseguiu sugerir", para a pessoa não achar que perdeu a semana, e "ou
+escolha as irmãs à mão", que é a saída que sempre existe. A sessão expirada
+não ganha essa segunda saída de propósito: sem sessão, Salvar também vai
+falhar, e sugerir escolher à mão seria mandar a pessoa trabalhar numa semana
+que ela não vai conseguir gravar. O que acontece com o rascunho ao entrar de
+novo, ou ao recarregar a página, é lacuna do projeto (ver "Lacunas").
+
+O bloco sai no próximo toque no mesmo botão (dá lugar ao "Preenchendo…") e
+quando o formulário recomeça.
+
+#### A região ao lado de Preencher
+
+Logo abaixo da frase de apoio existe **sempre** uma região `role="status"`,
+vazia até Preencher responder. Ela recebe, conforme o caso:
+
+- o resumo do resultado, em `--fs-100`, `--cor-texto-suave`: "Sugestões para
+  as partes 2 e 3." Se alguma recebeu etiqueta, acrescenta quais: "A Parte 2
+  tem observações." Se alguma ficou sem sugestão: "A Parte 4 ficou sem
+  sugestão; escolha as irmãs à mão." Com uma parte só: "Sugestão para a
+  Parte 2.";
+- "Nada a preencher…", as mensagens da conferência da data e a de semana que
+  mudou no meio, no mesmo estilo;
+- o bloco de erro.
+
+**O resumo sai com a próxima mudança no formulário.** Ele descreve o
+resultado **daquele toque**. Se ficasse, "A Parte 2 tem observações" logo
+passaria a ser falso, bastando o dono trocar um nome. Um texto na tela que
+envelhece mal ensina a não ler os outros.
+
+**Por que visível, e não só para leitor de tela.** Quem vê é levado ao topo
+pelo foco, mas, ao descer até Salvar, reencontra o resumo e confere se leu
+todas as partes que mudaram. É barato e responde à pergunta "o que ele
+mexeu?".
+
+#### Onde ficam os botões
+
+**Preencher: embaixo das partes, logo depois de "Acrescentar parte", e antes
+de Salvar.** A ordem segue o trabalho: a data, as partes copiadas do
+Hourglass (acrescentando quantas o mês pede e escolhendo o tipo de cada
+uma), então Preencher, a revisão, e Salvar. Preencher precisa dos tipos, e os
+tipos se escolhem nas partes. Um botão acima delas seria tocado cedo demais, e
+responderia pedindo o que ainda não foi feito.
+
+- **Celular (abaixo de 40rem):** "Acrescentar parte" e Preencher empilhados,
+  cada um em largura total, com `--esp-3` entre eles. A frase de apoio
+  (a `--esp-2` do botão) e a região ficam abaixo de Preencher. Salvar
+  continua a `--esp-7` do bloco, que é a distância que separa "trabalhar na
+  semana" de "gravar a semana".
+- **A partir de 40rem, e na tela larga com a fila ao lado:** os dois botões
+  na mesma linha, "Acrescentar parte" primeiro, Preencher depois, `--esp-3`
+  entre eles, cada um na largura do próprio texto (reservando a de
+  "Preenchendo…"); a frase de apoio e a região abaixo da linha. Na tela
+  larga nada muda de lugar: a árvore é a mesma nas duas larguras (é a regra
+  da coluna do formulário), só o arranjo muda. Preencher fica na coluna do
+  formulário, não no painel da fila: ele age sobre as partes, e o painel é
+  consulta.
+
+**Preencher é secundário, não primário.** A ação primária da tela continua a
+ser Salvar, a que grava. Dois botões primários na mesma tela são nenhum: o
+olho não sabe qual é o destino. Preencher é a ação **mais nova**, não a mais
+importante; a frase de apoio é que chama a atenção para ele.
+
+**Outra sugestão: no pé do cartão, antes de "Remover a Parte N".**
+
+- Botão **secundário**, com `--altura-controle` e o alvo de 44px, a
+  `--esp-4` da última etiqueta ou linha neutra (ou do campo Ajudante, se não
+  houver nenhuma).
+- **Abaixo de 40rem**, Outra sugestão em largura total e "Remover a Parte N"
+  embaixo, a `--esp-3` dele. **A partir de 40rem**, na mesma linha: Outra
+  sugestão à esquerda, na largura do texto (reservando "Sugerindo…"), e
+  Remover alinhado à direita.
+- **Por que Outra sugestão vem primeiro e com mais peso.** É a ação que vai
+  ser usada, e é construtiva. Remover é de texto, discreto, e não tem
+  confirmação, porque nada foi salvo. Justamente por isso ele não pode ficar
+  onde o polegar vai tocar para pedir outra dupla. No celular, empilhados, a
+  distância entre os dois alvos é a de uma linha inteira, e o botão grande
+  está onde o polegar chega primeiro. Na mesma linha, a 360px, os dois
+  ficariam colados, e um toque na fronteira removeria uma dupla que o dono
+  queria só trocar.
+- **O nome acessível leva o número da parte:** "Outra sugestão para a Parte
+  2", com " para a Parte 2" como texto só para leitor de tela. Na lista de
+  botões do leitor, quatro "Outra sugestão" iguais seriam indistinguíveis;
+  "Remover a Parte N" já resolvia isso no texto visível. O nome acessível
+  **começa** pelo texto visível, para o controle por voz ("toque em Outra
+  sugestão") continuar achando o botão.
+
+**Ordem de foco no cartão:** Qual parte, Principal, Ajudante, Outra
+sugestão, Remover. As etiquetas e as linhas neutras não recebem foco (não são
+clicáveis); chegam ao leitor de tela pelos campos, por `aria-describedby`, e
+na leitura corrida do cartão.
+
+#### A chegada: a semana em branco
+
+Uma semana nova começa com a data vazia e uma parte em branco. **Preencher
+já está lá desde a chegada**, no lugar de sempre, e **não há tratamento
+especial** de estado vazio. Três razões:
+
+- é o mesmo lugar em todos os estados, e um botão que aparece e some conforme
+  o formulário é um botão que o usuário mensal não sabe onde procurar;
+- tocar nele cedo demais **ensina**: "Informe a data da reunião. A sugestão
+  depende dela." e o foco na data. É o padrão do design system: a pessoa
+  descobre o que falta porque tentou;
+- um convite em destaque ("Comece por Preencher") no topo contradiria a
+  ordem do trabalho, porque sem tipos não há o que sugerir.
+
+O que ajuda na chegada é **uma frase**, e recomendo trocar o apoio do
+cabeçalho, hoje "Copie do Hourglass as partes desta reunião.", por **"Copie
+do Hourglass as partes desta reunião. Preencher sugere as duplas."** Ela
+conta o fluxo inteiro em duas frases, e é a única coisa que alguém que não
+abre a tela há um mês precisa relembrar.
+
+#### Leitor de tela na sugestão
+
+**O problema.** Hoje a etiqueta de par repetido mora dentro de uma região
+`role="status"`, para ser anunciada quando o dono troca um nome. Com
+Preencher, quatro partes podem ganhar etiquetas **ao mesmo tempo**, e quatro
+regiões anunciando juntas são o que a spec da etiqueta proíbe: uma avalanche
+que atropela a leitura (e é por isso que ela veta `role="alert"` para
+etiquetas em lote). A saída é **separar o que se vê do que se anuncia**.
+
+Em cada cartão de parte:
+
+- **a lista de etiquetas e as linhas neutras são conteúdo comum**, sem região
+  viva, dentro da `<section>` da parte. As duas seleções apontam para elas
+  por `aria-describedby` (depois do erro, se houver), para que sejam ouvidas
+  ao voltar a qualquer um dos campos, como hoje;
+- **uma região `role="status"` só para leitor de tela**, que existe sempre e
+  fica vazia. Ela recebe o anúncio **dos gestos feitos naquela parte**:
+  - trocar um nome e o par passar a se repetir: "Este par já aconteceu
+    antes." (o mesmo de hoje);
+  - a primeira troca numa parte sugerida: "Trocado por você. As observações
+    da sugestão saíram.", seguido do par repetido, se for o caso;
+  - Outra sugestão: "Parte 2: Irmã Charlie com Irmã Delta. Fora da ordem do
+    rodízio." Sem etiquetas: "Parte 2: Irmã Charlie com Irmã Delta, sem
+    observações." O "sem observações" existe para quem não vê saber que a
+    ausência é resultado, e não silêncio;
+  - não há outra dupla, a semana mudou no meio, ou o erro: o mesmo texto que
+    aparece na tela.
+
+**Para Preencher, um anúncio só**, na região ao lado do botão, que é o
+resumo descrito acima. As regiões dos cartões **não** anunciam nada num
+Preencher. Quem quiser os detalhes chega pelo foco ao título da primeira
+parte sugerida e lê cartão por cartão; as etiquetas estão lá, ligadas aos
+campos.
+
+Dois cuidados de implementação que mudam o que se ouve:
+
+- **Anunciar o mesmo texto duas vezes seguidas** (tocar Outra sugestão e
+  ouvir de novo "Não há outra dupla…") exige esvaziar a região e preencher
+  em seguida; uma região cujo texto não mudou não é lida de novo.
+- **A ordem entre o foco e o resumo** depois de Preencher: o foco no título
+  da parte é anunciado na hora, e o resumo, educado, deveria vir em seguida.
+  Leitores diferentes tratam a fila de anúncios de formas diferentes; isso
+  fica **a confirmar** no TalkBack e no VoiceOver. Se o resumo se perder, a
+  alternativa é deixar o foco no botão e contar só com o resumo.
 
 ### O aviso de sucesso
 
@@ -2650,6 +3275,8 @@ de 20ms não é perceptível, e ganha-se um vocabulário só.
 | **Esqueleto** | pulsa de opacidade enquanto espera | 1s, alternado | parado |
 | **Parte acrescentada** (Registrar semana) | o cartão novo esmaece e sobe 8px | `--duracao-media`, entrada | só esmaece |
 | **Etiqueta "Este par já aconteceu antes"** (Registrar semana) | aparece esmaecendo; some na hora quando o par muda | `--duracao-curta`, entrada | igual (é opacidade) |
+| **Etiquetas da sugestão e "Trocado por você"** (Registrar semana) | aparecem esmaecendo, junto com os nomes; saem na hora | `--duracao-curta`, entrada | igual (é opacidade) |
+| **Campo preenchido pela sugestão** (Registrar semana) | fundo `--cor-primaria-suave` que fica 1s e se desfaz, só nos campos que a sugestão tocou | espera 1s, depois `--duracao-longa`, padrão | igual (é cor), em 150ms |
 | **Fila recarregada depois de salvar** | as linhas trocam de lugar sem deslizar; a lista nova esmaece para dentro | `--duracao-curta`, entrada | igual (é opacidade) |
 | **"Só ajudante" marcado/desmarcado** | o texto que aparece esmaece; o que sai some na hora | `--duracao-curta`, entrada | igual (é opacidade) |
 | **Aviso de sucesso** | esmaece e desce 8px do topo até o lugar | `--duracao-media`, entrada | só esmaece |
@@ -2794,6 +3421,17 @@ medido lá, o número foi repetido para a tabela ficar completa.
 | Fila: borda do bloco de erro contra o painel | `#BD1F26` | `#FFFFFF` | **6.20:1** | 3.0 | passa AA |
 | Etiqueta "Este par já aconteceu antes": texto e ícone | `--cor-erro` `#BD1F26` | `#FDE5E5` | **5.17:1** | 4.5 | passa AA |
 | Etiqueta de par repetido: borda contra o cartão da parte | `#BD1F26` | `#FFFFFF` | **6.20:1** | 3.0 | passa AA |
+| Sugestão: etiqueta de preferência, texto e ícone | `--cor-atencao` `#6E4D00` | `--cor-atencao-fundo` `#FDF5E5` | **7.11:1** | 4.5 | passa AA |
+| Sugestão: borda âmbar contra o cartão | `--cor-atencao-borda` `#A86E00` | `#FFFFFF` | **4.29:1** | 3.0 | passa AA |
+| "Trocado por você": texto e ícone | `--roxo-800` `#4D1A94` | `--roxo-100` `#EDE5FD` | **9.11:1** | 4.5 | passa AA |
+| "Trocado por você": borda contra o cartão | `--roxo-700` `#6E1FBD` | `#FFFFFF` | **8.10:1** | 3.0 | passa AA |
+| Campo em destaque: o nome escolhido | `--cor-texto` `#2D1F3D` | `--cor-primaria-suave` `#EDE5FD` | **12.53:1** | 4.5 | passa AA |
+| Campo em destaque: borda contra o cartão (o limite que identifica o campo) | `--cor-borda-campo` `#8080A8` | `#FFFFFF` | **3.77:1** | 3.0 | passa AA |
+| Campo em destaque: borda contra o próprio fundo | `#8080A8` | `#EDE5FD` | **3.09:1** | 3.0 | passa AA (por pouco; ver nota) |
+| Linhas neutras do cartão ("Não há outra dupla…", "Sugerida para outra data…") | `--cor-texto-suave` `#4D4D6E` | `#FFFFFF` | **8.07:1** | 4.5 | passa AA |
+| Frase de apoio e resumo de Preencher, sobre o fundo | `#4D4D6E` | `--cor-fundo` `#F5EDFD` | **7.08:1** | 4.5 | passa AA |
+| Bloco de erro de Preencher: borda contra o fundo | `--cor-erro` `#BD1F26` | `#F5EDFD` | **5.44:1** | 3.0 | passa AA |
+| Anel de foco no título da parte | `--cor-foco` `#6E1FBD` | `#FFFFFF` | **8.10:1** | 3.0 | passa AA |
 
 ### Tema escuro
 
@@ -2829,6 +3467,36 @@ medido lá, o número foi repetido para a tabela ficar completa.
 | Fila: borda do bloco de erro contra o painel | `#FDA8A8` | `#2D1F3D` | **8.25:1** | 3.0 | passa AA |
 | Etiqueta "Este par já aconteceu antes": texto e ícone | `--cor-erro` `#FDA8A8` | `#4D1F1F` | **7.41:1** | 4.5 | passa AA |
 | Etiqueta de par repetido: borda contra o cartão da parte | `#FDA8A8` | `#2D1F3D` | **8.25:1** | 3.0 | passa AA |
+| Sugestão: etiqueta de preferência, texto e ícone | `--cor-atencao` `#F5BD6E` | `--cor-atencao-fundo` `#4D2D00` | **7.33:1** | 4.5 | passa AA |
+| Sugestão: borda âmbar contra o cartão | `--cor-atencao-borda` `#F5BD6E` | `#2D1F3D` | **9.01:1** | 3.0 | passa AA |
+| "Trocado por você": texto e ícone | `--roxo-200` `#D1BDFA` | `--roxo-800` `#4D1A94` | **6.54:1** | 4.5 | passa AA |
+| "Trocado por você": borda contra o cartão | `--roxo-300` `#BDA8F5` | `#2D1F3D` | **7.33:1** | 3.0 | passa AA |
+| Campo em destaque: o nome escolhido | `--cor-texto` `#F5F5FA` | `--cor-primaria-suave` `#4D1A94` | **10.22:1** | 4.5 | passa AA |
+| Campo em destaque: borda contra o cartão (o limite que identifica o campo) | `--cor-borda-campo` `#8080A8` | `#2D1F3D` | **4.05:1** | 3.0 | passa AA |
+| Campo em destaque: borda contra o próprio fundo | `#8080A8` | `#4D1A94` | **2.94:1** | — | não é o limite do campo; ver nota |
+| Linhas neutras do cartão | `--cor-texto-suave` `#D1D1E5` | `#2D1F3D` | **10.16:1** | 4.5 | passa AA |
+| Frase de apoio e resumo de Preencher, sobre o fundo | `#D1D1E5` | `--cor-fundo` `#1A141F` | **12.00:1** | 4.5 | passa AA |
+| Bloco de erro de Preencher: borda contra o fundo | `--cor-erro` `#FDA8A8` | `#1A141F` | **9.75:1** | 3.0 | passa AA |
+| Anel de foco no título da parte | `--cor-foco` `#BDA8F5` | `#2D1F3D` | **7.33:1** | 3.0 | passa AA |
+
+**Os pares da sugestão (parte 16).** Quase todos já estavam medidos, porque
+as três severidades da etiqueta foram calculadas antes de existir tela que as
+usasse. Dois números saíram agora. A luminância de `#8080A8` é **0.2285**
+(canais 128, 128 e 168: 0.2159, 0.2159 e 0.3912 depois de deslinearizar), e
+a borda do campo contra o destaque dá (0.8113 + 0.05) / (0.2285 + 0.05) =
+**3.09:1** no claro e (0.2285 + 0.05) / (0.0446 + 0.05) = **2.94:1** no
+escuro. O vermelho de erro do escuro sobre o fundo da aplicação, que não
+estava medido porque até aqui o bloco de erro vivia dentro de cartões, dá
+(0.5172 + 0.05) / (0.0082 + 0.05) = **9.75:1**.
+
+**Por que os 2.94:1 do destaque no escuro não reprovam.** O SC 1.4.11 pede
+3:1 para a informação visual **necessária para identificar o componente**, e
+o que identifica um campo é o limite dele contra o que está em volta: a borda
+contra o cartão, que continua em 4.05:1 durante o destaque. A borda contra o
+próprio preenchimento é um contorno interno, e o preenchimento dura pouco
+mais de um segundo. O número fica declarado para ninguém ter de refazer a
+conta, e para não se usar `--cor-primaria-suave` como fundo **permanente** de
+campo no escuro sem rever a borda.
 
 Luminâncias novas usadas nesta tabela, para quem quiser refazer a conta:
 `#EDE5FD` = 0.8113, `#4D1A94` = 0.0446, `#D1BDFA` = 0.5685,
@@ -3065,6 +3733,40 @@ exceção já decidida por ele. Todas são reversíveis sem redesenho.
   de ajudante ("· já fez com ela"). Seria o aviso no momento mais barato,
   mas é um sexto fato numa linha que o celular já corta.
 
+### 8. A sugestão dentro de Registrar semana (30/09/2026)
+
+O dono decidiu o quê: não há tela nova, Registrar semana ganha Preencher e
+Outra sugestão, Preencher mantém o que foi escolhido, a sugestão conta o
+histórico inteiro menos a data em edição, e Outra sugestão evita as duplas
+recusadas. As escolhas abaixo são de **como**, e foram minhas. As cinco
+primeiras mudam o que o dono vai sentir ao usar, e valem a conversa. Todas
+são reversíveis sem redesenho.
+
+| Decisão | Escolha | Alternativa |
+| ------- | ------- | ----------- |
+| Nome do botão final | **"Salvar semana"**, como hoje: verdadeiro para registrar o passado, corrigir e aceitar sugestões | "Confirmar semana", do `CLAUDE.md`, que só é verdadeiro no terceiro caso |
+| Falta tipo numa parte a preencher | **Tudo ou nada**: nada é preenchido, erro no campo, foco nele, como em Salvar | Preencher o que tem tipo e marcar o resto; poupa um toque, mas deixa o resultado pela metade e o foco sem destino claro |
+| O que Outra sugestão refaz | **A dupla inteira**; para manter uma irmã, esvaziar o outro campo e usar Preencher | Trocar só o nome que veio da sugestão; exigiria lembrar e mostrar a origem de cada campo |
+| Distinguir parte sugerida | **Destaque passageiro** nos campos que a sugestão tocou, e nenhuma marca permanente | Etiqueta permanente "Sugestão do Mii", que estaria em todas as partes depois de um Preencher |
+| Foco depois de Preencher | **Título da primeira parte sugerida** | Ficar no botão; mais previsível para o leitor de tela, mas obriga a rolar para cima para conferir |
+| Onde fica Preencher | **Embaixo das partes**, depois de "Acrescentar parte" | Logo depois da data, no alto; mais visível na chegada, mas tocado antes de haver tipos |
+| Quando Outra sugestão aparece | **Só com a dupla completa** | Sempre, agindo como Preencher numa parte vazia; dois nomes para a mesma ação |
+| Trocar o tipo de uma parte sugerida | **Conta como troca**: saem as etiquetas, entra "Trocado por você" | Manter as etiquetas; mas "Fora da ordem" foi calculado para o tipo antigo |
+| Voltar à dupla sugerida | **As etiquetas voltam** e "Trocado por você" sai | Ficar marcada como trocada para sempre |
+| Mudança durante o pedido | **Resposta descartada**, com aviso para tocar de novo | Aplicar só nos campos ainda vazios; arrisca pôr a mesma irmã em duas partes |
+| Apoio do cabeçalho | **"Copie do Hourglass as partes desta reunião. Preencher sugere as duplas."** | Manter a frase atual, que não conta que a tela agora sugere |
+
+**Duas observações que não desenhei**, por serem funcionalidade nova:
+
+- **Conferir as preferências numa dupla escolhida à mão.** Hoje só o par
+  repetido é conferido em qualquer dupla; "Fora da ordem" e "Repetiu o
+  papel…" só existem na sugestão. Um pedido ao backend que avaliasse uma
+  dupla qualquer permitiria trocar "Trocado por você" pelas etiquetas reais
+  da dupla nova.
+- **Recomeçar as recusadas.** Quando Outra sugestão chega a "não há outra
+  dupla", o dono não tem como rever as que recusou, exceto escolhendo à mão.
+  Um "recomeçar" resolveria, ao preço de mais um botão no cartão.
+
 ---
 
 ## Lacunas
@@ -3152,6 +3854,43 @@ verdade para a fila e pode soar falso para quem lembra que ela já fez parte.
 O texto foi pedido pelo dono e ficou; a página da irmã já usa, para o mesmo
 caso, "Nenhuma parte com data ainda". Se a diferença incomodar no uso, a
 troca é de texto, não de desenho.
+
+**O `CLAUDE.md` ainda descreve "Montar a semana" e "Confirmar semana".**
+*(Parte 16, 30/09/2026.)* A seção "Como o usuário trabalha" fala numa tela
+própria e num botão *Confirmar semana*. Com a decisão de pôr a sugestão
+dentro de Registrar semana, e com a recomendação de manter "Salvar semana",
+esse trecho precisa ser atualizado pelo dono. Não é arquivo que esta spec
+edite.
+
+**O contrato do pedido de sugestão.** *(Parte 16.)* A spec supõe três coisas
+que dependem da API e precisam ser conferidas quando o endpoint existir: que
+o front manda **o rascunho inteiro** (as partes, com os nomes já escolhidos,
+para que contem) e, em Outra sugestão, **as duplas recusadas** daquela parte;
+que a resposta traz, por parte, a dupla e os códigos de etiqueta **ou** "sem
+sugestão"; e se "sem sugestão" pode vir também no Preencher, e não só em
+Outra sugestão. A spec cobre os dois casos para nenhum ser inventado na hora,
+mas a resposta muda um texto.
+
+**O rascunho quando a sessão expira.** *(Parte 16.)* "A sessão expirou…
+Entre de novo para continuar" leva a pessoa ao login, e hoje nada guarda o
+que estava na tela. Com a sugestão, o rascunho vale mais (sugestões
+recusadas, trocas feitas), e perdê-lo dói mais. Conversa com a lacuna do
+rascunho ao trocar de seção, acima.
+
+**Uma data com registro apaga o rascunho feito do zero.** *(Parte 16.)* Se
+o dono preencher uma semana numa data sem registro e depois trocar a data
+para uma que tem registro, as partes gravadas substituem as da tela, sem
+aviso. Com a sugestão, isso pode apagar um Preencher inteiro. É
+comportamento de antes desta parte, e não o redesenhei; se incomodar, o
+remédio é perguntar antes de substituir um rascunho com nomes.
+
+**Uma contradição a resolver: "O que não anima" contra o catálogo.** A lista
+"O que não anima" diz que a etiqueta de regra afrouxada não anima ao
+aparecer; o catálogo de movimento já tinha a etiqueta de par repetido
+esmaecendo em `--duracao-curta`, e a parte 16 segue o catálogo. As duas
+regras precisam virar uma: a leitura que proponho é que a etiqueta **não se
+move nem pisca**, mas pode esmaecer, que não é movimento. O item da lista
+fica como está até o dono e o `revisor-front` concordarem.
 
 **Nenhum dado real.** Os nomes usados nos exemplos são "Irmã Alfa" e
 "Irmã Beta", inventados. Quando o front for implementado, os dados de exemplo

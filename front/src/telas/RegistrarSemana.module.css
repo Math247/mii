@@ -115,23 +115,30 @@
   border-top: 1px solid var(--cor-borda);
 }
 
-/* ---------- O par repetido ---------- */
+/* ---------- As etiquetas de regra afrouxada ---------- */
 
-/* A etiqueta "Regra forte cedeu" (docs/design-system.md, "A etiqueta de
-   regra afrouxada"): vermelho porque diz qual regra cedeu -- a mais
-   forte --, e não quem errou. O texto diz tudo; cor e ícone só aceleram
-   a leitura. Quebra linha, nunca trunca. */
-.parRepetido {
+/* Uma lista, uma etiqueta por item, na ordem de severidade (quem ordena
+   é o front). Logo abaixo da ajudante, a --esp-2 dela. */
+.etiquetas {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--esp-1);
+  margin: var(--esp-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* docs/design-system.md, "A etiqueta de regra afrouxada": texto inteiro,
+   ícone da severidade, fundo e borda. Quebra linha, nunca trunca, e não é
+   clicável -- por isso 24px, e não os 44px de um alvo. */
+.etiqueta {
   display: inline-flex;
   align-items: center;
   gap: var(--esp-1);
   min-height: 1.5rem;
-  margin: var(--esp-2) 0 0;
   padding: var(--esp-1) var(--esp-3);
-
-  color: var(--cor-erro);
-  background: var(--cor-erro-fundo);
-  border: 1px solid var(--cor-erro);
+  border: 1px solid;
   border-radius: var(--raio-1);
 
   font-size: var(--fs-100);
@@ -141,7 +148,31 @@
   animation: esmaece var(--duracao-curta) var(--curva-entrada) both;
 }
 
-.parNaoConferido {
+/* Regra forte cedeu: vermelho porque diz qual regra cedeu -- a mais
+   forte --, e não quem errou. */
+.forte {
+  color: var(--cor-erro);
+  background: var(--cor-erro-fundo);
+  border-color: var(--cor-erro);
+}
+
+/* Preferência cedeu: dentro do previsto. */
+.preferencia {
+  color: var(--cor-atencao);
+  background: var(--cor-atencao-fundo);
+  border-color: var(--cor-atencao-borda);
+}
+
+/* Escolha manual: o roxo da marca. Escolha do dono não é problema e não
+   deve parecer um. */
+.manual {
+  color: var(--cor-manual);
+  background: var(--cor-manual-fundo);
+  border-color: var(--cor-manual-borda);
+}
+
+/* As linhas neutras: fatos sobre a sugestão, não regras que cederam. */
+.linhaNeutra {
   margin-top: var(--esp-2);
 }
 
@@ -177,4 +208,111 @@
   flex-direction: column;
   gap: var(--esp-5);
   min-width: 0;
+}
+
+/* ---------- A sugestão ---------- */
+
+/* Acrescentar e Preencher, a frase de apoio e a região do resumo. */
+.blocoDoPreencher {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-2);
+}
+
+/* No celular, empilhados em largura total; a partir de 40rem, na mesma
+   linha, cada um na largura do próprio texto. */
+.acoesDasPartes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-3);
+}
+
+/* O pé do cartão: Outra sugestão em cima, com peso, e Remover embaixo,
+   discreto e a uma linha inteira de distância -- colados, um toque na
+   fronteira removeria a dupla que o dono queria só trocar. */
+.pe {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--esp-3);
+}
+
+.pe > .remover {
+  align-self: flex-start;
+}
+
+@media (min-width: 40rem) {
+  .acoesDasPartes {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+
+  .pe {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+}
+
+/* Os dois rótulos do botão ocupado no mesmo lugar: o botão fica na
+   largura do maior e não cresce ao mudar. */
+.rotulos {
+  display: inline-grid;
+}
+
+.rotulos > span {
+  grid-area: 1 / 1;
+}
+
+.escondido {
+  visibility: hidden;
+}
+
+.ocupavel[aria-disabled="true"] {
+  cursor: default;
+}
+
+.erroDaSugestao {
+  display: flex;
+  gap: var(--esp-2);
+  margin: 0;
+  padding: var(--esp-3) var(--esp-4);
+
+  background: var(--cor-erro-fundo);
+  color: var(--cor-texto);
+  border: 1px solid var(--cor-erro);
+  border-radius: var(--raio-2);
+}
+
+.iconeDoErro {
+  margin-top: 0.2em;
+  color: var(--cor-erro);
+}
+
+/* O campo que a sugestão preencheu se acende e se desfaz: mostra onde a
+   tela mudou, como a linha recém-salva da lista de irmãs. É cor, não
+   movimento; com movimento reduzido, a volta fica mais curta pelo token. */
+.destacado {
+  animation: campo-destacado var(--duracao-longa) var(--curva-padrao) 1s backwards;
+}
+
+@keyframes campo-destacado {
+  from {
+    background: var(--cor-primaria-suave);
+  }
+
+  to {
+    background: var(--cor-superficie);
+  }
+}
+
+/* Texto só para leitor de tela: fora da vista por recorte, e não por
+   `display: none`, que o tiraria também da árvore de acessibilidade. */
+.soLeitor {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }

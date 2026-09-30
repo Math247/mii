@@ -27,3 +27,16 @@ def sobrecarregado() -> HTTPException:
         detail="tente_novamente",
         headers={"Retry-After": "5", "Cache-Control": "no-store"},
     )
+
+
+def recusa(
+    detalhe: str, codigo: int = status.HTTP_422_UNPROCESSABLE_CONTENT
+) -> HTTPException:
+    """Um pedido recusado pelo conteúdo, com o motivo como código.
+
+    Sem cache, como toda resposta das rotas logadas: uma recusa pode dizer
+    algo sobre o que existe no cadastro.
+    """
+    return HTTPException(
+        status_code=codigo, detail=detalhe, headers={"Cache-Control": "no-store"}
+    )
