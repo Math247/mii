@@ -75,8 +75,8 @@ exposto à internet pelo Cloudflare Tunnel, num domínio próprio.**
 - **Disco criptografado e religar sozinho brigam.** Com a criptografia
   padrão do instalador, a senha do disco é pedida a cada vez que o
   notebook liga, e depois de uma queda longa o Mii só volta quando alguém
-  digitar a senha no próprio notebook. A escolha entre as duas coisas é do
-  dono, e fica registrada no guia de preparação.
+  digitar a senha no próprio notebook. **O dono escolheu criptografar**
+  (30/09/2026); o raciocínio está no guia de preparação.
 - **O domínio é o único custo**, na casa de dezenas de reais por ano. É a
   primeira exceção à regra "só ferramenta gratuita" do `CLAUDE.md`, e a
   regra precisa ser atualizada quando o dono escolher o domínio.
@@ -93,6 +93,10 @@ exposto à internet pelo Cloudflare Tunnel, num domínio próprio.**
   persistente, e o pool e o semáforo continuam fazendo o que fazem.
 - **O aprendizado que o projeto existe para dar:** servidor Linux, rede,
   TLS, deploy, backup e monitoramento, sem painel no meio.
+- **Mudar de casa não muda a configuração.** O túnel é aberto pelo
+  notebook, de dentro para fora, e a Cloudflare não guarda o endereço da
+  casa: o domínio e o HTTPS continuam iguais. Muda só a rede local, e o
+  guia tem uma seção para isso. O dono vai se mudar na virada do ano.
 - **A saída continua barata.** Tudo roda em container descrito em arquivo
   versionado ([ADR 0001](0001-tudo-em-container.md)); mudar para outro
   servidor, na nuvem ou não, é levar o mesmo Compose.
