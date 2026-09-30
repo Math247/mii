@@ -33,7 +33,7 @@ comandos, as armadilhas e um resumo.
 | 13 | [As designações](13-as-designacoes.md) | Histórico no lugar da matriz, dado derivado × armazenado, a semana como unidade de escrita, trava consultiva, regra fora do banco e teste que a vigia, teste que observa em vez de supor, fuso e data sem hora |
 | 14 | [A carga do Notion](14-a-carga-do-notion.md) | Importação como simulação por padrão, decisão por código sem expor nomes, histórico sem data em tabela própria, uma regra só para quem grava, privacidade que não depende de máscara, bomba de zip, teste que mexe em dado alheio |
 | 15 | [As regras do rodízio](15-as-regras-do-rodizio.md) | Fila como dado derivado, histórico sem data não ordena, regra dura × forte × preferência, a ordem entre as regras, etiqueta como código, ordem alfabética com NFD, núcleo puro e borda fina, checagem que esconde outra, gerador lido duas vezes, a semana em edição fora da conta, `NULL` que esvazia a consulta, desenhar um só em vez de esconder, silêncio que precisa significar, recomendação que cede ao uso |
-| 16 | Montar a semana | *a escrever* |
+| 16 | [Montar a semana](16-montar-a-semana.md) | Sugestão como rascunho que não grava, uma tarefa numa tela só, escolha do dono fora das regras duras, rascunho que pesa × recusa que exclui, o rodízio é distância e não antes/depois, erro de quem chama × resultado, teto de entrada medido no formato real, resposta atrasada descartada e chave estável, um anúncio por gesto, `aria-disabled` × `disabled`, o instrumento de medição e a rodada de controle, teste intermitente é defeito, espião quando os dados escondem o efeito |
 | 17 | Mensagens | *a escrever* |
 
 ## Decisões de arquitetura
@@ -116,7 +116,11 @@ ele viraria um teste silenciosamente não executado. A Parte 5 levou a ideia
 para dentro da requisição: quem não acha conexão no pool em cinco segundos,
 ou vaga no semáforo do Argon2 em dois, leva um `503` honesto — porque
 esperar indefinidamente acumula requisições, memória e threads até o
-processo morrer de um jeito que ninguém consegue diagnosticar.
+processo morrer de um jeito que ninguém consegue diagnosticar. Na Parte
+16 a ideia separou **erro** de **resultado**: uma parte a completar sem
+tipo levanta `ValueError` no núcleo e vira `422` na rota, em vez de
+responder "sem dupla possível" — resposta que o dono levaria a sério e que
+esconderia o defeito de quem a produziu.
 
 **Reproduzível.** Dado o mesmo código-fonte, o mesmo resultado — hoje, no
 servidor, ou daqui a um ano. Versões fixadas e ambiente descrito em arquivo
@@ -212,6 +216,19 @@ escrever teste. E a revisão pediu trocar `Infinity - Infinity`, que dá
 `NaN`, por uma comparação explícita; perguntado ao Node, o `sort` tratava
 o `NaN` como empate, e a ordem saía igual — a troca ficou pela
 legibilidade, e o capítulo não repete que havia defeito sem ter visto.
+Na Parte 16 a desconfiança chegou ao instrumento que mede os testes. O
+script de mutações contava só as linhas `FAILED`, e uma mutação que deixou
+o código sem importar — erro de coleta, nenhum teste rodado — saiu como
+"escapou". No front, as 21 mutações saíram "escapou", porque o Vitest põe
+códigos de cor antes do `×` e a expressão nunca casava. **O instrumento de
+medição é código, e tem defeitos de código**: um resultado uniforme demais
+pede que se olhe a régua, e uma rodada de controle, sem mutação, diz se ela
+está no zero. A mesma parte mostrou que **teste intermitente é defeito
+intermitente**: o de Irmãs falhava duas vezes em doze rodadas porque um
+erro atrasado apagava a lista, e o teste que o prova segura a resposta em
+vez de esperar a sorte. E, com as irmãs reais no topo da fila do banco de
+desenvolvimento, dois testes de rota não conseguiam ver o efeito na
+resposta; passaram a conferir a chamada, com um espião.
 
 **O caminho preguiçoso deve ser o caminho correto.** Quando a segurança de
 um arranjo depende de alguém lembrar de fazer a coisa certa, ela vai falhar

@@ -286,11 +286,28 @@ tente transformá-lo em substituto do Hourglass.
 
 ### Como o usuário trabalha
 
-Ele monta o mês seguinte durante o mês corrente. A tela principal se chama
-**"Montar a semana"**: informa a data da quarta e quantas duplas precisa,
-clica em *Preencher* e recebe as duplas sugeridas em rascunho. Pode trocar
-qualquer nome, pedir outra sugestão só para uma dupla, tirar ou acrescentar
-duplas. **Nada é salvo até *Confirmar semana*.**
+Ele monta o mês seguinte durante o mês corrente. **Não há tela "Montar a
+semana"**: a sugestão mora dentro de **Registrar semana**. Ele informa a
+data, copia do Hourglass as partes da reunião, e clica em **Preencher**,
+que sugere duplas só para o que estiver em branco — **o que ele já
+escolheu fica**. Pode trocar qualquer nome, pedir **Outra sugestão** numa
+parte (troca a dupla inteira e evita as que ele já recusou ali), tirar ou
+acrescentar partes. **Nada é salvo até *Salvar semana*.**
+
+Decisões do dono na Parte 16, com o porquê no capítulo
+`docs/16-montar-a-semana.md`:
+
+- **Uma tela só.** Duas telas para a mesma tarefa seriam regras mantidas em
+  dobro, e Registrar semana já é um rascunho que só grava ao salvar.
+- **Preencher mantém o que foi escolhido**, para ele poder fixar as duplas
+  que já tem em mente e deixar o sistema completar em volta.
+- **A sugestão conta o histórico inteiro**, inclusive as semanas depois da
+  data; só a data em edição sai. Se uma irmã já está gravada em 21/10,
+  sugeri-la para 14/10 a faria fazer partes em semanas seguidas.
+- **O botão continua "Salvar semana"**: nomeia o efeito, e não a
+  intenção, e a tela também registra semanas passadas e corrige semanas
+  gravadas.
+- **Outra sugestão troca a dupla inteira.**
 
 Depois envia uma mensagem para cada irmã, a partir de um modelo editável e
 salvo. A mensagem **não precisa dizer a data nem a parte** — a irmã já
@@ -325,7 +342,7 @@ recebeu o papel no Salão do Reino.
 13. [x] Designações: registrar a semana e a página da irmã
 14. [x] A carga inicial, a partir do export do Notion
 15. [x] As regras de rodízio, com os testes de volta
-16. [ ] Montar a semana
+16. [x] Montar a semana (Preencher e Outra sugestão, dentro de Registrar semana)
 17. [ ] Mensagens
 
 **No radar** *(pedidos do dono, sem fase definida)*

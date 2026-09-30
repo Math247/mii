@@ -27,6 +27,10 @@ const TIPOS = [
 let pessoas: Pessoa[];
 let papel: string;
 let falharLista: boolean;
+// Segura a resposta do primeiro pedido da lista, para o teste escolher a
+// ordem em que as respostas chegam.
+let segurarPrimeiroPedido: Promise<void> | null;
+let pedidosDaLista: number;
 let recusarGravacao: boolean;
 let pedidos: { metodo: string; caminho: string; corpo: unknown }[];
 let usuario: UserEvent;
@@ -39,6 +43,8 @@ beforeEach(() => {
   pessoas = [];
   papel = "administrador";
   falharLista = false;
+  segurarPrimeiroPedido = null;
+  pedidosDaLista = 0;
   recusarGravacao = false;
   pedidos = [];
   usuario = userEvent.setup();
@@ -56,7 +62,12 @@ beforeEach(() => {
       if (caminho === "/api/tipos-de-parte") return json(TIPOS);
 
       if (caminho === "/api/pessoas" && metodo === "GET") {
-        return falharLista ? json({ detail: "erro" }, 500) : json(pessoas);
+        // A falha é decidida quando o pedido chega, e não quando a
+        // resposta sai: é o que um servidor de verdade faria.
+        const falhar = falharLista;
+        if (++pedidosDaLista === 1 && segurarPrimeiroPedido)
+          await segurarPrimeiroPedido;
+        return falhar ? json({ detail: "erro" }, 500) : json(pessoas);
       }
       if (recusarGravacao && (metodo === "POST" || metodo === "PUT")) {
         return json({ detail: "sem_permissao" }, 403);
@@ -177,6 +188,31 @@ describe("a lista", () => {
     await usuario.click(screen.getByRole("button", { name: "Tentar de novo" }));
 
     expect(await screen.findByText("Irmã Alfa")).toBeInTheDocument();
+  });
+
+  it("um erro atrasado de um pedido antigo não apaga a lista que já chegou", async () => {
+    // Em modo estrito, a abertura pede a lista duas vezes. O primeiro
+    // pedido fica preso; o segundo falha e mostra o erro. "Tentar de
+    // novo" traz a lista. Só então o primeiro responde -- com erro.
+    let soltar = () => {};
+    segurarPrimeiroPedido = new Promise((resolver) => {
+      soltar = resolver;
+    });
+    falharLista = true;
+    await abrirEm("/irmas");
+    await screen.findByRole("alert");
+
+    falharLista = false;
+    pessoas = [irma({ id: 1, nome: "Irmã Alfa" })];
+    await usuario.click(screen.getByRole("button", { name: "Tentar de novo" }));
+    expect(await screen.findByText("Irmã Alfa")).toBeInTheDocument();
+
+    soltar();
+    await waitFor(() => expect(pedidosDaLista).toBe(3));
+    // A resposta velha chegou e foi ignorada.
+    await new Promise((resolver) => setTimeout(resolver, 50));
+    expect(screen.getByText("Irmã Alfa")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("para quem só consulta, não oferece cadastrar nem editar", async () => {

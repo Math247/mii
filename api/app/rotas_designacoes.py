@@ -16,12 +16,13 @@ import datetime
 import logging
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, Response, status
 from pydantic import BaseModel, Field, field_validator, model_validator
 from pydantic_core import PydanticCustomError
 
 from . import designacoes
 from .dependencias import ExigeAdministrador, ExigeCsrf, UsuarioAtual
+from .respostas import recusa
 
 
 def _sem_cache(resposta: Response) -> None:
@@ -118,14 +119,6 @@ def _semana(data: datetime.date, partes: list[designacoes.Parte]) -> SemanaRespo
     )
 
 
-def _recusa(
-    detalhe: str, codigo: int = status.HTTP_422_UNPROCESSABLE_CONTENT
-) -> HTTPException:
-    return HTTPException(
-        status_code=codigo, detail=detalhe, headers={"Cache-Control": "no-store"}
-    )
-
-
 @roteador.get("/semanas/{data}")
 def buscar_semana(data: datetime.date, _: UsuarioAtual) -> SemanaResposta:
     return _semana(data, designacoes.buscar_semana(data))
@@ -149,9 +142,9 @@ def substituir_semana(
     try:
         antes, gravadas = designacoes.substituir_semana(data, partes)
     except designacoes.PessoaInexistente as erro:
-        raise _recusa("pessoa_inexistente") from erro
+        raise recusa("pessoa_inexistente") from erro
     except designacoes.TipoInexistente as erro:
-        raise _recusa("tipo_de_parte_invalido") from erro
+        raise recusa("tipo_de_parte_invalido") from erro
 
     # O rastro de quem mudou o quê. Gravar uma semana apaga a versão
     # anterior, e CSRF e papel respondem "quem pode fazer" -- não "o que
@@ -173,7 +166,7 @@ def substituir_semana(
 def historico(pessoa_id: int, _: UsuarioAtual) -> HistoricoResposta:
     resultado = designacoes.historico(pessoa_id)
     if resultado is None:
-        raise _recusa("pessoa_nao_encontrada", status.HTTP_404_NOT_FOUND)
+        raise recusa("pessoa_nao_encontrada", status.HTTP_404_NOT_FOUND)
     return HistoricoResposta(
         contagem=[
             ContagemResposta(tipo_de_parte_id=tipo, quantidade=n)

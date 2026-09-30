@@ -85,6 +85,11 @@
   --cor-atencao: #6e4d00;
   --cor-atencao-fundo: #fdf5e5;
   --cor-atencao-borda: #a86e00;
+  /* Escolha manual ("Trocado por você"): o roxo da marca, porque escolha
+     do dono não é problema e não deve parecer um. */
+  --cor-manual: var(--roxo-800);
+  --cor-manual-fundo: var(--roxo-100);
+  --cor-manual-borda: var(--roxo-700);
   --cor-sucesso: #1a6e4d;
 
   /* ---------- Papéis: desabilitado ---------- */
@@ -209,6 +214,9 @@
     --cor-atencao: #f5bd6e;
     --cor-atencao-fundo: #4d2d00;
     --cor-atencao-borda: #f5bd6e;
+    --cor-manual: var(--roxo-200);
+    --cor-manual-fundo: var(--roxo-800);
+    --cor-manual-borda: var(--roxo-300);
     --cor-sucesso: #80d1a8;
 
     --cor-desabilitado-fundo: var(--neutro-800);
