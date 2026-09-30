@@ -19,6 +19,9 @@
 const COOKIE_CSRF = "__Host-csrf";
 const CABECALHO_CSRF = "X-CSRF-Token";
 
+/** O papel que pode alterar dados. O mesmo nome que o servidor usa. */
+export const PAPEL_ADMINISTRADOR = "administrador";
+
 export type Usuario = {
   nome: string;
   papel: string;
@@ -29,6 +32,9 @@ export type MotivoDaFalha =
   | "credenciais_invalidas"
   | "tentativas_demais"
   | "sobrecarregado"
+  | "sem_permissao"
+  | "nao_encontrada"
+  | "invalido"
   | "rede"
   | "desconhecido";
 
@@ -122,6 +128,23 @@ function falhaDe(resposta: Response): FalhaNaApi {
     return new FalhaNaApi("sobrecarregado");
   }
 
+  // 403 também é a resposta de CSRF inválido. Para a tela, os dois dizem
+  // a mesma coisa: esta sessão não pode fazer isto agora.
+  if (resposta.status === 403) {
+    return new FalhaNaApi("sem_permissao");
+  }
+
+  if (resposta.status === 404) {
+    return new FalhaNaApi("nao_encontrada");
+  }
+
+  // O front valida antes de enviar, então um 422 aqui é o servidor
+  // recusando algo que a tela deixou passar -- um tipo de parte que foi
+  // desativado no meio do caminho, por exemplo.
+  if (resposta.status === 422) {
+    return new FalhaNaApi("invalido");
+  }
+
   return new FalhaNaApi("desconhecido");
 }
 
@@ -155,4 +178,67 @@ export async function quemSouEu(): Promise<Usuario | null> {
     }
     throw erro;
   }
+}
+
+// ---------------------------------------------------------------------
+// Pessoas e tipos de parte
+// ---------------------------------------------------------------------
+
+export type TipoDeParte = {
+  id: number;
+  nome: string;
+};
+
+/**
+ * Uma pessoa da escala, no formato da API.
+ *
+ * O nome é "pessoa", e não "irmã", pelo mesmo motivo da tabela: o dono
+ * quer cadastrar irmãos no futuro. É a tela que diz "Irmãs".
+ */
+export type Pessoa = {
+  id: number;
+  nome: string;
+  so_ajudante: boolean;
+  ativa: boolean;
+  partes: number[];
+};
+
+export type DadosDaPessoa = {
+  nome: string;
+  so_ajudante: boolean;
+  partes: number[];
+};
+
+export async function listarTiposDeParte(): Promise<TipoDeParte[]> {
+  const resposta = await pedir("/api/tipos-de-parte");
+  return (await resposta.json()) as TipoDeParte[];
+}
+
+export async function listarPessoas(): Promise<Pessoa[]> {
+  const resposta = await pedir("/api/pessoas");
+  return (await resposta.json()) as Pessoa[];
+}
+
+export async function buscarPessoa(id: number): Promise<Pessoa> {
+  const resposta = await pedir(`/api/pessoas/${id}`);
+  return (await resposta.json()) as Pessoa;
+}
+
+export async function cadastrarPessoa(dados: DadosDaPessoa): Promise<Pessoa> {
+  const resposta = await pedir("/api/pessoas", {
+    method: "POST",
+    body: JSON.stringify(dados),
+  });
+  return (await resposta.json()) as Pessoa;
+}
+
+export async function atualizarPessoa(
+  id: number,
+  dados: DadosDaPessoa & { ativa: boolean },
+): Promise<Pessoa> {
+  const resposta = await pedir(`/api/pessoas/${id}`, {
+    method: "PUT",
+    body: JSON.stringify(dados),
+  });
+  return (await resposta.json()) as Pessoa;
 }

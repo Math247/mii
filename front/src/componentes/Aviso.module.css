@@ -1,0 +1,43 @@
+.aviso {
+  display: flex;
+  gap: var(--esp-3);
+  align-items: flex-start;
+
+  padding: var(--esp-3) var(--esp-4);
+  background: var(--cor-superficie);
+  color: var(--cor-texto);
+  border: 1px solid var(--cor-borda);
+  border-left: 4px solid var(--cor-sucesso);
+  border-radius: var(--raio-2);
+  box-shadow: var(--sombra-1);
+
+  /* Desce do topo até o lugar: responde "de onde veio isto?". */
+  animation: aviso-entra var(--duracao-media) var(--curva-entrada) both;
+}
+
+/* Recebe foco por código; o anel seria ruído num elemento que não se
+   aciona. */
+.aviso:focus {
+  outline: none;
+}
+
+.visto {
+  color: var(--cor-sucesso);
+  font-weight: var(--peso-maximo);
+}
+
+.texto {
+  margin: 0;
+}
+
+@keyframes aviso-entra {
+  from {
+    opacity: 0;
+    transform: translateY(calc(-1 * var(--deslocamento-entrada)));
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}

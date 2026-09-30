@@ -54,8 +54,15 @@ beforeEach(() => {
     vi.fn(async (caminho: string) => {
       if (caminho === "/api/eu") {
         return logado
-          ? new Response(JSON.stringify({ nome: "Pessoa de Teste", papel: "admin" }))
+          ? new Response(
+              JSON.stringify({ nome: "Pessoa de Teste", papel: "administrador" }),
+            )
           : new Response("{}", { status: 401 });
+      }
+      // A tela de Irmãs busca a lista ao abrir. Uma lista vazia basta
+      // aqui: estes testes são da navegação, não do cadastro.
+      if (caminho === "/api/pessoas") {
+        return new Response("[]");
       }
       if (caminho === "/api/logout") {
         logado = false;

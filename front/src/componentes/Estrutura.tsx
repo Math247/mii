@@ -49,9 +49,16 @@ export function Estrutura({ aoSair }: { aoSair: () => void }) {
     if (tipoDeNavegacao !== "POP") {
       window.scrollTo(0, 0);
     }
+    // O foco vai para o `<h1>`, a não ser que a tela tenha marcado outro
+    // alvo com `data-foco-inicial` -- é o aviso de sucesso, que quem
+    // acabou de salvar precisa ouvir antes do título.
+    //
     // `preventScroll`: por padrão, focar rola até o elemento focado, o
     // que no voltar jogaria a página para o topo por outro caminho.
-    conteudo.current?.querySelector("h1")?.focus({ preventScroll: true });
+    const alvo =
+      conteudo.current?.querySelector<HTMLElement>("[data-foco-inicial]") ??
+      conteudo.current?.querySelector("h1");
+    alvo?.focus({ preventScroll: true });
   }, [local.pathname, tipoDeNavegacao]);
 
   return (

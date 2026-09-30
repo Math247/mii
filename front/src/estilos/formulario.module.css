@@ -1,0 +1,167 @@
+/*
+ * Campos de formulário das telas logadas. A tela de login tem os
+ * próprios estilos e continua com eles.
+ */
+
+.formulario {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-5);
+}
+
+.grupo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-2);
+}
+
+.rotulo {
+  font-weight: var(--peso-medio);
+}
+
+.campo {
+  width: 100%;
+  min-height: var(--altura-controle);
+  padding: 0 var(--esp-3);
+
+  background: var(--cor-superficie);
+  color: var(--cor-texto);
+  border: 1px solid var(--cor-borda-campo);
+  border-radius: var(--raio-2);
+
+  font: inherit;
+  font-size: var(--fs-200);
+}
+
+/* O campo com erro ganha borda de 2px -- a espessura muda junto com a
+   cor, para o erro não depender só de cor. */
+.campo[aria-invalid="true"] {
+  border: 2px solid var(--cor-erro);
+}
+
+.erro {
+  margin: 0;
+  color: var(--cor-erro);
+  font-size: var(--fs-100);
+}
+
+.apoio {
+  margin: 0;
+  color: var(--cor-texto-suave);
+  font-size: var(--fs-100);
+}
+
+/* ---------- Grupo de caixas (<fieldset>) ---------- */
+.conjunto {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-1);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.conjunto legend {
+  margin-bottom: var(--esp-2);
+  padding: 0;
+}
+
+/* Um grupo não tem borda para engrossar; o erro vira um traço à
+   esquerda, e a mensagem diz o resto. */
+.conjuntoComErro {
+  padding-left: var(--esp-3);
+  box-shadow: inset 2px 0 0 var(--cor-erro);
+}
+
+/* Quando o grupo volta a aparecer (desmarcar "Só ajudante"), ele
+   esmaece. Quando sai, sai na hora -- nada encolhe. */
+.aparece {
+  animation: aparece var(--duracao-curta) var(--curva-entrada) both;
+}
+
+@keyframes aparece {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+/* ---------- Caixa de seleção ----------
+ * A nativa continua lá, invisível mas focável e clicável; a caixa
+ * desenhada acompanha o estado dela pelo seletor `:checked + .caixa`.
+ * O visto esmaece para dentro -- o "fade quando seleciona".
+ */
+.opcao {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--esp-3);
+  min-height: var(--altura-controle);
+  cursor: pointer;
+}
+
+.opcao input {
+  position: absolute;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin: 0;
+  opacity: 0;
+}
+
+.caixa {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+
+  background: var(--cor-superficie);
+  color: var(--cor-primaria-contraste);
+  border: 2px solid var(--cor-borda-campo);
+  border-radius: var(--raio-1);
+
+  transition:
+    background-color var(--transicao-rapida),
+    border-color var(--transicao-rapida);
+}
+
+.caixa svg {
+  width: 1rem;
+  height: 1rem;
+  opacity: 0;
+  transition: opacity var(--transicao-rapida);
+}
+
+.caixa svg path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.opcao input:checked + .caixa {
+  background: var(--cor-primaria);
+  border-color: var(--cor-primaria);
+}
+
+.opcao input:checked + .caixa svg {
+  opacity: 1;
+}
+
+/* O anel vai na caixa desenhada, porque a nativa está invisível. */
+.opcao input:focus-visible + .caixa {
+  outline: 3px solid var(--cor-foco);
+  outline-offset: 2px;
+}
+
+/* A frase de apoio embaixo de uma caixa, alinhada com o texto dela. */
+.apoioDaOpcao {
+  margin: calc(-1 * var(--esp-2)) 0 0 calc(1.5rem + var(--esp-3));
+  color: var(--cor-texto-suave);
+  font-size: var(--fs-100);
+}

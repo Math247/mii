@@ -13,15 +13,19 @@ from typing import Any
 from fastapi import FastAPI, HTTPException, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from psycopg_pool import PoolTimeout
 
 from .banco import abrir_pool, fechar_pool, versao_do_banco
 from .config import config
+from .respostas import sobrecarregado
 from .rotas_login import roteador as roteador_login
+from .rotas_pessoas import roteador as roteador_pessoas
 
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s %(levelname)s %(name)s %(message)s",
 )
+registro = logging.getLogger("mii.api")
 
 
 @asynccontextmanager
@@ -57,6 +61,7 @@ app = FastAPI(
 )
 
 app.include_router(roteador_login)
+app.include_router(roteador_pessoas)
 
 # Teto para o corpo de uma requisição. Quatro quilobytes é folgado para o
 # maior corpo que esta API recebe hoje — um e-mail de até 254 caracteres e
@@ -123,6 +128,28 @@ async def limitar_tamanho_do_corpo(request: Request, seguir: Any) -> Any:
 
     resposta: Any = await seguir(request)
     return resposta
+
+
+@app.exception_handler(PoolTimeout)
+async def pool_esgotado(pedido: Request, _: PoolTimeout) -> JSONResponse:
+    """Sem conexão livre no pool: o serviço está ocupado, não quebrado.
+
+    O login e a validação de sessão já tratavam isto um a um. Com as
+    rotas de pessoas, cada rota nova precisaria lembrar do mesmo `try` --
+    e a que esquecesse devolveria `500`, que leva o orquestrador a
+    reiniciar um processo que só estava cheio. Aqui vale para todas.
+
+    E deixa rastro no log. Pool esgotado é justamente o sinal que quem
+    opera o sistema precisa ver -- um 503 que ninguém registra é um
+    problema que só se descobre pela reclamação de quem usa.
+    """
+    registro.warning("pool de conexões esgotado: %s %s", pedido.method, pedido.url.path)
+    resposta = sobrecarregado()
+    return JSONResponse(
+        status_code=resposta.status_code,
+        content={"detail": resposta.detail},
+        headers=resposta.headers,
+    )
 
 
 @app.exception_handler(RequestValidationError)

@@ -1,0 +1,201 @@
+/*
+ * A lista de irmãs: um cartão só, com divisórias. Trinta cartões com
+ * borda seriam trinta molduras competindo com os nomes.
+ */
+
+.lista {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow: hidden;
+
+  background: var(--cor-superficie);
+  border-radius: var(--raio-3);
+  box-shadow: var(--sombra-1);
+}
+
+.lista > li + li {
+  border-top: 1px solid var(--cor-borda);
+}
+
+/* A linha inteira é o alvo, com no mínimo 64px. */
+.linha {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-3);
+  min-height: 4rem;
+  padding: var(--esp-3) var(--esp-4);
+
+  color: var(--cor-texto);
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+
+  transition: background-color var(--transicao-rapida);
+}
+
+/* Dentro do overflow:hidden da lista, o anel iria para fora e seria
+   cortado. */
+.linha:focus-visible {
+  outline-offset: -3px;
+}
+
+a.linha:active {
+  background: var(--cor-primaria-suave);
+}
+
+@media (hover: hover) {
+  a.linha:hover {
+    background: var(--cor-primaria-suave);
+  }
+}
+
+.texto {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.nome {
+  font-size: var(--fs-300);
+  font-weight: var(--peso-forte);
+}
+
+.papel {
+  color: var(--cor-texto-suave);
+  font-size: var(--fs-100);
+}
+
+.seta {
+  color: var(--cor-texto-suave);
+  font-size: var(--fs-400);
+  line-height: 1;
+}
+
+.etiqueta {
+  align-self: flex-start;
+  padding: 0 var(--esp-2);
+
+  color: var(--cor-texto-suave);
+  border: 1px solid var(--cor-borda-campo);
+  border-radius: var(--raio-1);
+
+  font-size: var(--fs-100);
+  font-weight: var(--peso-medio);
+}
+
+/* A lista chegando: cada linha esmaece e sobe 4px, 20ms depois da
+   anterior. O deslocamento e o atraso vêm de token -- no movimento
+   reduzido, os dois valem zero e sobra o esmaecimento. */
+.entra {
+  animation: item-entra var(--duracao-curta) var(--curva-entrada) both;
+  animation-delay: calc(var(--i, 0) * var(--escalonamento));
+}
+
+@keyframes item-entra {
+  from {
+    opacity: 0;
+    transform: translateY(var(--deslocamento-item));
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* A linha recém-salva acende e se desfaz. É cor, não movimento.
+   `backwards` e não `both`: com `both`, o fundo transparente do fim
+   ficaria preso por cima do hover e da pressão para sempre. */
+.destaque {
+  animation: destaque var(--duracao-longa) var(--curva-padrao) 1s backwards;
+}
+
+@keyframes destaque {
+  from {
+    background: var(--cor-primaria-suave);
+  }
+
+  to {
+    background: transparent;
+  }
+}
+
+/* ---------- Esqueleto ---------- */
+.esqueleto {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: var(--esp-2);
+}
+
+.barra {
+  display: block;
+  height: 0.875rem;
+  background: var(--cor-primaria-suave);
+  border-radius: var(--raio-1);
+  animation: pulsar 1s ease-in-out infinite alternate;
+}
+
+@keyframes pulsar {
+  from {
+    opacity: 0.55;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+/* Pulsar sem parar não tem token que o desligue: o esqueleto para aqui. */
+@media (prefers-reduced-motion: reduce) {
+  .barra {
+    animation: none;
+  }
+}
+
+/* ---------- Desativadas ---------- */
+.desativadas > summary {
+  display: flex;
+  align-items: center;
+  min-height: var(--altura-controle);
+
+  color: var(--cor-primaria-texto);
+  font-weight: var(--peso-medio);
+  border-radius: var(--raio-2);
+  cursor: pointer;
+}
+
+.desativadas[open] > .lista {
+  animation: aparece var(--duracao-curta) var(--curva-entrada) both;
+}
+
+@keyframes aparece {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+/* ---------- Erro ao carregar ---------- */
+.erro {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-3);
+  padding: var(--esp-4);
+
+  background: var(--cor-erro-fundo);
+  color: var(--cor-erro);
+  border-radius: var(--raio-2);
+}
+
+.erro:focus {
+  outline: none;
+}
+
+.textoDoErro {
+  margin: 0;
+}
