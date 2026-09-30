@@ -197,6 +197,72 @@ describe("a lista", () => {
   });
 });
 
+describe("a busca", () => {
+  it("filtra enquanto se digita, sem exigir acento, e diz quantas achou", async () => {
+    pessoas = [
+      irma({ id: 1, nome: "Irmã Inês" }),
+      irma({ id: 2, nome: "Irmã Beta" }),
+      irma({ id: 3, nome: "Irmã Inara" }),
+    ];
+
+    await abrirEm("/irmas");
+    await usuario.type(await screen.findByLabelText("Buscar irmã"), "ines");
+
+    expect(screen.getByText("Irmã Inês")).toBeInTheDocument();
+    expect(screen.queryByText("Irmã Beta")).not.toBeInTheDocument();
+    expect(screen.queryByText("Irmã Inara")).not.toBeInTheDocument();
+    expect(screen.getByText("1 encontrada")).toBeInTheDocument();
+    // A contagem do cabeçalho é do cadastro, não da busca.
+    expect(screen.getByText("3 ativas")).toBeInTheDocument();
+  });
+
+  it("procura também entre as desativadas", async () => {
+    pessoas = [
+      irma({ id: 1, nome: "Irmã Alfa" }),
+      irma({ id: 2, nome: "Irmã Gama", ativa: false }),
+      irma({ id: 3, nome: "Irmã Delta", ativa: false }),
+    ];
+
+    await abrirEm("/irmas");
+    await usuario.type(await screen.findByLabelText("Buscar irmã"), "gama");
+
+    expect(screen.queryByText("Irmã Alfa")).not.toBeInTheDocument();
+    expect(screen.getByText("Mostrar desativadas (1)")).toBeInTheDocument();
+  });
+
+  it("quando nada bate, oferece limpar e devolve a lista e o foco ao campo", async () => {
+    pessoas = [irma({ id: 1, nome: "Irmã Alfa" })];
+
+    await abrirEm("/irmas");
+    const campo = await screen.findByLabelText("Buscar irmã");
+    await usuario.type(campo, "zeta");
+
+    expect(screen.getByText("Nenhuma irmã encontrada.")).toBeInTheDocument();
+    // O zero é anunciado pela região viva, e não só desenhado no cartão.
+    expect(screen.getByText("Nenhuma encontrada")).toHaveAttribute(
+      "aria-live",
+      "polite",
+    );
+    // Não é o estado de cadastro vazio: a saída é limpar, não cadastrar.
+    expect(
+      screen.queryByText("Nenhuma irmã cadastrada ainda."),
+    ).not.toBeInTheDocument();
+
+    await usuario.click(screen.getByRole("button", { name: "Limpar busca" }));
+
+    expect(screen.getByText("Irmã Alfa")).toBeInTheDocument();
+    expect(campo).toHaveValue("");
+    expect(campo).toHaveFocus();
+  });
+
+  it("sem ninguém cadastrado, não há o que buscar", async () => {
+    await abrirEm("/irmas");
+
+    await screen.findByText("Nenhuma irmã cadastrada ainda.");
+    expect(screen.queryByLabelText("Buscar irmã")).not.toBeInTheDocument();
+  });
+});
+
 describe("o cadastro", () => {
   it("recusa nome vazio e leva o foco ao campo", async () => {
     await abrirEm("/irmas/nova");

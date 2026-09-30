@@ -180,6 +180,14 @@ a.linha:active {
   }
 }
 
+/* ---------- Busca sem resultado ---------- */
+
+/* O termo digitado volta na frase. Um texto longo sem espaço não tem
+   onde quebrar e empurraria a tela para os lados no celular. */
+.termoBuscado {
+  overflow-wrap: anywhere;
+}
+
 /* ---------- Erro ao carregar ---------- */
 .erro {
   display: flex;
