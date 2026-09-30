@@ -34,7 +34,7 @@ comandos, as armadilhas e um resumo.
 | 14 | [A carga do Notion](14-a-carga-do-notion.md) | Importação como simulação por padrão, decisão por código sem expor nomes, histórico sem data em tabela própria, uma regra só para quem grava, privacidade que não depende de máscara, bomba de zip, teste que mexe em dado alheio |
 | 15 | [As regras do rodízio](15-as-regras-do-rodizio.md) | Fila como dado derivado, histórico sem data não ordena, regra dura × forte × preferência, a ordem entre as regras, etiqueta como código, ordem alfabética com NFD, núcleo puro e borda fina, checagem que esconde outra, gerador lido duas vezes, a semana em edição fora da conta, `NULL` que esvazia a consulta, desenhar um só em vez de esconder, silêncio que precisa significar, recomendação que cede ao uso |
 | 16 | [Montar a semana](16-montar-a-semana.md) | Sugestão como rascunho que não grava, uma tarefa numa tela só, escolha do dono fora das regras duras, rascunho que pesa × recusa que exclui, o rodízio é distância e não antes/depois, erro de quem chama × resultado, teto de entrada medido no formato real, resposta atrasada descartada e chave estável, um anúncio por gesto, `aria-disabled` × `disabled`, o instrumento de medição e a rodada de controle, teste intermitente é defeito, espião quando os dados escondem o efeito |
-| 17 | Mensagens | *a escrever* |
+| 17 | Mensagens | *adiada pelo dono — ver "No radar" no CLAUDE.md* |
 
 ## Decisões de arquitetura
 
