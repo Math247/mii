@@ -58,15 +58,19 @@ arquitetura de rede, de linguagem. O nome de uma variável, não.
 | [0004](0004-ci-roda-o-mesmo-compose.md) | A esteira roda o mesmo `docker compose` do desenvolvimento | Aceita |
 | [0005](0005-login-preparado-para-varios-usuarios.md) | O login nasce preparado para vários usuários com papel | Aceita |
 | [0006](0006-autenticacao-a-mao-reavaliada-e-mantida.md) | A autenticação à mão foi reavaliada e é mantida | Aceita |
-| [0007](0007-hospedagem-render-e-neon.md) | Hospedagem no Render, banco no Neon | Aceita, implementação adiada |
+| [0007](0007-hospedagem-render-e-neon.md) | Hospedagem no Render, banco no Neon | Substituída pela 0009 |
 | [0008](0008-react-router-no-modo-declarativo.md) | React Router, no modo declarativo | Aceita |
+| [0009](0009-hospedagem-no-notebook-com-cloudflare-tunnel.md) | Hospedagem num notebook em casa, exposto pelo Cloudflare Tunnel | Aceita, implementação a começar |
 
-O ADR 0007 registra uma decisão **tomada e ainda não implementada**, e isso
-é deliberado. A pesquisa que a sustenta — preços, limites de planos
+O ADR 0007 registrou uma decisão **tomada e ainda não implementada**, e
+isso foi deliberado. A pesquisa que a sustenta — preços, limites de planos
 gratuitos, uma estimativa de AWS — envelhece depressa e se perderia se
 ficasse apenas numa conversa. Ele também guarda o motivo de cada
 alternativa descartada, que é justamente o que ninguém lembra meses depois
-e o que faz a discussão recomeçar do zero.
+e o que faz a discussão recomeçar do zero. Antes de ser implementado, ele
+foi substituído pelo 0009 — e a primeira regra acima mostrou para que
+serve: o 0007 não foi apagado nem reescrito, e quem quiser saber por que o
+Render deixou de ser a escolha lê os dois na ordem.
 
 O ADR 0005 é um bom exemplo da segunda regra acima: ele não edita o 0003,
 que continua valendo, mas **atualiza a premissa** em que o 0003 se apoiava.

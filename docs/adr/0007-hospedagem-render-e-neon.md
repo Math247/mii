@@ -1,6 +1,6 @@
 # ADR 0007 — Hospedagem no Render, banco no Neon
 
-**Estado:** aceita, **implementação adiada** · **Data:** 26/09/2026
+**Estado:** **substituída** pelo [ADR 0009](0009-hospedagem-no-notebook-com-cloudflare-tunnel.md) em 30/09/2026, sem ter sido implementada · **Data:** 26/09/2026
 
 ## Contexto
 

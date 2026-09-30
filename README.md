@@ -264,11 +264,11 @@ logout.
 6. [x] [A sessão, o cookie `httpOnly`, `SameSite` e CSRF](docs/06-a-sessao-o-cookie-e-o-csrf.md)
 7. [x] [A tela de login em React](docs/07-a-tela-de-login-em-react.md)
 
-**Fase 4 — Produção** *(adiada — a decisão de onde hospedar está no [ADR 0007](docs/adr/0007-hospedagem-render-e-neon.md); falta implementar)*
+**Fase 4 — Produção** *(um notebook em casa, exposto pelo Cloudflare Tunnel — [ADR 0009](docs/adr/0009-hospedagem-no-notebook-com-cloudflare-tunnel.md), que substitui o [0007](docs/adr/0007-hospedagem-render-e-neon.md); o preparo está em [docs/guias/o-notebook-servidor.md](docs/guias/o-notebook-servidor.md))*
 
-8. [ ] Hospedagem, banco gerenciado, deploy contínuo, ambientes
+8. [ ] Hospedagem, deploy e ambientes no notebook
 9. [ ] Observabilidade, cabeçalhos de segurança, rate limit, varredura de dependências
-10. [ ] Backup com restauração testada
+10. [ ] Backup com restauração testada — pré-requisito para os dados reais irem para o notebook
 
 **Fase 5 — O produto** *(requisitos levantados em [docs/requisitos-do-piloto.md](docs/requisitos-do-piloto.md))*
 
@@ -278,4 +278,5 @@ logout.
 14. [x] [A carga inicial, a partir do export do Notion](docs/14-a-carga-do-notion.md)
 15. [x] [As regras de rodízio, com os testes de volta](docs/15-as-regras-do-rodizio.md)
 16. [x] [Montar a semana](docs/16-montar-a-semana.md)
-17. [ ] Mensagens
+
+O item 17, Mensagens, foi adiado: uma integração com o WhatsApp é cara e, por ora, desnecessária.

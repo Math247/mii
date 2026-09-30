@@ -90,6 +90,7 @@ Python local é 3.7 e ficou deliberadamente de fora).
 
     docs/                     caderno de estudo, um capítulo por parte
     docs/adr/                 registros de decisão de arquitetura
+    docs/guias/               passo a passo do que o dono faz fora do código
     docs/design-system.md     a especificação visual
     docs/requisitos-do-piloto.md   o que a Fase 5 entrega
     prototipo/                páginas de apoio, em HTML e CSS puros
@@ -330,11 +331,14 @@ recebeu o papel no Salão do Reino.
 6. [x] Sessão: cookie `httpOnly`, `SameSite` e CSRF
 7. [x] A tela de login em React
 
-**Fase 4 — Produção** *(adiada — decisão registrada no ADR 0007, falta implementar)*
-8. [ ] Hospedagem, banco gerenciado, deploy contínuo, ambientes
+**Fase 4 — Produção** *(decisão no ADR 0009: um notebook em casa, com
+Ubuntu Server e Docker Compose, exposto pelo Cloudflare Tunnel; substitui
+o ADR 0007. O preparo do notebook está em docs/guias/o-notebook-servidor.md)*
+8. [ ] Hospedagem, deploy e ambientes no notebook
 9. [ ] Observabilidade, cabeçalhos de segurança, rate limit, varredura de
        dependências
-10. [ ] Backup com restauração testada
+10. [ ] Backup com restauração testada — **pré-requisito** para os dados
+        reais irem para o notebook, e não o último passo (ADR 0009)
 
 **Fase 5 — O produto** *(requisitos em docs/requisitos-do-piloto.md)*
 11. [x] A navegação entre as telas (React Router, ADR 0008)
@@ -343,10 +347,17 @@ recebeu o papel no Salão do Reino.
 14. [x] A carga inicial, a partir do export do Notion
 15. [x] As regras de rodízio, com os testes de volta
 16. [x] Montar a semana (Preencher e Outra sugestão, dentro de Registrar semana)
-17. [ ] Mensagens
+
+O item 17, Mensagens, foi adiado pelo dono e está em "No radar".
 
 **No radar** *(pedidos do dono, sem fase definida)*
 
+- **Mensagens para as irmãs.** Era o item 17 da Fase 5, e o dono o adiou
+  em 30/09/2026: uma integração com o WhatsApp é cara, e por ora não é
+  preciso. O plano original nem era integrar, e sim copiar uma mensagem de
+  um modelo salvo e enviar pelo próprio celular. Se voltar, a saída
+  gratuita é o link `wa.me`, que abre o WhatsApp com o texto já escrito
+  para a irmã e deixa o envio com o dono.
 - **Cadastro de conta a partir da tela de login.** Precisa ser decidido
   antes quem pode se cadastrar. Um cadastro aberto deixaria qualquer
   pessoa da internet criar conta e ver dados pessoais das irmãs; o caminho
