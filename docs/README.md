@@ -35,6 +35,8 @@ comandos, as armadilhas e um resumo.
 | 15 | [As regras do rodízio](15-as-regras-do-rodizio.md) | Fila como dado derivado, histórico sem data não ordena, regra dura × forte × preferência, a ordem entre as regras, etiqueta como código, ordem alfabética com NFD, núcleo puro e borda fina, checagem que esconde outra, gerador lido duas vezes, a semana em edição fora da conta, `NULL` que esvazia a consulta, desenhar um só em vez de esconder, silêncio que precisa significar, recomendação que cede ao uso |
 | 16 | [Montar a semana](16-montar-a-semana.md) | Sugestão como rascunho que não grava, uma tarefa numa tela só, escolha do dono fora das regras duras, rascunho que pesa × recusa que exclui, o rodízio é distância e não antes/depois, erro de quem chama × resultado, teto de entrada medido no formato real, resposta atrasada descartada e chave estável, um anúncio por gesto, `aria-disabled` × `disabled`, o instrumento de medição e a rodada de controle, teste intermitente é defeito, espião quando os dados escondem o efeito |
 | 17 | Mensagens | *adiada pelo dono — ver "No radar" no CLAUDE.md* |
+| 18 | [As ausências](18-as-ausencias.md) | Intervalo fechado × semiaberto, dado que não se guarda não vaza (sem motivo), período contínuo derivado na leitura, regra dura para o sistema e aviso para o dono, avisar escolha × recusar dado impossível, a fila que não precisa mudar, o "hoje" vem da tela e não do servidor em UTC, IDOR e a pessoa no `WHERE`, a mesma coisa no mesmo lugar (página mínima), aritmética de datas na borda do calendário, teste que chega à linha que estoura, gesto fiel ao controle real, teste que confere a própria premissa, mutação equivalente, migração só se edita antes do merge |
+| 19 | Substituição | *a escrever* |
 
 ## Decisões de arquitetura
 
@@ -110,7 +112,12 @@ uma fila de antes do salvamento poria no topo quem acabou de fazer parte —
 fila errada é pior que fila nenhuma. E decidiu o que o aviso de par
 repetido faz quando não consegue conferir: diz que não conferiu, em vez de
 calar, porque a ausência da etiqueta precisa querer dizer "conferi, e está
-tudo bem".
+tudo bem". Na Parte 18 a mesma frase decidiu três silêncios das ausências:
+se a fila falha, o cartão diz "não foi possível conferir se as irmãs
+escolhidas estão ausentes", e a lista de Irmãs, "quem está ausente hoje";
+e, sem data da reunião, a fila não marca ninguém **e diz por quê** — sem a
+frase, quem abre a fila antes de escolher a data concluiria que ninguém
+está fora.
 
 **Falhar cedo e alto.** É melhor a aplicação morrer na inicialização, com
 uma mensagem clara, do que atravessar horas no ar e quebrar no meio de um
@@ -240,6 +247,18 @@ foi o teste de falha que achou o defeito do próprio script: a recusa de
 gravar dentro do repositório saía certa, com saída 1, **depois** de a pasta
 já ter sido criada lá dentro. Só o teste que olhou o estado depois da
 recusa, e não só a mensagem, viu.
+Na Parte 18 foram três formas novas. Uma conta de datas somava um dia ao
+fim de uma ausência, e a entrada aceitava 31/12/9999: um ano digitado
+errado derrubaria a fila de **todas**. O primeiro teste do caso gravava a
+data perigosa e passava com a conta errada, porque a soma só acontece ao
+chegar numa ausência **depois** dela, e o teste não tinha essa terceira.
+**O teste precisa chegar até a linha que estoura, e não só até a data que
+a provoca.** Uma mutação da tela escapou porque o teste trocava a data
+apagando e digitando, e passava pelo campo vazio — caminho que o seletor
+de data do navegador não percorre. **Um teste de interface reproduz o
+controle real, e não o gesto que parece natural.** E o teste do "hoje" no
+fuso do aparelho confere a própria premissa: rodado sem o `TZ` do script,
+ele fica vermelho, em vez de passar por coincidência.
 
 **O caminho preguiçoso deve ser o caminho correto.** Quando a segurança de
 um arranjo depende de alguém lembrar de fazer a coisa certa, ela vai falhar
@@ -282,4 +301,12 @@ hora. Na Parte 15 a conta foi feita pelo avesso: quando o dono decidiu
 zerar o histórico do Notion, as tabelas foram **esvaziadas**, e não
 apagadas. O código continua lendo as duas fontes, e recarregar a cópia
 guardada traria a memória do Notion de volta sem migração nem deploy. **A
-decisão mais barata de desfazer é a que não mexe no esquema.**
+decisão mais barata de desfazer é a que não mexe no esquema.** Na Parte 18
+a última hora barata ganhou um relógio visível: a migração das ausências
+foi corrigida com `downgrade` e `upgrade` no banco de dev, com backup antes
+e a tabela conferida vazia — o que só vale porque ela ainda não tinha ido
+para a `main`. **Depois do merge, uma migração não se edita: escreve-se
+outra**, porque o Alembic só sabe qual revisão cada banco aplicou, e não
+que o arquivo mudou. E a mesma parte fez a conta pelo lado dos dados: a
+tabela nasceu **sem campo de motivo**, porque acrescentar uma coluna depois
+é barato, e tirar dos backups um motivo de saúde já gravado é impossível.

@@ -5,6 +5,7 @@ import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "../App";
 import type { Pessoa } from "../api/cliente";
+import { hojeLocal } from "../ausencias";
 
 /**
  * Testes da lista, do cadastro e da edição de irmãs.
@@ -31,6 +32,9 @@ let falharLista: boolean;
 // ordem em que as respostas chegam.
 let segurarPrimeiroPedido: Promise<void> | null;
 let pedidosDaLista: number;
+// Quem está ausente na data `em` da fila, e até quando; ou a fila falha.
+let ausentesNaFila: Map<number, string>;
+let falharFila: boolean;
 let recusarGravacao: boolean;
 let pedidos: { metodo: string; caminho: string; corpo: unknown }[];
 let usuario: UserEvent;
@@ -45,6 +49,8 @@ beforeEach(() => {
   falharLista = false;
   segurarPrimeiroPedido = null;
   pedidosDaLista = 0;
+  ausentesNaFila = new Map();
+  falharFila = false;
   recusarGravacao = false;
   pedidos = [];
   usuario = userEvent.setup();
@@ -60,6 +66,19 @@ beforeEach(() => {
 
       if (caminho === "/api/eu") return json({ nome: "Pessoa de Teste", papel });
       if (caminho === "/api/tipos-de-parte") return json(TIPOS);
+      if (caminho.startsWith("/api/fila")) {
+        if (falharFila) return json({ detail: "erro" }, 500);
+        return json(
+          pessoas
+            .filter((p) => p.ativa)
+            .map((p, i) => ({
+              pessoa_id: p.id,
+              posicao: i + 1,
+              ultima: null,
+              ausente_ate: ausentesNaFila.get(p.id) ?? null,
+            })),
+        );
+      }
 
       if (caminho === "/api/pessoas" && metodo === "GET") {
         // A falha é decidida quando o pedido chega, e não quando a
@@ -161,7 +180,7 @@ describe("a lista", () => {
 
     expect(
       await screen.findByRole("link", {
-        name: "Irmã Gama, só ajudante, editar cadastro",
+        name: "Irmã Gama, só ajudante, abrir página",
       }),
     ).toBeInTheDocument();
   });
@@ -213,6 +232,37 @@ describe("a lista", () => {
     await new Promise((resolver) => setTimeout(resolver, 50));
     expect(screen.getByText("Irmã Alfa")).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("marca quem está ausente hoje, e pergunta a fila pela data do aparelho", async () => {
+    const hoje = hojeLocal();
+    pessoas = [irma({ id: 1, nome: "Irmã Alfa" }), irma({ id: 2, nome: "Irmã Bravo" })];
+    ausentesNaFila = new Map([
+      [1, "2999-12-31"],
+      [2, hoje],
+    ]);
+
+    await abrirEm("/irmas");
+
+    expect(
+      await screen.findByRole("link", {
+        name: "Irmã Alfa, principal e ajudante, ausente até 31/12/2999, abrir página",
+      }),
+    ).toBeInTheDocument();
+    // "Ausente até hoje" soaria como "esteve ausente até agora".
+    expect(screen.getByText("Ausente hoje")).toBeInTheDocument();
+    expect(pedidos.some((p) => p.caminho === `/api/fila?em=${hoje}`)).toBe(true);
+  });
+
+  it("se não dá para conferir as ausências, diz isso em vez de calar", async () => {
+    falharFila = true;
+    pessoas = [irma({ id: 1, nome: "Irmã Alfa" })];
+
+    await abrirEm("/irmas");
+
+    expect(
+      await screen.findByText("Não foi possível conferir quem está ausente hoje."),
+    ).toBeInTheDocument();
   });
 
   it("para quem só consulta, não oferece cadastrar nem editar", async () => {

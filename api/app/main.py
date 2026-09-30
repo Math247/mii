@@ -18,6 +18,7 @@ from psycopg_pool import PoolTimeout
 from .banco import abrir_pool, fechar_pool, versao_do_banco
 from .config import config
 from .respostas import sobrecarregado
+from .rotas_ausencias import roteador as roteador_ausencias
 from .rotas_designacoes import roteador as roteador_designacoes
 from .rotas_login import roteador as roteador_login
 from .rotas_pessoas import roteador as roteador_pessoas
@@ -66,6 +67,7 @@ app.include_router(roteador_login)
 app.include_router(roteador_pessoas)
 app.include_router(roteador_designacoes)
 app.include_router(roteador_rodizio)
+app.include_router(roteador_ausencias)
 
 # Teto para o corpo de uma requisição. O maior corpo legítimo hoje é o
 # de uma semana com o máximo de 20 partes, que mede cerca de 1,7 KB; o

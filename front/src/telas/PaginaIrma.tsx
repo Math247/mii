@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { Link, Navigate, useParams } from "react-router";
+import { Link, useParams } from "react-router";
 import {
+  type Ausencia,
   buscarHistorico,
   buscarPessoa,
   FalhaNaApi,
@@ -10,6 +11,7 @@ import {
   type Pessoa,
   type TipoDeParte,
 } from "../api/cliente";
+import { ausenteAte, hojeLocal, textoDeAusente } from "../ausencias";
 import { Aviso } from "../componentes/Aviso";
 import { Cabecalho } from "../componentes/Cabecalho";
 import { dataLonga } from "../datas";
@@ -17,6 +19,7 @@ import botoes from "../estilos/botoes.module.css";
 import { ordenarPorNome } from "../ordenar";
 import { useRecado } from "./Irmas";
 import estilo from "./PaginaIrma.module.css";
+import { SecaoDeAusencias } from "./SecaoDeAusencias";
 import telas from "./telas.module.css";
 
 type Carga =
@@ -38,8 +41,11 @@ type Carga =
  * página abre. É por isso que uma irmã nova aparece em todas as páginas
  * sozinha: não há lista para ninguém atualizar.
  *
- * Só existe para quem pode ser principal. Quem é só ajudante não tem
- * página -- o endereço leva direto à edição do cadastro dela.
+ * Quem é só ajudante tem uma página mínima: o cabeçalho, o Editar e as
+ * ausências, porque o histórico daqui é o de principal e não se aplica a
+ * ela. Antes ela não tinha página nenhuma; as ausências mudaram isso (o
+ * dono decidiu em 30/09/2026): elas são um fato datado, como o histórico,
+ * e precisam morar no mesmo lugar para todas.
  */
 export function PaginaIrma({ podeAlterar }: { podeAlterar: boolean }) {
   const { id } = useParams();
@@ -73,11 +79,14 @@ export function PaginaIrma({ podeAlterar }: { podeAlterar: boolean }) {
     };
   }, [pessoaId, idValido]);
 
-  if (carga.nome === "pronta" && carga.pessoa.so_ajudante) {
-    return <Navigate to={`/irmas/${carga.pessoa.id}/editar`} replace />;
-  }
+  // As ausências chegam por conta da seção; a página só as ouve, para a
+  // marca do cabeçalho. `null` até chegarem: sem elas, nenhuma marca.
+  const [ausencias, setAusencias] = useState<Ausencia[] | null>(null);
+  const hoje = hojeLocal();
+  const anoAtual = new Date().getFullYear();
 
   const pessoa = carga.nome === "pronta" ? carga.pessoa : null;
+  const ate = ausencias ? ausenteAte(ausencias, hoje) : null;
 
   // O cabeçalho é um só, do carregando à página pronta, pelo mesmo motivo
   // do formulário: é o `<h1>` que recebe o foco na troca de tela, e ele
@@ -93,8 +102,20 @@ export function PaginaIrma({ podeAlterar }: { podeAlterar: boolean }) {
       <Cabecalho
         titulo={pessoa?.nome ?? "Irmã"}
         aba={pessoa?.nome ?? "Irmã"}
-        apoio={pessoa ? "Principal e ajudante" : undefined}
+        apoio={
+          pessoa
+            ? pessoa.so_ajudante
+              ? "Só ajudante"
+              : "Principal e ajudante"
+            : undefined
+        }
       />
+
+      {pessoa && ate && (
+        <p className={estilo.marca}>
+          <span className={estilo.etiqueta}>{textoDeAusente(ate, hoje, anoAtual)}</span>
+        </p>
+      )}
 
       {carga.nome === "carregando" && <p className={telas.apoio}>Carregando…</p>}
 
@@ -115,6 +136,15 @@ export function PaginaIrma({ podeAlterar }: { podeAlterar: boolean }) {
           todas={carga.todas}
           historico={carga.historico}
           podeAlterar={podeAlterar}
+          ausencias={
+            <SecaoDeAusencias
+              pessoaId={carga.pessoa.id}
+              podeAlterar={podeAlterar}
+              hoje={hoje}
+              anoAtual={anoAtual}
+              aoMudar={setAusencias}
+            />
+          }
         />
       )}
     </>
@@ -127,12 +157,15 @@ function Conteudo({
   todas,
   historico,
   podeAlterar,
+  ausencias,
 }: {
   pessoa: Pessoa;
   tipos: TipoDeParte[];
   todas: Pessoa[];
   historico: Historico;
   podeAlterar: boolean;
+  /** A seção de ausências, que vale para todas. */
+  ausencias: React.ReactNode;
 }) {
   const quantas = new Map(
     historico.contagem.map((c) => [c.tipo_de_parte_id, c.quantidade]),
@@ -145,18 +178,32 @@ function Conteudo({
   const ja = ordenarPorNome(outras.filter((p) => jaFoi.has(p.id)));
   const ainda = ordenarPorNome(outras.filter((p) => !jaFoi.has(p.id) && p.ativa));
 
+  const editar = podeAlterar && (
+    <div className={botoes.acoes}>
+      <Link
+        to={`/irmas/${pessoa.id}/editar`}
+        className={`${botoes.botao} ${botoes.secundario}`}
+      >
+        Editar
+      </Link>
+    </div>
+  );
+
+  // A página mínima de quem é só ajudante: nada do histórico de principal
+  // se aplica a ela. Nenhuma frase explicando por quê -- o "Só ajudante"
+  // do cabeçalho já responde.
+  if (pessoa.so_ajudante) {
+    return (
+      <>
+        {editar}
+        {ausencias}
+      </>
+    );
+  }
+
   return (
     <>
-      {podeAlterar && (
-        <div className={botoes.acoes}>
-          <Link
-            to={`/irmas/${pessoa.id}/editar`}
-            className={`${botoes.botao} ${botoes.secundario}`}
-          >
-            Editar
-          </Link>
-        </div>
-      )}
+      {editar}
 
       <section className={estilo.secao} aria-labelledby="ultima-parte">
         <h2 id="ultima-parte" className={estilo.titulo}>
@@ -175,6 +222,12 @@ function Conteudo({
           </p>
         )}
       </section>
+
+      {/* Logo depois de "Última parte": as duas seções curtas, que falam de
+          tempo, ficam em cima; as listas longas, embaixo. Atrás de 40
+          ajudantes, quem abriu a página para marcar uma viagem teria de
+          rolar até o fim toda vez. */}
+      {ausencias}
 
       {/* As partes que ela pode fazer e a contagem de cada uma numa lista
           só: separadas, "Fazendo discípulos" apareceria duas vezes. O zero

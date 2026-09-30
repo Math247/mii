@@ -57,6 +57,10 @@ class PosicaoNaFila(BaseModel):
     # A partir de 1, como a tela mostra ("1º na fila").
     posicao: int
     ultima: UltimaParteResposta | None
+    # O último dia da ausência de quem está ausente na data `em`. A fila
+    # não muda de ordem por isso: quem volta de uma ausência já está no
+    # topo, porque não fez parte no período.
+    ausente_ate: datetime.date | None
 
 
 class ParFeito(BaseModel):
@@ -71,10 +75,18 @@ Sem = Annotated[
     Query(description="Data da semana em edição, deixada de fora da conta."),
 ]
 
+# A data em que se pergunta quem está ausente. Vem da tela, e não do
+# relógio do servidor: o container roda em UTC, e às nove da noite em São
+# Paulo já é o dia seguinte lá. A tela sabe a data de quem está usando.
+Em = Annotated[
+    datetime.date | None,
+    Query(description="Data de referência das ausências (sem ela, ninguém é ausente)."),
+]
+
 
 @roteador.get("/fila")
-def fila(_: UsuarioAtual, sem: Sem = None) -> list[PosicaoNaFila]:
-    atual = rodizio.carregar(sem)
+def fila(_: UsuarioAtual, sem: Sem = None, em: Em = None) -> list[PosicaoNaFila]:
+    atual = rodizio.carregar(sem, ausentes_em=em)
     resposta = []
     for posicao, pessoa in enumerate(atual.fila(), start=1):
         ultima = atual.ultima(pessoa.id)
@@ -87,6 +99,7 @@ def fila(_: UsuarioAtual, sem: Sem = None) -> list[PosicaoNaFila]:
                     if ultima is None
                     else UltimaParteResposta(data=ultima.data, papel=ultima.papel)
                 ),
+                ausente_ate=atual.ausente_ate(pessoa.id),
             )
         )
     return resposta
@@ -175,7 +188,8 @@ def sugestao(
     ):
         raise recusa("tipo_nao_encontrado")
 
-    atual = rodizio.carregar(pedido.data)
+    # Quem está ausente na data da reunião não é sugerida.
+    atual = rodizio.carregar(pedido.data, ausentes_em=pedido.data)
     ids = set(pedido.ocupadas) | {
         i
         for p in pedido.partes

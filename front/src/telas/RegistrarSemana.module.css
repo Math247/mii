@@ -254,24 +254,6 @@
   }
 }
 
-/* Os dois rótulos do botão ocupado no mesmo lugar: o botão fica na
-   largura do maior e não cresce ao mudar. */
-.rotulos {
-  display: inline-grid;
-}
-
-.rotulos > span {
-  grid-area: 1 / 1;
-}
-
-.escondido {
-  visibility: hidden;
-}
-
-.ocupavel[aria-disabled="true"] {
-  cursor: default;
-}
-
 .erroDaSugestao {
   display: flex;
   gap: var(--esp-2);
