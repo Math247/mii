@@ -1204,6 +1204,40 @@ começo de um dado pessoal.
 > rota passou o parâmetro certo para a regra — que tem os próprios testes,
 > puros — é a prova que sobra, e é suficiente.
 
+### i) O teste que passava por causa das irmãs de verdade
+
+A armadilha anterior tinha um avesso, e ele só apareceu na esteira. Com
+tudo verde aqui (`211 passed`), o pull request abriu, e o job do backend
+falhou:
+
+```
+tests/test_rodizio.py::test_a_sugestao_completa_as_partes_e_mantem_as_escolhidas FAILED [ 80%]
+tests/test_rodizio.py::test_a_parte_completa_nao_precisa_de_tipo_e_as_ocupadas_ficam_de_fora FAILED [ 83%]
+>       assert com_principal["principal_id"] == z
+E       TypeError: 'NoneType' object is not subscriptable
+======================== 2 failed, 209 passed in 16.77s ========================
+```
+
+A sugestão devolveu `None`, e estava certa. Os dois testes criavam três
+pessoas, punham duas numa parte completa, fixavam a terceira noutra e
+pediam uma terceira parte vazia. Faltava gente para fechar as duplas. No
+banco de dev, as 44 irmãs de verdade completavam o que faltava, e os testes
+passavam sem que ninguém percebesse. Na esteira, o banco nasce vazio e só
+tem o que os testes criam, então o sistema fez o que devia: não inventou
+dupla.
+
+É o mesmo fato da armadilha anterior, visto do outro lado. Lá, os dados
+reais **escondiam** um efeito que o teste queria ver. Aqui, eles
+**supriam** algo que o teste precisava e não criava. Nos dois casos, o
+teste dependia de dados que não eram dele. A correção foi uma fixture com
+seis pessoas, o bastante para as duplas fecharem sozinhas, e o teste
+passou a valer igual nos dois bancos.
+
+> **Um teste que passa só no seu banco não é um teste; é uma coincidência
+> que o seu banco sustenta.** É por isso que a esteira roda num banco
+> vazio: ela é o único lugar em que "o teste cria o que usa" é verificado
+> de verdade.
+
 ## As bordas que ficaram, e por que ficaram
 
 **A ordem entre o foco e o resumo depois de Preencher, num aparelho de
