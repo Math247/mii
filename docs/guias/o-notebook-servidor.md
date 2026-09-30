@@ -100,8 +100,9 @@ As duas escolhas razoáveis:
 - **Não criptografar.** O notebook volta sozinho de qualquer queda, e quem
   levar o notebook leva os dados junto.
 
-> Esta decisão é do dono. O guia segue as duas: onde ela muda um passo, o
-> passo diz.
+> **Decidido pelo dono em 30/09/2026: criptografar.** O guia segue as
+> duas opções mesmo assim, para o caso de a escolha ser revista: onde ela
+> muda um passo, o passo diz.
 
 **Para conferir depois de instalar:** `lsblk -f` mostra os discos; com a
 criptografia ligada, aparece uma partição do tipo `crypto_LUKS`.
@@ -241,6 +242,43 @@ Para confirmar: `sudo ufw status verbose`.
 O notebook agora é um servidor: sem tela, acordado, administrado por SSH
 com chave, atualizado sozinho, com Docker e com firewall. Ainda não tem o
 Mii, e ainda não está na internet.
+
+## Quando mudar de casa
+
+O dono vai se mudar na virada do ano, e a boa notícia é que o Mii quase
+não percebe. O Tunnel é aberto **pelo notebook, de dentro para fora**:
+na casa nova, ele liga, acha a internet e reabre o túnel sozinho. A
+Cloudflare não guarda o endereço da casa, e por isso o domínio, o HTTPS e
+o código não mudam. Se o Mii dependesse de uma porta aberta no roteador,
+a mudança exigiria reconfigurar o roteador novo e o DNS. Com o Tunnel, não.
+
+O que muda é só a rede **de dentro** de casa:
+
+- **O endereço do notebook na rede local.** O roteador é outro, e o
+  endereço também. Refaça a reserva de DHCP no roteador novo (passo 3) e
+  use o endereço novo no SSH.
+- **A regra do firewall que libera o SSH** (passo 8). Ela permite só a
+  faixa da rede antiga. Se o roteador novo usar outra faixa (de
+  `192.168.0.0/24` para `192.168.1.0/24`, por exemplo), o SSH fica
+  bloqueado: o Mii continua no ar, mas administrar o notebook só pelo
+  teclado dele, até a regra ser trocada. Dá para trocá-la antes de
+  desmontar, se a faixa nova já for conhecida, ou na casa nova, com o
+  notebook aberto.
+- **O Wi-Fi**, se o notebook não estiver no cabo: o nome e a senha da
+  rede nova.
+
+**No dia:**
+
+- **Faça um backup antes de desligar.** Um notebook em mudança é um
+  notebook que pode cair.
+- **Evite a semana em que a escala é montada.** O Mii fica fora do ar
+  enquanto o notebook estiver na caixa.
+- **Desligue pelo sistema** (`sudo poweroff`), e não arrancando da
+  tomada: um desligamento no meio de uma escrita é o jeito de corromper
+  o banco.
+- **Na casa nova, digite a senha do disco** na primeira vez que ligar.
+- **Confira:** `ip -brief address` para o endereço novo, e o Mii pelo
+  domínio, de fora de casa (pelo celular sem o Wi-Fi, por exemplo).
 
 ## O que vem depois
 
