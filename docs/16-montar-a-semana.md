@@ -1310,3 +1310,5 @@ perder.
 ---
 
 Anterior: [Parte 15 — As regras do rodízio](15-as-regras-do-rodizio.md)
+
+Próximo, na ordem em que foi escrito: [Parte 10 — O backup (a parte local)](10-o-backup.md)

@@ -20,3 +20,8 @@ __pycache__/
 .idea/
 Thumbs.db
 desktop.ini
+
+# Backups: têm dados pessoais e moram fora do repositório. Esta linha é
+# a segunda defesa, caso um caia aqui dentro por engano.
+*.dump
+*.dump.parcial

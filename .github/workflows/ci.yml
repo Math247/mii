@@ -114,6 +114,15 @@ jobs:
       - name: Testes
         run: docker compose run --rm api pytest
 
+      # Um backup que nunca foi restaurado é uma esperança, não um backup.
+      # Este passo faz um e o restaura num banco temporário, a cada pull
+      # request: o script que um dia vai salvar os dados é testado sempre,
+      # e não só no dia em que for preciso. O banco da esteira já está de
+      # pé, porque o passo anterior o subiu. A pasta é a temporária do
+      # executor, fora do repositório -- o script recusa gravar dentro.
+      - name: O backup restaura
+        run: MII_PASTA_DE_BACKUP="$RUNNER_TEMP/backups" scripts/backup.sh
+
       # Esta verificacao existe para proteger a premissa do multi-stage
       # build: a imagem que vai para producao NAO pode conter ferramenta
       # de teste. E facil quebrar isso sem perceber, bastando mover uma

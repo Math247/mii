@@ -33,6 +33,19 @@ docker compose down         # para tudo, PRESERVANDO os dados do banco
 docker compose down -v      # para tudo e APAGA o banco (recomeca do zero)
 ```
 
+### Backup
+
+```bash
+scripts/backup.sh                       # grava um backup e confere que ele restaura
+scripts/conferir-backup.sh ARQUIVO.dump # restaura um backup antigo num banco temporário
+```
+
+O backup vai para `../mii-dados/backups`, **fora do repositório**, porque tem
+os nomes das irmãs; o script se recusa a gravar dentro dele. Para outra
+pasta: `MII_PASTA_DE_BACKUP=/outro/lugar scripts/backup.sh`. Faça um depois
+de registrar cada semana, e **sempre antes de um `docker compose down -v`**,
+que apaga o banco.
+
 Endereços:
 
 - **http://localhost:5173** — a aplicação, que é por onde se usa
@@ -268,7 +281,7 @@ logout.
 
 8. [ ] Hospedagem, deploy e ambientes no notebook
 9. [ ] Observabilidade, cabeçalhos de segurança, rate limit, varredura de dependências
-10. [ ] Backup com restauração testada — pré-requisito para os dados reais irem para o notebook
+10. [ ] Backup com restauração testada — pré-requisito para os dados reais irem para o notebook. **A parte local está feita** ([scripts/backup.sh](scripts/backup.sh), [capítulo](docs/10-o-backup.md)); falta a cópia fora de casa.
 
 **Fase 5 — O produto** *(requisitos levantados em [docs/requisitos-do-piloto.md](docs/requisitos-do-piloto.md))*
 
