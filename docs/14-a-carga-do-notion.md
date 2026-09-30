@@ -1010,3 +1010,5 @@ de uma passaria a ser da outra. É uma decisão, e decisão é do dono: daí o
 ---
 
 Anterior: [Parte 13 — As designações](13-as-designacoes.md)
+
+Próximo: [Parte 15 — As regras do rodízio](15-as-regras-do-rodizio.md)
