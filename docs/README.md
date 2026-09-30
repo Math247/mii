@@ -27,7 +27,7 @@ comandos, as armadilhas e um resumo.
 | 7 | [A tela de login em React](07-a-tela-de-login-em-react.md) | Origem única e proxy, front sem credencial custodiada, tokens de design em duas camadas, CSS Modules e `useId`, acessibilidade cobrada por teste, `npm ci` e build estático |
 | 8 | Hospedagem e deploy contínuo | *a escrever* |
 | 9 | Observabilidade e endurecimento | *a escrever* |
-| 10 | Backup com restauração testada | *a escrever* |
+| 10 | [O backup (a parte local)](10-o-backup.md) | Cópia lógica × física, formato custom e o índice que se lê sem abrir, restauração testada, gravar como parcial, conferir e renomear, minimização (as linhas de sessão ficam de fora), fora do repositório e caminho físico, `umask` antes do primeiro arquivo, só apagar o que você criou, restaurar é executar código, criptografia do disco × do arquivo. *A cópia fora de casa ainda falta.* |
 | 11 | [A navegação em React](11-a-navegacao-em-react.md) | Roteador de SPA, endereço próprio por tela, foco e título na troca de tela, item ativo com `aria-current`, movimento por tokens e movimento reduzido, fallback do servidor |
 | 12 | [O cadastro de pessoas](12-o-cadastro-de-pessoas.md) | Esquema pensado para crescer, tabela de ligação, transação e leitura na mesma conexão, papel e controle de acesso, teste estrutural, Unicode invisível, mutação como prova do teste |
 | 13 | [As designações](13-as-designacoes.md) | Histórico no lugar da matriz, dado derivado × armazenado, a semana como unidade de escrita, trava consultiva, regra fora do banco e teste que a vigia, teste que observa em vez de supor, fuso e data sem hora |
@@ -69,8 +69,12 @@ código da aplicação continua somente-leitura ao lado. Na Parte 7 ele
 cobrou a fatura de ser copiado pela metade: o Dockerfile do front repetiu
 o `USER` sem privilégio, que é a parte visível da prática, e esqueceu o
 `chown` que a torna executável — e o Vite não subiu. **Meia prática
-transplantada costuma ser pior que nenhuma.** Vai reaparecer nas
-permissões do banco.
+transplantada costuma ser pior que nenhuma.** Na Parte 10 ele chegou aos
+arquivos: o backup nasce com `umask 077`, antes do primeiro byte, porque um
+`chmod` depois deixa uma janela; e a auditoria achou a pasta `mii-dados`
+com `775`, aberta não por decisão de alguém, mas pelo padrão do sistema.
+Vai reaparecer nas permissões do banco — a mesma parte mostrou que quem
+restaura um backup é superusuário, e que restaurar é executar código.
 
 **Falhar fechado.** Parente do anterior, e introduzido na Parte 4: quando a
 informação falta, o sistema concede o **mínimo**, não o máximo. É por isso
@@ -229,6 +233,13 @@ erro atrasado apagava a lista, e o teste que o prova segura a resposta em
 vez de esperar a sorte. E, com as irmãs reais no topo da fila do banco de
 desenvolvimento, dois testes de rota não conseguiam ver o efeito na
 resposta; passaram a conferir a chamada, com um espião.
+Na Parte 10 o princípio deu nome a um passo da esteira: **um backup que
+nunca foi restaurado é uma esperança, não um backup**, e o `backup.sh`
+restaura cada arquivo num banco temporário antes de chamá-lo de backup. E
+foi o teste de falha que achou o defeito do próprio script: a recusa de
+gravar dentro do repositório saía certa, com saída 1, **depois** de a pasta
+já ter sido criada lá dentro. Só o teste que olhou o estado depois da
+recusa, e não só a mensagem, viu.
 
 **O caminho preguiçoso deve ser o caminho correto.** Quando a segurança de
 um arranjo depende de alguém lembrar de fazer a coisa certa, ela vai falhar
@@ -246,7 +257,9 @@ anotada a única dívida do gênero nesta fase: em desenvolvimento, abrir a
 aplicação pela porta certa ainda depende de alguém lembrar, e é por isso
 que produção vai ter um endereço só. Na Parte 14 ele definiu o padrão de um comando:
 o importador do Notion **só simula** se ninguém disser nada, e gravar exige
-escrever `--gravar`.
+escrever `--gravar`. Na Parte 10 ele decidiu que não existe backup sem
+conferência: o `backup.sh` não tem opção para pular a restauração de
+teste, e o arquivo só ganha o nome `.dump` depois de ter voltado inteiro.
 
 **A última hora barata.** Algumas decisões ficam caras de reverter no
 momento exato em que o sistema passa a ser usado. Esquema de banco é o

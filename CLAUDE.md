@@ -88,6 +88,7 @@ Python local é 3.7 e ficou deliberadamente de fora).
     api/migracoes/            migrações do esquema
     api/tests/                testes do backend
 
+    scripts/                  backup e conferência do banco, rodados à mão
     docs/                     caderno de estudo, um capítulo por parte
     docs/adr/                 registros de decisão de arquitetura
     docs/guias/               passo a passo do que o dono faz fora do código
@@ -142,6 +143,7 @@ escondido. Não substitua por uma biblioteca sem combinar antes.
     docker compose ps           # mostra o que está saudável
     docker compose down         # para, PRESERVANDO os dados
     docker compose down -v      # para e APAGA o banco
+    scripts/backup.sh           # backup, conferido na hora, fora do repositório
 
 - http://localhost:8000/saude        — a API está viva?
 - http://localhost:8000/saude/pronto — a API alcança o banco?
@@ -338,7 +340,10 @@ o ADR 0007. O preparo do notebook está em docs/guias/o-notebook-servidor.md)*
 9. [ ] Observabilidade, cabeçalhos de segurança, rate limit, varredura de
        dependências
 10. [ ] Backup com restauração testada — **pré-requisito** para os dados
-        reais irem para o notebook, e não o último passo (ADR 0009)
+        reais irem para o notebook, e não o último passo (ADR 0009).
+        A parte local está feita (`scripts/backup.sh`, que restaura cada
+        backup num banco temporário, também na esteira); falta a cópia
+        fora de casa.
 
 **Fase 5 — O produto** *(requisitos em docs/requisitos-do-piloto.md)*
 11. [x] A navegação entre as telas (React Router, ADR 0008)

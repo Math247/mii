@@ -896,6 +896,6 @@ quando o dono recarregasse a página no celular.
 
 ---
 
-Anterior: [Parte 7 — A tela de login em React](07-a-tela-de-login-em-react.md)
+Anterior: [Parte 10 — O backup (a parte local)](10-o-backup.md)
 
 Próximo: [Parte 12 — O cadastro de pessoas](12-o-cadastro-de-pessoas.md)
