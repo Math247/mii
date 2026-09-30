@@ -390,6 +390,45 @@ def test_historico_conta_so_como_principal_e_respeita_a_direcao(
     assert de_b["contagem"] == []
 
 
+def test_historico_soma_o_que_veio_do_notion_ao_que_foi_registrado(
+    cliente: TestClient, tipos: list[int], irmas: list[int]
+) -> None:
+    """As duas fontes, juntas na página.
+
+    A carga do Notion disse que A fez 2 partes do primeiro tipo e que B já
+    foi ajudante dela. No Mii, registra-se mais uma parte do mesmo tipo,
+    com C. A página de A precisa mostrar 3 partes e as duas ajudantes --
+    e a última parte vem só do Mii, porque o Notion não tem data.
+    """
+    a, b, c, _ = irmas
+    with conexao() as conn, conn.cursor() as cursor:
+        cursor.execute(
+            "INSERT INTO historico_importado_par (principal_id, ajudante_id)"
+            " VALUES (%s, %s)",
+            (a, b),
+        )
+        cursor.execute(
+            "INSERT INTO historico_importado_contagem"
+            " (pessoa_id, tipo_de_parte_id, quantidade) VALUES (%s, %s, 2)",
+            (a, tipos[0]),
+        )
+        # O mesmo par nas duas fontes: marcado no Notion e registrado de
+        # novo no Mii. Tem de aparecer uma vez só -- é o que o UNION (e não
+        # UNION ALL) garante, e este par é o que o prova.
+        cursor.execute(
+            "INSERT INTO historico_importado_par (principal_id, ajudante_id)"
+            " VALUES (%s, %s)",
+            (a, c),
+        )
+    _gravar(cliente, DATA, [_parte(tipos[0], a, c)])
+
+    de_a = cliente.get(f"/api/pessoas/{a}/historico").json()
+
+    assert de_a["contagem"] == [{"tipo_de_parte_id": tipos[0], "quantidade": 3}]
+    assert de_a["ajudantes"] == sorted([b, c])
+    assert de_a["ultima"] == {"data": DATA, "papel": "principal"}
+
+
 def test_historico_de_quem_nao_existe_e_404(
     cliente: TestClient, administrador: None
 ) -> None:

@@ -15,7 +15,6 @@ pessoas -- dado de terceiro. Sem isso, um proxy ou o cache do navegador
 num computador compartilhado poderia guardar a lista.
 """
 
-import unicodedata
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
@@ -38,7 +37,7 @@ roteador = APIRouter(
     prefix="/api", tags=["pessoas"], dependencies=[Depends(_sem_cache)]
 )
 
-TAMANHO_MAXIMO_DO_NOME = 100
+TAMANHO_MAXIMO_DO_NOME = pessoas.TAMANHO_MAXIMO_DO_NOME
 
 # Um teto para a lista de partes. Hoje são quatro tipos; vinte deixa
 # folga para os que vierem, e impede que alguém mande dez mil ids para o
@@ -76,19 +75,12 @@ class DadosDaPessoa(BaseModel):
         # " Irmã Alfa" e "Irmã Alfa" seriam duas grafias da mesma pessoa,
         # e a de espaço seria invisível na tela.
         nome = nome.strip()
-        if not nome:
+        # A regra mora em `pessoas.problema_no_nome`, para a carga do Notion
+        # usar a mesma. O tamanho já foi conferido pelo `max_length`.
+        problema = pessoas.problema_no_nome(nome)
+        if problema == "nome_vazio":
             raise PydanticCustomError("nome_vazio", "informe o nome")
-
-        # Caracteres das categorias "C" do Unicode -- controle, formatação,
-        # não atribuídos -- ninguém digita, e eles fazem estrago:
-        #
-        # - o NUL (U+0000) o PostgreSQL recusa em `text`, e a rota
-        #   responderia 500 em vez de dizer que a entrada é inválida;
-        # - o espaço de largura zero (U+200B) passa pelo `strip()` e pelo
-        #   CHECK do banco, e grava um nome que aparece vazio;
-        # - a inversão bidirecional (U+202E) faz o nome se exibir de trás
-        #   para frente, e se passar por outro.
-        if any(unicodedata.category(c).startswith("C") for c in nome):
+        if problema == "nome_caractere_invalido":
             raise PydanticCustomError(
                 "nome_caractere_invalido", "o nome tem um caractere invisível"
             )

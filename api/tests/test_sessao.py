@@ -266,8 +266,18 @@ def test_sessao_expirada_nao_vale(cliente: TestClient, usuario: dict[str, str]) 
     """
     autenticar(cliente, usuario)
 
+    # Só as sessões do usuário de teste. A primeira versão deste teste
+    # envelhecia a tabela inteira -- e, como os testes rodam no banco do
+    # desenvolvimento, derrubava a sessão de quem estivesse usando o Mii no
+    # navegador ao mesmo tempo. O sintoma parecia "o reload desloga".
     with conexao() as conn, conn.cursor() as cursor:
-        cursor.execute("UPDATE sessao SET expira_em = now() - interval '1 minute'")
+        cursor.execute(
+            """
+            UPDATE sessao SET expira_em = now() - interval '1 minute'
+             WHERE usuario_id = (SELECT id FROM usuario WHERE email = %s)
+            """,
+            (usuario["email"],),
+        )
 
     assert cliente.get("/api/eu").status_code == 401
 

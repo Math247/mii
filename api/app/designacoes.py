@@ -122,6 +122,11 @@ def historico(pessoa_id: int) -> Historico | None:
     São quatro consultas pequenas numa conexão só -- a existência da
     pessoa e as três perguntas da página --, em vez de uma consulta grande:
     separadas, cada uma é fácil de ler e de conferir.
+
+    **Duas fontes.** O que foi registrado no Mii (`designacao`) e o que
+    veio do Notion (`historico_importado_*`). A contagem soma as duas; os
+    ajudantes são a união das duas. A última parte vem só das designações,
+    porque o Notion nunca soube datas.
     """
     with conexao() as conn, conn.cursor() as cursor:
         cursor.execute("SELECT 1 FROM pessoa WHERE id = %s", (pessoa_id,))
@@ -130,12 +135,20 @@ def historico(pessoa_id: int) -> Historico | None:
 
         cursor.execute(
             """
-            SELECT tipo_de_parte_id, count(*)
-              FROM designacao
-             WHERE principal_id = %s
+            SELECT tipo_de_parte_id, sum(n)
+              FROM (
+                    SELECT tipo_de_parte_id, count(*) AS n
+                      FROM designacao
+                     WHERE principal_id = %s
+                     GROUP BY tipo_de_parte_id
+                    UNION ALL
+                    SELECT tipo_de_parte_id, quantidade
+                      FROM historico_importado_contagem
+                     WHERE pessoa_id = %s
+                   ) AS as_duas_fontes
              GROUP BY tipo_de_parte_id
             """,
-            (pessoa_id,),
+            (pessoa_id, pessoa_id),
         )
         contagem = {int(tipo): int(n) for tipo, n in cursor.fetchall()}
 
@@ -156,14 +169,17 @@ def historico(pessoa_id: int) -> Historico | None:
         linha = cursor.fetchone()
         ultima = None if linha is None else UltimaParte(data=linha[0], papel=linha[1])
 
+        # UNION, e não UNION ALL: o mesmo par pode estar nas duas fontes
+        # -- marcado no Notion e registrado de novo no Mii --, e a pergunta
+        # é só "já foi ajudante dela?".
         cursor.execute(
             """
-            SELECT DISTINCT ajudante_id
-              FROM designacao
-             WHERE principal_id = %s
-             ORDER BY ajudante_id
+            SELECT ajudante_id FROM designacao WHERE principal_id = %s
+            UNION
+            SELECT ajudante_id FROM historico_importado_par WHERE principal_id = %s
+            ORDER BY ajudante_id
             """,
-            (pessoa_id,),
+            (pessoa_id, pessoa_id),
         )
         ajudantes = tuple(int(linha[0]) for linha in cursor.fetchall())
 

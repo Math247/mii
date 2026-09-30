@@ -31,7 +31,7 @@ comandos, as armadilhas e um resumo.
 | 11 | [A navegação em React](11-a-navegacao-em-react.md) | Roteador de SPA, endereço próprio por tela, foco e título na troca de tela, item ativo com `aria-current`, movimento por tokens e movimento reduzido, fallback do servidor |
 | 12 | [O cadastro de pessoas](12-o-cadastro-de-pessoas.md) | Esquema pensado para crescer, tabela de ligação, transação e leitura na mesma conexão, papel e controle de acesso, teste estrutural, Unicode invisível, mutação como prova do teste |
 | 13 | [As designações](13-as-designacoes.md) | Histórico no lugar da matriz, dado derivado × armazenado, a semana como unidade de escrita, trava consultiva, regra fora do banco e teste que a vigia, teste que observa em vez de supor, fuso e data sem hora |
-| 14 | A carga inicial | *a escrever* |
+| 14 | [A carga do Notion](14-a-carga-do-notion.md) | Importação como simulação por padrão, decisão por código sem expor nomes, histórico sem data em tabela própria, uma regra só para quem grava, privacidade que não depende de máscara, bomba de zip, teste que mexe em dado alheio |
 | 15 | As regras de rodízio | *a escrever* |
 | 16 | Montar a semana | *a escrever* |
 | 17 | Mensagens | *a escrever* |
@@ -96,7 +96,11 @@ deixaria gravar sem que ninguém tivesse decidido isso. Na Parte 13 ele
 decidiu o que a tela faz quando não sabe: se a conferência "esta data já
 tem registro?" falha, Registrar semana **recusa salvar** até conferir —
 porque salvar substitui a semana, e substituir sem saber o que havia é
-apagar às cegas.
+apagar às cegas. Na Parte 14 ele decidiu duas recusas da carga do Notion: com
+um caso sem resposta do dono, `--gravar` não grava nada, em vez de gravar
+o que dá; e uma pessoa já cadastrada com nome parecido só é reaproveitada
+com `--reaproveitar`, porque juntar "Ágata" e "Agata" em silêncio poderia
+fundir duas pessoas.
 
 **Falhar cedo e alto.** É melhor a aplicação morrer na inicialização, com
 uma mensagem clara, do que atravessar horas no ar e quebrar no meio de um
@@ -179,7 +183,14 @@ UTC: provava a premissa no `Date` e conferia o resultado no `Intl` — a
 mutação passou verde, até o fuso ir para o script de teste, antes de
 qualquer importação. De quebra, foi o banco quem corrigiu um teste que
 esperava `ForeignKeyViolation`: chave `RESTRICT` levanta
-`RestrictViolation`, SQLSTATE 23001.
+`RestrictViolation`, SQLSTATE 23001. Na Parte 14 o princípio pegou uma proteção de
+privacidade: o `--sem-nomes` mascarava os nomes procurando aspas simples, e
+o `repr` de um nome com apóstrofo usa aspas duplas — o nome passava
+inteiro, no único modo feito para escondê-lo. **Privacidade que depende de
+máscara falha no primeiro caractere inesperado**; a correção fez cada aviso
+nascer com as duas versões. E o teste do `UNION` só prova alguma coisa
+porque insere de propósito o mesmo par nas duas fontes: sem valor
+repetido, a mutação para `UNION ALL` passaria verde.
 
 **O caminho preguiçoso deve ser o caminho correto.** Quando a segurança de
 um arranjo depende de alguém lembrar de fazer a coisa certa, ela vai falhar
@@ -195,7 +206,9 @@ repetiu a forma no Dockerfile do front, onde o estágio `build` é o último
 e um `docker build` sem alvo produz o resultado inofensivo — e deixou
 anotada a única dívida do gênero nesta fase: em desenvolvimento, abrir a
 aplicação pela porta certa ainda depende de alguém lembrar, e é por isso
-que produção vai ter um endereço só.
+que produção vai ter um endereço só. Na Parte 14 ele definiu o padrão de um comando:
+o importador do Notion **só simula** se ninguém disser nada, e gravar exige
+escrever `--gravar`.
 
 **A última hora barata.** Algumas decisões ficam caras de reverter no
 momento exato em que o sistema passa a ser usado. Esquema de banco é o

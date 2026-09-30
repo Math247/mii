@@ -312,7 +312,7 @@ recebeu o papel no Salão do Reino.
 11. [x] A navegação entre as telas (React Router, ADR 0008)
 12. [x] O cadastro de pessoas (tabela `pessoa`, a tela ainda diz "Irmãs")
 13. [x] Designações: registrar a semana e a página da irmã
-14. [ ] A carga inicial, a partir do export do Notion
+14. [x] A carga inicial, a partir do export do Notion
 15. [ ] As regras de rodízio, com os testes de volta
 16. [ ] Montar a semana
 17. [ ] Mensagens
