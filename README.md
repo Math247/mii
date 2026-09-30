@@ -276,6 +276,6 @@ logout.
 12. [x] [O cadastro de pessoas](docs/12-o-cadastro-de-pessoas.md)
 13. [x] [Designações: registrar a semana e a página da irmã](docs/13-as-designacoes.md)
 14. [x] [A carga inicial, a partir do export do Notion](docs/14-a-carga-do-notion.md)
-15. [ ] As regras de rodízio, com os testes de volta
+15. [x] [As regras de rodízio, com os testes de volta](docs/15-as-regras-do-rodizio.md)
 16. [ ] Montar a semana
 17. [ ] Mensagens

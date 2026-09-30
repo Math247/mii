@@ -32,7 +32,7 @@ comandos, as armadilhas e um resumo.
 | 12 | [O cadastro de pessoas](12-o-cadastro-de-pessoas.md) | Esquema pensado para crescer, tabela de ligação, transação e leitura na mesma conexão, papel e controle de acesso, teste estrutural, Unicode invisível, mutação como prova do teste |
 | 13 | [As designações](13-as-designacoes.md) | Histórico no lugar da matriz, dado derivado × armazenado, a semana como unidade de escrita, trava consultiva, regra fora do banco e teste que a vigia, teste que observa em vez de supor, fuso e data sem hora |
 | 14 | [A carga do Notion](14-a-carga-do-notion.md) | Importação como simulação por padrão, decisão por código sem expor nomes, histórico sem data em tabela própria, uma regra só para quem grava, privacidade que não depende de máscara, bomba de zip, teste que mexe em dado alheio |
-| 15 | [As regras do rodízio](15-as-regras-do-rodizio.md) | Fila como dado derivado, histórico sem data não ordena, regra dura × forte × preferência, a ordem entre as regras, etiqueta como código, ordem alfabética com NFD, núcleo puro e borda fina, checagem que esconde outra, gerador lido duas vezes |
+| 15 | [As regras do rodízio](15-as-regras-do-rodizio.md) | Fila como dado derivado, histórico sem data não ordena, regra dura × forte × preferência, a ordem entre as regras, etiqueta como código, ordem alfabética com NFD, núcleo puro e borda fina, checagem que esconde outra, gerador lido duas vezes, a semana em edição fora da conta, `NULL` que esvazia a consulta, desenhar um só em vez de esconder, silêncio que precisa significar, recomendação que cede ao uso |
 | 16 | Montar a semana | *a escrever* |
 | 17 | Mensagens | *a escrever* |
 
@@ -100,7 +100,13 @@ apagar às cegas. Na Parte 14 ele decidiu duas recusas da carga do Notion: com
 um caso sem resposta do dono, `--gravar` não grava nada, em vez de gravar
 o que dá; e uma pessoa já cadastrada com nome parecido só é reaproveitada
 com `--reaproveitar`, porque juntar "Ágata" e "Agata" em silêncio poderia
-fundir duas pessoas.
+fundir duas pessoas. Na Parte 15 ele decidiu o que a fila faz quando não
+consegue se atualizar depois de salvar: a lista antiga **sai**, porque
+uma fila de antes do salvamento poria no topo quem acabou de fazer parte —
+fila errada é pior que fila nenhuma. E decidiu o que o aviso de par
+repetido faz quando não consegue conferir: diz que não conferiu, em vez de
+calar, porque a ausência da etiqueta precisa querer dizer "conferi, e está
+tudo bem".
 
 **Falhar cedo e alto.** É melhor a aplicação morrer na inicialização, com
 uma mensagem clara, do que atravessar horas no ar e quebrar no meio de um
@@ -198,7 +204,14 @@ checagens barram o mesmo caso, o teste só prova que uma delas funciona.**
 E a mesma parte mostrou o limite do método: depois de dezoito mutações
 pegas, uma revisão lida por gente achou três comportamentos que nenhuma
 mutação tocava — mutação mede a suíte contra os defeitos que alguém
-imaginou.
+imaginou. Na tela da mesma parte, a pergunta se voltou contra o próprio
+método: de três mutações que escaparam, duas não mudavam nada — um
+`as never` e um trecho recolocado no mesmo lugar. **Uma mutação que escapa
+pode ser defeito do teste ou da mutação**, e é preciso olhar antes de
+escrever teste. E a revisão pediu trocar `Infinity - Infinity`, que dá
+`NaN`, por uma comparação explícita; perguntado ao Node, o `sort` tratava
+o `NaN` como empate, e a ordem saía igual — a troca ficou pela
+legibilidade, e o capítulo não repete que havia defeito sem ter visto.
 
 **O caminho preguiçoso deve ser o caminho correto.** Quando a segurança de
 um arranjo depende de alguém lembrar de fazer a coisa certa, ela vai falhar

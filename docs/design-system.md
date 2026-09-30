@@ -1220,8 +1220,8 @@ causa de uma frase do `CLAUDE.md`:
 
 Traduzindo para interface: quando a sugestão automática precisa ceder uma
 regra — designar alguém fora da ordem do rodízio, repetir o papel de
-principal, ou, no beco sem saída, repetir um par antigo —, o sistema **faz
-assim mesmo e conta o que fez**. A decisão final é do usuário.
+principal ou de ajudante, ou, no beco sem saída, repetir um par antigo —, o
+sistema **faz assim mesmo e conta o que fez**. A decisão final é do usuário.
 
 ### A pergunta que define o desenho
 
@@ -1264,7 +1264,7 @@ Cada etiqueta é uma linha com:
 | Severidade | Ícone (forma) | Quando aparece | Claro: texto / fundo / borda | Escuro: texto / fundo / borda |
 | ---------- | ------------- | -------------- | ---------------------------- | ----------------------------- |
 | **Preferência cedeu** | Triângulo com `!` | Regra 3 (alternância de papel) ou ordem do rodízio pulada | `#6E4D00` / `#FDF5E5` / `#A86E00` | `#F5BD6E` / `#4D2D00` / `#F5BD6E` |
-| **Regra forte cedeu** | Círculo com `!` | Beco sem saída: par repetido | `#BD1F26` / `#FDE5E5` / `#BD1F26` | `#FDA8A8` / `#4D1F1F` / `#FDA8A8` |
+| **Regra forte cedeu** | Círculo com `!` | Par repetido: no beco sem saída da sugestão, ou escolhido à mão em Registrar semana | `#BD1F26` / `#FDE5E5` / `#BD1F26` | `#FDA8A8` / `#4D1F1F` / `#FDA8A8` |
 | **Escolha manual** | Lápis | O usuário trocou o nome à mão | `#4D1A94` / `#EDE5FD` / `#6E1FBD` | `#D1BDFA` / `#4D1A94` / `#BDA8F5` |
 
 Todos os pares dessa tabela estão medidos nas tabelas de contraste acima. O
@@ -1300,15 +1300,29 @@ entendido. Cor e forma são aceleradores de leitura; o texto é a informação.
 Curto, concreto, em português comum, dizendo **o que aconteceu com esta
 dupla** — não citando o número da regra.
 
-| Situação | Texto |
-| -------- | ----- |
-| Alternância de papel não respeitada | "Repetiu o papel de principal" |
-| Fila do rodízio pulada | "Fora da ordem do rodízio" |
-| Par repetido no beco sem saída | "Este par já aconteceu antes" |
-| Troca feita pelo usuário | "Trocado por você" |
+| Situação | Texto | Severidade |
+| -------- | ----- | ---------- |
+| Alternância de papel não respeitada: principal duas vezes seguidas | "Repetiu o papel de principal" | Preferência cedeu |
+| Alternância de papel não respeitada: ajudante duas vezes seguidas | "Repetiu o papel de ajudante" | Preferência cedeu |
+| Fila do rodízio pulada | "Fora da ordem do rodízio" | Preferência cedeu |
+| Par repetido na mesma direção | "Este par já aconteceu antes" | Regra forte cedeu |
+| Troca feita pelo usuário | "Trocado por você" | Escolha manual |
 
 "Viola a regra 3" seria incompreensível para quem abre o sistema uma vez por
 mês. Ele não decorou a numeração das regras — nem deveria precisar.
+
+**"Repetiu o papel de ajudante" só existe para quem pode ser principal.**
+*(Acrescentado em 30/09/2026.)* O backend passou a sinalizar esse caso
+(`repetiu_ajudante`), e a condição dele importa para o desenho: para uma
+irmã que é só ajudante, ser ajudante de novo não é afrouxar regra nenhuma —
+é a única coisa que ela faz. Uma etiqueta ali seria ruído permanente, e
+ruído permanente ensina a pessoa a não ler etiqueta nenhuma. Por isso ela
+aparece só para quem poderia ter feito o outro papel e não fez. O texto é
+espelho do de principal, de propósito: duas situações simétricas com frases
+simétricas se reconhecem uma pela outra. Ela nasce para a tela "Montar a
+semana", na parte 16; **Registrar semana não a usa**. Ela é o sinal de uma
+sugestão que precisou ceder, e em Registrar semana não há sugestão: quem
+escolhe é o dono.
 
 ### Três decisões que parecem detalhe e não são
 
@@ -1891,14 +1905,20 @@ sobre quem ele age.
 │ Data da reunião             │
 │ [ dd/mm/aaaa            ]   │  type="date"
 │                             │
+│ ┌─────────────────────────┐ │  cartão com <details>, fechado
+│ │ ▸ Ver a fila do rodízio │ │  <summary>, alvo de 44px
+│ └─────────────────────────┘ │  (abaixo de 64rem; acima, painel ao lado)
+│                             │
 │ ┌─────────────────────────┐ │  cartão por parte
 │ │ Parte 1                 │ │  h2, --fs-300
 │ │ Qual parte              │ │
 │ │ [ Escolha a parte    ▾] │ │  <select>
 │ │ Principal               │ │
-│ │ [ Escolha a principal▾] │ │
+│ │ [ Irmã Alfa · 1º na f▾] │ │  o campo fechado corta o fim do texto
 │ │ Ajudante                │ │
-│ │ [ Escolha a ajudante ▾] │ │
+│ │ [ Irmã Bravo · 2º na ▾] │ │
+│ │ (!) Este par já         │ │  etiqueta, só quando o par
+│ │     aconteceu antes     │ │  se repete nesta direção
 │ │ Remover esta parte      │ │  botão de texto, só se houver 2+
 │ └─────────────────────────┘ │
 │                             │
@@ -1911,8 +1931,9 @@ sobre quem ele age.
 **Seleção nativa (`<select>`), e não uma caixa de busca feita à mão.** No
 celular, o `<select>` abre o seletor do próprio sistema — a roda do iPhone,
 a lista do Android —, que a pessoa já sabe usar, é acessível de fábrica e
-não custa dependência. Com 30 nomes em ordem alfabética, ele é suficiente.
-Se a lista crescer muito com os irmãos, reavaliar.
+não custa dependência. Com as cerca de 44 ativas de hoje, na ordem da fila
+(ver "A posição nas seleções"), ele é suficiente. Se a lista crescer muito com os irmãos,
+reavaliar.
 
 **A ordem dos campos é tipo, principal, ajudante**, porque o tipo restringe a
 principal: os requisitos dizem que a lista de partes da irmã "restringe de
@@ -1923,8 +1944,9 @@ principal **mostra todas as ativas, em dois grupos** (`<optgroup>`):
 
 - **Pelo cadastro:** quem pode ser principal naquela parte.
 - **Fora do cadastro:** quem é só ajudante ou não tem a parte marcada, com o
-  motivo no próprio nome da opção — "Irmã Beta — só ajudante", "Irmã Teta —
-  não faz esta parte".
+  motivo no próprio nome da opção — "Irmã Beta · só ajudante", "Irmã Teta ·
+  não faz esta parte". *(O separador era " — "; passou a " · " em
+  30/09/2026, junto com a posição na fila. Ver "A posição nas seleções".)*
 
 Sem parte escolhida, o segundo grupo tem só as "só ajudante". A de ajudante
 mostra todas as ativas, sem grupos. Escolher alguém fora do cadastro é
@@ -1945,16 +1967,16 @@ próprio dono para dizer "fora da escala", e mostrá-las seria desfazer o que
 ele pediu. Se for preciso registrar uma desativada, reativá-la é o caminho.
 
 **"Ninguém faz duas partes na mesma reunião" não some com nomes da lista** —
-o nome continua lá, com o sufixo "— já na Parte 1". Sumir com opções faz a
+o nome continua lá, com o sufixo "· já na Parte 1". Sumir com opções faz a
 pessoa achar que o cadastro está errado; o sufixo explica. Se ela escolher
 mesmo assim, o erro aparece ao salvar, no campo repetido: "Irmã Beta já está
 na Parte 1. Ninguém faz duas partes na mesma reunião." Aqui não há o que
 afrouxar: os requisitos dizem "sem exceção".
 
-**O que o piloto não avisa: par repetido.** Escolher uma dupla cuja direção
-já aconteceu seria o caso da etiqueta "Este par já aconteceu antes". Os
-requisitos põem as etiquetas para depois do piloto, e respeitei isso. Fica
-como observação: o aviso seria barato de mostrar aqui, porque o dado existe.
+**Par repetido: agora avisa.** A primeira versão desta spec deixava o aviso
+de fora, porque os requisitos põem as etiquetas para depois do piloto, e
+registrava como observação que ele seria barato de mostrar. O dono decidiu
+mostrá-lo (30/09/2026). O desenho está em "O aviso de par repetido", abaixo.
 
 **Validação ao salvar**, com o foco indo para o primeiro campo com problema:
 "Informe a data da reunião.", "Escolha qual é a parte.", "Escolha quem foi a
@@ -1975,11 +1997,505 @@ inicial (data vazia, uma parte em branco), e o aviso de sucesso aparece no
 topo, com o foco: "Semana de 23/09/2026 registrada, com 3 partes. As páginas
 das irmãs já foram atualizadas." A segunda frase existe porque o salvamento
 tem três efeitos invisíveis (marca, contagem, última parte), e dizer que eles
-aconteceram poupa a pessoa de ir conferir.
+aconteceram poupa a pessoa de ir conferir. Salvar também muda a fila do
+rodízio, e ela é recarregada — ver "A fila depois de salvar".
 
 **Estado vazio:** com menos de duas irmãs ativas, o formulário não aparece.
 No lugar: "Para registrar uma semana, cadastre as irmãs primeiro." e o botão
 **Cadastrar irmã**.
+
+#### A fila do rodízio
+
+*(Acrescentado em 30/09/2026, com a parte 15.)*
+
+**O problema.** O backend já sabe calcular a fila — `GET /api/fila` devolve
+as ativas na ordem do rodízio, cada uma com a posição e a última parte. A
+pergunta de desenho é onde ela mora. A primeira ideia foi o Início, e o dono
+a recusou com um argumento que vale guardar, porque ele é um princípio geral
+disfarçado de preferência: *"quando eu for registrar a semana, não vou
+conseguir enxergar quem eu devo colocar"*. **A informação tem de estar onde a
+decisão é tomada.** Uma fila no Início obrigaria a pessoa a ler, decorar três
+ou quatro nomes, trocar de tela e torcer para lembrar — e o uso mensal é
+justamente o que não deixa lembrar. Por isso a fila fica **dentro** de
+Registrar semana.
+
+**A forma muda com a largura, e o conteúdo não.**
+
+A partir de **64rem** — o mesmo ponto em que a navegação vira menu lateral;
+nenhum ponto de quebra novo —, a fila é um **painel ao lado do formulário**:
+
+```
+┌───────────┬──────────────────────────────────────────────────┐
+│ menu      │ Registrar semana                                 │  h1 e apoio,
+│ lateral   │ Copie do Hourglass as partes desta reunião.      │  largura toda
+│           │                                                  │
+│           │ ┌─ formulário ────────────┐  ┌─ Fila do rodízio ─┐│  <aside>, h2
+│           │ │ Data da reunião         │  │ Quem nunca fez    ││  apoio
+│           │ │ [ dd/mm/aaaa ]          │  │ vem primeiro; ... ││
+│           │ │                         │  │───────────────────││
+│           │ │ ┌ Parte 1 ────────────┐ │  │  1º Irmã Alfa     ││
+│           │ │ │ ...                 │ │  │     nunca fez     ││
+│           │ │ └─────────────────────┘ │  │───────────────────││
+│           │ │ [ + Acrescentar parte ] │  │  2º Irmã Bravo    ││
+│           │ │ [   Salvar semana     ] │  │     [Só ajudante] ││
+│           │ └─────────────────────────┘  │     07/10 · ajud. ││  (o texto real
+│           │                              │  ...        rola  ││  não abrevia)
+│           │                              └───────────────────┘│
+└───────────┴──────────────────────────────────────────────────┘
+               até 38rem             --esp-6      18rem, fixo ao rolar
+```
+
+- Duas colunas: o formulário com até `38rem` (a largura de leitura
+  confortável definida em "Mobile primeiro") e o painel com `18rem`,
+  separados por `--esp-6`. É a única tela cujo conteúdo passa dos `48rem`
+  das outras: vai até `58rem`. O painel tem largura fixa e o formulário é
+  que cede — em exatamente 1024px, descontados o menu lateral e o recuo, ele
+  fica com uns `27rem` (432px), o suficiente para um `<select>` de largura
+  total. O título e o apoio da tela ficam acima das duas colunas, em largura
+  total; o aviso de sucesso, o erro geral e "Apagar o registro" ficam na
+  coluna do formulário, porque falam dele.
+- O painel é um cartão (`--cor-superficie`, `--raio-3`, `--sombra-1`) que
+  **fica parado enquanto a página rola** (`position: sticky`, a `--esp-4` do
+  topo). Sem isso, na Parte 3 a pessoa já teria rolado o painel para fora da
+  vista — e a fila existe para ser consultada no momento de escolher, não
+  antes.
+- A lista rola **dentro** do painel, que tem no máximo a altura da janela
+  menos `--esp-4` em cima e embaixo. O título e a frase de apoio ficam fixos
+  no alto do painel; só as linhas rolam.
+
+Abaixo de 64rem, a fila fica **recolhida num `<details>`**, num cartão logo
+depois do campo de data e **antes da Parte 1**, fechado de início:
+
+```
+┌─────────────────────────────┐
+│ ▾ Ver a fila do rodízio     │  <summary>: --fs-200, --peso-medio,
+│                             │  --cor-primaria-texto, 44px de alvo
+│ Quem nunca fez vem primeiro;│  apoio: --fs-100, --cor-texto-suave
+│ depois, quem fez há mais    │
+│ tempo. No empate, ordem     │
+│ alfabética.                 │
+│─────────────────────────────│  divisória --cor-borda (decorativa)
+│  1º  Irmã Alfa              │  posição + nome
+│      nunca fez              │  última parte
+│─────────────────────────────│
+│  2º  Irmã Bravo             │
+│      [Só ajudante]          │  etiqueta neutra
+│      07/10 · ajudante       │
+│─────────────────────────────│
+│  3º  Irmã Charlie           │
+│      23/09 · principal      │
+│ ...                         │  todas as ativas, sem rolagem interna
+└─────────────────────────────┘
+```
+
+**Por que recolhida no celular, e por que antes das partes.** Aberta, uma
+lista de 44 linhas empurraria a Parte 1 para quase três telas abaixo — a
+pessoa abriria Registrar semana e não veria o formulário. Recolhida, ela
+custa uma linha e fica a um toque. E fica **antes** das partes porque é
+lida antes de escolher: a sequência natural é abrir, olhar quem está no topo,
+fechar e descer para as partes. `<details>` pelo mesmo motivo de "Mostrar
+desativadas": teclado, estado anunciado e zero JavaScript, de fábrica. O
+estado aberto ou fechado não é reiniciado ao salvar — ele não faz parte do
+formulário.
+
+**Por que sem rolagem interna no celular, ao contrário do painel.** Uma área
+que rola dentro de uma página que rola é a armadilha clássica do toque: o
+polegar começa a arrastar dentro da lista, ela chega ao fim, e ou a página
+não se mexe (e parece travada) ou se mexe de repente. No painel largo isso
+não acontece, porque o mouse e a roda sabem onde estão. No celular, a lista
+cresce inteira, e a divisão de trabalho é outra: **o `<details>` serve para
+ver o topo da fila; na hora de escolher, quem leva a fila é a própria
+seleção** — as opções vêm na ordem da fila, e cada uma diz a posição da irmã
+(ver "A posição nas seleções").
+
+**Uma lista só na árvore de acessibilidade.** Painel e `<details>` não são
+dois componentes desenhados ao mesmo tempo e escondidos alternadamente por
+CSS; é a mesma lista, que a largura decide se vai dentro de um `<aside>` ou
+de um `<details>`. Recomendo que o front decida por `matchMedia('(min-width:
+64rem)')` e desenhe só um dos dois. Se preferir desenhar os dois e esconder
+um por CSS, o escondido precisa estar em `display: none` — não em
+`visibility`, nem fora da tela —, senão o leitor de tela lê a fila duas
+vezes. É o mesmo raciocínio do "É o mesmo menu, não dois", da navegação.
+
+**A linha da fila.** Cada linha tem duas partes:
+
+- **Linha de cima:** a posição ("1º", "12º") em `--fs-200`, `--peso-forte`,
+  `--cor-primaria-texto`, numa coluna de largura fixa (`3ch`) alinhada à
+  direita, com `font-variant-numeric: tabular-nums` para os números não
+  dançarem; depois, o nome em `--fs-200`, `--peso-medio`, `--cor-texto`; e,
+  quando for o caso, a **etiqueta neutra "Só ajudante"** (a mesma de
+  "Desativada": texto `--cor-texto-suave`, borda `--cor-borda-campo`,
+  `--raio-1`), que quebra para baixo do nome se não couber.
+- **Linha de baixo:** a última parte, em `--fs-100`, `--cor-texto-suave`,
+  alinhada ao nome: "07/10 · principal", "23/09 · ajudante" ou "nunca fez".
+  A data vai sem o ano quando é do ano corrente e **com** o ano quando não é
+  ("07/10/2025 · principal") — uma data sem ano que é do ano passado parece
+  recente e mente sobre a posição.
+
+Por que a posição em roxo e o nome em preto: a posição é o que a pessoa
+procura primeiro ("quem é a 1ª?"), e a cor da marca a destaca sem precisar
+de tamanho maior; o nome é o que ela lê em seguida. A etiqueta "Só ajudante"
+é **neutra**, e não uma das três severidades, porque não é regra afrouxada:
+é um fato do cadastro. E ela importa aqui porque a fila é uma só para os
+dois papéis — a 1ª da fila pode ser alguém que só pode ser ajudante, e a
+pessoa precisa ver isso antes de tentar colocá-la como principal.
+
+**As linhas não são clicáveis.** Tocar em "Irmã Alfa" na fila não a coloca
+na seleção. Seria prático, mas é funcionalidade nova — e, com 44 linhas,
+seriam 44 paradas a mais de tabulação entre a data e a Parte 1. Fica
+registrado como observação em "A confirmar com o dono". Como não são
+clicáveis, as linhas não precisam dos 44px de alvo; o recuo vertical é
+`--esp-2`, e as divisórias entre elas são `--cor-borda`, decorativas.
+
+**A barra de volta não volta.** A versão antiga mostrava uma barra de
+progresso da "volta" do rodízio. O conceito de ciclo saiu do modelo (ver o
+`CLAUDE.md`), e desenhar a barra seria desenhar uma coisa que o sistema não
+calcula mais. A frase de apoio no alto da fila explica a ordem em uma linha,
+e é tudo o que a pessoa precisa saber para ler a lista: **"Quem nunca fez vem
+primeiro; depois, quem fez há mais tempo. No empate, ordem alfabética."**
+
+#### A fila em cada estado
+
+**Todas empatadas.** É o estado de hoje: o histórico foi zerado, e as 44
+estão como "nunca fez", em ordem alfabética. A lista aparece mesmo assim —
+esconder seria bloquear sem dizer —, mas, quando **nenhuma** tiver última
+parte, a frase de apoio ganha uma segunda frase: "Ainda não há semana
+registrada, então todas estão empatadas. A fila se ordena conforme as
+semanas forem salvas." Sem ela, a pessoa veria 44 linhas "nunca fez" e
+concluiria que a fila está quebrada, ou que "1º" quer dizer alguma coisa
+além de "primeira no alfabeto". É o padrão de estado vazio do Mii: dizer o
+que está acontecendo e o que muda isso.
+
+**Carregando.** A fila é pedida **junto** com as partes e as irmãs, mas **o
+formulário não espera por ela**: assim que partes e irmãs chegam, o
+formulário aparece e já funciona. Enquanto a fila não chega, o painel (ou o
+conteúdo do `<details>`, se a pessoa abri-lo) mostra seis linhas-esqueleto no
+formato das reais, como na lista de irmãs, com `aria-busy="true"` no
+contêiner da lista e o texto "Carregando a fila…" visível só para leitor de
+tela. As seleções aparecem em ordem alfabética e sem a posição, e passam à
+ordem da fila quando ela chega (ver "A posição nas seleções"). Um formulário que esperasse a fila seria um formulário que para de
+funcionar quando a parte opcional da tela falha — e a fila é apoio, não
+condição.
+
+**Erro ao carregar.** No lugar das linhas, o bloco de erro do login (fundo
+`--cor-erro-fundo`, borda 1px `--cor-erro`, ícone de círculo, texto em
+`--cor-texto`) com "Não foi possível carregar a fila. Você pode registrar a
+semana mesmo assim." e um botão secundário **Tentar de novo**. No celular, o
+rótulo do `<summary>` passa a "Ver a fila do rodízio (não carregou)", para
+que a falha seja visível sem abrir. Três decisões aqui:
+
+- **A segunda frase existe para tirar o medo.** "Não foi possível carregar"
+  sozinha faz a pessoa pensar que a tela inteira falhou; dizer que o
+  registro continua funcionando é a informação que ela precisa para seguir.
+- **O foco não vai para o erro**, ao contrário da lista de irmãs. Lá, a
+  lista é a tela; aqui, a pessoa pode estar no meio da Parte 2 quando a fila
+  falhar, e arrancar o foco dela seria interromper a tarefa por causa de um
+  apoio. Pelo mesmo motivo, nada de `role="alert"`.
+- **Ao tentar de novo**, o esqueleto volta. Se der certo, o foco vai para o
+  contêiner da lista (`tabindex="-1"`), porque o botão que tinha o foco
+  deixou de existir e foco perdido volta ao topo do documento. Se falhar de
+  novo, o bloco continua e o foco fica no botão.
+
+**A fila de uma data.** *(Atualizado em 30/09/2026.)* A fila é pedida como
+`GET /api/fila?sem=<data>`, que calcula a ordem **sem** o que estiver
+gravado naquela data. O motivo é o de "Corrigir uma semana": salvar
+substitui a semana inteira, então o que está gravado nela vai deixar de
+existir, e uma fila que contasse com isso poria no fim justamente as irmãs
+que a pessoa está reescolhendo. Ao reabrir a semana de 23/09, a fila mostra
+a ordem como se 23/09 ainda estivesse por fazer — que é a pergunta que a
+pessoa está respondendo. Numa data sem registro, `sem` não tira nada, e a
+fila é a mesma de sempre. Sem data escolhida, o pedido vai sem `sem`.
+
+**Quando a fila é pedida de novo.** Em três momentos, e sempre com a data
+que estiver no campo naquele instante:
+
+- **ao mudar a data**, assim que ela estiver completa (a mesma condição que
+  dispara a conferência "esta data já tem registro?");
+- **depois de "Salvar semana"** — as irmãs que acabaram de fazer parte vão
+  para o fim — e **depois de "Apagar a semana"**. Nos dois casos o
+  formulário volta ao início, com a data vazia, então o pedido vai sem `sem`;
+- **em "Tentar de novo"**, depois de uma falha.
+
+Se a data mudar de novo antes de a resposta chegar, **a resposta da data
+anterior é descartada**; senão, a fila de 23/09 poderia chegar depois da de
+30/09 e ficar na tela como se fosse a dela.
+
+Enquanto a nova não chega, a lista antiga continua na tela com
+`aria-busy="true"`, sem esqueleto: trocar 44 linhas por esqueleto e de volta
+por uma fração de segundo seria um pisca sem informação. Mas, **se a recarga
+falhar, a lista antiga sai** e entra o bloco de erro, com o texto "Não foi
+possível atualizar a fila. Você pode registrar a semana mesmo assim." A razão
+é que **uma fila errada é pior que fila nenhuma**: a pessoa confia nela para
+escolher, e uma fila de antes do salvamento poria no topo justamente quem
+acabou de fazer parte. As linhas trocam de lugar sem animação de
+reordenação; a lista nova só esmaece para dentro, como "Lista carregada" no
+catálogo de movimento. As seleções seguem a fila nova, na ordem e no texto
+(ver "A posição nas seleções").
+
+**Leitor de tela.**
+
+- O painel é um `<aside aria-labelledby>` apontando para o seu `<h2>` "Fila
+  do rodízio". `<aside>` é um marco (*landmark*) "complementar": quem usa
+  leitor de tela pode pular direto para ele pela lista de marcos, sem
+  atravessar o formulário. No DOM, o `<aside>` vem **depois** do formulário,
+  que é a ordem visual (esquerda, depois direita).
+- A área que rola dentro do painel leva `tabindex="0"`, para poder ser rolada
+  pelo teclado — sem isso, no Safari, quem não usa mouse não alcança a 20ª
+  linha. Ela recebe o anel de foco **interno** (`outline-offset: -3px`), pela
+  mesma razão da lista de irmãs: o anel externo seria cortado pelo
+  `overflow`.
+- No celular, o `<summary>` é o que se anuncia: "Ver a fila do rodízio,
+  recolhido" — o leitor diz o estado sozinho. Por isso **o texto do
+  `<summary>` não muda ao abrir** ("Esconder a fila…"): o estado já é
+  anunciado, e trocar o texto faria o leitor anunciar as duas coisas.
+- A lista é um `<ol>` (a ordem é o conteúdo) com `role="list"` explícito,
+  porque o Safari retira a semântica de lista de quem tem
+  `list-style: none`. A posição visível ("1º") é o número; não se usa a
+  numeração automática do `<ol>`, senão o leitor leria "1, 1º".
+- O que cada linha deve **soar**: "1º, Irmã Alfa, nunca fez" e "2º, Irmã
+  Bravo, só ajudante, última parte em 07/10, como ajudante". Para isso, o
+  "·" visível fica `aria-hidden="true"` e as palavras "última parte em" e
+  "como" entram como texto só para leitor de tela. Sem elas, "07/10
+  ajudante" ouvido fora do contexto visual é um enigma.
+
+#### A posição nas seleções
+
+**O problema.** No celular, a fila está recolhida lá em cima, e a pessoa
+está na Parte 3 com a seleção aberta. Ela precisa saber, ali, quem está na
+frente. Por isso as duas seleções passam a seguir **a ordem da fila**, e
+cada `<option>` ganha a posição e o papel da última vez — "Irmã Alfa · 3º
+na fila · foi principal". O difícil não é acrescentar o texto: é que ele se
+soma aos sufixos que já
+existem, e o `<select>` nativo do celular mostra **texto corrido numa linha
+só e corta o fim** — no campo fechado, a 360px de largura, cabem uns 30
+caracteres; na lista aberta, um pouco mais.
+
+**A regra: o nome primeiro, e depois os fatos em ordem de importância para a
+decisão**, todos separados por " · ", cada um só quando se aplica:
+
+| Ordem | O quê | Textos | Onde aparece |
+| ----: | ----- | ------ | ------------ |
+| 1 | Nome | "Irmã Alfa" | as duas seleções |
+| 2 | Impedimento nesta reunião | "já na Parte 2", "principal desta parte" | "já na Parte N" nas duas; "principal desta parte" só na de ajudante |
+| 3 | Fora do cadastro | "só ajudante", "não faz esta parte" (principal); "desativada" (ajudante) | como hoje |
+| 4 | Posição | "3º na fila" | as duas, para as ativas, quando a fila carregou |
+| 5 | Última vez | "foi principal", "foi ajudante", "nunca fez" | idem |
+
+Exemplos, do mais curto ao mais longo:
+
+- "Irmã Alfa · 3º na fila · foi ajudante"
+- "Irmã Bravo · só ajudante · 1º na fila · nunca fez" *(principal, grupo
+  Fora do cadastro)*
+- "Irmã Charlie · já na Parte 1 · 5º na fila · foi principal"
+- "Irmã Delta · principal desta parte · 2º na fila · foi principal"
+  *(ajudante)*
+- "Irmã Eco · desativada" *(uma desativada numa semana antiga reaberta: fora
+  da fila, então sem posição)*
+
+**Por que essa ordem.** Porque o corte é no fim, e o que vai para o fim é o
+que pode ser perdido. O **impedimento** vem logo depois do nome porque vira
+erro ao salvar — "ninguém faz duas partes na mesma reunião" é sem exceção —,
+e é o único fato da lista que custa um retrabalho se passar despercebido. O
+**cadastro** vem em seguida: é regra dura para a sugestão, mas aqui é
+aceito, e o grupo "Fora do cadastro" já o antecipa. **Posição e última vez**
+vão por último não por serem menos importantes para o dono — são a razão
+desta mudança —, mas porque são as que têm **reserva**: a posição já está
+dita pela própria ordem da lista, e a última vez está inteira na fila. Se o
+celular cortar "· foi principal", nada se perde de verdade. Nenhum dos três
+primeiros fatos tem essa reserva.
+
+**E por que o nome continua na frente, agora que a lista é lida pela
+fila.** Com as opções em ordem de fila, seria natural começar pela posição,
+como no painel: "1º · Irmã Alfa · …". Pesei a alternativa e mantive o nome
+primeiro, por quatro razões:
+
+1. **O atalho do teclado.** No computador, digitar as primeiras letras com a
+   seleção focada pula para a opção que **começa** com elas. Com a ordem da
+   fila, a lista deixou de ser alfabética, e esse atalho passou a ser o
+   único jeito rápido de achar um nome específico sem percorrer 44 — o caso
+   de toda semana copiada do Hourglass. Uma opção que começa por "1º" mata
+   o atalho: digitar "I" não acha ninguém.
+2. **A posição já está dita pela ordem.** Na lista aberta, quem está no topo
+   é a 1ª; o número repete o que a posição na tela já mostra. Ele vale como
+   confirmação e para comparar entre os grupos — "Fora do cadastro" tem a
+   sua própria sequência, e é o número que diz que a 2ª da fila está lá
+   —, e para as duas coisas basta que ele exista, não que venha primeiro.
+3. **O campo fechado responde "quem".** Depois de escolher, o campo fechado
+   mostra o começo do texto. "Irmã Alfa · 3º na…" diz quem foi escolhida;
+   "3º · Irmã Alfa · …" gasta os primeiros caracteres, que são os únicos
+   garantidos no celular, com um número.
+4. **O leitor de tela já anuncia a posição na lista** ("3 de 46", contando o
+   "Escolha a principal" e os títulos dos grupos). Começar a opção por "3º"
+   faria a pessoa ouvir dois números diferentes antes do nome. Com o nome
+   primeiro, ela ouve quem é, e depois onde está na fila.
+
+A alternativa tem uma vantagem real, que fica registrada: no seletor
+aberto, uma coluna de números à esquerda seria mais fácil de varrer. Mas o
+`<select>` nativo não alinha colunas — é texto corrido —, e os números de
+larguras diferentes ("2º" e "12º") nem se alinhariam.
+
+**Por que "foi principal" sem a data.** A data custaria mais sete caracteres
+que o celular cortaria de qualquer jeito, e o papel é o que decide a
+alternância. A data completa está na fila.
+
+**Por que um separador só.** A versão anterior usava " — " antes do primeiro
+sufixo e ", " entre os seguintes. Com cinco fatos possíveis, isso viraria
+três gramáticas numa linha. Com " · " entre tudo, o rótulo é uma fila de
+fatos em ordem fixa, e a pessoa aprende a ler o segundo item como "o que
+impede" e o penúltimo como "a posição" sem pensar.
+
+**A ordem das opções é a da fila.** *(Decidido pelo dono em 30/09/2026.)*
+Vale para as duas seleções e **dentro de cada `<optgroup>`** ("Pelo
+cadastro", "Fora do cadastro", "Desativada"), que continuam como estão: os
+grupos separam pelo cadastro, e dentro de cada um a ordem é a da fila. Na
+seleção de principal, por exemplo, "Pelo cadastro" pode começar pela 1ª e
+seguir com a 3ª e a 4ª, enquanto a 2ª, que é só ajudante, abre "Fora do
+cadastro". Quem não está na fila — a desativada de uma semana antiga
+reaberta — vai no fim do seu grupo.
+
+O motivo é o que o dono deu para trazer a fila para esta tela: ele escolhe
+olhando a fila. Com as opções nessa ordem, **o topo do seletor é a
+recomendação**, e no celular — onde a fila está recolhida lá em cima e o
+seletor mostra de cinco a sete nomes por vez — os nomes que aparecem
+primeiro são exatamente os que ele procura. A alternativa recusada, a ordem
+alfabética, era melhor para achar um nome já decidido e estável de um mês
+para o outro. O custo da escolha fica declarado: a ordem muda a cada semana
+salva, e achar um nome específico passa a depender do atalho de teclado no
+computador e de percorrer a lista no celular. É por isso que o nome
+continua na frente do texto.
+
+**Sem fila, ordem alfabética.** Enquanto a fila carrega, ou se ela falhou,
+as opções ficam em ordem alfabética (`Intl.Collator('pt-BR')`, como a lista
+de irmãs), **sem posição e sem última vez** — só os fatos 1 a 3 —, e a
+seleção funciona igual. Uma ordem que não fosse nenhuma das duas não
+significaria nada; a alfabética é a única que a pessoa reconhece sem
+explicação. Nenhum texto de "carregando" dentro da opção: a ausência de "na
+fila" em todas elas é evidente, e o motivo está no painel ou no `<summary>`.
+
+**A troca de ordem quando a fila chega.** A lista pode mudar de ordem por
+baixo da pessoa: a fila chega depois das irmãs, ou é pedida de novo porque
+a data mudou. O que fica garantido é que **a escolha nunca muda**: a opção
+marcada é identificada pelo valor, não pela posição, e continua marcada em
+qualquer ordem. O que pode incomodar é a lista **aberta** no instante da
+troca. No computador, a lista suspensa se redesenha e o item destacado pode
+pular de lugar; no celular, os seletores nativos costumam mostrar a lista
+como estava ao abrir e só refletir a nova ordem na próxima vez — isso fica
+**a confirmar** no Android e no iPhone. Na prática, a janela é curta: a fila
+é pedida junto com as irmãs e chega quase ao mesmo tempo, e ao mudar a data
+a pessoa está no campo de data, não numa seleção. Por isso a spec **aceita**
+a troca, sem mecanismo para adiá-la. Se no uso ela incomodar, o remédio
+conhecido é não reordenar uma seleção enquanto ela estiver com o foco, e
+aplicar a ordem nova quando o foco sair.
+
+**Leitor de tela: a posição entra no nome acessível, e deve entrar.** O
+nome acessível de uma `<option>` é o próprio texto dela, então a posição
+entra sozinha — e é o que se quer: quem ouve precisa da mesma informação que
+quem vê. Não se usa `aria-label` na opção com um texto diferente do visível;
+além de duplicar trabalho, quebraria o controle por voz, que procura
+exatamente o texto que está na tela. Dois pontos de pronúncia ficam **a
+confirmar** com teste no TalkBack e no VoiceOver: se o "·" é lido em voz
+alta (como "ponto" ou "ponto médio") e se "3º" é lido "terceiro". Uma
+`<option>` só tem texto puro — não aceita um trecho escondido só para o
+leitor, como a linha da fila aceita —, então, se o "·" atrapalhar, a troca
+por vírgula vale para todos, e não só para quem ouve.
+
+#### O aviso de par repetido
+
+**O problema.** A regra 1 é a mais forte do rodízio: nunca repetir o par na
+mesma direção. Em Registrar semana, quem escolhe é o dono, e o princípio do
+`CLAUDE.md` diz que a escolha dele é aceita — mas também diz que o sistema
+**sinaliza**. Quando a principal e a ajudante escolhidas numa parte já
+fizeram esse par **nesta direção** antes (Irmã Alfa principal com Irmã
+Bravo ajudante; Irmã Bravo principal com Irmã Alfa não conta), aparece a
+etiqueta **"Este par já aconteceu antes"**. Ela nunca bloqueia: "Salvar
+semana" grava do mesmo jeito, sem pergunta.
+
+**A severidade é "Regra forte cedeu"**: vermelho, ícone de círculo com "!",
+como na tabela das severidades. Vale explicar por que isso não contradiz a
+regra de que "escolha do usuário não é um problema e não deve parecer um".
+A cor diz **qual regra cedeu**, não **quem errou**: a etiqueta fala do par,
+não da pessoa que escolheu. E a regra que cedeu é a mais forte que o sistema
+tem. Pintar isso de roxo ("escolha manual") esconderia justamente a
+diferença entre uma troca qualquer e uma repetição de par. Pela mesma
+razão, "Trocado por você" **não aparece** nesta tela: aqui toda escolha é
+manual, e uma etiqueta presente em todas as partes não informa nada.
+
+**Onde fica: logo abaixo do campo Ajudante**, a `--esp-2` dele, e antes de
+"Remover a Parte N". Três motivos. O par só existe quando os dois nomes
+estão escolhidos, e a ordem do cartão é principal, depois ajudante — então a
+etiqueta nasce exatamente onde o olho e o polegar estão no momento em que o
+par se completa. Ela fica **dentro** da `<section>` da parte, que é o que
+liga a etiqueta à dupla na estrutura, como pede a spec da etiqueta. E fica
+fora de qualquer um dos dois campos em particular, porque não é erro de
+nenhum deles: é um fato dos dois juntos. Por isso também **nenhum campo
+ganha `aria-invalid`** nem borda de erro — a etiqueta é informação, e erro é
+outra coisa.
+
+**Quando muda.** A etiqueta é recalculada a cada troca de principal ou de
+ajudante daquela parte, e em todas as partes quando os pares chegam para
+uma data nova; trocar o tipo da parte não a afeta, porque o par não depende
+do tipo.
+
+- **O par deixou de se repetir** (qualquer um dos dois nomes trocado, ou
+  apagado): a etiqueta **some na hora**, sem animação — pela regra do
+  catálogo de movimento, o que sai não anima.
+- **O par passou a se repetir:** ela esmaece para dentro em
+  `--duracao-curta`, com a curva de entrada, como o texto do "Só ajudante"
+  no cadastro. Esmaecer não é movimento, então continua com movimento
+  reduzido.
+- **Principal e ajudante iguais:** não há etiqueta. Aquilo não é um par, é o
+  erro "A ajudante precisa ser outra pessoa", que aparece ao salvar.
+- **Enquanto os pares carregam** (ver abaixo de onde vem o dado): nada
+  aparece. Nenhum spinner para uma espera que dura uma fração de segundo.
+- **Se o pedido dos pares falhar:** em cada parte com os dois nomes
+  escolhidos, no lugar da etiqueta, uma linha neutra em `--fs-100`,
+  `--cor-texto-suave`, sem ícone: "Não foi possível conferir se este par já
+  aconteceu." A razão é que **a ausência de aviso precisa querer dizer
+  "conferi e está tudo bem"**, e não "não consegui conferir". Uma
+  conferência que falha em silêncio transforma a falta de etiqueta numa
+  mentira. A próxima troca de nome ou de data pede os pares de novo.
+- **Depois de salvar**, o formulário volta ao início e a etiqueta sai com
+  ele. Os pares são pedidos de novo, porque a semana salva acabou de criar
+  pares novos.
+
+**De onde vem o dado.** *(Atualizado em 30/09/2026.)*
+`GET /api/pares?sem=<data>` devolve os pares já feitos, cada um com
+`principal_id` e `ajudante_id` — a direção certa, somando o histórico
+registrado no Mii com o importado do Notion —, **sem os da data em
+edição**. A etiqueta acende quando o par da parte, nessa direção, está na
+lista. Os pares são pedidos nos mesmos momentos que a fila e com a mesma
+data (ver "Quando a fila é pedida de novo"): ao mudar a data, depois de
+salvar ou apagar, e sem `sem` quando não há data. A resposta de uma data
+anterior é descartada, como na fila.
+
+O `sem` resolve o caso que parecia sem saída: **a semana reaberta.** Ao
+reabrir 23/09, as partes gravadas voltam para a tela, e o par de cada uma
+está, claro, no histórico — de 23/09. Sem excluir a data, a etiqueta
+acenderia em toda parte reaberta, dizendo que o par "já aconteceu antes"
+quando ele só aconteceu **nesta** semana, e uma etiqueta que aparece em tudo
+é uma etiqueta que a pessoa aprende a ignorar. Com `sem=2026-09-23`, o que
+está gravado nessa data não conta — salvar vai substituí-lo —, e a etiqueta
+só acende se o par aconteceu em **outra** semana ou no Notion.
+
+**Leitor de tela.** Aqui a etiqueta aparece **em resposta a uma escolha**
+da pessoa, e ela precisa saber que a escolha teve consequência — senão quem
+não vê a tela escolhe, segue, e nunca descobre. Por isso:
+
+- a etiqueta fica dentro de um contêiner com `role="status"` que **existe
+  sempre** no cartão, vazio quando não há aviso, e o texto entra nele. É o
+  mesmo padrão já usado na situação da data: uma região que nasce com o
+  conteúdo costuma não ser lida;
+- quando a etiqueta existe, as duas seleções da parte apontam para ela por
+  `aria-describedby` (depois da mensagem de erro, se houver), para que ela
+  seja ouvida de novo ao voltar a qualquer um dos dois campos;
+- o ícone é `aria-hidden="true"`; o texto diz tudo.
+
+Isso parece contradizer a spec da etiqueta, que proíbe `role="alert"`, e não
+contradiz. Lá, as etiquetas nascem em lote quando a sugestão preenche a
+semana inteira, e um anúncio por dupla atropelaria a leitura. Aqui nasce uma
+por vez, depois de um gesto da própria pessoa, e o anúncio é **educado**
+(`status`), não urgente (`alert`): ele espera o leitor terminar o que está
+dizendo.
 
 ### O aviso de sucesso
 
@@ -2133,6 +2649,8 @@ de 20ms não é perceptível, e ganha-se um vocabulário só.
 | **Lista carregada** | cada linha esmaece e sobe 4px, uma 20ms depois da outra; só as 10 primeiras escalonam | `--duracao-curta`, entrada, `--escalonamento` | todas juntas, só esmaecendo |
 | **Esqueleto** | pulsa de opacidade enquanto espera | 1s, alternado | parado |
 | **Parte acrescentada** (Registrar semana) | o cartão novo esmaece e sobe 8px | `--duracao-media`, entrada | só esmaece |
+| **Etiqueta "Este par já aconteceu antes"** (Registrar semana) | aparece esmaecendo; some na hora quando o par muda | `--duracao-curta`, entrada | igual (é opacidade) |
+| **Fila recarregada depois de salvar** | as linhas trocam de lugar sem deslizar; a lista nova esmaece para dentro | `--duracao-curta`, entrada | igual (é opacidade) |
 | **"Só ajudante" marcado/desmarcado** | o texto que aparece esmaece; o que sai some na hora | `--duracao-curta`, entrada | igual (é opacidade) |
 | **Aviso de sucesso** | esmaece e desce 8px do topo até o lugar | `--duracao-media`, entrada | só esmaece |
 | **Linha recém-salva** | fundo `--cor-primaria-suave` que fica 1s e se desfaz | espera 1s, depois `--duracao-longa`, padrão | igual (é cor), em 150ms |
@@ -2266,6 +2784,16 @@ medido lá, o número foi repetido para a tabela ficar completa.
 | Caixa marcada: contra a superfície | `#802DD1` | `#FFFFFF` | **6.53:1** | 3.0 | passa AA |
 | Caixa marcada: o visto | `#FFFFFF` | `#802DD1` | **6.53:1** | 3.0 | passa AA |
 | Etiqueta neutra (Desativada, Não faz esta parte) | `#4D4D6E` | `#FFFFFF` | **8.07:1** | 4.5 | passa AA |
+| Fila: posição ("1º") | `--cor-primaria-texto` `#6E1FBD` | `#FFFFFF` | **8.10:1** | 4.5 | passa AA |
+| Fila: nome | `--cor-texto` `#2D1F3D` | `#FFFFFF` | **15.27:1** | 4.5 | passa AA |
+| Fila: última parte, frase de apoio, "não foi possível conferir" | `--cor-texto-suave` `#4D4D6E` | `#FFFFFF` | **8.07:1** | 4.5 | passa AA |
+| Fila: `<summary>` "Ver a fila do rodízio" | `#6E1FBD` | `#FFFFFF` | **8.10:1** | 4.5 | passa AA |
+| Fila: anel de foco da área que rola | `--cor-foco` `#6E1FBD` | `#FFFFFF` | **8.10:1** | 3.0 | passa AA |
+| Fila: texto do bloco de erro | `--cor-texto` `#2D1F3D` | `--cor-erro-fundo` `#FDE5E5` | **12.74:1** | 4.5 | passa AA |
+| Fila: ícone do bloco de erro | `--cor-erro` `#BD1F26` | `#FDE5E5` | **5.17:1** | 3.0 | passa AA |
+| Fila: borda do bloco de erro contra o painel | `#BD1F26` | `#FFFFFF` | **6.20:1** | 3.0 | passa AA |
+| Etiqueta "Este par já aconteceu antes": texto e ícone | `--cor-erro` `#BD1F26` | `#FDE5E5` | **5.17:1** | 4.5 | passa AA |
+| Etiqueta de par repetido: borda contra o cartão da parte | `#BD1F26` | `#FFFFFF` | **6.20:1** | 3.0 | passa AA |
 
 ### Tema escuro
 
@@ -2291,10 +2819,31 @@ medido lá, o número foi repetido para a tabela ficar completa.
 | Caixa marcada: contra a superfície | `#BDA8F5` | `#2D1F3D` | **7.33:1** | 3.0 | passa AA |
 | Caixa marcada: o visto | `#1F142D` | `#BDA8F5` | **8.43:1** | 3.0 | passa AA |
 | Etiqueta neutra | `#D1D1E5` | `#2D1F3D` | **10.16:1** | 4.5 | passa AA |
+| Fila: posição ("1º") | `--cor-primaria-texto` `#BDA8F5` | `#2D1F3D` | **7.33:1** | 4.5 | passa AA |
+| Fila: nome | `--cor-texto` `#F5F5FA` | `#2D1F3D` | **14.05:1** | 4.5 | passa AA |
+| Fila: última parte, frase de apoio, "não foi possível conferir" | `--cor-texto-suave` `#D1D1E5` | `#2D1F3D` | **10.16:1** | 4.5 | passa AA |
+| Fila: `<summary>` "Ver a fila do rodízio" | `#BDA8F5` | `#2D1F3D` | **7.33:1** | 4.5 | passa AA |
+| Fila: anel de foco da área que rola | `--cor-foco` `#BDA8F5` | `#2D1F3D` | **7.33:1** | 3.0 | passa AA |
+| Fila: texto do bloco de erro | `--cor-texto` `#F5F5FA` | `--cor-erro-fundo` `#4D1F1F` | **12.62:1** | 4.5 | passa AA |
+| Fila: ícone do bloco de erro | `--cor-erro` `#FDA8A8` | `#4D1F1F` | **7.41:1** | 3.0 | passa AA |
+| Fila: borda do bloco de erro contra o painel | `#FDA8A8` | `#2D1F3D` | **8.25:1** | 3.0 | passa AA |
+| Etiqueta "Este par já aconteceu antes": texto e ícone | `--cor-erro` `#FDA8A8` | `#4D1F1F` | **7.41:1** | 4.5 | passa AA |
+| Etiqueta de par repetido: borda contra o cartão da parte | `#FDA8A8` | `#2D1F3D` | **8.25:1** | 3.0 | passa AA |
 
 Luminâncias novas usadas nesta tabela, para quem quiser refazer a conta:
 `#EDE5FD` = 0.8113, `#4D1A94` = 0.0446, `#D1BDFA` = 0.5685,
-`#1A6E4D` = 0.1191, `#80D1A8` = 0.5302.
+`#1A6E4D` = 0.1191, `#80D1A8` = 0.5302. Acrescentadas em 30/09/2026, para
+a fila e o par repetido: `#FDE5E5` = 0.8258, `#BD1F26` = 0.1194,
+`#4D1F1F` = 0.0266, `#FDA8A8` = 0.5172, `#2D1F3D` = 0.0187,
+`#F5F5FA` = 0.9162. Os dois pares que não estavam medidos em lugar nenhum
+eram o texto comum sobre o fundo de erro — o bloco de erro do login usava
+esse par sem que ele tivesse número declarado —, e saem em 12.74:1 (claro)
+e 12.62:1 (escuro).
+
+**Um par que não precisa de 3:1: a borda da etiqueta neutra "Só ajudante"
+na fila.** Ela é `--cor-borda-campo`, que já dá 3.77:1 no claro e 4.05:1 no
+escuro, mas nem precisaria: a etiqueta não é clicável e o texto é que
+informa. O número está aqui para ninguém ter de refazer a conta.
 
 **Um par novo que pede cuidado: o anel de foco dentro da lista.** A lista é
 um cartão com `overflow: hidden` (para os cantos arredondados cortarem as
@@ -2480,6 +3029,42 @@ O protótipo em [`prototipo/navegacao.html`](../prototipo/navegacao.html)
 mostra as recomendações funcionando, nos dois temas (segue o sistema
 operacional) e com um controle para simular movimento reduzido.
 
+### 7. A fila e o par repetido em Registrar semana (30/09/2026)
+
+O dono decidiu o quê: a fila dentro de Registrar semana (painel a partir de
+64rem, `<details>` no celular), a posição em cada opção e a etiqueta de par
+repetido. As escolhas abaixo são de **como**, e foram minhas, com uma
+exceção já decidida por ele. Todas são reversíveis sem redesenho.
+
+> ### Decidido em 30/09/2026
+>
+> **A ordem das opções é a da fila**, nas duas seleções e dentro de cada
+> `<optgroup>`, com ordem alfabética enquanto a fila carrega ou se ela
+> falhar. A recomendação era a alfabética — mais fácil para achar um nome
+> já decidido e igual de um mês para o outro —, e o dono preferiu a fila,
+> porque é por ela que ele escolhe: o topo do seletor passa a ser a
+> recomendação. A alternativa fica na tabela pelo mesmo motivo dos outros
+> itens.
+
+| Decisão | Escolha | Alternativa |
+| ------- | ------- | ----------- |
+| Ordem das opções nas seleções | **Pela fila** — decidido pelo dono | Alfabética — recomendação original, recusada |
+| Ordem dos fatos na opção | **Nome · impedimento · cadastro · posição · última vez**, com " · " entre todos | Posição antes do nome ("1º · Irmã Alfa"), como no painel — recusada: quebra o atalho de digitar letras, gasta com um número o começo do campo fechado e soma um segundo número ao que o leitor de tela já anuncia |
+| Fila no celular | **Lista inteira, sem rolagem interna** | Altura limitada com rolagem própria — deixaria as partes mais perto, ao preço de uma rolagem dentro da outra |
+| Recarga da fila que falha depois de salvar | **Tira a lista antiga** e mostra o erro | Manter a lista antiga com um aviso de "desatualizada" — mais informação na tela, mas uma fila errada no topo |
+| Severidade da etiqueta de par repetido | **Regra forte cedeu** (vermelho, círculo), como a tabela das severidades já previa | Escolha manual (roxo, lápis) — mais gentil, mas iguala uma repetição de par a uma troca qualquer |
+
+**Três observações que não desenhei**, por serem funcionalidade nova:
+
+- **Tocar numa linha da fila para escolher a irmã.** Pouparia abrir a
+  seleção, mas precisa decidir em qual parte e em qual papel ela entra.
+- **Marcar na fila quem já está no rascunho desta semana** ("na Parte 1").
+  O dado existe no próprio formulário, e ajudaria a não escolher duas vezes
+  a mesma pessoa; hoje isso aparece só dentro das seleções.
+- **Avisar o par repetido antes de escolher**, com um fato a mais na opção
+  de ajudante ("· já fez com ela"). Seria o aviso no momento mais barato,
+  mas é um sexto fato numa linha que o celular já corta.
+
 ---
 
 ## Lacunas
@@ -2560,6 +3145,14 @@ regra atual de 0.01ms pelos tokens de movimento (ver "Movimento reduzido").
 Isso é mudança no front, fora de `docs/`, e depende de aceitar o preço
 descrito lá.
 
+**"Nunca fez" e o histórico do Notion.** A fila e o texto "nunca fez" olham
+só as partes **com data**. Uma irmã que tem pares importados do Notion, mas
+nenhuma semana registrada no Mii, aparece como "nunca fez" — o que é
+verdade para a fila e pode soar falso para quem lembra que ela já fez parte.
+O texto foi pedido pelo dono e ficou; a página da irmã já usa, para o mesmo
+caso, "Nenhuma parte com data ainda". Se a diferença incomodar no uso, a
+troca é de texto, não de desenho.
+
 **Nenhum dado real.** Os nomes usados nos exemplos são "Irmã Alfa" e
 "Irmã Beta", inventados. Quando o front for implementado, os dados de exemplo
 e de teste seguem a mesma regra do `CLAUDE.md`: nomes fictícios, sempre.
@@ -2600,6 +3193,16 @@ e de teste seguem a mesma regra do `CLAUDE.md`: nomes fictícios, sempre.
   que se mova passa de 250ms, só `opacity`, `transform` e cor.
 - Movimento reduzido para de **mover**, não de **mudar**: os tokens de
   deslocamento e escala viram zero e um, e o esmaecimento curto continua.
+- A informação mora onde a decisão é tomada: a fila fica dentro de Registrar
+  semana, ao lado no computador e recolhida no celular, e as seleções seguem
+  a ordem dela, com a posição no texto de cada opção — nome primeiro, depois
+  os fatos em ordem de importância, porque o celular corta o fim e o atalho
+  de teclado procura o começo. A fila e os pares são pedidos sem a data em
+  edição, porque salvar vai substituí-la. A fila é apoio: se ela falhar,
+  o registro continua funcionando; se ela ficar velha, ela sai da tela.
+- A ausência de aviso tem de significar "conferi", e não "não consegui
+  conferir": por isso a etiqueta de par repetido tem um estado de falha
+  próprio.
 
 ---
 

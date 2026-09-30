@@ -1,6 +1,8 @@
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router";
 import {
+  buscarFila,
+  buscarPares,
   buscarSemana,
   FalhaNaApi,
   gravarSemana,
@@ -8,20 +10,25 @@ import {
   listarTiposDeParte,
   type Parte,
   type Pessoa,
+  type PosicaoNaFila,
   type TipoDeParte,
 } from "../api/cliente";
 import { Aviso } from "../componentes/Aviso";
 import { Cabecalho } from "../componentes/Cabecalho";
+import { IconeDeAlerta } from "../componentes/IconeDeAlerta";
 import { dataCurta } from "../datas";
 import botoes from "../estilos/botoes.module.css";
 import campos from "../estilos/formulario.module.css";
-import { ordenarPorNome } from "../ordenar";
+import { chaveDoPar, conjuntoDePares, ordenarPelaFila } from "../fila";
+import { useTelaLarga } from "../largura";
+import { type EstadoDaFila, FilaDoRodizio } from "./FilaDoRodizio";
 import estilo from "./RegistrarSemana.module.css";
 import telas from "./telas.module.css";
 
 /**
  * Registrar semana: a data da reunião e as partes dela, escolhidas pelo
- * dono, sem sugestão.
+ * dono, sem sugestão -- mas com a fila do rodízio à vista, na ordem das
+ * opções e num painel próprio, e com o aviso de par repetido.
  *
  * **Escolher uma data que já tem registro reabre a semana.** As partes
  * gravadas voltam para a tela, e salvar substitui a semana inteira. É o
@@ -30,6 +37,19 @@ import telas from "./telas.module.css";
  */
 
 type Rascunho = { tipo: string; principal: string; ajudante: string };
+
+/**
+ * Os pares que já aconteceram. Ficam separados da fila porque cada um
+ * pode falhar sozinho: sem a fila, as opções voltam à ordem alfabética;
+ * sem os pares, a tela diz que não conferiu, em vez de calar -- a falta
+ * de etiqueta precisa querer dizer "conferi e está tudo bem".
+ */
+type EstadoDosPares =
+  | { nome: "carregando" }
+  | { nome: "erro" }
+  | { nome: "pronta"; conjunto: Set<string> };
+
+type SituacaoDoPar = "repetido" | "nao_conferido" | null;
 type Campo = keyof Rascunho;
 type Erros = Record<string, string>;
 
@@ -138,9 +158,96 @@ function Formulario({ tipos, pessoas }: { tipos: TipoDeParte[]; pessoas: Pessoa[
   const refErroGeral = useRef<HTMLParagraphElement>(null);
   const idData = useId();
 
+  const larga = useTelaLarga();
+  const [fila, setFila] = useState<EstadoDaFila>({ nome: "carregando" });
+  const [pares, setPares] = useState<EstadoDosPares>({ nome: "carregando" });
+  // Mudar um destes números pede de novo: a fila no "Tentar de novo",
+  // os pares também quando se troca um nome depois de eles falharem.
+  // São dois porque falham sozinhos, e repetir os pares não pode fazer a
+  // fila piscar. Depois de salvar, quem pede os dois é a data que volta a
+  // vazia.
+  const [versaoDaFila, setVersaoDaFila] = useState(0);
+  const [versaoDosPares, setVersaoDosPares] = useState(0);
+
   const porId = new Map(pessoas.map((p) => [p.id, p]));
-  const ativas = ordenarPorNome(pessoas.filter((p) => p.ativa));
+  const naFila =
+    fila.nome === "pronta"
+      ? new Map(fila.fila.map((posicao) => [posicao.pessoa_id, posicao]))
+      : null;
+  const ativas = ordenarPelaFila(
+    pessoas.filter((p) => p.ativa),
+    naFila,
+  );
   const registradas = consulta.estado === "pronta" ? consulta.registradas : 0;
+
+  // A data da semana em edição vai como `sem`: o que já está gravado nela
+  // fica fora da fila e dos pares, porque salvar vai substituí-lo. Sem
+  // isso, reabrir uma semana para corrigir acusaria cada dupla dela de
+  // repetida.
+  const sem = /^\d{4}-\d{2}-\d{2}$/.test(data) ? data : null;
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `versaoDaFila` não é lida aqui de propósito -- mudar o valor dela é o que pede de novo.
+  useEffect(() => {
+    let vale = true;
+    // A fila que já está na tela fica, marcada como atualizando; a que
+    // tinha falhado volta ao esqueleto.
+    setFila((antes) =>
+      antes.nome === "pronta"
+        ? { ...antes, atualizando: true }
+        : { nome: "carregando" },
+    );
+    buscarFila(sem)
+      .then(
+        (lista) => vale && setFila({ nome: "pronta", fila: lista, atualizando: false }),
+      )
+      .catch(
+        () =>
+          vale &&
+          // Se a recarga falha, a lista antiga sai: uma fila de antes do
+          // salvamento poria no topo justamente quem acabou de fazer
+          // parte. Fila errada é pior que fila nenhuma.
+          setFila((antes) => ({
+            nome: "erro",
+            ao: antes.nome === "pronta" ? "atualizar" : "carregar",
+          })),
+      );
+    return () => {
+      vale = false;
+    };
+  }, [sem, versaoDaFila]);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `versaoDosPares` não é lida aqui de propósito -- mudar o valor dela é o que pede de novo.
+  useEffect(() => {
+    let vale = true;
+    // Os pares somem até a resposta chegar: um par de outra data
+    // acenderia a etiqueta errada.
+    setPares({ nome: "carregando" });
+    buscarPares(sem)
+      .then(
+        (lista) =>
+          vale && setPares({ nome: "pronta", conjunto: conjuntoDePares(lista) }),
+      )
+      .catch(() => vale && setPares({ nome: "erro" }));
+    return () => {
+      vale = false;
+    };
+  }, [sem, versaoDosPares]);
+
+  function situacaoDoPar(parte: Rascunho): SituacaoDoPar {
+    // Principal e ajudante iguais não é par: é o erro que aparece ao
+    // salvar.
+    if (!parte.principal || !parte.ajudante || parte.principal === parte.ajudante) {
+      return null;
+    }
+    if (pares.nome === "erro") return "nao_conferido";
+    if (
+      pares.nome === "pronta" &&
+      pares.conjunto.has(chaveDoPar(parte.principal, parte.ajudante))
+    ) {
+      return "repetido";
+    }
+    return null;
+  }
 
   // Ao escolher uma data, pergunta ao servidor se ela já tem registro.
   // biome-ignore lint/correctness/useExhaustiveDependencies: `tentativa` não é lida aqui de propósito -- mudar o valor dela é o que refaz a consulta no "Tentar de novo".
@@ -203,6 +310,12 @@ function Formulario({ tipos, pessoas }: { tipos: TipoDeParte[]; pessoas: Pessoa[
       antes.map((p, i) => (i === indice ? { ...p, [campo]: valor } : p)),
     );
     setAviso(null);
+    // Se a conferência dos pares falhou, trocar um nome tenta de novo: é
+    // o gesto que a pessoa faria de qualquer jeito, e sem ele a linha
+    // "não foi possível conferir" ficaria até a data mudar.
+    if ((campo === "principal" || campo === "ajudante") && pares.nome === "erro") {
+      setVersaoDosPares((v) => v + 1);
+    }
   }
 
   function acrescentar() {
@@ -324,6 +437,10 @@ function Formulario({ tipos, pessoas }: { tipos: TipoDeParte[]; pessoas: Pessoa[
   }
 
   function recomecar() {
+    // A semana salva (ou apagada) muda a fila e os pares, e é limpar a
+    // data que os pede de novo: o `sem` muda de "a data salva" para
+    // nenhuma. Pedir também por aqui seria um segundo gatilho que nenhum
+    // teste conseguiria distinguir do primeiro.
     origem.current = null;
     setData("");
     setPartes([vazia()]);
@@ -331,7 +448,20 @@ function Formulario({ tipos, pessoas }: { tipos: TipoDeParte[]; pessoas: Pessoa[
     setNova(null);
   }
 
-  return (
+  const painelDaFila = (
+    <FilaDoRodizio
+      estado={fila}
+      porId={porId}
+      larga={larga}
+      anoAtual={new Date().getFullYear()}
+      aoTentarDeNovo={() => {
+        setVersaoDaFila((v) => v + 1);
+        if (pares.nome === "erro") setVersaoDosPares((v) => v + 1);
+      }}
+    />
+  );
+
+  const coluna = (
     <>
       {aviso && <Aviso texto={aviso} ref={refAviso} />}
       {erroGeral && (
@@ -404,6 +534,10 @@ function Formulario({ tipos, pessoas }: { tipos: TipoDeParte[]; pessoas: Pessoa[
           )}
         </div>
 
+        {/* No celular, a fila fica aqui: depois da data e antes das
+            partes, porque é lida antes de escolher. */}
+        {!larga && painelDaFila}
+
         <div className={estilo.partes}>
           {partes.map((parte, i) => (
             <CartaoDaParte
@@ -416,6 +550,8 @@ function Formulario({ tipos, pessoas }: { tipos: TipoDeParte[]; pessoas: Pessoa[
               tipos={tipos}
               ativas={ativas}
               porId={porId}
+              naFila={naFila}
+              par={situacaoDoPar(parte)}
               erros={erros}
               entrando={i === nova}
               podeRemover={partes.length > 1}
@@ -466,6 +602,25 @@ function Formulario({ tipos, pessoas }: { tipos: TipoDeParte[]; pessoas: Pessoa[
       )}
     </>
   );
+
+  // Na tela larga, duas colunas: o formulário e, ao lado, a fila. O
+  // `data-tela-larga` é o que faz a `Estrutura` alargar a coluna de
+  // conteúdo só para esta tela.
+  //
+  // A árvore é a mesma nas duas larguras -- o invólucro e a coluna
+  // existem sempre, e só a classe e o painel mudam. Com uma árvore
+  // diferente para cada largura, girar o celular através dos 64rem
+  // remontaria o formulário inteiro, e o foco e o `<details>` aberto se
+  // perderiam.
+  return (
+    <div
+      className={larga ? estilo.colunas : estilo.uma}
+      data-tela-larga={larga || undefined}
+    >
+      <div className={estilo.coluna}>{coluna}</div>
+      {larga && painelDaFila}
+    </div>
+  );
 }
 
 function CartaoDaParte({
@@ -474,6 +629,8 @@ function CartaoDaParte({
   tipos,
   ativas,
   porId,
+  naFila,
+  par,
   erros,
   entrando,
   podeRemover,
@@ -486,6 +643,8 @@ function CartaoDaParte({
   tipos: TipoDeParte[];
   ativas: Pessoa[];
   porId: Map<number, Pessoa>;
+  naFila: Map<number, PosicaoNaFila> | null;
+  par: SituacaoDoPar;
   erros: Erros;
   entrando: boolean;
   podeRemover: boolean;
@@ -494,18 +653,36 @@ function CartaoDaParte({
   aoRemover: (indice: number) => void;
 }) {
   const numero = indice + 1;
+  const idDoPar = `par-${indice}`;
   const tipoEscolhido = parte.tipo ? Number(parte.tipo) : null;
 
   /**
-   * O nome da opção, com o que for preciso saber antes de escolher: se
-   * ela já está em outra parte, e se está fora do cadastro.
+   * O nome da opção, seguido do que for preciso saber antes de escolher,
+   * em ordem de importância: o que impede nesta reunião, o que está fora
+   * do cadastro, a posição na fila e o papel da última vez.
+   *
+   * A ordem importa porque o `<select>` do celular corta o fim da linha.
+   * O que vai para o fim é o que tem reserva: a posição já está dita pela
+   * ordem das opções, e a última vez está inteira na fila. O nome vem
+   * primeiro porque é ele que o campo fechado precisa mostrar, e porque
+   * digitar as primeiras letras com a seleção focada pula para ele.
    */
-  function rotulo(pessoa: Pessoa, motivo: string | null): string {
-    const sufixos = [];
+  function rotulo(
+    pessoa: Pessoa,
+    cadastro: string | null,
+    impedimento: string | null = null,
+  ): string {
+    const fatos = [pessoa.nome];
     const outra = ondeEsta(String(pessoa.id), indice);
-    if (outra !== null) sufixos.push(`já na Parte ${outra}`);
-    if (motivo) sufixos.push(motivo);
-    return sufixos.length ? `${pessoa.nome} — ${sufixos.join(", ")}` : pessoa.nome;
+    if (outra !== null) fatos.push(`já na Parte ${outra}`);
+    if (impedimento) fatos.push(impedimento);
+    if (cadastro) fatos.push(cadastro);
+    const posicao = naFila?.get(pessoa.id);
+    if (posicao) {
+      fatos.push(`${posicao.posicao}º na fila`);
+      fatos.push(posicao.ultima ? `foi ${posicao.ultima.papel}` : "nunca fez");
+    }
+    return fatos.join(" · ");
   }
 
   // Quem já está escolhida e não aparece entre as ativas (foi desativada
@@ -562,6 +739,7 @@ function CartaoDaParte({
         id={`principal-${indice}`}
         rotulo="Principal"
         erro={erros[`principal-${indice}`]}
+        descricao={par ? idDoPar : undefined}
         valor={parte.principal}
         aoMudar={(v) => aoMudar(indice, "principal", v)}
       >
@@ -591,30 +769,53 @@ function CartaoDaParte({
         )}
       </Selecao>
 
-      <Selecao
-        id={`ajudante-${indice}`}
-        rotulo="Ajudante"
-        erro={erros[`ajudante-${indice}`]}
-        valor={parte.ajudante}
-        aoMudar={(v) => aoMudar(indice, "ajudante", v)}
-      >
-        <option value="">Escolha a ajudante</option>
-        {/* A principal desta mesma parte aparece com o aviso: escolhê-la
+      <div>
+        <Selecao
+          id={`ajudante-${indice}`}
+          rotulo="Ajudante"
+          erro={erros[`ajudante-${indice}`]}
+          descricao={par ? idDoPar : undefined}
+          valor={parte.ajudante}
+          aoMudar={(v) => aoMudar(indice, "ajudante", v)}
+        >
+          <option value="">Escolha a ajudante</option>
+          {/* A principal desta mesma parte aparece com o aviso: escolhê-la
             também como ajudante é erro, e dá para evitá-lo antes de salvar. */}
-        {ativas.map((p) => (
-          <option key={p.id} value={p.id}>
-            {rotulo(
-              p,
-              String(p.id) === parte.principal ? "principal desta parte" : null,
-            )}
-          </option>
-        ))}
-        {ajudanteExtra && (
-          <option value={ajudanteExtra.id}>
-            {rotulo(ajudanteExtra, "desativada")}
-          </option>
-        )}
-      </Selecao>
+          {ativas.map((p) => (
+            <option key={p.id} value={p.id}>
+              {rotulo(
+                p,
+                null,
+                String(p.id) === parte.principal ? "principal desta parte" : null,
+              )}
+            </option>
+          ))}
+          {ajudanteExtra && (
+            <option value={ajudanteExtra.id}>
+              {rotulo(ajudanteExtra, "desativada")}
+            </option>
+          )}
+        </Selecao>
+
+        {/* O par é dos dois campos juntos, e não erro de nenhum deles: a
+          etiqueta mora logo abaixo da ajudante, onde o olho está quando
+          o par se completa, e nenhum campo ganha `aria-invalid`. A região
+          existe sempre, vazia quando não há aviso, para o leitor de tela
+          anunciar a etiqueta quando ela entra. */}
+        <div role="status" id={idDoPar}>
+          {par === "repetido" && (
+            <p className={estilo.parRepetido}>
+              <IconeDeAlerta />
+              Este par já aconteceu antes
+            </p>
+          )}
+          {par === "nao_conferido" && (
+            <p className={`${campos.apoio} ${estilo.parNaoConferido}`}>
+              Não foi possível conferir se este par já aconteceu.
+            </p>
+          )}
+        </div>
+      </div>
 
       {podeRemover && (
         <button
@@ -638,6 +839,7 @@ function Selecao({
   id,
   rotulo,
   erro,
+  descricao,
   valor,
   aoMudar,
   children,
@@ -645,6 +847,8 @@ function Selecao({
   id: string;
   rotulo: string;
   erro?: string;
+  /** O id de um texto que também descreve o campo, depois do erro. */
+  descricao?: string;
   valor: string;
   aoMudar: (valor: string) => void;
   children: React.ReactNode;
@@ -661,7 +865,9 @@ function Selecao({
           value={valor}
           onChange={(evento) => aoMudar(evento.target.value)}
           aria-invalid={erro ? true : undefined}
-          aria-describedby={erro ? `${id}-erro` : undefined}
+          aria-describedby={
+            [erro && `${id}-erro`, descricao].filter(Boolean).join(" ") || undefined
+          }
         >
           {children}
         </select>

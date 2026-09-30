@@ -4,11 +4,14 @@
 > **funções puras**, numa classe `Rodizio` que recebe o cadastro e o
 > histórico e responde — a fila, "este par já aconteceu?" e a sugestão de
 > uma dupla com as **etiquetas** do que foi afrouxado; uma função só,
-> `carregar()`, que busca esses dados no banco; e a rota `GET /api/fila`.
-> É a parte em que o Mii passa a ter opinião. Este capítulo cobre o
-> backend; a tela que mostra a fila vem no pull request seguinte, ainda
-> desta parte, e a rota da sugestão nasce na Parte 16, com "Montar a
-> semana".
+> `carregar()`, que busca esses dados no banco; as rotas `GET /api/fila` e
+> `GET /api/pares`, que sabem deixar de fora a semana em edição; e, dentro
+> de **Registrar semana**, a fila ao lado do formulário, as opções das
+> seleções na ordem dela e o aviso "Este par já aconteceu antes". É a
+> parte em que o Mii passa a ter opinião, e a mostra no lugar onde o dono
+> escolhe. Ela chegou em dois pull requests — o das regras e o da tela —, e
+> este capítulo cobre os dois; a rota da sugestão nasce na Parte 16, com
+> "Montar a semana".
 
 ## O problema que existia
 
@@ -42,6 +45,14 @@ fila sairia com cara de resposta e não responderia nada. Os requisitos
 do piloto tinham avisado: "a fila do rodízio, quando existir, também só
 funcionará bem depois de algum histórico com data acumular". Nesta parte, esse aviso virou uma decisão do
 dono, e ela é a primeira do capítulo.
+
+E havia uma terceira dor, que só apareceu quando as regras já estavam
+prontas: uma resposta que fica no servidor não tira trabalho de ninguém. As
+três consultas manuais continuariam existindo enquanto a fila não
+estivesse **na frente** do dono, no instante em que ele abre a seleção da
+Parte 3. Levar a fila até lá revelou uma pergunta que as regras sozinhas
+nunca tinham feito — o que é "antes", numa semana que está sendo
+corrigida? —, e a segunda metade do capítulo nasce dela.
 
 ## Os conceitos
 
@@ -116,7 +127,50 @@ entrega à classe.
 
 O nome em inglês da ideia é *functional core, imperative shell* — núcleo
 funcional, casca imperativa. A consequência prática está no experimento 2:
-dos 31 testes desta parte, 29 passam com o banco **inalcançável**.
+dos 31 testes do pull request das regras, 29 passam com o banco
+**inalcançável**.
+
+### O que está gravado numa data não é o passado dela
+
+Registrar semana faz duas coisas com a mesma tela, desde a Parte 13:
+registra uma semana nova e **reabre** uma já registrada, para corrigir. E
+salvar não acrescenta — **substitui**: `substituir_semana` apaga o que há
+naquela data e grava o que está na tela. Isso muda o sentido de "antes", e
+a diferença só aparece na semana reaberta.
+
+| | Semana nova | Semana reaberta |
+| --- | --- | --- |
+| O que está gravado na data | nada | as duplas que o dono está corrigindo |
+| O que salvar faz com isso | nada a apagar | apaga e grava de novo |
+| Se a fila e os pares contarem a data | não muda nada | cada dupla na tela "já aconteceu" — com ela mesma |
+| A pergunta que o dono está fazendo | "quem vem agora?" | "quem viria, se esta semana ainda estivesse por fazer?" |
+
+A coluna da direita é a armadilha. O histórico inteiro é a verdade do
+banco, mas não é a resposta à pergunta da tela: o que está gravado na data
+em edição é justamente o que vai deixar de existir quando ele clicar em
+salvar. A resposta certa é "o histórico, **menos** a data que está aberta".
+É um dado derivado de novo, como a fila — e derivado de uma pergunta, e não
+só do banco.
+
+### Esconder por CSS não é o mesmo que não desenhar
+
+A fila tem dois desenhos: painel ao lado do formulário na tela larga,
+`<details>` recolhido no celular. Há dois jeitos de fazer isso, e eles se
+confundem porque, para quem olha, dão o mesmo resultado.
+
+| | Desenhar os dois, esconder um por CSS | Desenhar um só, conforme a largura |
+| --- | --- | --- |
+| Quem decide | uma media query no CSS | um `matchMedia` no JavaScript (`useTelaLarga`) |
+| O que existe no DOM | duas listas, dois botões "Tentar de novo", duas referências para o foco | uma lista |
+| O leitor de tela | depende de **como** se esconde: `display: none` some da árvore; a classe que esconde só dos olhos, não | ouve uma lista, sempre |
+| O teste em jsdom | vê as duas, porque não tem `matchMedia` | vê a que o código escolheu, e pode pedir a outra |
+
+A primeira é a solução de costume, e funciona até o dia em que alguém troca
+o jeito de esconder. Esta mesma tela usa a classe que esconde só dos olhos
+— é assim que "última parte em" chega ao leitor de tela sem aparecer —, e
+basta a cópia errada ganhar essa classe para a fila ser lida duas vezes,
+sem erro e sem nada visível na tela. A segunda põe a garantia no código,
+onde um teste a alcança.
 
 ## As decisões, uma a uma
 
@@ -179,8 +233,9 @@ Por isso ela vai para **dentro** de Registrar semana: ao lado das seleções
 no computador, recolhida no celular, e com a posição na fila escrita em
 cada opção das seleções. E, quando a dupla
 escolhida já aconteceu naquela direção, o aviso "Este par já aconteceu
-antes". Isso é o próximo pull request; o que esta parte fez foi dar à tela
-os dados de que ela vai precisar.
+antes". Como a tela faz isso — e o que o backend precisou aprender para
+ela não mentir ao reabrir uma semana — está mais adiante, de "`?sem=` tira
+uma data, e só ela" em diante.
 
 > **Desenhe para o uso real, não para o lugar natural.** "A tela inicial
 > mostra um resumo" é um costume; "a informação fica onde a decisão
@@ -205,8 +260,10 @@ vezes pela rede, e manter duas listas de nomes que poderiam discordar.
 
 A posição vem pronta do servidor, e não calculada no front pela ordem do
 array. Parece redundante — o índice mais um é a posição — e é deliberado:
-o front vai mostrar "2º na fila" dentro de uma seleção que ele ordena por
-nome, e aí a ordem do array se perde. O número a partir de 1, e não de
+o front mostra "2º na fila" dentro de uma seleção dividida em grupos,
+"Pelo cadastro" e "Fora do cadastro", e aí a ordem do array se perde — a
+2ª da fila, se for só ajudante, abre o segundo grupo da seleção de
+principal. O número a partir de 1, e não de
 zero, é o que a tela escreve; o experimento 5 tem uma mutação só para ele.
 
 A rota exige sessão, mas **não** exige papel de administrador: quem só
@@ -447,11 +504,293 @@ Os nomes também mudaram. Os testes antigos usavam "Ana" e "Bia"; os novos
 usam o alfabeto da OTAN — Alfa, Bravo, Charlie, Delta, Echo, Foxtrot —, e o
 motivo é a primeira armadilha do capítulo.
 
+### `?sem=` tira uma data, e só ela
+
+A resposta ao conceito "o que está gravado numa data não é o passado dela"
+é um parâmetro. As duas rotas aceitam `?sem=AAAA-MM-DD`, e `carregar()`
+deixa de fora as designações daquela data:
+
+```python
+feitas = [Feita(d, int(p), int(a)) for d, p, a in cursor.fetchall() if d != sem]
+```
+
+**Só aquela data sai**, e o docstring de `carregar()` diz por quê: "corrigir
+a semana de 23/09 não desfaz o que aconteceu em 30/09". A alternativa seria
+tirar tudo o que vem **depois** de D também, e responder "como estava a fila
+em 23/09". Parece mais rigorosa, e responde a uma pergunta que o dono não
+faz: ele está corrigindo um registro, não voltando no tempo, e as semanas
+seguintes aconteceram. A pergunta "e a sugestão de uma semana anterior a
+outra já gravada?" é outra, e continua em aberto nas bordas do capítulo,
+para a Parte 16.
+
+**O importado nunca sai.** O filtro alcança só a tabela `designacao`; os
+pares do Notion não têm data, e não há data para comparar. Se a dupla da
+semana reaberta também veio do Notion, ela continua valendo como par
+feito — e é verdade, ela aconteceu antes do Mii. O teste
+`test_a_semana_em_edicao_fica_de_fora_dos_pares_e_da_fila` grava exatamente
+esse caso, e a mutação 23 do experimento 11 é a rota esquecendo o
+importado.
+
+**`sem` é tipado como data.** `datetime.date | None` na assinatura faz o
+FastAPI recusar "2026-02-30" e "ontem" com `422` antes de qualquer
+consulta, e o tratador de validação que o Mii já tinha não devolve o valor
+enviado no corpo — o teste confere que "ontem" não aparece na resposta.
+
+E **o filtro está em Python, e não no SQL**, por uma observação do
+`revisor-backend` que vale guardar. A versão natural em SQL seria:
+
+```sql
+SELECT data, principal_id, ajudante_id FROM designacao WHERE data <> %s
+```
+
+Com uma data, funciona. Sem data — o pedido sem `sem`, o de toda semana
+nova —, o psycopg passa `None` como `NULL`, e a condição vira
+`data <> NULL`. Em SQL, qualquer comparação com `NULL` não é verdadeira nem
+falsa: é `NULL`, e o `WHERE` descarta a linha. **Todas** as linhas. A
+consulta devolveria zero designações, sem erro, e o Mii mostraria uma fila
+com todas "nunca fez" e nenhum par repetido — uma resposta perfeitamente
+formatada e perfeitamente falsa. O SQL tem o operador certo para isso,
+`IS DISTINCT FROM`, que trata `NULL` como valor. Mas o histórico inteiro já
+vem para a memória de qualquer jeito, e em Python `date != None` é `True`,
+sem lógica de três valores para lembrar. O filtro ficou onde não há
+armadilha.
+
+### Os pares vão inteiros para a tela, e a conferência é feita lá
+
+`GET /api/pares` devolve todos os pares que já aconteceram, nas duas
+fontes, cada um como `principal_id` e `ajudante_id` — ids, de novo, e não
+nomes. A tela os guarda num `Set` de chaves:
+
+```ts
+export function chaveDoPar(
+  principal: number | string,
+  ajudante: number | string,
+): string {
+  return `${principal}>${ajudante}`;
+}
+```
+
+A chave tem direção: `3>7` e `7>3` são pares diferentes, como a regra 1
+exige. Com o conjunto na mão, conferir um par é uma consulta na memória, a
+cada troca de nome, sem ida ao servidor.
+
+O caminho alternativo era uma rota "este par já aconteceu?", chamada a cada
+troca. Ela mandaria menos dados, e custaria uma ida à rede por troca de
+nome — com a corrida que isso traz: o dono troca a ajudante duas vezes
+seguidas, e a resposta da primeira chega depois da segunda. O conjunto
+inteiro é pequeno. Com 44 ativas, o teto teórico é 44 × 43 pares
+direcionados, menos de dois mil, e o real é uma fração disso; mandar tudo
+uma vez é mais barato que perguntar muitas.
+
+E por que uma rota nova, se a página da irmã já trazia a lista de
+`ajudantes` de cada uma? Porque ela conta tudo o que está gravado, inclusive
+a semana reaberta — é a primeira armadilha da tela, contada adiante.
+
+### Uma lista só: painel no computador, recolhida no celular
+
+A partir de 64rem, a fila é um `<aside>` à direita do formulário, com um
+`<h2>` "Fila do rodízio" que lhe dá nome: `<aside>` é um marco
+*complementar*, e quem usa leitor de tela pula direto para ele pela lista de
+marcos. Abaixo disso, é um `<details>` recolhido, **depois da data e antes
+das partes**. Aberta, uma lista de 44 linhas empurraria a Parte 1 para quase
+três telas abaixo; recolhida, custa uma linha e fica a um toque. E fica
+antes das partes porque é lida antes de escolher.
+
+`useTelaLarga()`, em `largura.ts`, decide qual das duas desenhar — pelo
+conceito da seção anterior, uma só. Sem `matchMedia`, a resposta é "não": o
+celular é o ponto de partida do desenho, e é também o que o jsdom dos
+testes vê. O ponto de 64rem **não** é novo: é o mesmo em que o menu da
+`Estrutura` vira lateral, e os dois arquivos dizem, em comentário, que
+andam juntos. Se um mudasse sozinho, a fila viraria painel numa coluna
+estreita demais para ele.
+
+A coluna de conteúdo do Mii tem 48rem, e o formulário com o painel não
+cabe nela. A tela se marca com `data-tela-larga`, e a `Estrutura` alarga a
+coluna só quando encontra a marca:
+
+```css
+.conteudo:has([data-tela-larga]) {
+  max-width: 58rem;
+}
+```
+
+O `:has()` inverte a dependência: quem pede espaço é a tela, e a
+`Estrutura` não precisa saber qual tela é. A alternativa — a `Estrutura`
+perguntar ao roteador se o endereço é `/semana` — espalharia o
+conhecimento de uma tela pelo arquivo que desenha todas.
+
+Uma decisão veio da revisão, e é das que ninguém nota até faltar: **a árvore
+de componentes é a mesma nas duas larguras**. O invólucro e a coluna do
+formulário existem sempre; na tela estreita, o invólucro tem
+`display: contents` e não ocupa lugar nenhum. Com uma árvore diferente para
+cada largura, girar o celular através dos 64rem faria o React desmontar o
+formulário e montar outro — e o foco e o `<details>` aberto se perderiam
+no meio do preenchimento.
+
+Cada linha da fila mostra a posição, o nome e a última parte — "07/10 ·
+principal". A data vem sem o ano no ano corrente e **com** o ano nos
+outros, por `dataDaFila`: sem o ano, uma parte de outubro do ano passado
+pareceria da semana passada, e mentiria sobre a posição de quem está na
+fila. E o que se lê não é o que se ouve: o "·" fica `aria-hidden`, e
+"última parte em" e "como" entram só para o leitor de tela, porque "07/10
+principal", fora do contexto visual, é um enigma.
+
+### As opções seguem a fila: a recomendação que cedeu ao uso
+
+O painel resolve o computador. No celular, a fila está recolhida lá em cima,
+e o dono está na Parte 3 com a seleção aberta. Por isso cada opção das
+seleções ganhou a posição e o papel da última vez: "Irmã Alfa · 3º na fila ·
+foi principal".
+
+A **ordem** das opções foi a decisão mais interessante da tela, porque o
+especialista e o dono discordaram. O agente `ux-ui`, que especificou a tela
+em `docs/design-system.md`, recomendou manter a ordem **alfabética**: é a
+melhor para achar um nome já decidido, e é igual de um mês para o outro —
+o caso de toda semana copiada do Hourglass. O dono escolheu a ordem **da
+fila**, pelo mesmo motivo que trouxe a fila para esta tela: ele escolhe
+olhando a fila. Com as opções nessa ordem, **o topo do seletor é a
+recomendação**, e o seletor do celular, que mostra de cinco a sete nomes por
+vez, mostra primeiro exatamente os que ele procura.
+
+O que aconteceu depois é o aprendizado. O `ux-ui` não insistiu na
+recomendação, nem a aplicou pela metade: redesenhou o **texto** da opção
+para que o custo da escolha do dono caísse onde menos dói. O custo está
+declarado na spec — a ordem muda a cada semana salva, e achar um nome
+específico passa a depender do atalho de teclado no computador e de
+percorrer a lista no celular. E é por causa dele que o nome continua
+**na frente** do texto, embora a lista agora seja lida pela fila e "1º ·
+Irmã Alfa" parecesse o natural. A spec registra quatro razões:
+
+1. **O atalho de teclado.** Com a seleção focada, digitar as primeiras
+   letras pula para a opção que começa com elas. Com a lista fora da ordem
+   alfabética, esse atalho virou o único jeito rápido de achar um nome — e
+   uma opção que começa por "1º" o mata.
+2. **A posição já está dita pela ordem.** O número confirma e permite
+   comparar entre os grupos; para isso basta que exista, não que venha
+   primeiro.
+3. **O campo fechado responde "quem".** No celular, a 360px, cabem uns 30
+   caracteres; gastar os primeiros com um número esconderia a escolha.
+4. **O leitor de tela já anuncia a posição na lista** ("3 de 46").
+   Começar por "3º" faria a pessoa ouvir dois números antes do nome.
+
+> **A recomendação técnica cede ao uso real, e o desenho se reorganiza em
+> volta da escolha.** Quem sabe como a tela vai ser usada é quem a usa; o
+> trabalho de quem desenha é fazer a escolha dele custar o mínimo — e deixar
+> escrito o que ela custa. É a lição de "a fila vai para onde se escolhe"
+> uma segunda vez, na mesma parte.
+
+Os fatos da opção seguem uma ordem fixa — nome, o que impede nesta reunião
+("já na Parte 2"), o que está fora do cadastro ("só ajudante"), a posição,
+a última vez —, e a razão da ordem é o corte do `<select>` nativo, que
+mostra texto corrido e corta o **fim**. O que vai para o fim é o que tem
+reserva: a posição já está na ordem da lista, a última vez está inteira na
+fila. Nenhum dos três primeiros tem essa reserva. O separador, que era
+" — ", passou a " · " em todos os fatos, para a linha ser lida como uma
+sequência só.
+
+A ordenação mora numa função pura, `ordenarPelaFila`, e tem uma sutileza:
+
+```ts
+const alfabetica = ordenarPorNome(pessoas);
+if (!fila) return alfabetica;
+```
+
+Primeiro a ordem alfabética, e a da fila **por cima**. O `sort` do
+JavaScript é estável, então quem está fora da fila — a desativada de uma
+semana antiga reaberta — fica no fim, na ordem alfabética que já tinha. E,
+enquanto a fila não chega ou se ela falhar, a ordem é a alfabética, **sem**
+posição nas opções. Uma ordem que não fosse nenhuma das duas não
+significaria nada; a alfabética é a única que se reconhece sem explicação.
+
+### O aviso que não bloqueia, e o silêncio que precisa querer dizer algo
+
+Quando a principal e a ajudante de uma parte já fizeram esse par nesta
+direção, aparece, logo abaixo do campo Ajudante, a etiqueta **"Este par já
+aconteceu antes"**. "Salvar semana" grava do mesmo jeito, sem pergunta: é o
+princípio do `CLAUDE.md`, o sistema propõe e sinaliza, nunca bloqueia.
+
+Ela é vermelha, com o círculo de "!" — o componente `IconeDeAlerta`, novo
+nesta parte —, e isso pediu justificativa, porque a spec também diz que
+escolha do usuário não é problema e não deve parecer um. A cor diz **qual
+regra cedeu**, e não **quem errou**: a etiqueta fala do par, e a regra que
+cedeu é a mais forte que o sistema tem. Pelo mesmo motivo, nenhum dos dois
+campos ganha `aria-invalid`. O par é dos dois juntos, e não erro de
+nenhum.
+
+Para o leitor de tela, a etiqueta mora numa região `role="status"` que
+existe **sempre**, vazia quando não há aviso:
+
+```tsx
+<div role="status" id={idDoPar}>
+  {par === "repetido" && (
+```
+
+O motivo é como os leitores de tela tratam regiões vivas: eles anunciam o
+que **muda dentro** de uma região que já estava na página. Uma região que
+nasce junto com o texto tende a não ser anunciada, e o aviso ficaria mudo
+justamente para quem não o vê aparecer. E as duas seleções apontam para ela
+por `aria-describedby`, depois do erro do campo, se houver — quem volta a
+qualquer uma das duas ouve o aviso de novo.
+
+A segunda decisão do aviso é sobre a **ausência** dele. Se a conferência dos
+pares falhar, a tela não pode simplesmente não mostrar etiqueta: para o
+dono, sem etiqueta quer dizer "conferi, e o par é inédito". Por isso os
+pares têm um estado próprio, separado da fila, e a falha tem texto:
+
+| Situação | O que a tela diz |
+| --- | --- |
+| Pares conferidos, par inédito | nada |
+| Pares conferidos, par repetido | "Este par já aconteceu antes" |
+| Pares falharam | "Não foi possível conferir se este par já aconteceu." |
+
+É o silêncio que precisa significar alguma coisa. Um sistema cujo aviso
+some quando ele não sabe ensina o usuário a confiar exatamente no momento
+errado.
+
+### A fila é apoio, e não condição
+
+A última família de decisões responde a uma pergunta: o que acontece com o
+formulário quando a fila falha? **Nada.** A fila é pedida pelo próprio
+formulário, que não espera por ela; se ela falha, as opções voltam à ordem
+alfabética e o registro funciona igual. O erro diz isso em voz alta — "Não
+foi possível carregar a fila. Você pode registrar a semana mesmo assim." —,
+porque a primeira frase sozinha faria pensar que a tela inteira quebrou. E
+o erro **não rouba o foco**, nem usa `role="alert"`: o dono pode estar no
+meio da Parte 2, e interrompê-lo por causa de um apoio seria
+desproporcional. No celular, o `<summary>` vira "Ver a fila do rodízio (não
+carregou)", para a falha ser visível sem abrir.
+
+Depois de salvar, ou ao trocar de data, a fila é pedida de novo, e a que
+está na tela **fica**, marcada com `aria-busy`, sem esqueleto — trocar 44
+linhas por esqueleto e de volta, por uma fração de segundo, seria um pisca
+que não informa nada. Mas, **se a recarga falha, a lista antiga sai**:
+
+```ts
+// Se a recarga falha, a lista antiga sai: uma fila de antes do
+// salvamento poria no topo justamente quem acabou de fazer
+// parte. Fila errada é pior que fila nenhuma.
+```
+
+É falhar fechado, no front: na dúvida, a tela mostra menos, e não o que
+pode estar errado. A alternativa — manter a lista antiga com um aviso de
+"desatualizada" — daria mais informação e poria no topo a irmã que acabou
+de fazer parte, que é o erro que a fila existe para evitar.
+
+Fila e pares são pedidos por **dois gatilhos separados**, um contador para
+cada, porque falham sozinhos. "Tentar de novo" pede a fila, e os pares
+também se eles tinham falhado; trocar um nome depois de os pares falharem
+reconfere **só os pares** — é o gesto que o dono faria de qualquer jeito, e
+um gatilho único faria a fila piscar a cada troca. Depois de salvar, quem
+pede os dois é a data, que volta a vazia e muda o `sem`. E a resposta de
+uma data antiga que chega depois da nova é descartada, pela mesma bandeira
+`vale` que a Parte 13 usou na conferência da data.
+
 ## Os experimentos
 
-Nenhum experimento desta parte consultou o banco. A rota foi exercitada só
-sem sessão; os testes que usam o banco criam pessoas próprias, com datas em
-2999, e as apagam no fim.
+Nenhum experimento desta parte consultou o banco. As rotas foram
+exercitadas só sem sessão; os testes que usam o banco criam pessoas
+próprias, com datas em 2999, e as apagam no fim. Os experimentos 1 a 7 são
+do pull request das regras; do 8 em diante, do pull request da tela.
 
 ### 1. As regras, pelo nome dos testes
 
@@ -657,11 +996,188 @@ Success: no issues found in 32 source files
 
 Eram 151 testes no fim da Parte 14; o rodízio trouxe 31.
 
+### 8. As rotas novas, sem sessão
+
+`/api/pares`, e a fila com um `sem` que não é data:
+
+```
+$ curl -s -i http://localhost:8000/api/pares
+HTTP/1.1 401 Unauthorized
+date: Wed, 30 Sep 2026 06:04:20 GMT
+server: uvicorn
+cache-control: no-store
+content-length: 28
+content-type: application/json
+
+{"detail":"nao_autenticado"}
+
+$ curl -s -i "http://localhost:8000/api/fila?sem=ontem"
+HTTP/1.1 401 Unauthorized
+date: Wed, 30 Sep 2026 06:04:21 GMT
+server: uvicorn
+cache-control: no-store
+content-length: 28
+content-type: application/json
+
+{"detail":"nao_autenticado"}
+```
+
+A segunda resposta é a que ensina. "ontem" não é uma data, e com sessão a
+resposta seria `422` — o teste `test_data_invalida_em_sem_e_recusada`
+confere isso. Sem sessão, o `401` vem primeiro: quem não entrou não
+descobre nem o formato que a rota espera. E o `no-store` está lá de novo,
+na recusa, pelo mesmo cuidado do experimento 6.
+
+### 9. A tela, pelos nomes dos testes
+
+Como no experimento 1, a lista dos testes da tela lê como especificação.
+Filtrada para os da fila, do par e das funções puras de `fila.ts`:
+
+```
+$ docker compose exec -T front npx vitest run --reporter=verbose src/telas/Semana.test.tsx src/fila.test.ts | grep -E "fila\.test|fila do rodízio"
+ ✓ src/fila.test.ts > a ordem das opções > segue a fila quando ela chegou 3ms
+ ✓ src/fila.test.ts > a ordem das opções > é alfabética enquanto a fila não chega 0ms
+ ✓ src/fila.test.ts > a ordem das opções > põe quem está fora da fila no fim, em ordem alfabética 0ms
+ ✓ src/fila.test.ts > o par > é direcionado 0ms
+ ✓ src/fila.test.ts > a data na fila > omite o ano corrente e mostra os outros 0ms
+ ✓ src/telas/Semana.test.tsx > a fila do rodízio e o par repetido > fica recolhida antes das partes, na ordem do rodízio, com a última parte 41ms
+ ✓ src/telas/Semana.test.tsx > a fila do rodízio e o par repetido > as opções seguem a fila e dizem a posição e o papel da última vez 34ms
+ ✓ src/telas/Semana.test.tsx > a fila do rodízio e o par repetido > com todas empatadas, explica por que a ordem é a do alfabeto 29ms
+ ✓ src/telas/Semana.test.tsx > a fila do rodízio e o par repetido > avisa quando o par já aconteceu nesta direção, e não bloqueia 321ms
+ ✓ src/telas/Semana.test.tsx > a fila do rodízio e o par repetido > a semana reaberta não acusa a própria dupla de repetida 76ms
+ ✓ src/telas/Semana.test.tsx > a fila do rodízio e o par repetido > enquanto os pares da data nova não chegam, os da anterior não valem 71ms
+ ✓ src/telas/Semana.test.tsx > a fila do rodízio e o par repetido > quando não dá para conferir os pares, diz isso em vez de calar 109ms
+ ✓ src/telas/Semana.test.tsx > a fila do rodízio e o par repetido > depois de os pares falharem, trocar um nome confere de novo 172ms
+ ✓ src/telas/Semana.test.tsx > a fila do rodízio e o par repetido > se tentar de novo falha outra vez, o foco volta ao botão 92ms
+ ✓ src/telas/Semana.test.tsx > a fila do rodízio e o par repetido > sem a fila, o formulário funciona em ordem alfabética, e dá para tentar de novo 185ms
+ ✓ src/telas/Semana.test.tsx > a fila do rodízio e o par repetido > depois de salvar, a fila é pedida de novo e muda 181ms
+ ✓ src/telas/Semana.test.tsx > a fila do rodízio e o par repetido > se a fila não atualiza, a antiga sai: fila errada é pior que nenhuma 67ms
+ ✓ src/telas/Semana.test.tsx > a fila do rodízio e o par repetido > na tela larga, é um painel ao lado, e não um <details> 29ms
+```
+
+Repare na proporção. Das treze da tela, sete são sobre o que acontece
+quando algo **não** está pronto ou deu errado: a semana reaberta, a
+resposta que ainda não chegou, a conferência que falhou, o nome trocado
+depois dela, a tentativa que falha de novo, a fila que não carregou, a
+recarga que falha depois de salvar. Numa tela que depende de três
+respostas do servidor, é aí que mora o trabalho.
+
+### 10. `Infinity - Infinity`, perguntado ao próprio JavaScript
+
+A revisão do `revisor-front` pediu a comparação explícita no lugar de
+`posicao(a) - posicao(b)`, porque quem está fora da fila tem posição
+`Infinity`, e duas fora da fila dariam `Infinity - Infinity`. O que isso dá,
+e o que o `sort` faz com isso, perguntado ao Node do container:
+
+```
+$ docker compose exec -T front node -e '…'
+Infinity - Infinity = NaN
+subtração:  [ 2, 1, 5, 4, 3 ]
+explícita:  [ 2, 1, 5, 4, 3 ]
+```
+
+A primeira linha confirma a revisão: dá `NaN`. As duas seguintes mostram
+uma coisa que ela não disse — com a subtração, a ordem saiu **igual**. A
+especificação do `sort` trata um `NaN` devolvido pelo comparador como zero,
+"empate", e empate era a resposta certa para duas fora da fila. Não havia
+defeito vivo.
+
+A comparação explícita ficou mesmo assim, e a razão é a legibilidade de
+quem vem depois: um comparador que devolve `NaN` só está certo por causa de
+uma regra da especificação que quase ninguém conhece, e que o próximo a
+mexer no código não vai lembrar. O experimento serve para outra coisa
+também — para não repetir, num capítulo, "a subtração quebrava a ordem"
+sem ter visto quebrar. **Pergunte à ferramenta** vale também para a
+linguagem.
+
+### 11. As mutações do front, e três do backend
+
+O mesmo método do experimento 5, agora na tela: cada comportamento
+quebrado de propósito, numa cópia dentro do container, e a suíte do front
+rodada contra cada cópia. A rodada final:
+
+```
+1 opcoes sem a ordem da fila: PEGA (3)
+2 pares sem o sem: PEGA (2)
+3 fila sem o sem: PEGA (1)
+4 par sem direcao: PEGA (2)
+5 nao conferido calado: PEGA (2)
+6 etiqueta sem describedby: PEGA (1)
+7 erro de atualizar vira carregar: PEGA (1)
+8 recarga que falha mantem a antiga: PEGA (1)
+9 sem foco depois de tentar: PEGA (1)
+10 empate sem explicacao: PEGA (1)
+11 opcao sem a posicao: PEGA (4)
+12 opcao sem a ultima vez: PEGA (4)
+13 tela larga ignorada: PEGA (1)
+14 fila sem so ajudante: PEGA (1)
+15 pares velhos ficam: PEGA (1)
+16 fila no celular depois das partes: PEGA (1)
+17 trocar nome nao reconfere: PEGA (1)
+18 foco nao volta ao botao: PEGA (1)
+19 tentativa fica pendurada: PEGA (1)
+20 reconferir pares pede a fila: PEGA (1)
+```
+
+Um cuidado de leitura: aqui o número entre parênteses **não** é o mesmo do
+experimento 5. O script do front conta as linhas `FAIL` da saída do
+Vitest, e cada uma é um **arquivo** de teste que falhou, não um teste.
+"PEGA (4)" na mutação 11 quer dizer que quatro arquivos quebraram, e não
+diz quantos testes dentro deles. Para o que a rodada quer provar — a
+mutação foi pega ou não —, basta; para comparar a força das mutações
+entre si, não serve.
+
+A mutação 20 é a mais delicada: ela não quebra nada que o dono veria. Ela
+faz reconferir os pares pedir a fila também — o gatilho único que a seção
+"A fila é apoio" recusou. O teste que a pega conta os pedidos a
+`/api/fila` antes e depois da troca de nome e exige que não mudem.
+
+No backend, as três mutações novas da parte:
+
+```
+22 sem nao exclui a data: PEGA (1)
+23 pares sem o importado: PEGA (1)
+24 pares ignora sem na rota: PEGA (1)
+```
+
+As mutações 1 a 21 da rodada do experimento 5 continuam na mesma suíte.
+
+### 12. As suítes inteiras
+
+O front, rodado para este capítulo:
+
+```
+$ docker compose exec -T front npm run teste
+…
+ Test Files  8 passed (8)
+      Tests  99 passed (99)
+```
+
+E o lint e os tipos das duas pontas, também rodados agora:
+
+```
+$ docker compose exec -T front sh -c 'npm run verificar && npx tsc --noEmit && echo tsc: ok'
+
+> verificar
+> biome check src
+
+Checked 47 files in 448ms. No fixes applied.
+tsc: ok
+
+$ docker compose exec -T api sh -c 'ruff check . && mypy'
+All checks passed!
+Success: no issues found in 32 source files
+```
+
+A suíte do backend, rodada durante a implementação, terminou em
+`187 passed`, com 36 no `test_rodizio.py` — os 31 das regras e cinco novos, de
+`pares()`, da rota nova e do `sem`.
+
 ## Armadilhas desta parte
 
-A implementação passou por duas revisões — backend e segurança — e por
-vinte e uma mutações. Quase tudo o que segue foi achado por uma das três
-coisas, e quase nada daria erro.
+O pull request das regras passou por duas revisões — backend e segurança —
+e por vinte e uma mutações. Quase tudo o que segue foi achado por uma das
+três coisas, e quase nada daria erro.
 
 **O teste que falhou por culpa do teste.** Na primeira versão, os testes
 usavam nomes do alfabeto grego — a pessoa C se chamava Gama, e a D, Delta.
@@ -797,6 +1313,154 @@ apagariam um a semana do outro se um dia rodassem ao mesmo tempo, e o
 defeito apareceria como um teste que falha "às vezes". O comentário ao lado
 da constante diz isso, para que o próximo arquivo de teste escolha a sua.
 
+O pull request da tela passou pela revisão do `revisor-front` e por vinte
+mutações, e deixou as suas armadilhas. A primeira é a que deu origem ao
+`sem`.
+
+**A primeira ideia para o aviso acenderia em toda semana reaberta.** O
+plano inicial não tinha rota nova: a página da irmã já trazia, desde a
+Parte 13, a lista de `ajudantes` de cada uma, em
+`/api/pessoas/{id}/historico`. Bastava perguntar se a ajudante escolhida
+estava na lista da principal. Funciona numa semana nova. Numa semana
+reaberta, a dupla que está na tela **está gravada** — e portanto está no
+histórico —, e cada parte reaberta acenderia "Este par já aconteceu antes"
+em cima de si mesma. Nenhum erro, e um aviso que mente em toda correção: o
+dono aprenderia, na segunda semana corrigida, que a etiqueta vermelha não
+quer dizer nada. É o conceito "o que está gravado numa data não é o passado
+dela", descoberto do jeito caro — e a razão de os pares terem ganhado rota
+própria, com `sem`.
+
+**A API falsa dos testes não conhecia a rota nova.** Os testes de tela do
+Mii rodam contra uma API falsa, escrita no próprio arquivo de teste. A
+primeira versão da tela pediu `/api/fila`, a API falsa não tinha resposta
+para ela, e a fila caiu no erro — com o seu botão "Tentar de novo", ao lado
+do "Tentar de novo" da conferência da data. Testes antigos, que nada
+tinham a ver com a fila, passaram a encontrar uma tela diferente da que
+esperavam, e quatro caíram — entre eles o que procura o botão da data:
+
+```
+     × se não der para conferir a data, avisa e não deixa salvar até conferir 205ms
+...
+      Tests  4 failed | 82 passed (86)
+```
+
+A tentação é ensinar a API falsa a devolver uma fila qualquer, fixa, e
+seguir. A correção foi outra: a API falsa passou a **calcular** a fila e os
+pares a partir das semanas que ela mesma guarda, como o servidor faz, com
+`sem` e tudo. Uma resposta fixa faria os testes passarem e não conseguiria
+testar nada do que importa — salvar e ver a fila mudar, reabrir e ver o par
+sumir. Uma API falsa que não se comporta como a verdadeira é o "ambiente
+mais gentil que o real" da Parte 11, na forma de um dublê.
+
+**Uma falha que era o comportamento certo.** Com a API falsa calculando a
+fila, um teste antigo de semana reaberta quebrou assim:
+
+```
+Expected element to have display value:
+  Irmã Alfa
+Received:
+  Array [
+    "Irmã Alfa · 1º na fila · nunca fez",
+  ]
+```
+
+O teste esperava ver na seleção o nome da principal da semana reaberta, e
+viu o nome com a posição na fila. O código estava certo; o teste era de
+antes de as opções terem posição. E a saída diz mais do que parece: "nunca
+fez", numa semana em que ela **fez** — é o `sem` funcionando, deixando de
+fora a própria semana em edição. A correção foi no teste. É a primeira
+armadilha do capítulo de novo, noutra ponta: quando um teste falha logo
+depois de uma mudança de comportamento deliberada, a suspeita padrão é o
+teste.
+
+**Um gatilho redundante que nenhum teste distinguiria.** Depois de salvar,
+a fila e os pares precisam ser pedidos de novo. A primeira versão fazia
+isso de dois jeitos: incrementava o contador da fila **e** limpava a data —
+e limpar a data muda o `sem`, que já dispara os dois pedidos. O incremento
+não fazia diferença nenhuma, e por isso nenhum teste conseguiria provar que
+ele funcionava: tirado, tudo continuaria igual. Saiu, e o comentário de
+`recomecar()` diz por quê. É a lição da mutação 11 do backend de trás para
+a frente: lá, duas checagens barravam o mesmo caso e o teste não sabia
+qual funcionava; aqui, dois gatilhos disparavam o mesmo pedido, e um deles
+era código sem prova possível. **Código que nenhum teste consegue
+distinguir de código nenhum é código que ninguém sabe se funciona.**
+
+**A mutação que escapa pode ser defeito da mutação.** Na primeira rodada, de
+dezesseis mutações, três escaparam:
+
+```
+8 recarga que falha mantem a antiga: ESCAPOU (0)
+15 pares velhos ficam: ESCAPOU (0)
+16 fila no celular depois das partes: ESCAPOU (0)
+```
+
+A reação automática é escrever um teste para cada uma. Olhadas de perto,
+duas delas não eram lacunas: eram mutações **que não mudavam nada**. A 8
+acrescentava um `as never`, que só engana o verificador de tipos e não
+altera o que roda; a 16 tirava um trecho do JSX e o recolocava no mesmo
+lugar. Um teste não tem como pegar um código idêntico ao original — e um
+teste escrito para "pegar" essas duas estaria conferindo outra coisa. As
+duas foram refeitas, e na rodada final foram pegas.
+
+A 15 era lacuna de verdade, e das mais sutis. Ao trocar de data, os pares
+da data anterior continuavam valendo até a resposta nova chegar — e, numa
+semana reaberta, eles acenderiam a etiqueta sobre a própria dupla por
+alguns instantes. O teste existente só olhava o **estado final**, depois de
+a resposta chegar, quando tudo já estava certo. O teste novo segura a
+resposta dos pares — uma promessa pendente na API falsa — e olha a tela
+**nesse instante**:
+
+```ts
+segurarPares = new Promise((resolver) => {
+  soltar = resolver;
+});
+...
+expect(screen.queryByText(JA_ACONTECEU)).not.toBeInTheDocument();
+
+soltar();
+```
+
+> **Uma mutação que escapa diz que algo está errado, e não diz o quê**:
+> pode ser o teste, pode ser a mutação. É preciso olhar antes de corrigir.
+> E um defeito que existe só **entre** duas respostas pede um teste que
+> pare o tempo ali — um teste que só olha o fim é o "teste que supõe" da
+> Parte 13.
+
+**A revisão achou o que vinte mutações não tocavam.** De novo, como no
+backend. Depois das mutações, a leitura do `revisor-front` apontou dois
+defeitos que nenhuma delas alcançava, porque ninguém tinha imaginado
+quebrar aqueles comportamentos.
+
+O primeiro: **se só os pares falhassem, não havia como conferir de novo.**
+O único "Tentar de novo" era o da fila, e a fila não tinha falhado; a linha
+"Não foi possível conferir" ficava até a data mudar. Daí nasceram os dois
+gatilhos separados da seção "A fila é apoio", e o de trocar um nome
+reconfere só os pares, sem a fila piscar.
+
+O segundo é o mais traiçoeiro da tela. Ao clicar em "Tentar de novo", o
+botão some, trocado pelo esqueleto, e o foco — que estava nele — cai no
+`body`. Se a nova tentativa **falhasse de novo**, o foco ficava lá, e quem
+navega por teclado voltava ao topo da página. E havia pior: a marca "o
+usuário pediu uma tentativa" ficava ligada. Mais tarde, quando a fila
+chegasse por outro motivo — uma troca de data —, o efeito veria a marca,
+acharia que era a resposta da tentativa, e **tomaria o foco** de quem
+estava preenchendo a Parte 2. A correção apaga a marca nos dois desfechos
+e leva o foco ao botão novo, se falhou, ou à lista, se deu certo:
+
+```ts
+if (estado.nome === "pronta") {
+  tentou.current = false;
+  lista.current?.focus();
+} else if (estado.nome === "erro") {
+  tentou.current = false;
+  botao.current?.focus();
+}
+```
+
+Os dois ganharam teste, e são as mutações 17 a 20 da rodada final. A
+mesma revisão levou à árvore igual nas duas larguras e à comparação
+explícita do experimento 10.
+
 ## As bordas que ficaram, e por que ficaram
 
 Três pendências ficam registradas para a Parte 16, que vai dar rota e tela
@@ -810,7 +1474,10 @@ de 21/10 entra como passado: a irmã que faz parte no dia 21 aparece como
 "fez há pouco" para uma reunião que acontece **antes**. A sugestão trataria
 o futuro como passado. A correção provável é a sugestão receber a data e
 considerar só o histórico anterior a ela; a decisão fica para quando a tela
-existir e o caso puder ser visto.
+existir e o caso puder ser visto. O `sem` da tela de registro não resolve
+isto, e nem tenta: ele tira só a data em edição, de propósito, e as semanas
+posteriores continuam contando — a pergunta dali é "corrigir", e a da
+sugestão será "montar antes".
 
 **"Outra sugestão para esta dupla" precisa pôr o par rejeitado no
 rascunho.** A tela vai ter um botão para pedir outra dupla só para uma
@@ -826,6 +1493,39 @@ número de pessoas. Com 46 irmãs, é instantâneo; com listas de entrada sem
 teto, é o tipo de coisa que a auditoria da Parte 5 mediu antes de confiar.
 A rota deve nascer com limites nas listas, e com a revisão de segurança
 antes do código, e não depois.
+
+E a tela deixou as suas, todas pequenas e todas escritas para não se
+perderem.
+
+**A fila é pedida depois, e não junto.** A spec dizia que a fila seria
+pedida junto com os tipos de parte e as pessoas. Na implementação, ela é
+pedida pelo formulário, que só existe depois que tipos e pessoas chegam:
+são duas idas em cascata, e não uma rodada só. Com o servidor no mesmo
+computador, a diferença é pequena; com um servidor de verdade, na Fase 4,
+é uma ida a mais na abertura da tela. Subir o pedido para junto dos outros
+é mudança pequena, e fica para quando houver medida.
+
+**A spec cita um ícone que não existia.** O estado de erro da fila manda
+usar "o bloco de erro do login", com ícone de círculo — e o bloco do login
+não tem ícone. O ícone passou a existir nesta parte, como o componente
+`IconeDeAlerta`, usado na etiqueta do par e no erro da fila. O texto da
+spec sobre o login é que ficou impreciso, e a correção é de documento.
+
+**Três coisas que só um aparelho de verdade responde.** O `ux-ui` deixou
+**a confirmar** se o TalkBack e o VoiceOver leem o "·" em voz alta — como
+"ponto" — e se leem "3º" como "terceiro"; se atrapalhar, a troca do
+separador por vírgula vale para todos, porque uma `<option>` só aceita
+texto puro. E o que acontece no celular quando a fila chega com a seleção
+**aberta** e a ordem das opções muda por baixo: a escolha nunca muda, porque
+é identificada pelo valor, mas a lista pode pular. Nenhum dos três se
+responde em jsdom.
+
+**Dois detalhes de acabamento.** A área que rola dentro do painel largo não
+tem nome acessível próprio, porque o `<aside>` que a contém já tem, e
+quem chega a ela pelo teclado já está dentro da "Fila do rodízio". E a
+lista nova, quando a fila é atualizada, troca a antiga sem o esmaecimento
+que a spec pede — as linhas mudam de lugar de uma vez. Nenhum dos dois
+muda o que a tela informa.
 
 ## Em resumo
 
@@ -845,13 +1545,30 @@ antes do código, e não depois.
 - Ordem alfabética em português pede NFD, sem marcas, com `casefold`; o
   `sorted()` puro põe "Épsilon" depois de "Zeta".
 - **Núcleo puro, borda fina**: só `carregar()` fala com o banco, e 29 dos
-  31 testes passam sem ele.
+  31 testes das regras passam sem ele.
 - **Duas checagens que barram o mesmo caso escondem uma à outra** no teste.
   Monte o cenário em que só uma está de pé.
 - Mutação mede a suíte contra os defeitos imaginados; revisão acha os que
   ninguém imaginou.
 - Um `Iterable` pode ser um gerador, e um gerador lido duas vezes chega
   vazio — sem erro.
+- **O que está gravado na data em edição não é o passado dela.** Salvar
+  substitui a semana, então a fila e os pares de uma semana reaberta são
+  calculados `sem` aquela data — só ela, e nunca o importado.
+- `data <> NULL` em SQL descarta **todas** as linhas, sem erro. O filtro
+  ficou em Python, onde `date != None` é só `True`.
+- A recomendação técnica (ordem alfabética) cedeu ao uso real (ordem da
+  fila), e o texto da opção se reorganizou em volta da escolha: o nome
+  primeiro, por causa do atalho de teclado e do corte do celular.
+- **Desenhe uma coisa ou outra, não as duas escondendo uma.** A garantia de
+  que o leitor de tela ouve uma lista só fica no código, e não numa regra de
+  CSS.
+- O silêncio precisa significar: sem etiqueta é "conferi e está tudo bem",
+  então a conferência que falha diz que falhou. E fila errada é pior que
+  fila nenhuma.
+- Uma mutação que escapa pode ser defeito do teste **ou da mutação**; e um
+  defeito que existe só entre duas respostas pede um teste que segure uma
+  delas.
 
 ---
 

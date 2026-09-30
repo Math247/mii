@@ -31,3 +31,13 @@ const DIA_DA_SEMANA = new Intl.DateTimeFormat("pt-BR", {
 export function dataLonga(iso: string): string {
   return `${DIA_DA_SEMANA.format(comoDiaEmUtc(iso))}, ${dataCurta(iso)}`;
 }
+
+/**
+ * A data da última parte, como a fila mostra: "07/10" no ano corrente e
+ * "07/10/2025" nos outros. Sem o ano, uma data do ano passado pareceria
+ * recente, e mentiria sobre a posição de quem está na fila.
+ */
+export function dataDaFila(iso: string, anoAtual: number): string {
+  const [ano, mes, dia] = iso.split("-");
+  return Number(ano) === anoAtual ? `${dia}/${mes}` : `${dia}/${mes}/${ano}`;
+}

@@ -129,6 +129,10 @@ class Rodizio:
         """A parte mais recente da pessoa, em qualquer papel."""
         return self._ultima.get(pessoa_id)
 
+    def pares(self) -> list[Par]:
+        """Todos os pares que já aconteceram, nas duas fontes, em ordem."""
+        return sorted(self._quando)
+
     def par_feito(self, principal_id: int, ajudante_id: int) -> bool:
         """Se o par já aconteceu **nesta direção**, em qualquer fonte."""
         return (principal_id, ajudante_id) in self._quando
@@ -308,12 +312,24 @@ class Rodizio:
         return Sugestao(principal.id, ajudante.id, tuple(etiquetas))
 
 
-def carregar() -> Rodizio:
+def carregar(sem: datetime.date | None = None) -> Rodizio:
     """O rodízio com o cadastro e o histórico do banco, nas duas fontes.
 
     O histórico inteiro vem para a memória. São algumas partes por semana
     -- poucas centenas de linhas por ano --, e ter tudo à mão deixa cada
     regra ser uma função simples, em vez de uma consulta por pergunta.
+
+    `sem` deixa de fora as designações de uma data: a da semana que está
+    sendo registrada. Salvar uma semana **substitui** o que havia naquela
+    data, então o que está gravado nela não é "antes" -- é justamente o
+    que vai ser trocado. Sem isso, reabrir uma semana para corrigir faria
+    cada dupla dela aparecer como par repetido, e a fila contaria como
+    feita a parte que está sendo refeita.
+
+    Só aquela data sai, de propósito. As semanas **posteriores** a ela
+    continuam contando: corrigir a semana de 23/09 não desfaz o que
+    aconteceu em 30/09. E o histórico importado nunca sai, porque não tem
+    data -- o filtro só alcança as designações.
     """
     cadastro = pessoas.listar()
     with conexao() as conn, conn.cursor() as cursor:
@@ -323,7 +339,7 @@ def carregar() -> Rodizio:
         cursor.execute(
             "SELECT data, principal_id, ajudante_id FROM designacao ORDER BY data, id"
         )
-        feitas = [Feita(d, int(p), int(a)) for d, p, a in cursor.fetchall()]
+        feitas = [Feita(d, int(p), int(a)) for d, p, a in cursor.fetchall() if d != sem]
         cursor.execute("SELECT principal_id, ajudante_id FROM historico_importado_par")
         importados = [(int(p), int(a)) for p, a in cursor.fetchall()]
     return Rodizio(cadastro, feitas, importados)
