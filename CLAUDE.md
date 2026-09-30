@@ -354,7 +354,7 @@ o ADR 0007. O preparo do notebook está em docs/guias/o-notebook-servidor.md)*
 16. [x] Montar a semana (Preencher e Outra sugestão, dentro de Registrar semana)
 18. [x] Ausências: de tal a tal dia, na página da irmã; a sugestão não
         escolhe quem está ausente, e a escolha manual avisa e aceita
-19. [ ] Substituição: ao editar uma semana, marcar quem só cobriu; a fila
+19. [x] Substituição: ao editar uma semana, marcar quem só cobriu; a fila
         ignora a participação dela, e o par conta como feito
 
 O item 17, Mensagens, foi adiado pelo dono e está em "No radar".

@@ -36,7 +36,7 @@ comandos, as armadilhas e um resumo.
 | 16 | [Montar a semana](16-montar-a-semana.md) | Sugestão como rascunho que não grava, uma tarefa numa tela só, escolha do dono fora das regras duras, rascunho que pesa × recusa que exclui, o rodízio é distância e não antes/depois, erro de quem chama × resultado, teto de entrada medido no formato real, resposta atrasada descartada e chave estável, um anúncio por gesto, `aria-disabled` × `disabled`, o instrumento de medição e a rodada de controle, teste intermitente é defeito, espião quando os dados escondem o efeito |
 | 17 | Mensagens | *adiada pelo dono — ver "No radar" no CLAUDE.md* |
 | 18 | [As ausências](18-as-ausencias.md) | Intervalo fechado × semiaberto, dado que não se guarda não vaza (sem motivo), período contínuo derivado na leitura, regra dura para o sistema e aviso para o dono, avisar escolha × recusar dado impossível, a fila que não precisa mudar, o "hoje" vem da tela e não do servidor em UTC, IDOR e a pessoa no `WHERE`, a mesma coisa no mesmo lugar (página mínima), aritmética de datas na borda do calendário, teste que chega à linha que estoura, gesto fiel ao controle real, teste que confere a própria premissa, mutação equivalente, migração só se edita antes do merge |
-| 19 | Substituição | *a escrever* |
+| 19 | [A substituição](19-a-substituicao.md) | O registro com uma segunda palavra, "contar" não é uma pergunta só (a vez × o que aconteceu), marca por papel e não por designação, fato gravado e interpretação na leitura, a substituída que volta sozinha, `NOT NULL DEFAULT false` como metadado (`atthasmissing`), um conceito num lugar só, campo opcional com padrão mais salvar que substitui apaga calado, atualização perdida (*lost update*) no React, exceção a uma proteção, filtro testado por um dado que ele exclui, nome acessível × `textContent`, atualizador de estado puro |
 
 ## Decisões de arquitetura
 
@@ -259,6 +259,17 @@ de data do navegador não percorre. **Um teste de interface reproduz o
 controle real, e não o gesto que parece natural.** E o teste do "hoje" no
 fuso do aparelho confere a própria premissa: rodado sem o `TZ` do script,
 ele fica vermelho, em vez de passar por coincidência.
+Na Parte 19, uma mutação da contagem de substituições trocou `data > %s`
+por "todas as datas" e passou, porque o único teste tinha a substituição
+**depois** da última parte, e o filtro não tinha o que tirar. **Um filtro
+só é testado por um dado que ele deveria excluir.** E um botão com o
+`textContent` certo tinha o nome acessível errado — "substituiçãona", com o
+espaço perdido no começo de um `<span>` —, e só o teste que procurava pelo
+nome, e não pelo texto, viu. A falha silenciosa da parte foi de outra
+natureza: duas decisões certas, "marcar não é edição" e "o contador de
+edições descarta a resposta velha", juntas faziam o Preencher desfazer uma
+marca quando a resposta chegava. **Toda exceção a uma proteção precisa ser
+conferida contra quem dependia dela.**
 
 **O caminho preguiçoso deve ser o caminho correto.** Quando a segurança de
 um arranjo depende de alguém lembrar de fazer a coisa certa, ela vai falhar

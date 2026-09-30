@@ -44,6 +44,10 @@ class ParteDaSemana(BaseModel):
     tipo_de_parte_id: int = Field(gt=0)
     principal_id: int = Field(gt=0)
     ajudante_id: int = Field(gt=0)
+    # Opcionais, com falso por padrão: quem não manda a marca registra uma
+    # parte comum, como sempre foi.
+    principal_substituta: bool = False
+    ajudante_substituta: bool = False
 
     @model_validator(mode="after")
     def _duas_pessoas(self) -> "ParteDaSemana":
@@ -103,6 +107,8 @@ class HistoricoResposta(BaseModel):
     contagem: list[ContagemResposta]
     ultima: UltimaParteResposta | None
     ajudantes: list[int]
+    ultima_substituicao: UltimaParteResposta | None
+    substituicoes_depois: int
 
 
 def _semana(data: datetime.date, partes: list[designacoes.Parte]) -> SemanaResposta:
@@ -113,6 +119,8 @@ def _semana(data: datetime.date, partes: list[designacoes.Parte]) -> SemanaRespo
                 tipo_de_parte_id=p.tipo_de_parte_id,
                 principal_id=p.principal_id,
                 ajudante_id=p.ajudante_id,
+                principal_substituta=p.principal_substituta,
+                ajudante_substituta=p.ajudante_substituta,
             )
             for p in partes
         ],
@@ -136,6 +144,8 @@ def substituir_semana(
             tipo_de_parte_id=p.tipo_de_parte_id,
             principal_id=p.principal_id,
             ajudante_id=p.ajudante_id,
+            principal_substituta=p.principal_substituta,
+            ajudante_substituta=p.ajudante_substituta,
         )
         for p in semana.partes
     ]
@@ -180,4 +190,13 @@ def historico(pessoa_id: int, _: UsuarioAtual) -> HistoricoResposta:
             )
         ),
         ajudantes=list(resultado.ajudantes),
+        ultima_substituicao=(
+            None
+            if resultado.ultima_substituicao is None
+            else UltimaParteResposta(
+                data=resultado.ultima_substituicao.data,
+                papel=resultado.ultima_substituicao.papel,
+            )
+        ),
+        substituicoes_depois=resultado.substituicoes_depois,
     )

@@ -292,6 +292,6 @@ logout.
 15. [x] [As regras de rodízio, com os testes de volta](docs/15-as-regras-do-rodizio.md)
 16. [x] [Montar a semana](docs/16-montar-a-semana.md)
 18. [x] [Ausências](docs/18-as-ausencias.md)
-19. [ ] Substituição ao editar uma semana
+19. [x] [Substituição ao editar uma semana](docs/19-a-substituicao.md)
 
 O item 17, Mensagens, foi adiado: uma integração com o WhatsApp é cara e, por ora, desnecessária.

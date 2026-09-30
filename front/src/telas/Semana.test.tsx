@@ -67,11 +67,26 @@ function historico(pessoaId: number) {
   for (const d of todas.filter((d) => d.principal_id === pessoaId)) {
     contagem.set(d.tipo_de_parte_id, (contagem.get(d.tipo_de_parte_id) ?? 0) + 1);
   }
+  // Como no servidor: a parte em que ela só cobriu outra irmã conta no par
+  // e na contagem, mas não é a "última" -- nem aqui, nem na fila.
+  const cobriu = (d: (typeof todas)[number]) =>
+    (d.principal_id === pessoaId && d.principal_substituta) ||
+    (d.ajudante_id === pessoaId && d.ajudante_substituta);
   const dela = todas
     .filter((d) => d.principal_id === pessoaId || d.ajudante_id === pessoaId)
     .sort((a, b) => b.data.localeCompare(a.data));
-  const ultima = dela[0];
+  const ultima = dela.find((d) => !cobriu(d));
+  const cobertas = dela.filter(cobriu);
+  const substituicao = cobertas[0];
   return {
+    ultima_substituicao: substituicao
+      ? {
+          data: substituicao.data,
+          papel: substituicao.principal_id === pessoaId ? "principal" : "ajudante",
+        }
+      : null,
+    substituicoes_depois: cobertas.filter((d) => !ultima || d.data > ultima.data)
+      .length,
     contagem: [...contagem].map(([tipo_de_parte_id, quantidade]) => ({
       tipo_de_parte_id,
       quantidade,
@@ -105,8 +120,12 @@ function designacoes(sem: string | null) {
 function fila(sem: string | null) {
   const ultima = new Map<number, { data: string; papel: string }>();
   for (const d of designacoes(sem).sort((a, b) => a.data.localeCompare(b.data))) {
-    ultima.set(d.principal_id, { data: d.data, papel: "principal" });
-    ultima.set(d.ajudante_id, { data: d.data, papel: "ajudante" });
+    if (!d.principal_substituta) {
+      ultima.set(d.principal_id, { data: d.data, papel: "principal" });
+    }
+    if (!d.ajudante_substituta) {
+      ultima.set(d.ajudante_id, { data: d.data, papel: "ajudante" });
+    }
   }
   return pessoas
     .filter((p) => p.ativa)
@@ -523,7 +542,13 @@ describe("registrar semana", () => {
       await avisoDeSucesso(/Semana de 23\/09\/2026 corrigida/),
     ).toBeInTheDocument();
     expect(semanas.get("2026-09-23")).toEqual([
-      { tipo_de_parte_id: INICIANDO, principal_id: 1, ajudante_id: 3 },
+      {
+        tipo_de_parte_id: INICIANDO,
+        principal_id: 1,
+        ajudante_id: 3,
+        principal_substituta: false,
+        ajudante_substituta: false,
+      },
     ]);
   });
 
@@ -1611,6 +1636,291 @@ describe("as ausências", () => {
   });
 });
 
+describe("a substituição", () => {
+  const MARCAR = "Marcar substituição na Parte 1";
+
+  function parte(n: number) {
+    return screen.getByRole("region", { name: `Parte ${n}` });
+  }
+
+  function grupo() {
+    return within(parte(1)).getByRole("group", {
+      name: "Quem fez a parte no lugar de outra irmã?",
+    });
+  }
+
+  it("só aparece com a dupla completa, e o foco vai para a primeira caixa", async () => {
+    const data = await abrirSemana();
+    await usuario.type(data, "2026-09-23");
+    const cartao = parte(1);
+    await usuario.selectOptions(
+      within(cartao).getByLabelText("Qual parte"),
+      "Iniciando conversas",
+    );
+    await escolher(within(cartao).getByLabelText("Principal"), "Irmã Alfa");
+    expect(within(cartao).queryByRole("button", { name: MARCAR })).toBeNull();
+
+    await escolher(within(cartao).getByLabelText("Ajudante"), "Irmã Gama");
+    await usuario.click(within(cartao).getByRole("button", { name: MARCAR }));
+
+    expect(within(grupo()).getByLabelText("Irmã Alfa, como principal")).toHaveFocus();
+    expect(grupo()).toHaveAccessibleDescription(
+      "Quem for marcada continua no mesmo lugar da fila. O par e a contagem de partes contam normalmente.",
+    );
+    expect(within(cartao).queryByRole("button", { name: MARCAR })).toBeNull();
+  });
+
+  it("salvar grava a marca, e o aviso diz que a substituta não sai do lugar", async () => {
+    const data = await abrirSemana();
+    await usuario.type(data, "2026-09-23");
+    await preencher(1, "Iniciando conversas", "Irmã Alfa", "Irmã Gama");
+    await usuario.click(within(parte(1)).getByRole("button", { name: MARCAR }));
+    await usuario.click(within(grupo()).getByLabelText("Irmã Gama, como ajudante"));
+    await usuario.click(screen.getByRole("button", { name: "Salvar semana" }));
+
+    expect(
+      await avisoDeSucesso(/A substituta continua no mesmo lugar da fila\./),
+    ).toBeInTheDocument();
+    expect(semanas.get("2026-09-23")).toEqual([
+      {
+        tipo_de_parte_id: INICIANDO,
+        principal_id: 1,
+        ajudante_id: 3,
+        principal_substituta: false,
+        ajudante_substituta: true,
+      },
+    ]);
+    // O formulário recomeça, e o grupo com ele.
+    expect(
+      within(parte(1)).queryByRole("group", {
+        name: "Quem fez a parte no lugar de outra irmã?",
+      }),
+    ).toBeNull();
+  });
+
+  it("com duas marcadas, o aviso vai para o plural; sem nenhuma, não diz nada", async () => {
+    const data = await abrirSemana();
+    await usuario.type(data, "2026-09-23");
+    await preencher(1, "Iniciando conversas", "Irmã Alfa", "Irmã Gama");
+    await usuario.click(within(parte(1)).getByRole("button", { name: MARCAR }));
+    await usuario.click(within(grupo()).getByLabelText("Irmã Alfa, como principal"));
+    await usuario.click(within(grupo()).getByLabelText("Irmã Gama, como ajudante"));
+    await usuario.click(screen.getByRole("button", { name: "Salvar semana" }));
+    expect(
+      await avisoDeSucesso(/As substitutas continuam no mesmo lugar da fila\./),
+    ).toBeInTheDocument();
+
+    await usuario.clear(data);
+    await usuario.type(data, "2026-09-30");
+    await preencher(1, "Iniciando conversas", "Irmã Alfa", "Irmã Gama");
+    await usuario.click(screen.getByRole("button", { name: "Salvar semana" }));
+    const aviso = await avisoDeSucesso(/Semana de 30\/09\/2026 registrada/);
+    expect(aviso).not.toHaveTextContent(/substitut/);
+  });
+
+  it("marcar não é trocar: as etiquetas da sugestão ficam", async () => {
+    etiquetasDaSugestao = ["fora_da_ordem"];
+    const data = await abrirSemana();
+    await usuario.type(data, "2026-09-23");
+    await screen.findByText("1º");
+    await usuario.selectOptions(
+      within(parte(1)).getByLabelText("Qual parte"),
+      "Iniciando conversas",
+    );
+    await usuario.click(screen.getByRole("button", { name: "Preencher" }));
+    expect(
+      await within(parte(1)).findByText("Fora da ordem do rodízio"),
+    ).toBeInTheDocument();
+
+    await usuario.click(within(parte(1)).getByRole("button", { name: MARCAR }));
+    await usuario.click(within(grupo()).getByLabelText(/, como ajudante$/));
+
+    expect(within(parte(1)).getByText("Fora da ordem do rodízio")).toBeInTheDocument();
+    expect(within(parte(1)).queryByText("Trocado por você")).toBeNull();
+  });
+
+  it("a semana reaberta chega com o grupo aberto, e trocar o nome tira só aquela marca", async () => {
+    semanas.set("2026-09-23", [
+      {
+        tipo_de_parte_id: INICIANDO,
+        principal_id: 1,
+        ajudante_id: 3,
+        principal_substituta: true,
+        ajudante_substituta: true,
+      },
+    ]);
+    const data = await abrirSemana();
+    await usuario.type(data, "2026-09-23");
+
+    const caixa = await within(parte(1)).findByLabelText("Irmã Gama, como ajudante");
+    expect(caixa).toBeChecked();
+
+    await escolher(within(parte(1)).getByLabelText("Ajudante"), "Irmã Delta");
+
+    expect(
+      within(grupo()).getByLabelText("Irmã Delta, como ajudante"),
+    ).not.toBeChecked();
+    expect(within(grupo()).getByLabelText("Irmã Alfa, como principal")).toBeChecked();
+    expect(
+      within(grupo()).getByText("A marca da ajudante saiu, porque o nome mudou."),
+    ).toBeInTheDocument();
+    // E quem não vê ouve a mesma frase, com a parte de que ela fala.
+    expect(within(parte(1)).getByRole("status")).toHaveTextContent(
+      "Parte 1: A marca da ajudante saiu, porque o nome mudou.",
+    );
+
+    await usuario.click(screen.getByRole("button", { name: "Salvar semana" }));
+    await avisoDeSucesso(/corrigida/);
+    expect(semanas.get("2026-09-23")?.[0]).toMatchObject({
+      ajudante_id: 4,
+      principal_substituta: true,
+      ajudante_substituta: false,
+    });
+  });
+
+  it("esvaziar um papel tira a caixa dele, e o grupo continua aberto", async () => {
+    const data = await abrirSemana();
+    await usuario.type(data, "2026-09-23");
+    await preencher(1, "Iniciando conversas", "Irmã Alfa", "Irmã Gama");
+    await usuario.click(within(parte(1)).getByRole("button", { name: MARCAR }));
+    await usuario.click(within(grupo()).getByLabelText("Irmã Gama, como ajudante"));
+
+    await usuario.selectOptions(within(parte(1)).getByLabelText("Ajudante"), "");
+
+    expect(within(grupo()).queryByLabelText(/como ajudante$/)).toBeNull();
+    expect(
+      within(grupo()).getByLabelText("Irmã Alfa, como principal"),
+    ).toBeInTheDocument();
+
+    await escolher(within(parte(1)).getByLabelText("Ajudante"), "Irmã Gama");
+    expect(
+      within(grupo()).getByLabelText("Irmã Gama, como ajudante"),
+    ).not.toBeChecked();
+  });
+
+  it("Outra sugestão troca a dupla, e a marca de quem saiu vai junto", async () => {
+    const data = await abrirSemana();
+    await usuario.type(data, "2026-09-23");
+    await screen.findByText("1º");
+    await usuario.selectOptions(
+      within(parte(1)).getByLabelText("Qual parte"),
+      "Iniciando conversas",
+    );
+    await usuario.click(screen.getByRole("button", { name: "Preencher" }));
+    await waitFor(() =>
+      expect(within(parte(1)).getByLabelText("Ajudante")).toHaveDisplayValue(
+        /^Irmã Beta( · |$)/,
+      ),
+    );
+    await usuario.click(within(parte(1)).getByRole("button", { name: MARCAR }));
+    await usuario.click(within(grupo()).getByLabelText("Irmã Alfa, como principal"));
+    await usuario.click(within(grupo()).getByLabelText("Irmã Beta, como ajudante"));
+
+    await usuario.click(
+      within(parte(1)).getByRole("button", { name: "Outra sugestão para a Parte 1" }),
+    );
+
+    // A principal continuou a mesma, e a marca dela fica; a da ajudante sai.
+    await waitFor(() =>
+      expect(
+        within(grupo()).getByLabelText("Irmã Delta, como ajudante"),
+      ).not.toBeChecked(),
+    );
+    expect(within(grupo()).getByLabelText("Irmã Alfa, como principal")).toBeChecked();
+    expect(
+      within(grupo()).getByText("A marca da ajudante saiu, porque o nome mudou."),
+    ).toBeInTheDocument();
+    expect(
+      await within(parte(1)).findByText(
+        "Parte 1: Irmã Alfa com Irmã Delta, sem observações. A marca da ajudante saiu, porque o nome mudou.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("marcar com uma sugestão no ar não a descarta: a resposta não depende da marca", async () => {
+    const data = await abrirSemana();
+    await usuario.type(data, "2026-09-23");
+    await screen.findByText("1º");
+    await usuario.selectOptions(
+      within(parte(1)).getByLabelText("Qual parte"),
+      "Iniciando conversas",
+    );
+    await usuario.click(screen.getByRole("button", { name: "Preencher" }));
+    await waitFor(() =>
+      expect(within(parte(1)).getByLabelText("Ajudante")).toHaveDisplayValue(
+        /^Irmã Beta( · |$)/,
+      ),
+    );
+    await usuario.click(within(parte(1)).getByRole("button", { name: MARCAR }));
+
+    let soltar = () => {};
+    segurarSugestao = new Promise((resolver) => {
+      soltar = resolver;
+    });
+    await usuario.click(
+      within(parte(1)).getByRole("button", { name: "Outra sugestão para a Parte 1" }),
+    );
+    await within(parte(1)).findByRole("button", { name: /^Sugerindo…/ });
+    await usuario.click(within(grupo()).getByLabelText("Irmã Alfa, como principal"));
+    soltar();
+
+    await waitFor(() =>
+      expect(within(parte(1)).getByLabelText("Ajudante")).toHaveDisplayValue(
+        /^Irmã Delta( · |$)/,
+      ),
+    );
+    expect(screen.queryByText(/A semana mudou enquanto o Mii sugeria/)).toBeNull();
+    // A principal ficou a mesma, e a marca dela, também.
+    expect(within(grupo()).getByLabelText("Irmã Alfa, como principal")).toBeChecked();
+  });
+
+  it("marcar com o Preencher no ar não se perde quando a resposta chega", async () => {
+    const data = await abrirSemana();
+    await usuario.type(data, "2026-09-23");
+    await preencher(1, "Iniciando conversas", "Irmã Alfa", "Irmã Gama");
+    await usuario.click(screen.getByRole("button", { name: /Acrescentar parte/ }));
+    await usuario.selectOptions(
+      within(parte(2)).getByLabelText("Qual parte"),
+      "Iniciando conversas",
+    );
+
+    let soltar = () => {};
+    segurarSugestao = new Promise((resolver) => {
+      soltar = resolver;
+    });
+    await usuario.click(screen.getByRole("button", { name: "Preencher" }));
+    await screen.findByRole("button", { name: "Preenchendo…" });
+    await usuario.click(within(parte(1)).getByRole("button", { name: MARCAR }));
+    await usuario.click(within(grupo()).getByLabelText("Irmã Gama, como ajudante"));
+    soltar();
+
+    await screen.findByRole("button", { name: "Preencher" });
+    await waitFor(() =>
+      expect(within(parte(2)).getByLabelText("Ajudante")).not.toHaveDisplayValue(
+        "Escolha a ajudante",
+      ),
+    );
+    // A resposta preencheu a Parte 2 e não desfez o que se fez na Parte 1.
+    expect(within(grupo()).getByLabelText("Irmã Gama, como ajudante")).toBeChecked();
+  });
+
+  it("a fila não muda de lugar quem só cobriu", async () => {
+    semanas.set("2026-09-16", [
+      {
+        tipo_de_parte_id: INICIANDO,
+        principal_id: 1,
+        ajudante_id: 3,
+        principal_substituta: true,
+      },
+    ]);
+    await abrirSemana();
+
+    // Alfa cobriu e Gama fez de verdade: Alfa continua como quem nunca fez.
+    expect(linhasDaFila()[0]).toMatch(/Irmã Alfa/);
+    expect(linhasDaFila().at(-1)).toMatch(/Irmã Gama/);
+  });
+});
+
 describe("a página da irmã", () => {
   it("mostra todas as partes, com o zero e o que ela não faz", async () => {
     await abrirEm("/irmas/1");
@@ -1672,6 +1982,58 @@ describe("a página da irmã", () => {
     const ja = screen.getByText("Já foi ajudante dela (1)")
       .parentElement as HTMLElement;
     expect(within(ja).getByText("Irmã Gama")).toBeInTheDocument();
+  });
+
+  it("depois da última parte que conta, diz a substituição mais recente", async () => {
+    semanas.set("2026-09-09", [
+      { tipo_de_parte_id: INICIANDO, principal_id: 3, ajudante_id: 1 },
+    ]);
+    semanas.set("2026-09-16", [
+      {
+        tipo_de_parte_id: INICIANDO,
+        principal_id: 4,
+        ajudante_id: 1,
+        ajudante_substituta: true,
+      },
+    ]);
+    await abrirEm("/irmas/1");
+
+    expect(
+      await screen.findByText("quarta-feira, 09/09/2026 — como ajudante"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Depois, cobriu uma parte em 16/09/2026, como ajudante. Substituição não mexe no lugar dela na fila.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("se ela só cobriu, não diz que não há parte nenhuma", async () => {
+    for (const data of ["2026-09-09", "2026-09-16"]) {
+      semanas.set(data, [
+        {
+          tipo_de_parte_id: INICIANDO,
+          principal_id: 1,
+          ajudante_id: 3,
+          principal_substituta: true,
+        },
+      ]);
+    }
+    await abrirEm("/irmas/1");
+
+    expect(
+      await screen.findByText("Nenhuma parte que conte para a fila ainda."),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Cobriu 2 partes, a mais recente em 16/09/2026, como principal. Substituição não mexe no lugar dela na fila.",
+      ),
+    ).toBeInTheDocument();
+    // A contagem conta: ela fez as duas.
+    const lista = screen.getByRole("region", { name: "Partes como principal" });
+    expect(within(lista).getAllByRole("listitem")[0]).toHaveTextContent(
+      "Iniciando conversas2",
+    );
   });
 
   it("quem é só ajudante tem uma página mínima: só as ausências", async () => {

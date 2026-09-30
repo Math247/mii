@@ -1828,6 +1828,13 @@ Só para quem pode ser principal.
 > "Última parte" e "Partes como principal", e a etiqueta "Ausente até…"
 > aparece no cabeçalho. Ver "Ausências".
 
+> **Atualizado em 30/09/2026, com a substituição.** A "Última parte" ignora
+> a parte em que ela foi substituta, como a fila. Quando há uma substituição
+> mais recente, a seção ganha a linha "Depois, cobriu uma parte em…", e o
+> texto de vazio passa a "Nenhuma parte que conte para a fila ainda." quando
+> a única parte com data foi uma substituição. Ver "A substituição", em
+> "Registrar semana".
+
 ```
 ┌─────────────────────────────┐
 │ ‹ Irmãs                     │
@@ -2723,7 +2730,9 @@ vezes. É o mesmo raciocínio do "É o mesmo menu, não dois", da navegação.
   alinhada ao nome: "07/10 · principal", "23/09 · ajudante" ou "nunca fez".
   A data vai sem o ano quando é do ano corrente e **com** o ano quando não é
   ("07/10/2025 · principal") — uma data sem ano que é do ano passado parece
-  recente e mente sobre a posição.
+  recente e mente sobre a posição. *(30/09/2026: a parte em que ela foi
+  substituta não conta aqui, e a linha não a menciona. Ver "A
+  substituição".)*
 
 Por que a posição em roxo e o nome em preto: a posição é o que a pessoa
 procura primeiro ("quem é a 1ª?"), e a cor da marca a destaca sem precisar
@@ -2878,6 +2887,10 @@ decisão**, todos separados por " · ", cada um só quando se aplica:
 > terceiro, "ausente até 12/10", entre o impedimento e o cadastro, e a
 > tabela passa a ter seis posições. Ver "Na seleção de Registrar semana",
 > em "Ausências".
+>
+> **Com a substituição (30/09/2026),** "foi principal" e "foi ajudante"
+> seguem a fila: a parte em que a irmã foi substituta não conta, e nenhum
+> fato novo entra na opção. Ver "A substituição".
 
 Exemplos, do mais curto ao mais longo:
 
@@ -3714,6 +3727,343 @@ Dois cuidados de implementação que mudam o que se ouve:
   fica **a confirmar** no TalkBack e no VoiceOver. Se o resumo se perder, a
   alternativa é deixar o foco no botão e contar só com o resumo.
 
+#### A substituição
+
+*(Acrescentado em 30/09/2026.)*
+
+**O problema.** Numa semana, uma irmã designada não pôde fazer a parte, e
+outra fez no lugar dela. O dono quer registrar quem **de fato** fez, e quer
+duas coisas com isso. A irmã que não pôde precisa voltar para a fila no
+lugar real, e isso já acontece sozinho: ela sai do registro, e a fila é
+calculada do histórico. E a que cobriu **não pode perder o lugar**, nas
+palavras dele, "já que foi substituição, não é justo retirá-la". O que ele
+decidiu, e que esta seção não reabre:
+
+- cada papel da designação ganha uma marca **substituta**, uma para a
+  principal e uma para a ajudante;
+- **a fila ignora** a parte de quem foi substituta: a última parte dela,
+  para o rodízio, continua sendo a anterior;
+- **o par conta como feito** (regra 1) e aparece na página da irmã, e a
+  contagem de partes também conta;
+- a **"Última parte"** da página da irmã ignora a substituição, para
+  concordar com a fila.
+
+O resto são decisões de **como**, e são minhas. A pergunta que guia todas é
+a mesma: substituição é **exceção rara** num formulário que já é denso no
+celular. O desenho precisa estar à mão no dia em que ela acontece e não
+pesar nos outros onze meses.
+
+##### Onde e como marcar
+
+**Um botão de texto por cartão, "Marcar substituição", que abre no lugar
+um pequeno grupo com uma caixa de seleção por papel.** O botão fica logo
+abaixo das etiquetas e das linhas neutras do cartão, e antes de Outra
+sugestão:
+
+```
+┌─────────────────────────────┐
+│ ┌─────────────────────────┐ │
+│ │ Parte 1                 │ │  h2
+│ │ Qual parte              │ │
+│ │ [ Tipo escolhido     ▾] │ │
+│ │ Principal               │ │
+│ │ [ Irmã Alfa · 1º na f▾] │ │
+│ │ Ajudante                │ │
+│ │ [ Irmã Delta · 4º na ▾] │ │
+│ │                         │ │  ← --esp-2
+│ │ (!) Este par já         │ │  etiquetas, se houver
+│ │     aconteceu antes     │ │
+│ │                         │ │  ← --esp-3
+│ │ Marcar substituição     │ │  botão de texto, 44px de alvo
+│ │                         │ │  ← --esp-4
+│ │ [   Outra sugestão    ] │ │  secundário
+│ │ Remover a Parte 1       │ │  botão de texto
+│ └─────────────────────────┘ │
+└─────────────────────────────┘
+```
+
+Tocado, o botão sai e, no lugar dele, entra o grupo:
+
+```
+│ │ Quem fez a parte no     │ │  <legend>, --fs-200, --peso-medio
+│ │ lugar de outra irmã?    │ │
+│ │ [ ] Irmã Alfa, como     │ │  linha de 48px, caixa de 24px
+│ │     principal           │ │
+│ │ [x] Irmã Delta, como    │ │
+│ │     ajudante            │ │
+│ │ Quem for marcada        │ │  apoio, --fs-100, --cor-texto-suave
+│ │ continua no mesmo lugar │ │
+│ │ da fila. O par e a      │ │
+│ │ contagem de partes      │ │
+│ │ contam normalmente.     │ │
+```
+
+Seis decisões nesse pedaço.
+
+**Escondido atrás de um botão, e não sempre aberto.** É a mesma régua de
+"Acrescentar ausência": duas caixas de seleção em cada cartão, em todas as
+semanas, custariam uns 100px por parte — numa semana de quatro partes, quase
+uma tela inteira de celular — para uma coisa que acontece de vez em quando.
+E uma caixa sempre à vista **convida ao toque**: o polegar que desce a tela
+para chegar a Salvar passa por cima delas quatro vezes. Fechado, o controle
+custa uma linha de texto por cartão. A alternativa, a caixa logo abaixo de
+cada seleção, teria uma vantagem real, que fica registrada: o vínculo entre
+a caixa e o papel seria espacial, e não precisaria do nome no rótulo. Recusei
+pelo peso.
+
+**Um grupo por cartão, com os nomes nos rótulos, e não uma caixa solta
+embaixo de cada campo.** Com as duas caixas juntas, o rótulo precisa dizer a
+quem cada uma se refere, e por isso ele traz **o nome escolhido e o papel**:
+"Irmã Delta, como ajudante". Isso é melhor do que "Principal" e "Ajudante"
+sozinhos por um motivo que só aparece no uso: a pessoa não está pensando em
+"o papel de ajudante", está pensando na Irmã Delta, que cobriu. O rótulo
+responde com a palavra que ela tem na cabeça.
+
+**A pergunta da legenda, e não a palavra "Substituta".** "Substituta" é o
+nome que o dono deu ao conceito, e ele fica no botão ("Marcar
+substituição"), que é curto e é o que a pessoa procura. Mas, aberta a caixa,
+a legenda **descreve o fato** em vez de nomeá-lo: "Quem fez a parte no lugar
+de outra irmã?". Quem usa a tela uma vez por mês pode não lembrar o que o
+sistema chama de "substituta"; não há como não entender a pergunta. A
+alternativa "Cobriu a parte de outra irmã" como rótulo de cada caixa foi
+pesada e recusada: repetida duas vezes, com o nome antes, a linha passaria de
+40 caracteres e quebraria em três no celular.
+
+**O apoio diz o efeito, e não a regra.** Ninguém precisa saber que "a fila
+ignora a participação"; precisa saber o que acontece com a irmã: **"Quem for
+marcada continua no mesmo lugar da fila. O par e a contagem de partes contam
+normalmente."** A primeira frase é a razão de marcar, a mesma que o dono deu.
+A segunda responde a pergunta seguinte, "então é como se ela não tivesse
+feito?", antes de ela ser feita: não, fez, e o histórico registra. O apoio
+fica ligado ao `<fieldset>` por `aria-describedby`.
+
+**Aparece só com a dupla completa**, como Outra sugestão, e pelo mesmo
+motivo: a marca é sobre uma pessoa escolhida, e sem os dois nomes o grupo não
+tem o que rotular. Salvar exige os dois nomes de qualquer jeito, então
+ninguém fica impedido de marcar: completa a dupla, o botão aparece. Esconder
+aqui não é bloquear.
+
+**Aparece em qualquer semana, e não só na reaberta.** Esta é a escolha que
+mais pesa, e por isso ela vai ao dono. Pesei três regras:
+
+- **Só na semana reaberta.** Parece a mais natural, porque "substituir"
+  pressupõe uma designação anterior. Mas o dono também registra **semanas
+  passadas do zero**, copiando do Hourglass, e ali a substituição pode estar
+  anotada. Com essa regra, ele teria de salvar a semana errada, reabri-la e
+  corrigir — ou não conseguiria registrar o que aconteceu. Recusada.
+- **Na reaberta ou numa data de hoje para trás.** Tiraria o botão do uso
+  mais frequente da tela, que é montar o mês seguinte com Preencher, onde
+  substituição não faz sentido. É um ganho real de limpeza. Mas a regra é
+  **invisível**: o botão sumiria e voltaria conforme a data digitada, e o
+  usuário mensal não teria como adivinhar por quê. E ela bloqueia um caso
+  legítimo: a irmã avisa na segunda-feira que não pode, outra cobre na
+  quarta, e o dono, que ainda não tinha registrado aquela semana no Mii, a
+  registra já com a substituição — numa data futura.
+- **Em qualquer semana, com a dupla completa.** O botão está sempre no
+  mesmo lugar, e é uma linha de texto discreta. **É a que recomendo.** O
+  custo, declarado: no planejamento do mês, cada cartão tem uma linha a mais
+  que não vai ser usada, e é possível marcar uma substituta numa semana que
+  ainda nem aconteceu. Não vejo o que o sistema ganharia impedindo isso: ele
+  não sabe se houve uma designação antes, e o princípio do Mii é que a
+  escolha do dono é aceita.
+
+##### O que a marca mostra depois
+
+A pergunta foi onde mais a marca deve aparecer, além da caixa marcada.
+**Recomendo: no cartão, a própria caixa; no aviso de sucesso, uma frase; na
+página da irmã, uma linha; e na fila, nada.**
+
+**No cartão, a caixa marcada basta, e não há etiqueta.** Enquanto houver uma
+marca na parte, o grupo fica **aberto** — ao reabrir uma semana que tem
+substituta, ele já chega aberto, com a caixa marcada. Uma etiqueta
+"Substituta" na lista de etiquetas seria o mesmo fato dito duas vezes, a um
+palmo de distância. E ela estaria no lugar errado: a lista de etiquetas é a
+de **regra afrouxada**, e substituição não afrouxa regra nenhuma. É um fato
+sobre quem fez, como "Só ajudante" é um fato do cadastro. Misturá-la com as
+severidades ensinaria a ler a lista como "coisas registradas" e não como "o
+que esta dupla custou".
+
+**No aviso de sucesso, uma frase a mais**, só quando a semana salva tem
+marca: "Semana de 23/09/2026 registrada, com 3 partes. As páginas das irmãs
+já foram atualizadas. **A substituta continua no mesmo lugar da fila.**"
+(com duas ou mais, "As substitutas continuam…"). O aviso já existe para
+dizer os efeitos invisíveis do salvamento, e este é o mais invisível de
+todos: a pessoa salvou uma semana em que a Irmã Delta fez parte, e ela não
+foi para o fim da fila. Dizer isso na hora evita que, na próxima visita, ela
+ache que a fila está errada.
+
+**Na página da irmã, uma linha abaixo de "Última parte".** A "Última parte"
+ignora a substituição, como a fila (decisão do dono). O risco é o dono abrir
+a página da Irmã Delta, lembrar que ela fez parte semana passada e ver uma
+data de um mês atrás: vai achar que o sistema perdeu o registro. Por isso,
+quando existe uma substituição **mais recente** que a última parte que
+conta, a seção ganha, em `--fs-100`, `--cor-texto-suave`:
+
+```
+│ Última parte                │  h2
+│ quarta-feira, 23/09/2026 —  │
+│ como principal              │
+│ Depois, cobriu uma parte em │  --fs-100, --cor-texto-suave
+│ 30/09/2026, como ajudante.  │
+│ Substituição não mexe no    │
+│ lugar dela na fila.         │
+```
+
+Com mais de uma: "Depois, cobriu 2 partes, a mais recente em 30/09/2026,
+como ajudante. Substituição não mexe no lugar dela na fila." A segunda frase
+é a mesma ideia do apoio do cartão, dita da perspectiva da irmã. E há um
+caso que **obriga** a mudar um texto que já existe: se a única parte com
+data dela foi uma substituição, "Nenhuma parte com data ainda" seria falso.
+Nesse caso, o texto passa a ser **"Nenhuma parte que conte para a fila
+ainda."**, seguido da mesma linha ("Cobriu uma parte em 30/09/2026, como
+ajudante. Substituição não mexe no lugar dela na fila.").
+
+A contagem de "Partes como principal" e a lista de ajudantes **não ganham
+marca**: o par e a contagem contam normalmente, por decisão do dono, e um
+"(substituta)" ao lado de um número ou de um "✓ Já fez" pediria que a pessoa
+fizesse uma conta que o sistema já fez por ela. Quem foi substituída não
+aparece em lugar nenhum: ela saiu do registro, e o registro é o que
+aconteceu.
+
+**Na fila, nada.** A linha da Irmã Delta continua dizendo "23/09 ·
+principal", a parte que conta, e na seleção a opção continua dizendo "foi
+principal". Pesei acrescentar à linha de baixo "· cobriu em 30/09" e
+recusei: a fila responde "quem vem agora, e por quê", e o "por quê" é a
+última parte **que conta**. Uma segunda data na mesma linha faria a pessoa
+comparar as duas para entender a posição, e a linha de baixo, que hoje cabe
+numa linha do celular, passaria a quebrar. A página existe para o histórico;
+a fila, para a ordem. Vai ao dono, porque o argumento contrário é bom: é na
+fila que a pergunta "por que ela está tão alto?" aparece.
+
+##### A marca e a sugestão
+
+**A marca não entra na sugestão desta semana, e não precisa.** Fila, pares e
+sugestão já são calculados **sem** a data em edição (`sem=<data>`), então o
+que se marca aqui só pesa nas semanas **seguintes**. Na prática:
+
+- **Preencher** só preenche campo vazio, e um papel marcado nunca está
+  vazio (ver abaixo). Nada a fazer.
+- **Outra sugestão** troca a dupla inteira, e a marca sai junto com os
+  nomes, pela regra da próxima subseção. Não há caso especial.
+- **Marcar ou desmarcar não conta como mudança da semana** para o pedido de
+  sugestão no ar: a resposta não depende da marca, e descartá-la por causa de
+  uma caixa seria fazer a pessoa tocar de novo à toa.
+- **Marcar não é trocar.** "Trocado por você" fala da **combinação** de
+  tipo, principal e ajudante, e a marca não muda nenhum dos três. As
+  etiquetas da sugestão ficam, e "Trocado por você" não aparece.
+
+**Numa semana futura faz sentido?** Na semana montada com Preencher, quase
+nunca: ninguém substituiu ninguém ainda. Mas a regra recomendada acima deixa
+o botão lá mesmo assim, pelo caso da irmã que avisa antes da reunião, e
+porque o sistema não tem como saber se houve designação anterior. O botão
+discreto e o apoio que diz o efeito são a proteção; não vejo necessidade de
+aviso.
+
+**Com as etiquetas.** A marca não mexe em nenhuma. O par com a substituta
+**conta** (regra 1), então, se a dupla repete um par, "Este par já aconteceu
+antes" aparece como em qualquer outra; se a substituta está ausente na data,
+a etiqueta de ausência aparece. Nenhuma das duas é suprimida por causa da
+marca: elas falam da dupla, e a dupla é a que fez.
+
+##### Quando o nome muda, e ao salvar
+
+**Trocar o nome de um papel tira a marca daquele papel.** A marca é uma
+afirmação sobre **uma pessoa** ("a Irmã Delta fez no lugar de outra"), não
+sobre uma cadeira. Se o nome da ajudante muda, a afirmação era sobre alguém
+que não está mais ali. Mantê-la seria aplicá-la, calado, a outra pessoa — e
+o caso mais comum de trocar um nome numa semana reaberta nem é substituição,
+é corrigir um nome copiado errado. A outra marca, do outro papel, fica.
+
+A alternativa, a marca ficar com o papel, seria mais cômoda num caso: o dono
+marca a Irmã Delta, percebe que quem cobriu foi a Irmã Eco e troca o nome.
+Com a marca saindo, ele toca mais uma vez na caixa. Um toque a mais num caso
+raro, contra uma marca que se transfere sem ninguém ver: recomendo que saia.
+Vai ao dono.
+
+O que a tela faz para a saída não passar despercebida:
+
+- a caixa daquele papel **desmarca e troca o nome no rótulo** ("Irmã Eco,
+  como ajudante"), à vista;
+- no grupo, abaixo do apoio, entra a linha neutra "**A marca da ajudante
+  saiu, porque o nome mudou.**" (ou "da principal"; com Outra sugestão, que
+  troca as duas, "**As marcas saíram, porque a dupla mudou.**"). Ela sai na
+  próxima mudança naquela parte, como as outras linhas neutras;
+- a região só para leitor de tela do cartão anuncia a mesma frase,
+  precedida de "Parte N:" — a região viva tira a pessoa do cartão, e a
+  frase precisa dizer de qual parte fala, como o anúncio de Outra sugestão.
+  *(Ajuste da revisão do front, 30/09/2026.)*
+
+**Esvaziar um papel** tira a marca dele e a caixa dele do grupo. Se a dupla
+ficar incompleta, o grupo continua aberto com a caixa que restou; completada
+de novo, a caixa volta, desmarcada. **O grupo não se fecha sozinho** depois
+de aberto, nem quando nada está marcado: fechar debaixo do dedo tiraria da
+vista o que a pessoa acabou de abrir. Ele recomeça fechado quando o
+formulário recomeça.
+
+**Ao salvar**, as marcas vão junto com a semana, e, como salvar **substitui a
+semana inteira**, desmarcar e salvar tira a marca do registro. Não há
+validação nova: uma marca sem nome não existe, pela regra acima, e as duas
+marcadas na mesma parte é possível (as duas designadas não puderam), aceito
+sem aviso. Depois de salvar, o formulário volta ao início, e as marcas com
+ele; o aviso de sucesso ganha a frase descrita acima. **Apagar a semana**
+leva as marcas junto.
+
+**Ao mudar a data**, a regra de sempre: as partes de uma semana reaberta
+saem, e as marcas com elas; as partes feitas do zero ficam, e as marcas
+delas também, porque fazem parte do rascunho como os nomes.
+
+##### Estados
+
+- **Repouso:** o botão de texto em `--cor-primaria-texto`, `--peso-medio`,
+  alinhado à esquerda, com 44px de alvo. As caixas, no desenho das do
+  cadastro: 24px, borda `--cor-borda-campo`, `--raio-1`, na linha de 48px
+  em que o rótulo inteiro também é alvo do toque.
+- **Foco:** o anel padrão (`--cor-foco`, 2px, afastado 2px) no botão e em
+  cada caixa. Ao tocar "Marcar substituição", o botão deixa de existir, e o
+  foco vai para a **primeira caixa** — a mesma decisão do formulário de
+  ausências: o foco perdido cairia no topo do documento.
+- **Erro:** não há erro próprio. Nada no grupo pode estar inválido. Se Salvar
+  falhar, as marcas continuam como estavam, com o resto do formulário.
+- **Carregando:** enquanto a semana é salva, as caixas seguem o que o resto
+  do formulário faz; durante um pedido de sugestão, continuam operáveis (ver
+  acima).
+- **Desabilitado:** nunca. O botão **não existe** sem a dupla completa, pela
+  mesma regra de Outra sugestão, em vez de aparecer apagado.
+
+O grupo entra esmaecendo em `--duracao-curta` com a curva de entrada, como o
+formulário de ausências; a caixa marcada não anima além do que o controle
+nativo já faz.
+
+**Ordem de foco no cartão:** Qual parte, Principal, Ajudante, Marcar
+substituição (ou, aberto, a caixa da principal e a da ajudante), Outra
+sugestão, Remover. O grupo vem depois dos campos porque fala dos nomes
+escolhidos nele, e antes de Outra sugestão porque Outra sugestão é ação sobre
+a dupla, e a marca, um fato sobre ela.
+
+##### Leitor de tela
+
+- O botão tem nome acessível "Marcar substituição na Parte 2", com " na
+  Parte 2" como texto só para leitor de tela; começa pelo texto visível, para
+  o controle por voz achá-lo.
+- O grupo é um `<fieldset>` com `<legend>` "Quem fez a parte no lugar de
+  outra irmã?", e o apoio ligado a ele por `aria-describedby`. Cada caixa é
+  um `<input type="checkbox">` nativo com `<label>`: o leitor diz "Irmã
+  Delta, como ajudante, caixa de seleção, marcada", de fábrica.
+- Marcar ou desmarcar **não** gera anúncio próprio: o estado da caixa já é
+  anunciado pelo próprio controle, e repeti-lo na região do cartão seria
+  dizer duas vezes.
+- A saída da marca por troca de nome **gera**: foi uma consequência de outro
+  gesto, num controle que a pessoa talvez nem esteja olhando. A região do
+  cartão anuncia "A marca da ajudante saiu, porque o nome mudou.", depois do
+  que ela já anunciaria pela troca (par repetido, "Trocado por você").
+- Na página da irmã, a linha "Depois, cobriu…" é texto comum da seção.
+
+##### Contraste
+
+Nada aqui usa cor nova: botão de texto, caixa de seleção, apoio, linha
+neutra e anel de foco reusam papéis já medidos. As linhas estão em "Contraste
+dos elementos novos", com os números repetidos para a tabela ficar completa.
+
 ### O aviso de sucesso
 
 Um padrão para as quatro telas acima:
@@ -4035,6 +4385,12 @@ medido lá, o número foi repetido para a tabela ficar completa.
 | "Irmã Alfa está ausente nesta data": texto e ícone | `--cor-erro` `#BD1F26` | `--cor-erro-fundo` `#FDE5E5` | **5.17:1** | 4.5 | passa AA |
 | "Irmã Alfa está ausente nesta data": borda contra o cartão | `#BD1F26` | `#FFFFFF` | **6.20:1** | 3.0 | passa AA |
 | "Não foi possível conferir quem está ausente hoje", sobre o fundo | `#4D4D6E` | `#F5EDFD` | **7.08:1** | 4.5 | passa AA |
+| Substituição: botão de texto "Marcar substituição" e seu anel de foco | `--cor-primaria-texto` `#6E1FBD` | `#FFFFFF` | **8.10:1** | 4.5 / 3.0 | passa AA |
+| Substituição: legenda e rótulo das caixas | `--cor-texto` `#2D1F3D` | `#FFFFFF` | **15.27:1** | 4.5 | passa AA |
+| Substituição: caixa desmarcada / marcada / o visto | `#8080A8` / `#802DD1` / `#FFFFFF` | `#FFFFFF` / `#FFFFFF` / `#802DD1` | **3.77:1** / **6.53:1** / **6.53:1** | 3.0 | passa AA |
+| Substituição: anel de foco da caixa | `--cor-foco` `#6E1FBD` | `#FFFFFF` | **8.10:1** | 3.0 | passa AA |
+| Substituição: apoio e linha neutra "A marca… saiu" | `--cor-texto-suave` `#4D4D6E` | `#FFFFFF` | **8.07:1** | 4.5 | passa AA |
+| Página da irmã: "Depois, cobriu uma parte em…", no cartão / sobre o fundo | `#4D4D6E` | `#FFFFFF` / `#F5EDFD` | **8.07:1** / **7.08:1** | 4.5 | passa AA |
 
 ### Tema escuro
 
@@ -4091,6 +4447,18 @@ medido lá, o número foi repetido para a tabela ficar completa.
 | "Irmã Alfa está ausente nesta data": texto e ícone | `--cor-erro` `#FDA8A8` | `--cor-erro-fundo` `#4D1F1F` | **7.41:1** | 4.5 | passa AA |
 | "Irmã Alfa está ausente nesta data": borda contra o cartão | `#FDA8A8` | `#2D1F3D` | **8.25:1** | 3.0 | passa AA |
 | "Não foi possível conferir quem está ausente hoje", sobre o fundo | `#D1D1E5` | `#1A141F` | **12.00:1** | 4.5 | passa AA |
+| Substituição: botão de texto "Marcar substituição" e seu anel de foco | `--cor-primaria-texto` `#BDA8F5` | `#2D1F3D` | **7.33:1** | 4.5 / 3.0 | passa AA |
+| Substituição: legenda e rótulo das caixas | `--cor-texto` `#F5F5FA` | `#2D1F3D` | **14.05:1** | 4.5 | passa AA |
+| Substituição: caixa desmarcada / marcada / o visto | `#8080A8` / `#BDA8F5` / `#1F142D` | `#2D1F3D` / `#2D1F3D` / `#BDA8F5` | **4.05:1** / **7.33:1** / **8.43:1** | 3.0 | passa AA |
+| Substituição: anel de foco da caixa | `--cor-foco` `#BDA8F5` | `#2D1F3D` | **7.33:1** | 3.0 | passa AA |
+| Substituição: apoio e linha neutra "A marca… saiu" | `--cor-texto-suave` `#D1D1E5` | `#2D1F3D` | **10.16:1** | 4.5 | passa AA |
+| Página da irmã: "Depois, cobriu uma parte em…", no cartão / sobre o fundo | `#D1D1E5` | `#2D1F3D` / `#1A141F` | **10.16:1** / **12.00:1** | 4.5 | passa AA |
+
+**Os pares da substituição (30/09/2026) não trazem cor nova.** Todos reusam
+papéis já medidos. Conferi de novo o que decide o botão de texto:
+`#6E1FBD` tem luminância **0.0797** (canais 110, 31 e 189: 0.1559, 0.0137 e
+0.5090), e contra o branco dá (1.0 + 0.05) / (0.0797 + 0.05) = **8.10:1**.
+Nenhum par reprovado; nenhum "a confirmar".
 
 **Os pares das ausências (30/09/2026) não trazem cor nova.** Todos reusam
 papéis já medidos — a etiqueta neutra, a severidade vermelha, o sucesso, o
@@ -4422,6 +4790,25 @@ dono**; as outras são reversíveis sem redesenho.
   outubro?"). Pouparia abrir página por página ao montar o mês, mas é uma
   tela nova, e o dono pediu as ausências sem item novo no menu.
 
+### 10. A substituição (30/09/2026)
+
+O dono decidiu o quê: uma marca "substituta" por papel; a fila e a "Última
+parte" ignoram a parte de quem foi substituta; o par e a contagem contam. As
+escolhas abaixo são de **como**, e foram minhas. **As quatro primeiras mudam
+o que ele vai sentir ao usar, e valem a conversa**; todas são reversíveis
+sem redesenho.
+
+| Decisão | Escolha | Alternativa |
+| ------- | ------- | ----------- |
+| **Em que semanas o controle aparece** | **Em qualquer semana**, com a dupla completa | Só na reaberta — recusada: o dono registra semanas passadas do zero. Na reaberta ou em data de hoje para trás — limpa o planejamento do mês, mas a regra é invisível e bloqueia a substituição avisada antes da reunião |
+| **Trocar o nome de um papel marcado** | **A marca daquele papel sai**, com linha neutra e anúncio dizendo por quê | A marca fica com o papel — um toque a menos ao corrigir quem cobriu, mas transfere a marca, calada, a outra pessoa |
+| **Página da irmã** | **Uma linha abaixo de "Última parte"**, "Depois, cobriu uma parte em…", e um texto de vazio novo | Nada — a página mostraria uma última parte antiga, e o dono acharia que o registro se perdeu |
+| **Fila** | **Nada muda na linha** | "· cobriu em 30/09" na linha de baixo — responde ali "por que ela está tão alto?", ao preço de duas datas a comparar e de uma linha que quebra |
+| Forma do controle | **Botão de texto "Marcar substituição"** que abre um grupo com uma caixa por papel | Caixa sempre à vista abaixo de cada seleção — vínculo espacial com o papel, mas uns 100px por cartão e um convite ao toque acidental |
+| Texto | **Legenda "Quem fez a parte no lugar de outra irmã?"**, rótulos "Irmã Delta, como ajudante", apoio que diz o efeito | "Substituta" sozinho, ou "Cobriu a parte de outra irmã" em cada caixa, longo demais no celular |
+| Etiqueta no cartão | **Nenhuma**: a caixa marcada, com o grupo aberto, é a marca | Etiqueta "Substituta" — o mesmo fato duas vezes, e na lista de regra afrouxada, que não é o caso |
+| Aviso de sucesso | **Uma frase a mais**: "A substituta continua no mesmo lugar da fila." | Nada — o efeito mais invisível do salvamento ficaria sem ser dito |
+
 ---
 
 ## Lacunas
@@ -4578,6 +4965,28 @@ ausências, a página passa a ter o que interessa a quem consulta. Abrir a
 página em modo de leitura para essa conta seria uma mudança pequena, mas é
 mudança de comportamento, e não a desenhei por conta.
 
+**O contrato da substituição.** *(30/09/2026.)* A spec supõe, sem que exista
+ainda: que cada parte da semana, ao salvar e ao reabrir, leva as duas marcas
+(uma por papel); que a fila, com a "última parte" de cada irmã, já vem sem
+as partes de substituta; e que a página da irmã recebe, além da última
+parte que conta, **a substituição mais recente depois dela e quantas
+foram** — sem isso, a linha "Depois, cobriu…" não tem de onde sair. Os
+nomes dos campos são do backend.
+
+**A alternância e a substituição.** *(30/09/2026.)* O dono decidiu que a
+fila ignora a parte de substituta. A regra 3 (alternar principal e
+ajudante) olha "a última parte", e a spec supõe que é **a mesma** que a
+fila usa, porque "foi principal" na opção e "Repetiu o papel…" na sugestão
+vêm desse dado. Se a alternância tiver de contar a substituição (a irmã
+foi ajudante como substituta; a próxima deveria ser principal?), é regra de
+domínio, e o dono decide. A tela não muda; muda o texto que ela recebe.
+
+**"Nunca fez" e a substituição.** *(30/09/2026.)* Uma irmã cuja única parte
+com data foi uma substituição aparece na fila como "nunca fez". É verdade
+para a fila e soa falso, o mesmo caso do histórico do Notion, acima. A
+página dela diz "Nenhuma parte que conte para a fila ainda" e explica; a
+fila, não. Se incomodar no uso, a troca é de texto.
+
 **Nenhum dado real.** Os nomes usados nos exemplos são "Irmã Alfa" e
 "Irmã Beta", inventados. Quando o front for implementado, os dados de exemplo
 e de teste seguem a mesma regra do `CLAUDE.md`: nomes fictícios, sempre.
@@ -4628,6 +5037,10 @@ e de teste seguem a mesma regra do `CLAUDE.md`: nomes fictícios, sempre.
 - A ausência de aviso tem de significar "conferi", e não "não consegui
   conferir": por isso a etiqueta de par repetido tem um estado de falha
   próprio.
+- Exceção rara mora atrás de um botão, no lugar em que acontece: a
+  substituição é um "Marcar substituição" discreto em cada cartão, que abre
+  uma caixa por papel com o nome no rótulo. A marca é sobre uma pessoa, não
+  sobre uma cadeira: trocado o nome, ela sai, e a tela diz por quê.
 
 ---
 

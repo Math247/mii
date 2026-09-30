@@ -31,11 +31,18 @@ _TRAVA_DE_SEMANA = 247
 
 @dataclass(frozen=True)
 class Parte:
-    """Uma parte de uma semana."""
+    """Uma parte de uma semana.
+
+    `principal_substituta` e `ajudante_substituta` dizem que aquela irmã só
+    cobriu a parte de outra. A fila ignora essa participação; o par e a
+    contagem, não.
+    """
 
     tipo_de_parte_id: int
     principal_id: int
     ajudante_id: int
+    principal_substituta: bool = False
+    ajudante_substituta: bool = False
 
 
 @dataclass(frozen=True)
@@ -50,13 +57,19 @@ class Historico:
 
     - `contagem`: quantas partes de cada tipo ela fez **como principal**
       (só os tipos com pelo menos uma; quem mostra o zero é a tela);
-    - `ultima`: a parte mais recente, em qualquer papel;
+    - `ultima`: a parte mais recente que conta para a fila, em qualquer
+      papel -- sem as que ela só cobriu;
+    - `ultima_substituicao`: a parte mais recente em que ela só cobriu
+      outra irmã, para a página dizer que ela existe;
+    - `substituicoes_depois`: quantas ela cobriu depois da `ultima`;
     - `ajudantes`: quem já foi ajudante dela -- a direção do par importa.
     """
 
     contagem: dict[int, int]
     ultima: UltimaParte | None
     ajudantes: tuple[int, ...]
+    ultima_substituicao: UltimaParte | None = None
+    substituicoes_depois: int = 0
 
 
 class PessoaInexistente(ValueError):
@@ -105,11 +118,19 @@ def substituir_semana(
             cursor.executemany(
                 """
                 INSERT INTO designacao
-                    (data, tipo_de_parte_id, principal_id, ajudante_id)
-                VALUES (%s, %s, %s, %s)
+                    (data, tipo_de_parte_id, principal_id, ajudante_id,
+                     principal_substituta, ajudante_substituta)
+                VALUES (%s, %s, %s, %s, %s, %s)
                 """,
                 [
-                    (data, p.tipo_de_parte_id, p.principal_id, p.ajudante_id)
+                    (
+                        data,
+                        p.tipo_de_parte_id,
+                        p.principal_id,
+                        p.ajudante_id,
+                        p.principal_substituta,
+                        p.ajudante_substituta,
+                    )
                     for p in partes
                 ],
             )
@@ -155,12 +176,17 @@ def historico(pessoa_id: int) -> Historico | None:
         # Em qualquer papel. Pela API, numa mesma data ela só tem um papel e
         # não há empate; o `id` no ORDER BY desempata mesmo assim, para a
         # resposta não depender da sorte se a premissa um dia falhar.
+        #
+        # Sem as partes em que ela só cobriu outra irmã: a "última parte" da
+        # página é a do rodízio, e a fila ignora a substituição. As duas
+        # telas não podem discordar sobre a mesma irmã.
         cursor.execute(
             """
             SELECT data,
                    CASE WHEN principal_id = %s THEN 'principal' ELSE 'ajudante' END
               FROM designacao
-             WHERE principal_id = %s OR ajudante_id = %s
+             WHERE (principal_id = %s AND NOT principal_substituta)
+                OR (ajudante_id = %s AND NOT ajudante_substituta)
              ORDER BY data DESC, id DESC
              LIMIT 1
             """,
@@ -183,13 +209,56 @@ def historico(pessoa_id: int) -> Historico | None:
         )
         ajudantes = tuple(int(linha[0]) for linha in cursor.fetchall())
 
-    return Historico(contagem=contagem, ultima=ultima, ajudantes=ajudantes)
+        # Sem esta, a página mostraria uma "última parte" antiga, e o dono
+        # acharia que a substituição se perdeu. A tela só a mostra quando
+        # ela é mais nova que a última parte de verdade.
+        cursor.execute(
+            """
+            SELECT data,
+                   CASE WHEN principal_id = %s THEN 'principal' ELSE 'ajudante' END
+              FROM designacao
+             WHERE (principal_id = %s AND principal_substituta)
+                OR (ajudante_id = %s AND ajudante_substituta)
+             ORDER BY data DESC, id DESC
+             LIMIT 1
+            """,
+            (pessoa_id, pessoa_id, pessoa_id),
+        )
+        linha = cursor.fetchone()
+        substituicao = (
+            None if linha is None else UltimaParte(data=linha[0], papel=linha[1])
+        )
+
+        # Quantas vieram depois da última parte de verdade: é o que a página
+        # diz ("cobriu 2 partes, a mais recente em..."). Sem última parte,
+        # contam todas.
+        cursor.execute(
+            """
+            SELECT count(*)
+              FROM designacao
+             WHERE ((principal_id = %s AND principal_substituta)
+                 OR (ajudante_id = %s AND ajudante_substituta))
+               AND data > %s
+            """,
+            (pessoa_id, pessoa_id, ultima.data if ultima else datetime.date.min),
+        )
+        contada = cursor.fetchone()
+        depois = int(contada[0]) if contada else 0
+
+    return Historico(
+        contagem=contagem,
+        ultima=ultima,
+        ajudantes=ajudantes,
+        ultima_substituicao=substituicao,
+        substituicoes_depois=depois,
+    )
 
 
 def _buscar_semana(cursor: psycopg.Cursor[Any], data: datetime.date) -> list[Parte]:
     cursor.execute(
         """
-        SELECT tipo_de_parte_id, principal_id, ajudante_id
+        SELECT tipo_de_parte_id, principal_id, ajudante_id,
+               principal_substituta, ajudante_substituta
           FROM designacao
          WHERE data = %s
          ORDER BY id
@@ -197,8 +266,14 @@ def _buscar_semana(cursor: psycopg.Cursor[Any], data: datetime.date) -> list[Par
         (data,),
     )
     return [
-        Parte(tipo_de_parte_id=int(t), principal_id=int(p), ajudante_id=int(a))
-        for t, p, a in cursor.fetchall()
+        Parte(
+            tipo_de_parte_id=int(t),
+            principal_id=int(p),
+            ajudante_id=int(a),
+            principal_substituta=bool(ps),
+            ajudante_substituta=bool(as_),
+        )
+        for t, p, a, ps, as_ in cursor.fetchall()
     ]
 
 

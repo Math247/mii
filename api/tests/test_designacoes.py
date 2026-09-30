@@ -45,11 +45,19 @@ def irmas(
     return ids
 
 
-def _parte(tipo: int, principal: int, ajudante: int) -> dict[str, int]:
+def _parte(
+    tipo: int,
+    principal: int,
+    ajudante: int,
+    principal_substituta: bool = False,
+    ajudante_substituta: bool = False,
+) -> dict[str, int | bool]:
     return {
         "tipo_de_parte_id": tipo,
         "principal_id": principal,
         "ajudante_id": ajudante,
+        "principal_substituta": principal_substituta,
+        "ajudante_substituta": ajudante_substituta,
     }
 
 
@@ -356,7 +364,13 @@ def test_historico_de_quem_nunca_fez_parte(
     resposta = cliente.get(f"/api/pessoas/{irmas[0]}/historico")
 
     assert resposta.status_code == 200
-    assert resposta.json() == {"contagem": [], "ultima": None, "ajudantes": []}
+    assert resposta.json() == {
+        "contagem": [],
+        "ultima": None,
+        "ajudantes": [],
+        "ultima_substituicao": None,
+        "substituicoes_depois": 0,
+    }
 
 
 def test_historico_conta_so_como_principal_e_respeita_a_direcao(

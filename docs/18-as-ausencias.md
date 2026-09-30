@@ -1203,5 +1203,7 @@ aparece na lista para ela; as futuras, só na página.
 
 Anterior: [Parte 16 — Montar a semana](16-montar-a-semana.md)
 
+Próximo: [Parte 19 — A substituição](19-a-substituicao.md)
+
 Na ordem em que foi escrito, este capítulo vem depois da
 [Parte 10 — O backup (a parte local)](10-o-backup.md).
