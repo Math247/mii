@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { listarPessoas, type Pessoa } from "../api/cliente";
+import { nomeContem } from "../busca";
 import { Aviso } from "../componentes/Aviso";
 import { Cabecalho } from "../componentes/Cabecalho";
 import botoes from "../estilos/botoes.module.css";
+import campos from "../estilos/formulario.module.css";
 import { ordenarPorNome } from "../ordenar";
 import estilo from "./Irmas.module.css";
 import telas from "./telas.module.css";
@@ -33,11 +35,18 @@ type Estado =
  * num `<details>` no fim, fora da escala mas ao alcance. A linha de quem
  * pode ser principal abre a página dela; a de quem só ajuda, que não tem
  * página, abre direto a edição do cadastro.
+ *
+ * A busca filtra as duas listas enquanto se digita. Ela mora só aqui, no
+ * navegador: a lista inteira já chegou, e com algumas dezenas de nomes
+ * perguntar à API a cada tecla seria ida e volta pela rede para nada.
  */
 export function Irmas({ podeAlterar }: { podeAlterar: boolean }) {
   const [estado, setEstado] = useState<Estado>({ nome: "carregando" });
   const recado = useRecado();
   const blocoDeErro = useRef<HTMLDivElement>(null);
+  const [busca, setBusca] = useState("");
+  const campoDeBusca = useRef<HTMLInputElement>(null);
+  const idBusca = useId();
 
   const carregar = useCallback(async () => {
     setEstado({ nome: "carregando" });
@@ -73,6 +82,18 @@ export function Irmas({ podeAlterar }: { podeAlterar: boolean }) {
     estado.nome === "pronta"
       ? ordenarPorNome(estado.pessoas.filter((p) => !p.ativa))
       : [];
+
+  const buscando = busca.trim() !== "";
+  const ativasVisiveis = ativas.filter((p) => nomeContem(p.nome, busca));
+  const desativadasVisiveis = desativadas.filter((p) => nomeContem(p.nome, busca));
+  const encontradas = ativasVisiveis.length + desativadasVisiveis.length;
+
+  function limparBusca() {
+    setBusca("");
+    // O botão que recebeu o clique some junto com o "nada encontrado";
+    // sem isso, o foco cairia no começo da página.
+    campoDeBusca.current?.focus();
+  }
 
   return (
     <>
@@ -121,14 +142,60 @@ export function Irmas({ podeAlterar }: { podeAlterar: boolean }) {
         </section>
       )}
 
-      {ativas.length > 0 && (
+      {estado.nome === "pronta" && estado.pessoas.length > 0 && (
+        <div className={campos.grupo}>
+          <label className={campos.rotulo} htmlFor={idBusca}>
+            Buscar irmã
+          </label>
+          <input
+            ref={campoDeBusca}
+            id={idBusca}
+            type="search"
+            className={campos.campo}
+            value={busca}
+            onChange={(evento) => setBusca(evento.target.value)}
+            autoComplete="off"
+            enterKeyHint="search"
+          />
+          {/* A região existe desde o começo, vazia: leitor de tela só
+              anuncia mudança numa região viva que já estava na página.
+              O zero também passa por aqui -- o cartão de "nada
+              encontrado" logo abaixo entra calado, e é justamente quando
+              a lista some que quem não vê a tela mais precisa saber. */}
+          <p className={campos.apoio} aria-live="polite">
+            {buscando && contarEncontradas(encontradas)}
+          </p>
+        </div>
+      )}
+
+      {/* "Nada encontrado" não é "nada cadastrado": aqui a saída é
+          limpar a busca, não cadastrar. */}
+      {buscando && encontradas === 0 && (
+        <section className={telas.cartao}>
+          <h2 className={telas.tituloDoCartao}>Nenhuma irmã encontrada.</h2>
+          <p className={`${telas.apoio} ${estilo.termoBuscado}`}>
+            Nenhum nome tem “{busca.trim()}”.
+          </p>
+          <button
+            type="button"
+            className={`${botoes.botao} ${botoes.secundario}`}
+            onClick={limparBusca}
+          >
+            Limpar busca
+          </button>
+        </section>
+      )}
+
+      {ativasVisiveis.length > 0 && (
         <ul className={estilo.lista}>
-          {ativas.map((pessoa, i) => (
+          {ativasVisiveis.map((pessoa, i) => (
             <Linha
               key={pessoa.id}
               pessoa={pessoa}
               indice={i}
-              animar={estado.nome === "pronta" && estado.animar}
+              // Filtrando, as linhas que voltam a aparecer entrariam de
+              // novo em cascata a cada tecla. A lista só anima ao chegar.
+              animar={estado.nome === "pronta" && estado.animar && !buscando}
               destacar={recado?.destaque === pessoa.id}
               podeAlterar={podeAlterar}
             />
@@ -136,11 +203,11 @@ export function Irmas({ podeAlterar }: { podeAlterar: boolean }) {
         </ul>
       )}
 
-      {desativadas.length > 0 && (
+      {desativadasVisiveis.length > 0 && (
         <details className={estilo.desativadas}>
-          <summary>Mostrar desativadas ({desativadas.length})</summary>
+          <summary>Mostrar desativadas ({desativadasVisiveis.length})</summary>
           <ul className={estilo.lista}>
-            {desativadas.map((pessoa, i) => (
+            {desativadasVisiveis.map((pessoa, i) => (
               <Linha
                 key={pessoa.id}
                 pessoa={pessoa}
@@ -214,6 +281,11 @@ function Linha({
       )}
     </li>
   );
+}
+
+function contarEncontradas(quantas: number): string {
+  if (quantas === 0) return "Nenhuma encontrada";
+  return `${quantas} ${quantas === 1 ? "encontrada" : "encontradas"}`;
 }
 
 /** Seis linhas no formato das reais, para a lista não pular quando chegar. */
