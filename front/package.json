@@ -7,7 +7,7 @@
     "build": "tsc --noEmit && vite build",
     "verificar": "biome check src",
     "formatar": "biome check --write src",
-    "teste": "vitest run"
+    "teste": "TZ=America/Sao_Paulo vitest run"
   },
   "dependencies": {
     "react": "19.3.0",

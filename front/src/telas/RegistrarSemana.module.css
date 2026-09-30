@@ -1,0 +1,116 @@
+/* O campo de data não precisa da largura toda: uma data curta num campo
+   enorme parece um campo de texto. */
+.data {
+  max-width: 14rem;
+}
+
+.jaRegistrada {
+  margin: 0;
+  padding: var(--esp-2) var(--esp-3);
+  background: var(--cor-primaria-suave);
+  color: var(--cor-texto);
+  border-radius: var(--raio-1);
+  font-size: var(--fs-100);
+}
+
+.partes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-4);
+}
+
+/* Cada parte é um cartão: é a unidade que se acrescenta e se remove. */
+.parte {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-4);
+  padding: var(--esp-5);
+  background: var(--cor-superficie);
+  border-radius: var(--raio-3);
+  box-shadow: var(--sombra-1);
+}
+
+/* A parte acrescentada entra esmaecendo e subindo 8px. A que sai, sai
+   na hora. */
+.entra {
+  animation: parte-entra var(--duracao-media) var(--curva-entrada) both;
+}
+
+@keyframes parte-entra {
+  from {
+    opacity: 0;
+    transform: translateY(var(--deslocamento-entrada));
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* A seta do <select> desenhada, porque a nativa some com appearance. */
+.selecao {
+  position: relative;
+}
+
+.selecao select {
+  appearance: none;
+  padding-right: var(--esp-7);
+}
+
+.selecao::after {
+  content: "";
+  position: absolute;
+  right: var(--esp-4);
+  top: 50%;
+  width: 0.5rem;
+  height: 0.5rem;
+  pointer-events: none;
+  border-right: 2px solid var(--cor-texto-suave);
+  border-bottom: 2px solid var(--cor-texto-suave);
+  transform: translateY(-70%) rotate(45deg);
+}
+
+.remover {
+  align-self: flex-start;
+  min-height: var(--toque-min);
+  margin-left: calc(-1 * var(--esp-2));
+  padding: 0 var(--esp-2);
+
+  background: none;
+  color: var(--cor-primaria-texto);
+  border: 0;
+  border-radius: var(--raio-2);
+
+  font: inherit;
+  font-weight: var(--peso-medio);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* A ação primária depois de um respiro: é o fim do formulário. */
+.salvar {
+  margin-top: var(--esp-3);
+}
+
+.erroGeral {
+  margin: 0;
+  padding: var(--esp-3);
+  background: var(--cor-erro-fundo);
+  color: var(--cor-erro);
+  border-radius: var(--raio-1);
+  font-size: var(--fs-100);
+}
+
+.erroGeral:focus {
+  outline: none;
+}
+
+.apagar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-3);
+  margin-top: var(--esp-5);
+  padding-top: var(--esp-5);
+  border-top: 1px solid var(--cor-borda);
+}

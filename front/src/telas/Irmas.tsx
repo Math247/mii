@@ -30,9 +30,9 @@ type Estado =
  * A lista de irmãs.
  *
  * As ativas vêm em ordem alfabética do português; as desativadas ficam
- * num `<details>` no fim, fora da escala mas ao alcance. Cada linha
- * abre a edição -- na parte seguinte do roteiro, quem pode ser principal
- * passa a abrir a própria página.
+ * num `<details>` no fim, fora da escala mas ao alcance. A linha de quem
+ * pode ser principal abre a página dela; a de quem só ajuda, que não tem
+ * página, abre direto a edição do cadastro.
  */
 export function Irmas({ podeAlterar }: { podeAlterar: boolean }) {
   const [estado, setEstado] = useState<Estado>({ nome: "carregando" });
@@ -196,9 +196,16 @@ function Linha({
     <li className={animar ? estilo.entra : undefined} style={estiloDaLinha}>
       {podeAlterar ? (
         <Link
-          to={`/irmas/${pessoa.id}/editar`}
+          to={pessoa.so_ajudante ? `/irmas/${pessoa.id}/editar` : `/irmas/${pessoa.id}`}
           className={`${estilo.linha} ${destacar ? estilo.destaque : ""}`}
-          aria-label={`${pessoa.nome}, ${papel.toLowerCase()}${pessoa.ativa ? "" : ", desativada"}, editar cadastro`}
+          aria-label={[
+            pessoa.nome,
+            papel.toLowerCase(),
+            pessoa.ativa ? null : "desativada",
+            pessoa.so_ajudante ? "editar cadastro" : "abrir página",
+          ]
+            .filter(Boolean)
+            .join(", ")}
         >
           {conteudo}
         </Link>
@@ -243,7 +250,7 @@ function Esqueleto() {
  * A troca é um `replace` no mesmo caminho: não cria entrada nova no
  * histórico, e a `Estrutura` não a trata como troca de tela.
  */
-function useRecado(): RecadoParaALista | null {
+export function useRecado(): RecadoParaALista | null {
   const local = useLocation();
   const navegar = useNavigate();
   const [recado] = useState(() => (local.state as RecadoParaALista | null) ?? null);

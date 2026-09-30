@@ -30,7 +30,7 @@ comandos, as armadilhas e um resumo.
 | 10 | Backup com restauração testada | *a escrever* |
 | 11 | [A navegação em React](11-a-navegacao-em-react.md) | Roteador de SPA, endereço próprio por tela, foco e título na troca de tela, item ativo com `aria-current`, movimento por tokens e movimento reduzido, fallback do servidor |
 | 12 | [O cadastro de pessoas](12-o-cadastro-de-pessoas.md) | Esquema pensado para crescer, tabela de ligação, transação e leitura na mesma conexão, papel e controle de acesso, teste estrutural, Unicode invisível, mutação como prova do teste |
-| 13 | Designações | *a escrever* |
+| 13 | [As designações](13-as-designacoes.md) | Histórico no lugar da matriz, dado derivado × armazenado, a semana como unidade de escrita, trava consultiva, regra fora do banco e teste que a vigia, teste que observa em vez de supor, fuso e data sem hora |
 | 14 | A carga inicial | *a escrever* |
 | 15 | As regras de rodízio | *a escrever* |
 | 16 | Montar a semana | *a escrever* |
@@ -92,7 +92,11 @@ sistema para quem talvez não esteja autenticado seria errar na direção
 perigosa. Na Parte 12 ele decidiu o sentido de uma comparação: gravar
 exige `papel == "administrador"`, e não `papel != "consulta"`. Hoje as
 duas fazem o mesmo; no dia em que surgir um terceiro papel, a negativa o
-deixaria gravar sem que ninguém tivesse decidido isso.
+deixaria gravar sem que ninguém tivesse decidido isso. Na Parte 13 ele
+decidiu o que a tela faz quando não sabe: se a conferência "esta data já
+tem registro?" falha, Registrar semana **recusa salvar** até conferir —
+porque salvar substitui a semana, e substituir sem saber o que havia é
+apagar às cegas.
 
 **Falhar cedo e alto.** É melhor a aplicação morrer na inicialização, com
 uma mensagem clara, do que atravessar horas no ar e quebrar no meio de um
@@ -165,6 +169,17 @@ exige papel e CSRF em toda rota de escrita passava sem conferir rota
 nenhuma — no FastAPI 0.141.1 as rotas de `/api` ficam aninhadas, e o laço
 percorria uma lista vazia. **Um teste que itera uma lista vazia passa em
 silêncio**; ele precisa exigir que encontrou o que sabe que existe.
+Na Parte 13 a mesma pergunta pegou dois testes de formas novas. O da
+trava dormia meio segundo e conferia que a gravação não tinha terminado —
+e passaria sem trava nenhuma, se a outra thread só não tivesse começado;
+a versão final consulta o `pg_locks` até **ver** a espera. **Teste que
+observa prova; teste que supõe só mede a própria pressa.** E o teste de
+fuso forçava São Paulo depois de o formatador de datas já ter nascido em
+UTC: provava a premissa no `Date` e conferia o resultado no `Intl` — a
+mutação passou verde, até o fuso ir para o script de teste, antes de
+qualquer importação. De quebra, foi o banco quem corrigiu um teste que
+esperava `ForeignKeyViolation`: chave `RESTRICT` levanta
+`RestrictViolation`, SQLSTATE 23001.
 
 **O caminho preguiçoso deve ser o caminho correto.** Quando a segurança de
 um arranjo depende de alguém lembrar de fazer a coisa certa, ela vai falhar

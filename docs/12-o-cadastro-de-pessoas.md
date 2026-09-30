@@ -1038,3 +1038,5 @@ carona numa parte sobre pessoas.
 ---
 
 Anterior: [Parte 11 — A navegação em React](11-a-navegacao-em-react.md)
+
+Próximo: [Parte 13 — As designações](13-as-designacoes.md)

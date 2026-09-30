@@ -274,7 +274,7 @@ logout.
 
 11. [x] [A navegação entre as telas](docs/11-a-navegacao-em-react.md)
 12. [x] [O cadastro de pessoas](docs/12-o-cadastro-de-pessoas.md)
-13. [ ] Designações: registrar a semana e a página da irmã
+13. [x] [Designações: registrar a semana e a página da irmã](docs/13-as-designacoes.md)
 14. [ ] A carga inicial, a partir do export do Notion
 15. [ ] As regras de rodízio, com os testes de volta
 16. [ ] Montar a semana

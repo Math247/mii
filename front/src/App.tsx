@@ -4,11 +4,12 @@ import estilo from "./App.module.css";
 import { PAPEL_ADMINISTRADOR, quemSouEu, sair, type Usuario } from "./api/cliente";
 import { Estrutura } from "./componentes/Estrutura";
 import { TelaDeLogin } from "./componentes/TelaDeLogin";
-import { EmConstrucao } from "./telas/EmConstrucao";
 import { FormularioIrma } from "./telas/FormularioIrma";
 import { Inicio } from "./telas/Inicio";
 import { Irmas } from "./telas/Irmas";
 import { NaoEncontrada } from "./telas/NaoEncontrada";
+import { PaginaIrma } from "./telas/PaginaIrma";
+import { RegistrarSemana } from "./telas/RegistrarSemana";
 
 /**
  * A raiz da aplicação.
@@ -80,28 +81,20 @@ export function App() {
   // As rotas só existem para quem está logado. Deslogado, qualquer
   // endereço mostra o login -- e, depois de entrar, a pessoa continua no
   // endereço que tinha aberto, porque ele nunca mudou.
+  // Quem só consulta vê as telas, mas não as ações de alterar. O servidor
+  // recusa a gravação de qualquer jeito; esconder aqui é para não oferecer
+  // um caminho que termina em erro.
+  const podeAlterar = estado.usuario.papel === PAPEL_ADMINISTRADOR;
+
   return (
     <Routes>
       <Route element={<Estrutura aoSair={encerrar} />}>
         <Route index element={<Inicio nome={estado.usuario.nome} />} />
-        {/* Quem só consulta vê a lista, mas não o botão de cadastro nem
-            as linhas clicáveis. O servidor recusa a gravação de qualquer
-            jeito; esconder aqui é para não oferecer o que não funciona. */}
-        <Route
-          path="irmas"
-          element={<Irmas podeAlterar={estado.usuario.papel === PAPEL_ADMINISTRADOR} />}
-        />
+        <Route path="irmas" element={<Irmas podeAlterar={podeAlterar} />} />
         <Route path="irmas/nova" element={<FormularioIrma />} />
+        <Route path="irmas/:id" element={<PaginaIrma podeAlterar={podeAlterar} />} />
         <Route path="irmas/:id/editar" element={<FormularioIrma />} />
-        <Route
-          path="semana"
-          element={
-            <EmConstrucao
-              titulo="Registrar semana"
-              texto="O registro das semanas depende do cadastro das irmãs e chega depois dele."
-            />
-          }
-        />
+        <Route path="semana" element={<RegistrarSemana podeAlterar={podeAlterar} />} />
         <Route path="*" element={<NaoEncontrada />} />
       </Route>
     </Routes>

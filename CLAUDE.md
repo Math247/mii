@@ -311,7 +311,7 @@ recebeu o papel no Salão do Reino.
 **Fase 5 — O produto** *(requisitos em docs/requisitos-do-piloto.md)*
 11. [x] A navegação entre as telas (React Router, ADR 0008)
 12. [x] O cadastro de pessoas (tabela `pessoa`, a tela ainda diz "Irmãs")
-13. [ ] Designações: registrar a semana e a página da irmã
+13. [x] Designações: registrar a semana e a página da irmã
 14. [ ] A carga inicial, a partir do export do Notion
 15. [ ] As regras de rodízio, com os testes de volta
 16. [ ] Montar a semana
