@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
 import { Route, Routes } from "react-router";
 import estilo from "./App.module.css";
-import { quemSouEu, sair, type Usuario } from "./api/cliente";
+import { PAPEL_ADMINISTRADOR, quemSouEu, sair, type Usuario } from "./api/cliente";
 import { Estrutura } from "./componentes/Estrutura";
 import { TelaDeLogin } from "./componentes/TelaDeLogin";
 import { EmConstrucao } from "./telas/EmConstrucao";
+import { FormularioIrma } from "./telas/FormularioIrma";
 import { Inicio } from "./telas/Inicio";
+import { Irmas } from "./telas/Irmas";
 import { NaoEncontrada } from "./telas/NaoEncontrada";
 
 /**
@@ -82,15 +84,15 @@ export function App() {
     <Routes>
       <Route element={<Estrutura aoSair={encerrar} />}>
         <Route index element={<Inicio nome={estado.usuario.nome} />} />
+        {/* Quem só consulta vê a lista, mas não o botão de cadastro nem
+            as linhas clicáveis. O servidor recusa a gravação de qualquer
+            jeito; esconder aqui é para não oferecer o que não funciona. */}
         <Route
           path="irmas"
-          element={
-            <EmConstrucao
-              titulo="Irmãs"
-              texto="O cadastro das irmãs ainda está sendo construído. Esta seção já tem o seu lugar no menu; a lista e o cadastro chegam em seguida."
-            />
-          }
+          element={<Irmas podeAlterar={estado.usuario.papel === PAPEL_ADMINISTRADOR} />}
         />
+        <Route path="irmas/nova" element={<FormularioIrma />} />
+        <Route path="irmas/:id/editar" element={<FormularioIrma />} />
         <Route
           path="semana"
           element={

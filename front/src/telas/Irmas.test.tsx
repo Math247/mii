@@ -1,0 +1,409 @@
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent, { type UserEvent } from "@testing-library/user-event";
+import { StrictMode } from "react";
+import { MemoryRouter } from "react-router";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { App } from "../App";
+import type { Pessoa } from "../api/cliente";
+
+/**
+ * Testes da lista, do cadastro e da edição de irmãs.
+ *
+ * O `fetch` é trocado por uma API falsa **com estado**: ela guarda as
+ * pessoas numa lista em memória, e o POST e o PUT mudam essa lista. É o
+ * que deixa testar o caminho inteiro -- preencher, salvar, voltar para a
+ * lista e ver a irmã lá -- sem servidor.
+ *
+ * Os nomes são inventados, pela regra de dados pessoais do projeto.
+ */
+
+const TIPOS = [
+  { id: 11, nome: "Iniciando conversas" },
+  { id: 12, nome: "Cultivando o interesse" },
+  { id: 13, nome: "Explicando suas crenças" },
+  { id: 14, nome: "Fazendo discípulos" },
+];
+
+let pessoas: Pessoa[];
+let papel: string;
+let falharLista: boolean;
+let recusarGravacao: boolean;
+let pedidos: { metodo: string; caminho: string; corpo: unknown }[];
+let usuario: UserEvent;
+
+function json(corpo: unknown, status = 200) {
+  return new Response(JSON.stringify(corpo), { status });
+}
+
+beforeEach(() => {
+  pessoas = [];
+  papel = "administrador";
+  falharLista = false;
+  recusarGravacao = false;
+  pedidos = [];
+  usuario = userEvent.setup();
+  vi.stubGlobal("scrollTo", vi.fn());
+
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (caminho: string, opcoes: RequestInit = {}) => {
+      const metodo = opcoes.method ?? "GET";
+      const corpo =
+        typeof opcoes.body === "string" ? JSON.parse(opcoes.body) : undefined;
+      pedidos.push({ metodo, caminho, corpo });
+
+      if (caminho === "/api/eu") return json({ nome: "Pessoa de Teste", papel });
+      if (caminho === "/api/tipos-de-parte") return json(TIPOS);
+
+      if (caminho === "/api/pessoas" && metodo === "GET") {
+        return falharLista ? json({ detail: "erro" }, 500) : json(pessoas);
+      }
+      if (recusarGravacao && (metodo === "POST" || metodo === "PUT")) {
+        return json({ detail: "sem_permissao" }, 403);
+      }
+      if (caminho === "/api/pessoas" && metodo === "POST") {
+        const nova = { id: 100 + pessoas.length, ativa: true, ...corpo } as Pessoa;
+        pessoas.push(nova);
+        return json(nova, 201);
+      }
+
+      const porId = caminho.match(/^\/api\/pessoas\/(\d+)$/);
+      if (porId) {
+        const indice = pessoas.findIndex((p) => p.id === Number(porId[1]));
+        if (indice === -1) return json({ detail: "pessoa_nao_encontrada" }, 404);
+        if (metodo === "PUT") {
+          pessoas[indice] = { ...pessoas[indice], ...corpo } as Pessoa;
+        }
+        return json(pessoas[indice]);
+      }
+
+      return json({}, 404);
+    }),
+  );
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+function irma(dados: Partial<Pessoa> & { id: number; nome: string }): Pessoa {
+  return { so_ajudante: false, ativa: true, partes: [11], ...dados };
+}
+
+async function abrirEm(endereco: string) {
+  render(
+    <StrictMode>
+      <MemoryRouter initialEntries={[endereco]}>
+        <App />
+      </MemoryRouter>
+    </StrictMode>,
+  );
+  await screen.findByRole("navigation", { name: "Seções" });
+}
+
+describe("a lista", () => {
+  it("põe as ativas em ordem alfabética do português", async () => {
+    // "Érica" vai entre "Elisa" e "Fabiana". Com o sort() comum, ela iria
+    // para depois de tudo, porque o É tem código maior que qualquer letra
+    // sem acento.
+    pessoas = [
+      irma({ id: 1, nome: "Irmã Fabiana" }),
+      irma({ id: 2, nome: "Irmã Érica" }),
+      irma({ id: 3, nome: "Irmã Elisa" }),
+    ];
+
+    await abrirEm("/irmas");
+
+    const linhas = await screen.findAllByRole("link", { name: /editar cadastro/ });
+    expect(linhas.map((l) => l.textContent)).toEqual([
+      expect.stringContaining("Irmã Elisa"),
+      expect.stringContaining("Irmã Érica"),
+      expect.stringContaining("Irmã Fabiana"),
+    ]);
+    expect(screen.getByText("3 ativas")).toBeInTheDocument();
+  });
+
+  it("guarda as desativadas num grupo à parte, fora da contagem", async () => {
+    pessoas = [
+      irma({ id: 1, nome: "Irmã Alfa" }),
+      irma({ id: 2, nome: "Irmã Beta", ativa: false }),
+    ];
+
+    await abrirEm("/irmas");
+
+    expect(await screen.findByText("1 ativa")).toBeInTheDocument();
+    const grupo = screen.getByText("Mostrar desativadas (1)").closest("details");
+    expect(grupo).not.toBeNull();
+    expect(within(grupo as HTMLElement).getByText("Irmã Beta")).toBeInTheDocument();
+    expect(within(grupo as HTMLElement).getByText("Desativada")).toBeInTheDocument();
+  });
+
+  it("diz em palavras quem é só ajudante, também para o leitor de tela", async () => {
+    pessoas = [irma({ id: 1, nome: "Irmã Gama", so_ajudante: true, partes: [] })];
+
+    await abrirEm("/irmas");
+
+    expect(
+      await screen.findByRole("link", {
+        name: "Irmã Gama, só ajudante, editar cadastro",
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("sem ninguém cadastrado, explica o que fazer", async () => {
+    await abrirEm("/irmas");
+
+    expect(
+      await screen.findByText("Nenhuma irmã cadastrada ainda."),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Cadastrar irmã" })).toBeInTheDocument();
+  });
+
+  it("quando a lista não carrega, avisa e deixa tentar de novo", async () => {
+    falharLista = true;
+    await abrirEm("/irmas");
+
+    const erro = await screen.findByRole("alert");
+    expect(erro).toHaveTextContent("Não foi possível carregar as irmãs");
+    expect(erro).toHaveFocus();
+
+    falharLista = false;
+    pessoas = [irma({ id: 1, nome: "Irmã Alfa" })];
+    await usuario.click(screen.getByRole("button", { name: "Tentar de novo" }));
+
+    expect(await screen.findByText("Irmã Alfa")).toBeInTheDocument();
+  });
+
+  it("para quem só consulta, não oferece cadastrar nem editar", async () => {
+    // O servidor recusaria a gravação de qualquer jeito. Esconder aqui é
+    // para não oferecer um caminho que termina em erro.
+    papel = "consulta";
+    pessoas = [irma({ id: 1, nome: "Irmã Alfa" })];
+
+    await abrirEm("/irmas");
+
+    expect(await screen.findByText("Irmã Alfa")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: "Cadastrar irmã" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: /editar cadastro/ }),
+    ).not.toBeInTheDocument();
+  });
+});
+
+describe("o cadastro", () => {
+  it("recusa nome vazio e leva o foco ao campo", async () => {
+    await abrirEm("/irmas/nova");
+    await screen.findByRole("group", { name: "Partes que pode fazer como principal" });
+
+    await usuario.click(screen.getByRole("button", { name: "Salvar irmã" }));
+
+    expect(screen.getByText("Informe o nome.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Nome")).toHaveFocus();
+    expect(screen.getByLabelText("Nome")).toHaveAttribute("aria-invalid", "true");
+    expect(pedidos.some((p) => p.metodo === "POST")).toBe(false);
+  });
+
+  it("recusa principal sem parte nenhuma, oferecendo as duas saídas", async () => {
+    await abrirEm("/irmas/nova");
+    await usuario.type(await screen.findByLabelText("Nome"), "Irmã Delta");
+
+    await usuario.click(screen.getByRole("button", { name: "Salvar irmã" }));
+
+    expect(
+      screen.getByText("Marque pelo menos uma parte, ou marque Só ajudante."),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("Iniciando conversas")).toHaveFocus();
+  });
+
+  it("só ajudante tira as partes da tela, e desmarcar as devolve como estavam", async () => {
+    await abrirEm("/irmas/nova");
+    await usuario.click(await screen.findByLabelText("Cultivando o interesse"));
+
+    await usuario.click(screen.getByLabelText("Só ajudante"));
+    expect(
+      screen.queryByRole("group", { name: "Partes que pode fazer como principal" }),
+    ).not.toBeInTheDocument();
+
+    await usuario.click(screen.getByLabelText("Só ajudante"));
+    expect(screen.getByLabelText("Cultivando o interesse")).toBeChecked();
+  });
+
+  it("salva, volta para a lista e anuncia o que aconteceu", async () => {
+    await abrirEm("/irmas/nova");
+    await usuario.type(await screen.findByLabelText("Nome"), "  Irmã Épsilon ");
+    await usuario.click(screen.getByLabelText("Fazendo discípulos"));
+    await usuario.click(screen.getByLabelText("Iniciando conversas"));
+
+    await usuario.click(screen.getByRole("button", { name: "Salvar irmã" }));
+
+    const aviso = await screen.findByRole("status");
+    expect(aviso).toHaveTextContent("Irmã Épsilon cadastrada.");
+    // O foco vai para o aviso, e não para o título: quem acabou de salvar
+    // quer saber se deu certo.
+    expect(aviso).toHaveFocus();
+    expect(await screen.findByText("Irmã Épsilon")).toBeInTheDocument();
+
+    const post = pedidos.find((p) => p.metodo === "POST");
+    const corpo = post?.corpo as {
+      nome: string;
+      so_ajudante: boolean;
+      partes: number[];
+    };
+    expect(corpo.nome).toBe("Irmã Épsilon");
+    expect(corpo.so_ajudante).toBe(false);
+    // A ordem das partes no corpo não é promessa de ninguém: o servidor
+    // ordena. O que importa é quais foram.
+    expect([...corpo.partes].sort()).toEqual([11, 14]);
+  });
+
+  it("avisa que o nome já existe, mas deixa salvar", async () => {
+    // Duas irmãs podem ter o mesmo nome: o sistema sinaliza, não bloqueia.
+    pessoas = [irma({ id: 1, nome: "Irmã Zeta" })];
+    await abrirEm("/irmas/nova");
+
+    await usuario.type(await screen.findByLabelText("Nome"), "irma zeta");
+
+    expect(screen.getByText(/Já existe uma irmã com este nome/)).toBeInTheDocument();
+
+    await usuario.click(screen.getByLabelText("Iniciando conversas"));
+    await usuario.click(screen.getByRole("button", { name: "Salvar irmã" }));
+
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "irma zeta cadastrada.",
+    );
+  });
+});
+
+describe("o foco e as falhas", () => {
+  it("vindo da lista, o foco fica no título mesmo depois de os dados chegarem", async () => {
+    // O título existe desde o "Carregando…" e é o mesmo elemento no
+    // formulário pronto. Se cada estado desenhasse o seu, o título que
+    // recebeu o foco seria desmontado e o foco cairia no nada.
+    await abrirEm("/irmas");
+    await usuario.click(await screen.findByRole("link", { name: "Cadastrar irmã" }));
+
+    await screen.findByLabelText("Nome");
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Cadastrar irmã" }),
+    ).toHaveFocus();
+  });
+
+  it("quando o servidor recusa, diz o que houve e leva o foco à mensagem", async () => {
+    recusarGravacao = true;
+    await abrirEm("/irmas/nova");
+    await usuario.type(await screen.findByLabelText("Nome"), "Irmã Iota");
+    await usuario.click(screen.getByLabelText("Iniciando conversas"));
+
+    await usuario.click(screen.getByRole("button", { name: "Salvar irmã" }));
+
+    const erro = await screen.findByRole("alert");
+    expect(erro).toHaveTextContent("Não foi possível salvar com esta sessão");
+    await waitFor(() => expect(erro).toHaveFocus());
+    // Continua no formulário, com o que foi digitado: nada se perde.
+    expect(screen.getByLabelText("Nome")).toHaveValue("Irmã Iota");
+    expect(screen.getByRole("button", { name: "Salvar irmã" })).not.toHaveAttribute(
+      "aria-busy",
+    );
+  });
+
+  it("descreve o erro das partes no checkbox que recebe o foco", async () => {
+    // O `<fieldset>` não aceita `aria-invalid`, e muitos leitores de tela
+    // não leem a descrição do grupo ao entrar num checkbox dele. A
+    // mensagem precisa estar ligada ao controle focado.
+    await abrirEm("/irmas/nova");
+    await usuario.type(await screen.findByLabelText("Nome"), "Irmã Capa");
+
+    await usuario.click(screen.getByRole("button", { name: "Salvar irmã" }));
+
+    const primeira = screen.getByLabelText("Iniciando conversas");
+    expect(primeira).toHaveFocus();
+    expect(primeira).toHaveAccessibleDescription(
+      "Marque pelo menos uma parte, ou marque Só ajudante.",
+    );
+    expect(
+      screen.getByRole("group", { name: "Partes que pode fazer como principal" }),
+    ).not.toHaveAttribute("aria-invalid");
+  });
+
+  it("endereço sem número diz que a irmã não existe, sem perguntar à API", async () => {
+    await abrirEm("/irmas/abc/editar");
+
+    expect(await screen.findByText(/Esta irmã não existe/)).toBeInTheDocument();
+    expect(pedidos.some((p) => p.caminho.includes("NaN"))).toBe(false);
+  });
+});
+
+describe("a edição", () => {
+  it("abre preenchida e salva com PUT", async () => {
+    pessoas = [irma({ id: 7, nome: "Irmã Eta", partes: [12] })];
+    await abrirEm("/irmas/7/editar");
+
+    const nome = await screen.findByLabelText("Nome");
+    expect(nome).toHaveValue("Irmã Eta");
+    expect(screen.getByLabelText("Cultivando o interesse")).toBeChecked();
+    expect(document.title).toBe("Editar irmã · Mii");
+
+    await usuario.click(screen.getByLabelText("Explicando suas crenças"));
+    await usuario.click(screen.getByRole("button", { name: "Salvar alterações" }));
+
+    expect(await screen.findByRole("status")).toHaveTextContent("Alterações salvas.");
+    const put = pedidos.find((p) => p.metodo === "PUT");
+    expect(put?.caminho).toBe("/api/pessoas/7");
+    const corpo = put?.corpo as { partes: number[]; ativa: boolean; nome: string };
+    expect(corpo.nome).toBe("Irmã Eta");
+    expect(corpo.ativa).toBe(true);
+    expect([...corpo.partes].sort()).toEqual([12, 13]);
+  });
+
+  it("desativa sem pedir confirmação, e a irmã vai para as desativadas", async () => {
+    // Sem "tem certeza?": desativar se desfaz com um toque.
+    pessoas = [irma({ id: 8, nome: "Irmã Teta" })];
+    await abrirEm("/irmas/8/editar");
+
+    await usuario.click(
+      await screen.findByRole("button", { name: "Desativar Irmã Teta" }),
+    );
+
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Irmã Teta desativada. Ela saiu da escala; o histórico continua guardado.",
+    );
+    await waitFor(() => {
+      expect(screen.getByText("Mostrar desativadas (1)")).toBeInTheDocument();
+    });
+  });
+
+  it("reativa uma desativada, e ela volta para a lista de ativas", async () => {
+    pessoas = [irma({ id: 9, nome: "Irmã Lambda", ativa: false })];
+    await abrirEm("/irmas/9/editar");
+
+    await usuario.click(
+      await screen.findByRole("button", { name: "Reativar Irmã Lambda" }),
+    );
+
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Irmã Lambda reativada.",
+    );
+    expect(await screen.findByText("1 ativa")).toBeInTheDocument();
+    expect(screen.queryByText(/Mostrar desativadas/)).not.toBeInTheDocument();
+  });
+
+  it("diz ao leitor de tela que a irmã está desativada", async () => {
+    pessoas = [irma({ id: 10, nome: "Irmã Ômicron", ativa: false })];
+
+    await abrirEm("/irmas");
+
+    expect(
+      await screen.findByRole("link", {
+        name: "Irmã Ômicron, principal e ajudante, desativada, editar cadastro",
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("diz quando a irmã não existe", async () => {
+    await abrirEm("/irmas/999/editar");
+
+    expect(await screen.findByText(/Esta irmã não existe/)).toBeInTheDocument();
+  });
+});

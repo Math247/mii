@@ -1,0 +1,585 @@
+"""Testes das rotas de pessoas e de tipos de parte.
+
+Cada grupo aqui corresponde a uma promessa que a API faz: quem pode ler,
+quem pode gravar, o que ela aceita, o que ela nunca devolve, e que uma
+gravação que falha no meio não deixa metade feita.
+
+**Estes testes rodam no mesmo banco do desenvolvimento.** Por isso nenhum
+deles apaga a tabela inteira: cada pessoa criada tem o id anotado e é
+apagada no fim, e só ela. Um `DELETE FROM pessoa` num teste apagaria o
+cadastro de verdade de quem roda os testes na própria máquina. Pelo
+mesmo motivo, os ids dos tipos de parte são lidos da API, e não escritos
+à mão: o banco de quem roda pode não ter os tipos nos ids 1 a 4.
+
+Os nomes são claramente inventados, pela regra de dados pessoais do
+projeto.
+"""
+
+from collections.abc import Callable, Iterator
+from typing import Any
+
+import pytest
+from fastapi.routing import APIRoute
+from fastapi.testclient import TestClient
+from psycopg_pool import PoolTimeout
+
+from app import pessoas
+from app.banco import conexao
+from app.csrf import CABECALHO
+from app.dependencias import exigir_administrador, exigir_csrf
+from app.main import app
+from app.sessoes import COOKIE_CSRF
+
+pytestmark = pytest.mark.banco
+
+NOME = "Irmã Teste Alfa"
+
+
+# ---------------------------------------------------------------------
+# Preparação
+# ---------------------------------------------------------------------
+
+
+@pytest.fixture
+def criadas() -> Iterator[list[int]]:
+    """Anota o id de cada pessoa criada no teste e apaga só essas no fim."""
+    ids: list[int] = []
+    yield ids
+    if ids:
+        with conexao() as conn, conn.cursor() as cursor:
+            cursor.execute("DELETE FROM pessoa WHERE id = ANY(%s)", (ids,))
+
+
+def _entrar(cliente: TestClient, usuario: dict[str, str]) -> None:
+    cliente.cookies.clear()
+    resposta = cliente.post("/api/login", json=usuario)
+    assert resposta.status_code == 204
+
+
+@pytest.fixture
+def administrador(cliente: TestClient, usuario: dict[str, str]) -> Iterator[None]:
+    """Uma sessão de administrador aberta no cliente, fechada no fim."""
+    _entrar(cliente, usuario)
+    yield
+    cliente.cookies.clear()
+
+
+@pytest.fixture
+def consulta(cliente: TestClient, usuario: dict[str, str]) -> Iterator[None]:
+    """Uma sessão de quem só consulta.
+
+    A conta de teste nasce administradora; aqui ela é rebaixada antes de
+    entrar. O `usuario` a apaga no fim, então não sobra nada rebaixado.
+    """
+    with conexao() as conn, conn.cursor() as cursor:
+        cursor.execute(
+            "UPDATE usuario SET papel = 'consulta' WHERE email = %s",
+            (usuario["email"],),
+        )
+    _entrar(cliente, usuario)
+    yield
+    cliente.cookies.clear()
+
+
+@pytest.fixture
+def tipos(cliente: TestClient, administrador: None) -> list[int]:
+    """Os ids dos tipos de parte ativos, na ordem da reunião."""
+    return [t["id"] for t in cliente.get("/api/tipos-de-parte").json()]
+
+
+@pytest.fixture
+def pessoa(cliente: TestClient, tipos: list[int], criadas: list[int]) -> dict[str, Any]:
+    """Uma pessoa já cadastrada, com a primeira parte."""
+    return _cadastrar(cliente, criadas, partes=[tipos[0]])
+
+
+def _csrf(cliente: TestClient) -> dict[str, str]:
+    """O cabeçalho que o front copia do cookie em toda escrita."""
+    return {CABECALHO: cliente.cookies[COOKIE_CSRF]}
+
+
+def _cadastrar(cliente: TestClient, criadas: list[int], **dados: Any) -> dict[str, Any]:
+    corpo = {"nome": NOME} | dados
+    resposta = cliente.post("/api/pessoas", json=corpo, headers=_csrf(cliente))
+    assert resposta.status_code == 201, resposta.text
+    pessoa: dict[str, Any] = resposta.json()
+    criadas.append(int(pessoa["id"]))
+    return pessoa
+
+
+def _quantas() -> int:
+    with conexao() as conn, conn.cursor() as cursor:
+        cursor.execute("SELECT count(*) FROM pessoa")
+        linha = cursor.fetchone()
+    assert linha is not None
+    return int(linha[0])
+
+
+def _anotar_se_criou(resposta: Any, criadas: list[int]) -> None:
+    """Se uma recusa falhar e a pessoa for gravada, ela ainda é apagada.
+
+    Sem isto, uma regressão que deixasse o POST passar faria o teste
+    falhar -- e deixaria a pessoa no banco de quem rodou.
+    """
+    if resposta.status_code == 201:
+        criadas.append(int(resposta.json()["id"]))
+
+
+# ---------------------------------------------------------------------
+# Quem pode ler e quem pode gravar
+# ---------------------------------------------------------------------
+
+# As duas rotas de escrita. Cada recusa é testada nas duas, porque a
+# exigência é declarada rota por rota -- e o risco é justamente esquecer
+# numa delas.
+ESCRITAS = [
+    ("POST", "/api/pessoas"),
+    ("PUT", "/api/pessoas/1"),
+]
+
+
+def _corpo(tipos: list[int] | None = None) -> dict[str, Any]:
+    return {"nome": NOME, "partes": [tipos[0] if tipos else 1], "ativa": True}
+
+
+@pytest.mark.parametrize(
+    "caminho", ["/api/pessoas", "/api/pessoas/1", "/api/tipos-de-parte"]
+)
+def test_sem_sessao_nao_se_le_nada(cliente: TestClient, caminho: str) -> None:
+    cliente.cookies.clear()
+
+    assert cliente.get(caminho).status_code == 401
+
+
+@pytest.mark.parametrize(("metodo", "caminho"), ESCRITAS)
+def test_sem_sessao_nao_se_grava_nada(
+    cliente: TestClient, metodo: str, caminho: str, criadas: list[int]
+) -> None:
+    cliente.cookies.clear()
+    antes = _quantas()
+
+    resposta = cliente.request(metodo, caminho, json=_corpo())
+    _anotar_se_criou(resposta, criadas)
+
+    assert resposta.status_code == 401
+    assert _quantas() == antes
+
+
+@pytest.mark.parametrize(("metodo", "caminho"), ESCRITAS)
+def test_quem_so_consulta_nao_grava(
+    cliente: TestClient, consulta: None, metodo: str, caminho: str, criadas: list[int]
+) -> None:
+    """O papel de consulta, previsto no ADR 0005, entra em uso aqui."""
+    antes = _quantas()
+
+    resposta = cliente.request(metodo, caminho, json=_corpo(), headers=_csrf(cliente))
+    _anotar_se_criou(resposta, criadas)
+
+    assert resposta.status_code == 403
+    assert resposta.json() == {"detail": "sem_permissao"}
+    assert _quantas() == antes
+
+
+def test_quem_so_consulta_le(cliente: TestClient, consulta: None) -> None:
+    assert cliente.get("/api/pessoas").status_code == 200
+    assert cliente.get("/api/tipos-de-parte").status_code == 200
+
+
+@pytest.mark.parametrize(("metodo", "caminho"), ESCRITAS)
+@pytest.mark.parametrize("token", [None, "um-token-que-nao-e-o-do-cookie"])
+def test_gravar_sem_o_token_de_csrf_certo_e_recusado(
+    cliente: TestClient,
+    administrador: None,
+    tipos: list[int],
+    metodo: str,
+    caminho: str,
+    token: str | None,
+    criadas: list[int],
+) -> None:
+    antes = _quantas()
+    cabecalhos = {} if token is None else {CABECALHO: token}
+
+    resposta = cliente.request(metodo, caminho, json=_corpo(tipos), headers=cabecalhos)
+    _anotar_se_criou(resposta, criadas)
+
+    assert resposta.status_code == 403
+    assert resposta.json() == {"detail": "csrf_invalido"}
+    assert _quantas() == antes
+
+
+def _rotas(rotas: list[Any]) -> Iterator[APIRoute]:
+    """Todas as rotas da aplicação, inclusive as de roteadores incluídos.
+
+    A partir do FastAPI 0.14x, `include_router` não desmonta mais o
+    roteador em rotas soltas: ele entra em `app.routes` como um objeto
+    só, que guarda o roteador original em `original_router`. Percorrer só
+    o primeiro nível não enxerga rota nenhuma de `/api` -- e foi assim que
+    a primeira versão do teste abaixo passou verificando uma lista vazia.
+    """
+    for rota in rotas:
+        if isinstance(rota, APIRoute):
+            yield rota
+        interno = getattr(rota, "original_router", None)
+        if interno is not None:
+            yield from _rotas(interno.routes)
+
+
+def test_toda_rota_que_grava_exige_papel_e_csrf() -> None:
+    """Um teste que olha a **estrutura**, e não o comportamento.
+
+    Os testes acima provam que as rotas de hoje recusam. Este prova que
+    nenhuma rota de amanhã vai esquecer: ele percorre todas as rotas da
+    API e exige, em cada uma que não é leitura, as duas dependências. Uma
+    rota nova que grave sem elas quebra a suíte no dia em que nasce.
+
+    Login e logout ficam de fora por natureza: o login é como se ganha a
+    sessão, e o logout serve a qualquer papel (e tem teste próprio de
+    CSRF).
+
+    **A última linha é a mais importante.** Um teste que percorre uma
+    lista e confere cada item passa em silêncio quando a lista vem vazia.
+    Exigir que as rotas conhecidas tenham sido encontradas é o que impede
+    este teste de voltar a não testar nada.
+    """
+    isentas = {"/api/login", "/api/logout"}
+
+    def dependencias(chamadas: list[Callable[..., Any]], dependente: Any) -> None:
+        for sub in dependente.dependencies:
+            chamadas.append(sub.call)
+            dependencias(chamadas, sub)
+
+    conferidas = set()
+    faltando = []
+    for rota in _rotas(app.routes):
+        metodos = rota.methods or set()
+        if not rota.path.startswith("/api") or rota.path in isentas:
+            continue
+        if metodos <= {"GET", "HEAD"}:
+            continue
+        chamadas: list[Callable[..., Any]] = []
+        dependencias(chamadas, rota.dependant)
+        for metodo in metodos:
+            conferidas.add((metodo, rota.path))
+        if exigir_administrador not in chamadas or exigir_csrf not in chamadas:
+            faltando.append(f"{sorted(metodos)} {rota.path}")
+
+    assert faltando == []
+    assert {("POST", "/api/pessoas"), ("PUT", "/api/pessoas/{pessoa_id}")} <= conferidas
+
+
+def test_nao_existe_rota_de_apagar(
+    cliente: TestClient, administrador: None, pessoa: dict[str, Any]
+) -> None:
+    """Pessoa se desativa. Apagar deixaria o histórico apontando para o nada."""
+    resposta = cliente.delete(f"/api/pessoas/{pessoa['id']}", headers=_csrf(cliente))
+
+    assert resposta.status_code == 405
+
+
+# ---------------------------------------------------------------------
+# Os tipos de parte
+# ---------------------------------------------------------------------
+
+
+def test_os_quatro_tipos_vem_na_ordem_da_reuniao(
+    cliente: TestClient, administrador: None
+) -> None:
+    # A ordem relativa, e não a lista exata: quem roda os testes pode ter
+    # acrescentado um tipo no próprio banco.
+    nomes = [t["nome"] for t in cliente.get("/api/tipos-de-parte").json()]
+    do_piloto = [
+        "Iniciando conversas",
+        "Cultivando o interesse",
+        "Explicando suas crenças",
+        "Fazendo discípulos",
+    ]
+
+    assert [n for n in nomes if n in do_piloto] == do_piloto
+
+
+# ---------------------------------------------------------------------
+# Cadastrar, ler e editar
+# ---------------------------------------------------------------------
+
+
+def test_cadastrar_devolve_a_pessoa_com_as_partes_em_ordem(
+    cliente: TestClient, administrador: None, tipos: list[int], criadas: list[int]
+) -> None:
+    # Pedidas fora de ordem e com repetição: voltam na ordem da reunião,
+    # sem repetir.
+    pessoa = _cadastrar(cliente, criadas, partes=[tipos[3], tipos[1], tipos[1]])
+
+    assert pessoa["nome"] == NOME
+    assert pessoa["so_ajudante"] is False
+    assert pessoa["ativa"] is True
+    assert pessoa["partes"] == [tipos[1], tipos[3]]
+
+
+def test_o_nome_e_gravado_sem_espacos_nas_pontas(
+    cliente: TestClient, administrador: None, tipos: list[int], criadas: list[int]
+) -> None:
+    pessoa = _cadastrar(cliente, criadas, nome=f"   {NOME}  ", partes=[tipos[0]])
+
+    assert pessoa["nome"] == NOME
+
+
+def test_so_ajudante_e_cadastrada_sem_partes(
+    cliente: TestClient, administrador: None, criadas: list[int]
+) -> None:
+    pessoa = _cadastrar(cliente, criadas, so_ajudante=True, partes=[])
+
+    assert pessoa["so_ajudante"] is True
+    assert pessoa["partes"] == []
+
+
+def test_a_lista_traz_quem_foi_cadastrada(
+    cliente: TestClient, administrador: None, pessoa: dict[str, Any]
+) -> None:
+    assert pessoa in cliente.get("/api/pessoas").json()
+
+
+def test_buscar_uma_pessoa_e_uma_que_nao_existe(
+    cliente: TestClient, administrador: None, pessoa: dict[str, Any]
+) -> None:
+    assert cliente.get(f"/api/pessoas/{pessoa['id']}").json() == pessoa
+
+    resposta = cliente.get("/api/pessoas/999999999")
+    assert resposta.status_code == 404
+    assert resposta.json() == {"detail": "pessoa_nao_encontrada"}
+
+
+def test_editar_substitui_os_dados_e_as_partes(
+    cliente: TestClient, administrador: None, tipos: list[int], criadas: list[int]
+) -> None:
+    pessoa = _cadastrar(cliente, criadas, partes=[tipos[0], tipos[1]])
+
+    resposta = cliente.put(
+        f"/api/pessoas/{pessoa['id']}",
+        json={"nome": "Irmã Teste Beta", "partes": [tipos[2]], "ativa": True},
+        headers=_csrf(cliente),
+    )
+
+    assert resposta.status_code == 200
+    assert resposta.json()["nome"] == "Irmã Teste Beta"
+    # Substituídas, não somadas: as duas primeiras saem.
+    assert resposta.json()["partes"] == [tipos[2]]
+
+
+def test_desativar_mantem_a_pessoa_na_lista(
+    cliente: TestClient, administrador: None, pessoa: dict[str, Any]
+) -> None:
+    """Desativada sai da escala, mas não some: a tela mostra num grupo à parte."""
+    cliente.put(
+        f"/api/pessoas/{pessoa['id']}",
+        json={"nome": NOME, "partes": pessoa["partes"], "ativa": False},
+        headers=_csrf(cliente),
+    )
+
+    lista = cliente.get("/api/pessoas").json()
+    desativada = next(p for p in lista if p["id"] == pessoa["id"])
+    assert desativada["ativa"] is False
+
+
+def test_editar_quem_nao_existe_e_404_mesmo_com_tipo_invalido(
+    cliente: TestClient, administrador: None
+) -> None:
+    """O id errado é o erro mais fundamental, e é ele que responde primeiro."""
+    resposta = cliente.put(
+        "/api/pessoas/999999999",
+        json={"nome": NOME, "partes": [999999], "ativa": True},
+        headers=_csrf(cliente),
+    )
+
+    assert resposta.status_code == 404
+
+
+# ---------------------------------------------------------------------
+# O que a API recusa
+# ---------------------------------------------------------------------
+
+
+def _erros(resposta_json: dict[str, Any]) -> list[tuple[str, str]]:
+    """Cada problema como (último pedaço do campo, tipo)."""
+    return [(p["campo"][-1], p["tipo"]) for p in resposta_json["detail"]]
+
+
+@pytest.mark.parametrize(
+    ("corpo", "esperado"),
+    [
+        ({"nome": "   ", "partes": ["t0"]}, ("nome", "nome_vazio")),
+        ({"nome": "x" * 101, "partes": ["t0"]}, ("nome", "string_too_long")),
+        # NUL: o PostgreSQL recusa em `text`, e sem a validação viraria 500.
+        (
+            {"nome": "Irmã\x00Alfa", "partes": ["t0"]},
+            ("nome", "nome_caractere_invalido"),
+        ),
+        # Espaço de largura zero: passaria pelo strip() e gravaria um nome
+        # que aparece vazio.
+        ({"nome": "​", "partes": ["t0"]}, ("nome", "nome_caractere_invalido")),
+        # Inversão bidirecional: o nome se exibiria de trás para frente.
+        ({"nome": "Irmã‮Alfa", "partes": ["t0"]}, ("nome", "nome_caractere_invalido")),
+        ({"nome": NOME, "partes": []}, ("partes", "partes_obrigatorias")),
+        ({"nome": NOME}, ("partes", "partes_obrigatorias")),
+        (
+            {"nome": NOME, "so_ajudante": True, "partes": ["t0"]},
+            ("partes", "so_ajudante_sem_partes"),
+        ),
+        ({"nome": NOME, "partes": [0]}, (0, "greater_than")),
+        ({"nome": NOME, "partes": list(range(1, 22))}, ("partes", "too_long")),
+    ],
+)
+def test_entrada_invalida_e_recusada_com_o_campo_e_o_motivo(
+    cliente: TestClient,
+    administrador: None,
+    tipos: list[int],
+    corpo: dict[str, Any],
+    esperado: tuple[Any, str],
+    criadas: list[int],
+) -> None:
+    # "t0" é o marcador do primeiro tipo real, lido da API.
+    if "partes" in corpo:
+        corpo = corpo | {
+            "partes": [tipos[0] if p == "t0" else p for p in corpo["partes"]]
+        }
+
+    resposta = cliente.post("/api/pessoas", json=corpo, headers=_csrf(cliente))
+    _anotar_se_criou(resposta, criadas)
+
+    assert resposta.status_code == 422
+    assert esperado in _erros(resposta.json())
+
+
+def test_tipo_de_parte_inexistente_e_recusado_sem_gravar_nada(
+    cliente: TestClient, administrador: None, tipos: list[int], criadas: list[int]
+) -> None:
+    antes = _quantas()
+    inexistente = max(tipos) + 1000
+
+    resposta = cliente.post(
+        "/api/pessoas",
+        json={"nome": NOME, "partes": [tipos[0], inexistente]},
+        headers=_csrf(cliente),
+    )
+    _anotar_se_criou(resposta, criadas)
+
+    assert resposta.status_code == 422
+    assert resposta.json() == {"detail": "tipo_de_parte_invalido"}
+    assert _quantas() == antes
+
+
+def test_o_erro_de_validacao_nao_devolve_o_que_foi_enviado(
+    cliente: TestClient, administrador: None, tipos: list[int]
+) -> None:
+    """O tratador do main.py descarta o valor recebido -- vale aqui também."""
+    nome_longo = "Nome Que Nao Deveria Voltar " * 5
+
+    resposta = cliente.post(
+        "/api/pessoas",
+        json={"nome": nome_longo, "partes": [tipos[0]]},
+        headers=_csrf(cliente),
+    )
+
+    assert resposta.status_code == 422
+    assert "Nao Deveria Voltar" not in resposta.text
+
+
+# ---------------------------------------------------------------------
+# A transação: falhar no meio não deixa metade feita
+# ---------------------------------------------------------------------
+
+
+def _explodir(*_: object) -> None:
+    raise RuntimeError("falha provocada no meio da gravação")
+
+
+def test_cadastro_que_falha_nas_partes_nao_deixa_a_pessoa(
+    cliente: TestClient, tipos: list[int], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A pessoa é gravada primeiro; as partes, depois. Se as partes falham,
+    a pessoa tem de sumir junto -- senão sobraria uma irmã sem as partes
+    que foram pedidas para ela.
+
+    O teste provoca a falha exatamente entre as duas gravações. Só
+    conferir que um tipo inválido é recusado não provaria isto: a recusa
+    poderia estar acontecendo antes de qualquer gravação.
+    """
+    antes = _quantas()
+    monkeypatch.setattr(pessoas, "_gravar_partes", _explodir)
+
+    with pytest.raises(RuntimeError, match="falha provocada"):
+        pessoas.criar(NOME, False, [tipos[0]])
+
+    assert _quantas() == antes
+
+
+def test_edicao_que_falha_nas_partes_mantem_as_antigas(
+    cliente: TestClient,
+    tipos: list[int],
+    pessoa: dict[str, Any],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A edição apaga as partes antigas antes de gravar as novas. Se a
+    gravação falha, o apagamento e a troca de nome têm de ser desfeitos."""
+    monkeypatch.setattr(pessoas, "_gravar_partes", _explodir)
+
+    with pytest.raises(RuntimeError, match="falha provocada"):
+        pessoas.atualizar(pessoa["id"], "Outro Nome", False, True, [tipos[2]])
+
+    monkeypatch.undo()
+    depois = pessoas.buscar(pessoa["id"])
+    assert depois is not None
+    assert depois.nome == NOME
+    assert list(depois.partes) == pessoa["partes"]
+
+
+# ---------------------------------------------------------------------
+# Cache e saturação
+# ---------------------------------------------------------------------
+
+
+def test_as_respostas_de_sucesso_nao_vao_para_cache(
+    cliente: TestClient, administrador: None, tipos: list[int], criadas: list[int]
+) -> None:
+    """As respostas carregam nomes de pessoas, que são dado de terceiro."""
+    criada = cliente.post(
+        "/api/pessoas",
+        json={"nome": NOME, "partes": [tipos[0]]},
+        headers=_csrf(cliente),
+    )
+    _anotar_se_criou(criada, criadas)
+    editada = cliente.put(
+        f"/api/pessoas/{criada.json()['id']}",
+        json={"nome": NOME, "partes": [tipos[0]], "ativa": True},
+        headers=_csrf(cliente),
+    )
+
+    for resposta in [
+        cliente.get("/api/pessoas"),
+        cliente.get("/api/tipos-de-parte"),
+        cliente.get(f"/api/pessoas/{criada.json()['id']}"),
+        criada,
+        editada,
+    ]:
+        assert resposta.headers["cache-control"] == "no-store"
+
+
+def test_pool_esgotado_responde_503_e_nao_500(
+    cliente: TestClient, administrador: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Sem conexão livre, o serviço está ocupado, não quebrado.
+
+    Um 500 levaria o orquestrador a reiniciar um processo que só estava
+    cheio. O tratador global do main.py é o que garante o 503 nas rotas
+    que não tratam o PoolTimeout uma a uma.
+    """
+
+    def esgotado() -> None:
+        raise PoolTimeout("sem conexão livre")
+
+    monkeypatch.setattr(pessoas, "listar", esgotado)
+
+    resposta = cliente.get("/api/pessoas")
+
+    assert resposta.status_code == 503
+    assert resposta.json() == {"detail": "tente_novamente"}
+    assert resposta.headers["retry-after"] == "5"

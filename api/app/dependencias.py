@@ -78,6 +78,35 @@ def exigir_csrf(request: Request) -> None:
         )
 
 
+PAPEL_ADMINISTRADOR = "administrador"
+
+
+def exigir_administrador(
+    usuario: Annotated[Autenticado, Depends(usuario_atual)],
+) -> Autenticado:
+    """Exige que quem está logado possa **alterar** dados.
+
+    É a primeira vez que o papel é conferido, e ele existe desde a tabela
+    de usuários justamente para este momento: o ADR 0005 previu contas
+    que só consultam a escala. Ler é para qualquer sessão válida; gravar,
+    só para administrador.
+
+    A comparação é contra o papel que **pode**, e não contra o que não
+    pode (`papel != "consulta"`). Parece a mesma coisa e não é: se um dia
+    surgir um terceiro papel, a versão negativa o deixaria gravar sem que
+    ninguém tivesse decidido isso. Falhar fechado de novo.
+
+    **403**, não 401: a sessão é válida, o que falta é permissão.
+    """
+    if usuario.papel != PAPEL_ADMINISTRADOR:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="sem_permissao",
+            headers={"Cache-Control": "no-store"},
+        )
+    return usuario
+
+
 def _nao_autenticado() -> HTTPException:
     """A recusa padrão de quem não tem sessão válida.
 
@@ -96,3 +125,4 @@ def _nao_autenticado() -> HTTPException:
 # dependência visível em vez de escondida num decorador.
 UsuarioAtual = Annotated[Autenticado, Depends(usuario_atual)]
 ExigeCsrf = Annotated[None, Depends(exigir_csrf)]
+ExigeAdministrador = Annotated[Autenticado, Depends(exigir_administrador)]

@@ -29,10 +29,12 @@ comandos, as armadilhas e um resumo.
 | 9 | Observabilidade e endurecimento | *a escrever* |
 | 10 | Backup com restauração testada | *a escrever* |
 | 11 | [A navegação em React](11-a-navegacao-em-react.md) | Roteador de SPA, endereço próprio por tela, foco e título na troca de tela, item ativo com `aria-current`, movimento por tokens e movimento reduzido, fallback do servidor |
-| 12 | Irmãs e designações | *a escrever* |
-| 13 | As regras de rodízio | *a escrever* |
-| 14 | Montar a semana | *a escrever* |
-| 15 | Mensagens | *a escrever* |
+| 12 | [O cadastro de pessoas](12-o-cadastro-de-pessoas.md) | Esquema pensado para crescer, tabela de ligação, transação e leitura na mesma conexão, papel e controle de acesso, teste estrutural, Unicode invisível, mutação como prova do teste |
+| 13 | Designações | *a escrever* |
+| 14 | A carga inicial | *a escrever* |
+| 15 | As regras de rodízio | *a escrever* |
+| 16 | Montar a semana | *a escrever* |
+| 17 | Mensagens | *a escrever* |
 
 ## Decisões de arquitetura
 
@@ -87,7 +89,10 @@ verdade no status, porque ocupado é `503` e não `500`. Na Parte 7 ele
 atravessou para o front em duas linhas de `catch`: falha de rede ao
 perguntar quem está logado vira **deslogado**, nunca logado — mostrar o
 sistema para quem talvez não esteja autenticado seria errar na direção
-perigosa.
+perigosa. Na Parte 12 ele decidiu o sentido de uma comparação: gravar
+exige `papel == "administrador"`, e não `papel != "consulta"`. Hoje as
+duas fazem o mesmo; no dia em que surgir um terceiro papel, a negativa o
+deixaria gravar sem que ninguém tivesse decidido isso.
 
 **Falhar cedo e alto.** É melhor a aplicação morrer na inicialização, com
 uma mensagem clara, do que atravessar horas no ar e quebrar no meio de um
@@ -153,7 +158,13 @@ sobre o próprio teste: o que garantia "não mexer no foco na primeira
 carga" passava sem `StrictMode`, e passaria também com a lógica errada,
 porque sem `StrictMode` o efeito roda uma vez só. **Um teste verde num
 ambiente mais gentil que o real prova menos do que parece** — ele precisa
-montar o código do mesmo jeito que a produção monta.
+montar o código do mesmo jeito que a produção monta. Na Parte 12 a
+pergunta sobre o teste virou método: **quebrar o código de propósito** e
+ver se o teste fica vermelho. Foi assim que se descobriu que o teste que
+exige papel e CSRF em toda rota de escrita passava sem conferir rota
+nenhuma — no FastAPI 0.141.1 as rotas de `/api` ficam aninhadas, e o laço
+percorria uma lista vazia. **Um teste que itera uma lista vazia passa em
+silêncio**; ele precisa exigir que encontrou o que sabe que existe.
 
 **O caminho preguiçoso deve ser o caminho correto.** Quando a segurança de
 um arranjo depende de alguém lembrar de fazer a coisa certa, ela vai falhar
@@ -182,4 +193,10 @@ aposta: a coluna `senha_alterada_em`, criada vazia e sem uso na Parte 4,
 é hoje a condição que derruba a sessão de um invasor no momento em que a
 senha é trocada. Acrescentá-la a uma tabela vazia foi grátis;
 acrescentá-la a uma tabela em uso seria outra migração, com janela e
-risco.
+risco. Na Parte 12 a mesma conta foi feita com uma palavra: a tabela se
+chama `pessoa`, e não `irma`, porque o dono quer cadastrar irmãos no
+futuro — e renomear uma tabela com o histórico apontando para ela é o
+tipo de migração que esta ideia existe para evitar. Com o limite do
+outro lado também registrado: nenhuma coluna de sexo ou de tipo de pessoa
+entrou, porque coluna sem regra que a use é futuro construído antes da
+hora.

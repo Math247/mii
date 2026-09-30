@@ -1,0 +1,39 @@
+/* O link de volta para a lista: 44px de alvo, mesmo sendo uma palavra. */
+.voltar {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--esp-1);
+  align-self: flex-start;
+  min-height: var(--toque-min);
+  padding-right: var(--esp-2);
+
+  color: var(--cor-primaria-texto);
+  font-weight: var(--peso-medio);
+  text-decoration: none;
+  border-radius: var(--raio-2);
+}
+
+.erroGeral {
+  margin: 0;
+  padding: var(--esp-3);
+
+  background: var(--cor-erro-fundo);
+  color: var(--cor-erro);
+  border-radius: var(--raio-1);
+  font-size: var(--fs-100);
+}
+
+.erroGeral:focus {
+  outline: none;
+}
+
+/* O bloco de desativar fica separado do formulário por espaço e por uma
+   divisória: é outra ação, e não um campo a mais. */
+.ativacao {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-3);
+  margin-top: var(--esp-5);
+  padding-top: var(--esp-5);
+  border-top: 1px solid var(--cor-borda);
+}

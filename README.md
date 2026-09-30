@@ -273,7 +273,9 @@ logout.
 **Fase 5 — O produto** *(requisitos levantados em [docs/requisitos-do-piloto.md](docs/requisitos-do-piloto.md))*
 
 11. [x] [A navegação entre as telas](docs/11-a-navegacao-em-react.md)
-12. [ ] Irmãs e designações
-13. [ ] As regras de rodízio, com os testes de volta
-14. [ ] Montar a semana
-15. [ ] Mensagens
+12. [x] [O cadastro de pessoas](docs/12-o-cadastro-de-pessoas.md)
+13. [ ] Designações: registrar a semana e a página da irmã
+14. [ ] A carga inicial, a partir do export do Notion
+15. [ ] As regras de rodízio, com os testes de volta
+16. [ ] Montar a semana
+17. [ ] Mensagens
