@@ -28,10 +28,11 @@ comandos, as armadilhas e um resumo.
 | 8 | Hospedagem e deploy contínuo | *a escrever* |
 | 9 | Observabilidade e endurecimento | *a escrever* |
 | 10 | Backup com restauração testada | *a escrever* |
-| 11 | Irmãs e designações | *a escrever* |
-| 12 | As regras de rodízio | *a escrever* |
-| 13 | Montar a semana | *a escrever* |
-| 14 | Mensagens | *a escrever* |
+| 11 | [A navegação em React](11-a-navegacao-em-react.md) | Roteador de SPA, endereço próprio por tela, foco e título na troca de tela, item ativo com `aria-current`, movimento por tokens e movimento reduzido, fallback do servidor |
+| 12 | Irmãs e designações | *a escrever* |
+| 13 | As regras de rodízio | *a escrever* |
+| 14 | Montar a semana | *a escrever* |
+| 15 | Mensagens | *a escrever* |
 
 ## Decisões de arquitetura
 
@@ -145,7 +146,14 @@ causa de primeira levou trinta segundos. A mesma parte acrescentou o
 corolário do lado do produto — **uma defesa vale o mínimo entre as suas
 camadas**: de nada adiantaria o backend igualar status, corpo e tempo de
 resposta para não revelar se um e-mail tem conta, se a tela pintasse de
-vermelho só o campo da senha.
+vermelho só o campo da senha. Na Parte 11 o princípio apareceu duas vezes.
+A primeira é a de sempre: a API do React Router 8 foi perguntada à
+biblioteca instalada, e não lembrada de tutorial. A segunda é nova, e é
+sobre o próprio teste: o que garantia "não mexer no foco na primeira
+carga" passava sem `StrictMode`, e passaria também com a lógica errada,
+porque sem `StrictMode` o efeito roda uma vez só. **Um teste verde num
+ambiente mais gentil que o real prova menos do que parece** — ele precisa
+montar o código do mesmo jeito que a produção monta.
 
 **O caminho preguiçoso deve ser o caminho correto.** Quando a segurança de
 um arranjo depende de alguém lembrar de fazer a coisa certa, ela vai falhar

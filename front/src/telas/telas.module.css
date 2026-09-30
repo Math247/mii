@@ -1,0 +1,23 @@
+/* O cartão onde as telas do piloto põem o conteúdo. */
+.cartao {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-4);
+
+  padding: var(--esp-5);
+  background: var(--cor-superficie);
+  border-radius: var(--raio-3);
+  box-shadow: var(--sombra-1);
+}
+
+.tituloDoCartao {
+  margin: 0;
+  font-size: var(--fs-300);
+  font-weight: var(--peso-forte);
+  line-height: var(--lh-apertada);
+}
+
+.apoio {
+  margin: 0;
+  color: var(--cor-texto-suave);
+}

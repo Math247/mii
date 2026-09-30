@@ -59,6 +59,7 @@ arquitetura de rede, de linguagem. O nome de uma variável, não.
 | [0005](0005-login-preparado-para-varios-usuarios.md) | O login nasce preparado para vários usuários com papel | Aceita |
 | [0006](0006-autenticacao-a-mao-reavaliada-e-mantida.md) | A autenticação à mão foi reavaliada e é mantida | Aceita |
 | [0007](0007-hospedagem-render-e-neon.md) | Hospedagem no Render, banco no Neon | Aceita, implementação adiada |
+| [0008](0008-react-router-no-modo-declarativo.md) | React Router, no modo declarativo | Aceita |
 
 O ADR 0007 registra uma decisão **tomada e ainda não implementada**, e isso
 é deliberado. A pesquisa que a sustenta — preços, limites de planos

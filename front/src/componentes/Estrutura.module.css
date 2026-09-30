@@ -1,0 +1,152 @@
+/*
+ * A moldura das telas logadas. Celular primeiro: cabeçalho que rola com a
+ * página, conteúdo em coluna e o menu fixo no pé. A partir de 64rem, duas
+ * colunas, com o menu à esquerda.
+ */
+
+.app {
+  min-height: 100dvh;
+}
+
+/* No celular a coluna lateral não existe como caixa: o cabeçalho e o menu
+   se comportam como se fossem filhos diretos da página. */
+.lateral {
+  display: contents;
+}
+
+/* Não é fixo, de propósito: a barra inferior já ocupa uns 64px o tempo
+   todo, e a tela não pode perder espaço em cima e embaixo ao mesmo
+   tempo. */
+.topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--esp-3) var(--esp-4);
+
+  /* Com `viewport-fit=cover`, o celular deitado põe o entalhe da câmera
+     na lateral. O `max()` só cresce o recuo quando o entalhe existe. */
+  padding-left: max(var(--esp-4), env(safe-area-inset-left));
+  padding-right: max(var(--esp-4), env(safe-area-inset-right));
+}
+
+.marca {
+  margin: 0;
+  font-size: var(--fs-400);
+  font-weight: var(--peso-maximo);
+  color: var(--cor-primaria-texto);
+}
+
+.sair {
+  min-height: var(--toque-min);
+  padding: 0 var(--esp-4);
+
+  background: none;
+  color: var(--cor-primaria-texto);
+  border: 1px solid var(--cor-borda-campo);
+  border-radius: var(--raio-2);
+
+  font-family: inherit;
+  font-size: var(--fs-200);
+  font-weight: var(--peso-medio);
+  cursor: pointer;
+
+  transition: background-color var(--transicao-rapida);
+}
+
+@media (hover: hover) {
+  .sair:hover {
+    background: var(--cor-primaria-suave);
+  }
+}
+
+.pular {
+  position: absolute;
+  left: var(--esp-2);
+  top: -10rem;
+  z-index: 30;
+
+  padding: var(--esp-3) var(--esp-4);
+  background: var(--cor-superficie);
+  color: var(--cor-primaria-texto);
+  border-radius: var(--raio-2);
+  box-shadow: var(--sombra-2);
+}
+
+.pular:focus {
+  top: var(--esp-2);
+}
+
+.conteudo {
+  max-width: 40rem;
+  margin: 0 auto;
+
+  /* Espaço embaixo para a barra fixa não esconder o fim da página. A
+     conta: a barra tem 64px com o rótulo numa linha e uns 86px quando
+     "Registrar semana" quebra em duas; 6rem (96px) cobre isso com folga.
+     Com a fonte do sistema muito aumentada, o rótulo pode ir a três
+     linhas e o número fica justo -- se um dia a barra ganhar altura
+     medida por JavaScript, este valor sai. */
+  padding: var(--esp-2) var(--esp-4) calc(6rem + env(safe-area-inset-bottom));
+  padding-left: max(var(--esp-4), env(safe-area-inset-left));
+  padding-right: max(var(--esp-4), env(safe-area-inset-right));
+}
+
+/* O <main> recebe foco pelo atalho, e o <h1> recebe foco por código a
+   cada troca de tela. Nos dois casos o anel seria ruído: a pessoa não
+   pediu para interagir com um título. */
+.conteudo:focus,
+.conteudo :global(h1):focus {
+  outline: none;
+}
+
+/* A tela que entra: esmaece e sobe 8px. Não desliza para o lado -- as
+   seções não são uma sequência, e o arrastar lateral é o gesto de voltar
+   do celular. */
+.tela {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-5);
+  animation: entra var(--duracao-media) var(--curva-entrada) both;
+}
+
+@keyframes entra {
+  from {
+    opacity: 0;
+    transform: translateY(var(--deslocamento-entrada));
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ---------- Menu lateral, a partir de 64rem ---------- */
+@media (min-width: 64rem) {
+  .app {
+    display: grid;
+    grid-template-columns: 15rem 1fr;
+  }
+
+  .lateral {
+    display: flex;
+    flex-direction: column;
+    position: sticky;
+    top: 0;
+    height: 100dvh;
+
+    background: var(--cor-superficie);
+    border-right: 1px solid var(--cor-borda);
+  }
+
+  .topo {
+    padding: var(--esp-5) var(--esp-4) var(--esp-4);
+  }
+
+  .conteudo {
+    width: 100%;
+    max-width: 48rem;
+    margin: 0;
+    padding: var(--esp-8) var(--esp-6);
+  }
+}

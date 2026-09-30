@@ -1,0 +1,23 @@
+.cabeca {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-2);
+}
+
+.titulo {
+  margin: 0;
+  font-size: var(--fs-500);
+  font-weight: var(--peso-maximo);
+  line-height: var(--lh-apertada);
+}
+
+.apoio {
+  margin: 0;
+  color: var(--cor-texto-suave);
+}
+
+@media (min-width: 64rem) {
+  .titulo {
+    font-size: var(--fs-600);
+  }
+}
