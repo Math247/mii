@@ -1159,3 +1159,5 @@ Parte 14, por tabelas próprias, e a página passa a juntar as duas fontes.
 ---
 
 Anterior: [Parte 12 — O cadastro de pessoas](12-o-cadastro-de-pessoas.md)
+
+Próximo: [Parte 14 — A carga do Notion](14-a-carga-do-notion.md)

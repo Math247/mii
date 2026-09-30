@@ -20,6 +20,7 @@ tentaria, e nasceria uma segunda irmã idêntica, sem nada que acusasse
 janela e usa uma conexão por escrita, em vez de duas.
 """
 
+import unicodedata
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
@@ -52,6 +53,35 @@ class Pessoa:
     so_ajudante: bool
     ativa: bool
     partes: tuple[int, ...]
+
+
+TAMANHO_MAXIMO_DO_NOME = 100
+
+
+def problema_no_nome(nome: str) -> str | None:
+    """O que há de errado com um nome já sem espaços nas pontas, ou `None`.
+
+    Uma regra só, usada por quem grava pessoa: a rota de cadastro e a carga
+    do Notion. Se cada uma tivesse a sua, a carga poderia gravar o nome que
+    a tela recusaria.
+
+    Caracteres das categorias "C" do Unicode -- controle, formatação, não
+    atribuídos -- ninguém digita, e eles fazem estrago:
+
+    - o NUL (U+0000) o PostgreSQL recusa em `text`, e a gravação cairia
+      com erro em vez de dizer que a entrada é inválida;
+    - o espaço de largura zero (U+200B) passa pelo `strip()` e pelo CHECK
+      do banco, e grava um nome que aparece vazio;
+    - a inversão bidirecional (U+202E) faz o nome se exibir de trás para
+      frente, e se passar por outro.
+    """
+    if not nome:
+        return "nome_vazio"
+    if len(nome) > TAMANHO_MAXIMO_DO_NOME:
+        return "nome_longo"
+    if any(unicodedata.category(c).startswith("C") for c in nome):
+        return "nome_caractere_invalido"
+    return None
 
 
 class TipoDeParteInvalido(ValueError):

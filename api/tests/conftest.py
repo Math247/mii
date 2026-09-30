@@ -114,9 +114,20 @@ def limpar_tentativas(cliente: TestClient) -> Iterator[None]:
     _esvaziar()
 
 
+# O endereço com que o cliente de teste aparece: ele se apresenta como
+# "testclient", que não é um IP, e o `ip_do_cliente` o registra como
+# 0.0.0.0 -- endereço que nenhum navegador de verdade tem.
+# O `noqa`: a regra S104 fala de servidor escutando em todas as
+# interfaces. Aqui é só o valor com que se filtra uma consulta.
+IP_DOS_TESTES = "0.0.0.0"  # noqa: S104
+
+
 def _esvaziar() -> None:
+    # Só as tentativas feitas pelos testes. Apagar a tabela inteira
+    # apagaria também o histórico de tentativas reais do banco de
+    # desenvolvimento -- que é justamente a defesa contra força bruta.
     with conexao() as conn, conn.cursor() as cursor:
-        cursor.execute("DELETE FROM tentativa_login")
+        cursor.execute("DELETE FROM tentativa_login WHERE ip = %s", (IP_DOS_TESTES,))
 
 
 # ---------------------------------------------------------------------
@@ -144,6 +155,15 @@ def criadas() -> Iterator[list[int]]:
                 "DELETE FROM designacao"
                 " WHERE principal_id = ANY(%s) OR ajudante_id = ANY(%s)",
                 (ids, ids),
+            )
+            cursor.execute(
+                "DELETE FROM historico_importado_par"
+                " WHERE principal_id = ANY(%s) OR ajudante_id = ANY(%s)",
+                (ids, ids),
+            )
+            cursor.execute(
+                "DELETE FROM historico_importado_contagem WHERE pessoa_id = ANY(%s)",
+                (ids,),
             )
             cursor.execute("DELETE FROM pessoa WHERE id = ANY(%s)", (ids,))
 
