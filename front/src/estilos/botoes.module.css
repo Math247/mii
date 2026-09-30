@@ -1,0 +1,85 @@
+/*
+ * Botões compartilhados entre as telas logadas.
+ *
+ * Servem tanto a <button> quanto a <a>: no Início, "Registrar semana" é
+ * um link com cara de botão, porque leva a outra tela em vez de executar
+ * uma ação -- e o elemento certo para "ir a outro lugar" é o link, que o
+ * navegador deixa abrir em nova aba e o leitor de tela anuncia como link.
+ *
+ * A tela de login tem os próprios estilos e continua com eles.
+ */
+
+.botao {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--esp-2);
+
+  width: 100%;
+  min-height: var(--altura-controle);
+  padding: 0 var(--esp-5);
+
+  border: 1px solid transparent;
+  border-radius: var(--raio-2);
+
+  font: inherit;
+  font-weight: var(--peso-forte);
+  text-decoration: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+
+  /* Nunca "all": o anel de foco não pode entrar na transição. */
+  transition:
+    background-color var(--transicao-rapida),
+    transform var(--duracao-micro) var(--curva-padrao);
+}
+
+/* Ao pressionar, o botão afunda para 98%. A escala vem de token: no
+   movimento reduzido ela vale 1 e sobra só a mudança de cor. */
+.botao:active {
+  transform: scale(var(--escala-pressao));
+}
+
+@media (min-width: 40rem) {
+  .botao {
+    width: auto;
+    align-self: flex-start;
+  }
+}
+
+.primario {
+  background: var(--cor-primaria);
+  color: var(--cor-primaria-contraste);
+}
+
+.primario:active {
+  background: var(--cor-primaria-forte);
+}
+
+.secundario {
+  background: transparent;
+  color: var(--cor-primaria-texto);
+  border-color: var(--cor-borda-campo);
+}
+
+.secundario:active {
+  background: var(--cor-primaria-suave);
+}
+
+/* O hover só existe onde existe mouse. No celular, o toque disparava o
+   :hover e o deixava grudado até o próximo toque em outro lugar. */
+@media (hover: hover) {
+  .primario:hover {
+    background: var(--cor-primaria-forte);
+  }
+
+  .secundario:hover {
+    background: var(--cor-primaria-suave);
+  }
+}
+
+.acoes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-2);
+}

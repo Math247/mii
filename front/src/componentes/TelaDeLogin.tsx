@@ -1,4 +1,4 @@
-import { type FormEvent, useId, useState } from "react";
+import { type FormEvent, useEffect, useId, useState } from "react";
 import { entrar, FalhaNaApi } from "../api/cliente";
 import estilo from "./TelaDeLogin.module.css";
 
@@ -28,6 +28,13 @@ type Props = {
 const ERRO_DE_CREDENCIAL = "E-mail ou senha incorretos.";
 
 export function TelaDeLogin({ aoEntrar }: Props) {
+  // Quem sai do sistema chega aqui vindo de uma tela logada, e a aba
+  // continuaria dizendo "Irmãs · Mii" -- e é a aba que o leitor de tela
+  // lê primeiro.
+  useEffect(() => {
+    document.title = "Entrar · Mii";
+  }, []);
+
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
   const [mostrandoSenha, setMostrandoSenha] = useState(false);

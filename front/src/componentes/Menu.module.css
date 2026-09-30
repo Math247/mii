@@ -1,0 +1,204 @@
+/*
+ * O menu das seções. Celular primeiro: barra inferior fixa. A partir de
+ * 64rem, coluna da esquerda. Anatomia e razões em design-system.md,
+ * seção "Navegação e estrutura".
+ */
+
+.menu {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 20;
+
+  background: var(--cor-superficie);
+  border-top: 1px solid var(--cor-borda);
+  box-shadow: var(--sombra-2);
+
+  /* O iPhone sem botão tem um traço de gesto no pé da tela. Isto só vale
+     alguma coisa com `viewport-fit=cover` no index.html. */
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.itens {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin: 0;
+  padding: 0 var(--esp-1);
+  padding-left: max(var(--esp-1), env(safe-area-inset-left));
+  padding-right: max(var(--esp-1), env(safe-area-inset-right));
+  list-style: none;
+}
+
+.item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--esp-1);
+
+  /* 64px, bem acima dos 44px de --toque-min: é o alvo mais tocado do
+     sistema inteiro. */
+  min-height: 4rem;
+  padding: var(--esp-2) var(--esp-1);
+
+  color: var(--cor-texto-suave);
+  text-decoration: none;
+  text-align: center;
+
+  /* O rótulo nunca trunca: "Registrar semana" quebra em duas linhas numa
+     tela de 320px, e a barra cresce. */
+  font-size: var(--fs-100);
+  font-weight: var(--peso-medio);
+  line-height: var(--lh-apertada);
+
+  border-radius: var(--raio-2);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.icone {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 4rem;
+  height: 2rem;
+  border-radius: var(--raio-cheio);
+}
+
+/* O indicador lilás atrás do ícone. */
+.icone::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--cor-primaria-suave);
+  opacity: 0;
+}
+
+.icone svg {
+  position: relative;
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+.icone svg * {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/*
+ * Item ativo: quatro sinais. O `aria-current` vem do NavLink; cor, peso e
+ * ícone preenchido se penduram nele. O indicador lilás sozinho tem 1.22:1
+ * sobre a barra branca e some na escala de cinza -- por isso não é o
+ * único sinal.
+ *
+ * O indicador **nasce**, não desliza de um item para o outro: esmaece e
+ * se abre de 60% para 100% da largura.
+ */
+.item[aria-current="page"] {
+  color: var(--cor-primaria-texto);
+  font-weight: var(--peso-forte);
+}
+
+.item[aria-current="page"] .preenche {
+  fill: currentColor;
+}
+
+.item[aria-current="page"] .icone::before {
+  animation: indicador-nasce var(--duracao-media) var(--curva-entrada) both;
+}
+
+@keyframes indicador-nasce {
+  from {
+    opacity: 0;
+    transform: scaleX(var(--escala-indicador));
+  }
+
+  to {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+}
+
+/* ---------- Menu lateral, a partir de 64rem ---------- */
+@media (min-width: 64rem) {
+  .menu {
+    position: static;
+    padding: 0 var(--esp-3);
+    background: none;
+    border: 0;
+    box-shadow: none;
+  }
+
+  .itens {
+    grid-template-columns: 1fr;
+    gap: var(--esp-1);
+    padding: 0;
+  }
+
+  .item {
+    position: relative;
+    isolation: isolate;
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: var(--esp-3);
+
+    min-height: var(--altura-controle);
+    padding: var(--esp-2) var(--esp-3);
+
+    font-size: var(--fs-200);
+    text-align: left;
+
+    /* Nunca "all": o anel de foco não pode entrar na transição. */
+    transition: background-color var(--transicao-rapida);
+  }
+
+  .icone {
+    width: auto;
+    height: auto;
+  }
+
+  .icone::before {
+    display: none;
+  }
+
+  /* No menu lateral o indicador ocupa o item inteiro, com uma barra de
+     3px na borda esquerda. */
+  .item::before,
+  .item::after {
+    content: "";
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .item::before {
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background: var(--cor-primaria-suave);
+  }
+
+  .item::after {
+    left: 0;
+    top: var(--esp-2);
+    bottom: var(--esp-2);
+    width: 3px;
+    border-radius: var(--raio-cheio);
+    background: var(--cor-primaria);
+  }
+
+  .item[aria-current="page"]::before,
+  .item[aria-current="page"]::after {
+    animation: indicador-nasce var(--duracao-media) var(--curva-entrada) both;
+  }
+}
+
+@media (min-width: 64rem) and (hover: hover) {
+  .item:not([aria-current]):hover {
+    background: var(--cor-fundo);
+  }
+}
