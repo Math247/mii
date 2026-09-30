@@ -718,6 +718,24 @@ def test_quem_so_consulta_le_os_pares(cliente: TestClient, consulta: None) -> No
 DATA_DA_SUGESTAO = "2999-03-20"
 
 
+@pytest.fixture
+def seis(tipos: list[int], criadas: list[int]) -> list[int]:
+    """Seis pessoas de teste, o bastante para a sugestão fechar as duplas.
+
+    Os testes que conferem uma dupla SUGERIDA não podem contar com as
+    irmãs de verdade do banco de dev para completá-la: na esteira, o banco
+    só tem o que os testes criam. Foi assim que dois testes passaram aqui
+    e falharam lá -- a sugestão voltou `None`, corretamente, por falta de
+    gente.
+    """
+    novas = []
+    for letra in "UVWXYZ":
+        pessoa = pessoas.criar(f"Irmã Teste Sugestão {letra}", False, tipos)
+        criadas.append(pessoa.id)
+        novas.append(pessoa.id)
+    return novas
+
+
 def _sugerir(cliente: TestClient, partes: list[dict[str, Any]]) -> Any:
     return cliente.post(
         "/api/sugestao",
@@ -728,9 +746,9 @@ def _sugerir(cliente: TestClient, partes: list[dict[str, Any]]) -> Any:
 
 @pytest.mark.banco
 def test_a_sugestao_completa_as_partes_e_mantem_as_escolhidas(
-    cliente: TestClient, administrador: None, tipos: list[int], tres: list[int]
+    cliente: TestClient, administrador: None, tipos: list[int], seis: list[int]
 ) -> None:
-    x, y, z = tres
+    x, y, z, *_ = seis
     resposta = _sugerir(
         cliente,
         [
@@ -901,9 +919,9 @@ def test_a_sugestao_deixa_de_fora_a_semana_em_edicao(
 
 @pytest.mark.banco
 def test_a_parte_completa_nao_precisa_de_tipo_e_as_ocupadas_ficam_de_fora(
-    cliente: TestClient, administrador: None, tipos: list[int], tres: list[int]
+    cliente: TestClient, administrador: None, tipos: list[int], seis: list[int]
 ) -> None:
-    x, y, z = tres
+    x, y, z, *_ = seis
     resposta = cliente.post(
         "/api/sugestao",
         json={
