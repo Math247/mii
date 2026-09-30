@@ -32,6 +32,12 @@ let pessoas: Pessoa[];
 let semanas: Map<string, Parte[]>;
 let papel: string;
 let falhasDaSemana: number;
+let falharFila: boolean;
+let falharPares: boolean;
+// Enquanto for uma promessa pendente, a resposta dos pares espera por ela.
+// É o que deixa o teste olhar a tela no instante entre o pedido e a
+// resposta, que é onde mora a etiqueta errada.
+let segurarPares: Promise<void> | null;
 let pedidos: { metodo: string; caminho: string; corpo: unknown }[];
 let usuario: UserEvent;
 
@@ -70,6 +76,50 @@ function historico(pessoaId: number) {
   };
 }
 
+/** As designações de todas as semanas, menos a da data `sem`. */
+function designacoes(sem: string | null) {
+  return [...semanas.entries()]
+    .filter(([data]) => data !== sem)
+    .flatMap(([data, partes]) => partes.map((p) => ({ data, ...p })));
+}
+
+/**
+ * A fila como o servidor a calcula: as ativas, de quem fez parte há mais
+ * tempo para a mais recente, quem nunca fez primeiro e o empate pelo
+ * nome.
+ */
+function fila(sem: string | null) {
+  const ultima = new Map<number, { data: string; papel: string }>();
+  for (const d of designacoes(sem).sort((a, b) => a.data.localeCompare(b.data))) {
+    ultima.set(d.principal_id, { data: d.data, papel: "principal" });
+    ultima.set(d.ajudante_id, { data: d.data, papel: "ajudante" });
+  }
+  return pessoas
+    .filter((p) => p.ativa)
+    .sort(
+      (a, b) =>
+        (ultima.get(a.id)?.data ?? "").localeCompare(ultima.get(b.id)?.data ?? "") ||
+        a.nome.localeCompare(b.nome, "pt-BR"),
+    )
+    .map((p, i) => ({
+      pessoa_id: p.id,
+      posicao: i + 1,
+      ultima: ultima.get(p.id) ?? null,
+    }));
+}
+
+function pares(sem: string | null) {
+  const vistos = new Set<string>();
+  return designacoes(sem)
+    .map((d) => ({ principal_id: d.principal_id, ajudante_id: d.ajudante_id }))
+    .filter((p) => {
+      const chave = `${p.principal_id}>${p.ajudante_id}`;
+      if (vistos.has(chave)) return false;
+      vistos.add(chave);
+      return true;
+    });
+}
+
 beforeEach(() => {
   pessoas = [
     {
@@ -99,6 +149,9 @@ beforeEach(() => {
   semanas = new Map();
   papel = "administrador";
   falhasDaSemana = 0;
+  falharFila = false;
+  falharPares = false;
+  segurarPares = null;
   pedidos = [];
   usuario = userEvent.setup();
   vi.stubGlobal("scrollTo", vi.fn());
@@ -114,6 +167,16 @@ beforeEach(() => {
       if (caminho === "/api/eu") return json({ nome: "Pessoa de Teste", papel });
       if (caminho === "/api/tipos-de-parte") return json(TIPOS);
       if (caminho === "/api/pessoas") return json(pessoas);
+
+      const endereco = new URL(caminho, "https://mii.teste");
+      const sem = endereco.searchParams.get("sem");
+      if (endereco.pathname === "/api/fila") {
+        return falharFila ? json({ detail: "erro" }, 500) : json(fila(sem));
+      }
+      if (endereco.pathname === "/api/pares") {
+        if (sem && segurarPares) await segurarPares;
+        return falharPares ? json({ detail: "erro" }, 500) : json(pares(sem));
+      }
 
       const semana = caminho.match(/^\/api\/semanas\/([\d-]+)$/);
       if (semana) {
@@ -161,7 +224,7 @@ async function abrirEm(endereco: string) {
 /** Escolhe, numa seleção, a opção cujo nome começa com `inicio`. */
 async function escolher(select: HTMLElement, inicio: string) {
   const opcao = within(select).getByRole("option", {
-    name: (nome) => nome === inicio || nome.startsWith(`${inicio} — `),
+    name: (nome) => nome === inicio || nome.startsWith(`${inicio} · `),
   });
   await usuario.selectOptions(select, opcao);
 }
@@ -184,9 +247,26 @@ async function avisoDeSucesso(texto: RegExp): Promise<HTMLElement> {
   return trecho.closest("[role='status']") as HTMLElement;
 }
 
-async function abrirSemana() {
+/**
+ * Abre Registrar semana e espera a fila chegar. Sem essa espera, o texto
+ * das opções mudaria no meio do teste -- de "Irmã Alfa" para "Irmã Alfa ·
+ * 1º na fila · nunca fez" -- e o teste passaria ou falharia por sorte.
+ */
+async function abrirSemana({ esperarFila = true } = {}) {
   await abrirEm("/semana");
-  return screen.findByLabelText("Data da reunião");
+  const data = await screen.findByLabelText("Data da reunião");
+  if (esperarFila) await screen.findByText("1º");
+  return data;
+}
+
+/** Os textos das linhas da fila, na ordem em que aparecem. */
+function linhasDaFila(): string[] {
+  const fila = screen
+    .getByText("Ver a fila do rodízio")
+    .closest("details") as HTMLElement;
+  return within(fila)
+    .getAllByRole("listitem")
+    .map((li) => li.textContent ?? "");
 }
 
 describe("registrar semana", () => {
@@ -232,7 +312,7 @@ describe("registrar semana", () => {
     const parte2Antes = screen.getByRole("region", { name: "Parte 2" });
     expect(
       within(within(parte2Antes).getByLabelText("Ajudante")).getByRole("option", {
-        name: "Irmã Beta — já na Parte 1",
+        name: "Irmã Beta · já na Parte 1 · 2º na fila · nunca fez",
       }),
     ).toBeInTheDocument();
     await preencher(2, "Cultivando o interesse", "Irmã Gama", "Irmã Beta");
@@ -262,14 +342,18 @@ describe("registrar semana", () => {
 
     const fora = within(parte).getByRole("group", { name: "Fora do cadastro" });
     expect(
-      within(fora).getByRole("option", { name: "Irmã Gama — não faz esta parte" }),
+      within(fora).getByRole("option", {
+        name: "Irmã Gama · não faz esta parte · 4º na fila · nunca fez",
+      }),
     ).toBeInTheDocument();
     expect(
-      within(fora).getByRole("option", { name: "Irmã Beta — só ajudante" }),
+      within(fora).getByRole("option", {
+        name: "Irmã Beta · só ajudante · 2º na fila · nunca fez",
+      }),
     ).toBeInTheDocument();
     const pelo = within(parte).getByRole("group", { name: "Pelo cadastro" });
     expect(
-      within(pelo).getByRole("option", { name: "Irmã Delta" }),
+      within(pelo).getByRole("option", { name: "Irmã Delta · 3º na fila · nunca fez" }),
     ).toBeInTheDocument();
     // Desativadas ficam fora das duas listas.
     expect(
@@ -289,7 +373,9 @@ describe("registrar semana", () => {
       await screen.findByText(/Esta semana já está registrada, com 1 parte/),
     ).toBeInTheDocument();
     const parte = screen.getByRole("region", { name: "Parte 1" });
-    expect(within(parte).getByLabelText("Principal")).toHaveDisplayValue("Irmã Alfa");
+    expect(within(parte).getByLabelText("Principal")).toHaveDisplayValue(
+      /^Irmã Alfa( · |$)/,
+    );
 
     await escolher(within(parte).getByLabelText("Ajudante"), "Irmã Gama");
     await usuario.click(screen.getByRole("button", { name: "Salvar semana" }));
@@ -335,7 +421,9 @@ describe("registrar semana", () => {
     await usuario.type(data, "2026-09-30");
 
     const parte = screen.getByRole("region", { name: "Parte 1" });
-    expect(within(parte).getByLabelText("Principal")).toHaveDisplayValue("Irmã Alfa");
+    expect(within(parte).getByLabelText("Principal")).toHaveDisplayValue(
+      /^Irmã Alfa( · |$)/,
+    );
   });
 
   it("se não der para conferir a data, avisa e não deixa salvar até conferir", async () => {
@@ -405,7 +493,7 @@ describe("registrar semana", () => {
 
     expect(
       within(within(parte).getByLabelText("Ajudante")).getByRole("option", {
-        name: "Irmã Alfa — principal desta parte",
+        name: "Irmã Alfa · principal desta parte · 1º na fila · nunca fez",
       }),
     ).toBeInTheDocument();
   });
@@ -460,6 +548,277 @@ describe("registrar semana", () => {
     expect(
       await screen.findByText("Para registrar uma semana, cadastre as irmãs primeiro."),
     ).toBeInTheDocument();
+  });
+});
+
+describe("a fila do rodízio e o par repetido", () => {
+  const JA_ACONTECEU = "Este par já aconteceu antes";
+
+  function umaSemanaAntes() {
+    // Alfa foi principal com Beta. Delta e Gama nunca fizeram parte.
+    semanas.set("2026-09-16", [
+      { tipo_de_parte_id: INICIANDO, principal_id: 1, ajudante_id: 2 },
+    ]);
+  }
+
+  it("fica recolhida antes das partes, na ordem do rodízio, com a última parte", async () => {
+    umaSemanaAntes();
+    await abrirSemana();
+
+    const detalhes = screen.getByText("Ver a fila do rodízio").closest("details");
+    const parte1 = screen.getByRole("region", { name: "Parte 1" });
+    // Antes das partes: é lida antes de escolher.
+    expect(
+      detalhes?.compareDocumentPosition(parte1) === Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBe(true);
+
+    const linhas = linhasDaFila();
+    expect(linhas).toHaveLength(4);
+    expect(linhas[0]).toMatch(/^1º.*Irmã Delta.*nunca fez$/);
+    expect(linhas[1]).toMatch(/^2º.*Irmã Gama.*nunca fez$/);
+    expect(linhas[2]).toMatch(/^3º.*Irmã Alfa.*16\/09.*principal$/);
+    expect(linhas[3]).toMatch(/^4º.*Irmã Beta.*Só ajudante.*16\/09.*ajudante$/);
+    expect(screen.queryByText(/todas estão empatadas/)).not.toBeInTheDocument();
+  });
+
+  it("as opções seguem a fila e dizem a posição e o papel da última vez", async () => {
+    umaSemanaAntes();
+    await abrirSemana();
+
+    const parte = screen.getByRole("region", { name: "Parte 1" });
+    const pelo = within(parte).getByRole("group", { name: "Pelo cadastro" });
+    expect(
+      within(pelo)
+        .getAllByRole("option")
+        .map((o) => o.textContent),
+    ).toEqual([
+      "Irmã Delta · 1º na fila · nunca fez",
+      "Irmã Gama · 2º na fila · nunca fez",
+      "Irmã Alfa · 3º na fila · foi principal",
+    ]);
+  });
+
+  it("com todas empatadas, explica por que a ordem é a do alfabeto", async () => {
+    await abrirSemana();
+
+    expect(screen.getByText(/todas estão empatadas/)).toBeInTheDocument();
+  });
+
+  it("avisa quando o par já aconteceu nesta direção, e não bloqueia", async () => {
+    umaSemanaAntes();
+    const data = await abrirSemana();
+    await usuario.type(data, "2026-09-23");
+    await screen.findByText("1º");
+    await preencher(1, "Iniciando conversas", "Irmã Alfa", "Irmã Beta");
+
+    const parte = screen.getByRole("region", { name: "Parte 1" });
+    expect(await within(parte).findByText(JA_ACONTECEU)).toBeInTheDocument();
+    const ajudante = within(parte).getByLabelText("Ajudante");
+    expect(ajudante).toHaveAccessibleDescription(JA_ACONTECEU);
+    expect(within(parte).getByLabelText("Principal")).toHaveAccessibleDescription(
+      JA_ACONTECEU,
+    );
+    // É informação, não erro.
+    expect(ajudante).not.toHaveAttribute("aria-invalid");
+
+    // Trocar um dos nomes desfaz o par, e a etiqueta sai.
+    await escolher(within(parte).getByLabelText("Principal"), "Irmã Delta");
+    expect(within(parte).queryByText(JA_ACONTECEU)).not.toBeInTheDocument();
+
+    // A outra direção é um par novo.
+    await escolher(within(parte).getByLabelText("Principal"), "Irmã Beta");
+    await escolher(ajudante, "Irmã Alfa");
+    expect(within(parte).queryByText(JA_ACONTECEU)).not.toBeInTheDocument();
+
+    // E repetir o par é aceito: o sistema sinaliza, nunca bloqueia.
+    await escolher(within(parte).getByLabelText("Principal"), "Irmã Alfa");
+    await escolher(ajudante, "Irmã Beta");
+    await usuario.click(screen.getByRole("button", { name: "Salvar semana" }));
+    expect(await avisoDeSucesso(/Semana de 23\/09\/2026 registrada/)).toBeTruthy();
+  });
+
+  it("a semana reaberta não acusa a própria dupla de repetida", async () => {
+    // O único registro do par é o da própria semana que está sendo
+    // corrigida. Salvar vai substituí-lo: ele não é "antes".
+    semanas.set("2026-09-23", [
+      { tipo_de_parte_id: INICIANDO, principal_id: 1, ajudante_id: 2 },
+    ]);
+    const data = await abrirSemana();
+    await usuario.type(data, "2026-09-23");
+    await screen.findByText(/Esta semana já está registrada/);
+
+    await waitFor(() =>
+      expect(pedidos.some((p) => p.caminho === "/api/pares?sem=2026-09-23")).toBe(true),
+    );
+    await waitFor(() =>
+      expect(pedidos.some((p) => p.caminho === "/api/fila?sem=2026-09-23")).toBe(true),
+    );
+    // Espera a fila da data chegar: Alfa volta a "nunca fez".
+    await waitFor(() => expect(linhasDaFila()[0]).toMatch(/Irmã Alfa.*nunca fez/));
+    expect(screen.queryByText(JA_ACONTECEU)).not.toBeInTheDocument();
+  });
+
+  it("enquanto os pares da data nova não chegam, os da anterior não valem", async () => {
+    // Sem data, o par da semana de 23/09 conta como feito. Ao abrir essa
+    // mesma semana, ele deixa de contar -- mas só quando a resposta nova
+    // chega. Até lá, os pares antigos acenderiam a etiqueta em cima da
+    // própria dupla que está sendo corrigida.
+    semanas.set("2026-09-23", [
+      { tipo_de_parte_id: INICIANDO, principal_id: 1, ajudante_id: 2 },
+    ]);
+    let soltar = () => {};
+    segurarPares = new Promise((resolver) => {
+      soltar = resolver;
+    });
+    const data = await abrirSemana();
+    await usuario.type(data, "2026-09-23");
+    await screen.findByText(/Esta semana já está registrada/);
+
+    expect(screen.queryByText(JA_ACONTECEU)).not.toBeInTheDocument();
+
+    soltar();
+    await waitFor(() =>
+      expect(pedidos.some((p) => p.caminho === "/api/pares?sem=2026-09-23")).toBe(true),
+    );
+    expect(screen.queryByText(JA_ACONTECEU)).not.toBeInTheDocument();
+  });
+
+  it("quando não dá para conferir os pares, diz isso em vez de calar", async () => {
+    falharPares = true;
+    await abrirSemana();
+    await preencher(1, "Iniciando conversas", "Irmã Alfa", "Irmã Beta");
+
+    expect(
+      await screen.findByText("Não foi possível conferir se este par já aconteceu."),
+    ).toBeInTheDocument();
+  });
+
+  it("depois de os pares falharem, trocar um nome confere de novo", async () => {
+    umaSemanaAntes();
+    falharPares = true;
+    await abrirSemana();
+    await preencher(1, "Iniciando conversas", "Irmã Alfa", "Irmã Beta");
+    const parte = screen.getByRole("region", { name: "Parte 1" });
+    expect(
+      await within(parte).findByText(
+        "Não foi possível conferir se este par já aconteceu.",
+      ),
+    ).toBeInTheDocument();
+    const pedidosDaFila = pedidos.filter((p) =>
+      p.caminho.startsWith("/api/fila"),
+    ).length;
+
+    falharPares = false;
+    await escolher(within(parte).getByLabelText("Ajudante"), "Irmã Gama");
+    await escolher(within(parte).getByLabelText("Ajudante"), "Irmã Beta");
+
+    expect(await within(parte).findByText(JA_ACONTECEU)).toBeInTheDocument();
+    expect(
+      within(parte).queryByText("Não foi possível conferir se este par já aconteceu."),
+    ).not.toBeInTheDocument();
+    // Conferir os pares de novo não pede a fila: ela não tinha falhado.
+    expect(pedidos.filter((p) => p.caminho.startsWith("/api/fila"))).toHaveLength(
+      pedidosDaFila,
+    );
+  });
+
+  it("se tentar de novo falha outra vez, o foco volta ao botão", async () => {
+    falharFila = true;
+    await abrirSemana({ esperarFila: false });
+    await usuario.click(await screen.findByRole("button", { name: "Tentar de novo" }));
+
+    // O botão foi desmontado e montado de novo; o foco vai para o novo.
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Tentar de novo" })).toHaveFocus(),
+    );
+
+    // E a tentativa não fica "pendurada": quando a fila chegar por outro
+    // motivo, ela não rouba o foco de quem está preenchendo.
+    falharFila = false;
+    const data = screen.getByLabelText("Data da reunião");
+    await usuario.type(data, "2026-09-23");
+    await screen.findByText("1º");
+    expect(data).toHaveFocus();
+  });
+
+  it("sem a fila, o formulário funciona em ordem alfabética, e dá para tentar de novo", async () => {
+    falharFila = true;
+    const data = await abrirSemana({ esperarFila: false });
+
+    expect(
+      await screen.findByText(/Não foi possível carregar a fila\. Você pode registrar/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Ver a fila do rodízio (não carregou)"),
+    ).toBeInTheDocument();
+    const parte = screen.getByRole("region", { name: "Parte 1" });
+    const pelo = within(parte).getByRole("group", { name: "Pelo cadastro" });
+    expect(
+      within(pelo)
+        .getAllByRole("option")
+        .map((o) => o.textContent),
+    ).toEqual(["Irmã Alfa", "Irmã Delta", "Irmã Gama"]);
+    // O erro da fila não rouba o foco de quem está preenchendo.
+    expect(screen.getByText(/Não foi possível carregar a fila/)).not.toHaveFocus();
+
+    await usuario.type(data, "2026-09-23");
+    await preencher(1, "Iniciando conversas", "Irmã Alfa", "Irmã Beta");
+    await usuario.click(screen.getByRole("button", { name: "Salvar semana" }));
+    expect(await avisoDeSucesso(/Semana de 23\/09\/2026 registrada/)).toBeTruthy();
+
+    falharFila = false;
+    await usuario.click(screen.getByRole("button", { name: "Tentar de novo" }));
+    const primeira = await screen.findByText("1º");
+    // O botão sumiu; o foco vai para a lista que chegou.
+    expect(primeira.closest("ol")?.parentElement).toHaveFocus();
+  });
+
+  it("depois de salvar, a fila é pedida de novo e muda", async () => {
+    const data = await abrirSemana();
+    expect(linhasDaFila()[0]).toMatch(/Irmã Alfa/);
+
+    await usuario.type(data, "2026-09-23");
+    await preencher(1, "Iniciando conversas", "Irmã Alfa", "Irmã Beta");
+    await usuario.click(screen.getByRole("button", { name: "Salvar semana" }));
+    await avisoDeSucesso(/Semana de 23\/09\/2026 registrada/);
+
+    // Alfa e Beta acabaram de fazer parte: vão para o fim.
+    await waitFor(() => expect(linhasDaFila()[0]).toMatch(/Irmã Delta/));
+    expect(linhasDaFila()[2]).toMatch(/Irmã Alfa.*23\/09.*principal/);
+  });
+
+  it("se a fila não atualiza, a antiga sai: fila errada é pior que nenhuma", async () => {
+    umaSemanaAntes();
+    const data = await abrirSemana();
+    expect(linhasDaFila()[0]).toMatch(/Irmã Delta/);
+
+    falharFila = true;
+    await usuario.type(data, "2026-09-23");
+
+    expect(
+      await screen.findByText(
+        /Não foi possível atualizar a fila\. Você pode registrar/,
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("1º")).not.toBeInTheDocument();
+  });
+
+  it("na tela larga, é um painel ao lado, e não um <details>", async () => {
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn(() => ({
+        matches: true,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      })),
+    );
+    await abrirSemana();
+
+    const painel = screen.getByRole("complementary", { name: "Fila do rodízio" });
+    expect(within(painel).getByText("1º")).toBeInTheDocument();
+    expect(screen.queryByText("Ver a fila do rodízio")).not.toBeInTheDocument();
+    // Uma lista só: o leitor de tela não a lê duas vezes.
+    expect(screen.getAllByText("1º")).toHaveLength(1);
   });
 });
 

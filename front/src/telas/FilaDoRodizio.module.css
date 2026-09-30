@@ -1,0 +1,218 @@
+/*
+ * A fila do rodízio: painel ao lado na tela larga, <details> no celular.
+ * O desenho está em docs/design-system.md, "A fila do rodízio".
+ */
+
+/* ---------- Tela larga: o painel ---------- */
+
+/* Fica parado enquanto a página rola: na Parte 3, a fila ainda está à
+   vista, que é quando ela é consultada. Só a lista rola; o título e o
+   apoio ficam no alto. */
+.painel {
+  position: sticky;
+  top: var(--esp-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-3);
+  max-height: calc(100dvh - 2 * var(--esp-4));
+  padding: var(--esp-5) var(--esp-4);
+
+  background: var(--cor-superficie);
+  border-radius: var(--raio-3);
+  box-shadow: var(--sombra-1);
+}
+
+.titulo {
+  margin: 0;
+  font-size: var(--fs-300);
+  font-weight: var(--peso-forte);
+  line-height: var(--lh-apertada);
+}
+
+/* `min-height: 0` é o que deixa um filho de flex encolher abaixo do
+   próprio conteúdo -- sem ele, a lista esticaria o painel em vez de
+   rolar dentro dele. */
+.rolagem {
+  min-height: 0;
+  overflow-y: auto;
+  border-radius: var(--raio-2);
+}
+
+/* Dentro do overflow, o anel de foco externo seria cortado. */
+.rolagem:focus-visible {
+  outline-offset: -3px;
+}
+
+/* ---------- Celular: recolhida ---------- */
+
+.recolhida {
+  padding: 0 var(--esp-4);
+  background: var(--cor-superficie);
+  border-radius: var(--raio-3);
+  box-shadow: var(--sombra-1);
+}
+
+.recolhida > summary {
+  display: flex;
+  align-items: center;
+  min-height: var(--toque-min);
+
+  color: var(--cor-primaria-texto);
+  font-weight: var(--peso-medio);
+  border-radius: var(--raio-2);
+  cursor: pointer;
+}
+
+.recolhida[open] {
+  padding-bottom: var(--esp-4);
+}
+
+/* No celular a lista cresce inteira: rolagem dentro de rolagem é a
+   armadilha clássica do toque. */
+.corpo:focus {
+  outline: none;
+}
+
+/* ---------- O conteúdo, igual nos dois ---------- */
+
+.apoio {
+  margin: 0;
+  color: var(--cor-texto-suave);
+  font-size: var(--fs-100);
+}
+
+/* No celular, o apoio precisa de ar antes da lista; no painel, o `gap`
+   já dá. Depois da regra geral, para não ser desfeita por ela. */
+.recolhida[open] > .apoio {
+  margin-bottom: var(--esp-3);
+}
+
+.lista {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lista > li + li {
+  border-top: 1px solid var(--cor-borda);
+}
+
+/* As linhas não são clicáveis, então não precisam dos 44px de alvo. */
+.linha {
+  display: flex;
+  align-items: baseline;
+  gap: var(--esp-2);
+  padding: var(--esp-2) 0;
+}
+
+/* A posição é o que se procura primeiro ("quem é a 1ª?"): na cor da
+   marca, numa coluna fixa, com algarismos de largura igual para "2º" e
+   "12º" não dançarem. */
+.posicao {
+  flex: none;
+  min-width: 3ch;
+  text-align: right;
+
+  color: var(--cor-primaria-texto);
+  font-size: var(--fs-200);
+  font-weight: var(--peso-forte);
+  font-variant-numeric: tabular-nums;
+}
+
+.texto {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px var(--esp-2);
+  min-width: 0;
+}
+
+.nome {
+  font-size: var(--fs-200);
+  font-weight: var(--peso-medio);
+}
+
+/* Neutra, como "Desativada": é fato do cadastro, não regra afrouxada. */
+.etiqueta {
+  padding: 0 var(--esp-2);
+
+  color: var(--cor-texto-suave);
+  border: 1px solid var(--cor-borda-campo);
+  border-radius: var(--raio-1);
+
+  font-size: var(--fs-100);
+  font-weight: var(--peso-medio);
+}
+
+.ultima {
+  flex-basis: 100%;
+  color: var(--cor-texto-suave);
+  font-size: var(--fs-100);
+}
+
+/* Texto que só o leitor de tela lê. Fora da tela por recorte, e não por
+   `display: none`, que o tiraria também da árvore de acessibilidade. */
+.soLeitor {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ---------- Erro ---------- */
+.erro {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-3);
+  padding: var(--esp-4);
+
+  background: var(--cor-erro-fundo);
+  color: var(--cor-texto);
+  border: 1px solid var(--cor-erro);
+  border-radius: var(--raio-2);
+}
+
+/* O ícone em vermelho e o texto em cor de texto: a cor marca que é um
+   erro, e o texto, que tem de ser lido, fica no contraste mais alto. */
+.textoDoErro {
+  display: flex;
+  gap: var(--esp-2);
+  margin: 0;
+}
+
+.iconeDoErro {
+  margin-top: 0.2em;
+  color: var(--cor-erro);
+}
+
+/* ---------- Esqueleto ---------- */
+.esqueleto {
+  align-items: center;
+  min-height: 2.75rem;
+}
+
+.barra {
+  display: block;
+  height: 0.875rem;
+  background: var(--cor-primaria-suave);
+  border-radius: var(--raio-1);
+  animation: pulsar 1s ease-in-out infinite alternate;
+}
+
+@keyframes pulsar {
+  from {
+    opacity: 0.55;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .barra {
+    animation: none;
+  }
+}

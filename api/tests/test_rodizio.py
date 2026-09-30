@@ -21,6 +21,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import pessoas
+from app.banco import conexao
 from app.csrf import CABECALHO
 from app.rodizio import Feita, Rodizio
 from app.sessoes import COOKIE_CSRF
@@ -131,6 +132,17 @@ def test_desativada_sai_da_fila_mas_o_par_dela_continua_valendo() -> None:
 # ---------------------------------------------------------------------
 # Regra 1: o par não se repete na mesma direção
 # ---------------------------------------------------------------------
+
+
+def test_os_pares_vem_das_duas_fontes_cada_um_na_sua_direcao() -> None:
+    rodizio = Rodizio(
+        [irma(A), irma(B), irma(C)],
+        [feita("2026-10-07", B, A), feita("2026-10-14", B, A)],
+        importados=[(A, C)],
+    )
+
+    # O mesmo par duas vezes é um par só; a direção separa (B, A) de (A, B).
+    assert rodizio.pares() == [(A, C), (B, A)]
 
 
 def test_o_par_e_direcionado() -> None:
@@ -462,3 +474,95 @@ def test_a_fila_pela_rota(
     # Quem nunca fez vem antes de quem fez; entre as duas de 2999, a
     # ordem alfabética.
     assert por_id[gama]["posicao"] < por_id[alfa]["posicao"] < por_id[beta]["posicao"]
+
+
+OUTRA_DATA = "2999-03-13"
+
+
+@pytest.fixture
+def tres(tipos: list[int], criadas: list[int]) -> list[int]:
+    """Três pessoas de teste que podem ser principal em qualquer parte."""
+    novas = []
+    for letra in "XYZ":
+        pessoa = pessoas.criar(f"Irmã Teste Pares {letra}", False, tipos)
+        criadas.append(pessoa.id)
+        novas.append(pessoa.id)
+    return novas
+
+
+def _gravar(
+    cliente: TestClient, data: str, tipo: int, principal: int, ajudante: int
+) -> None:
+    resposta = cliente.put(
+        f"/api/semanas/{data}",
+        json={
+            "partes": [
+                {
+                    "tipo_de_parte_id": tipo,
+                    "principal_id": principal,
+                    "ajudante_id": ajudante,
+                }
+            ]
+        },
+        headers={CABECALHO: cliente.cookies[COOKIE_CSRF]},
+    )
+    assert resposta.status_code == 200
+
+
+@pytest.mark.banco
+def test_a_semana_em_edicao_fica_de_fora_dos_pares_e_da_fila(
+    cliente: TestClient, administrador: None, tipos: list[int], tres: list[int]
+) -> None:
+    x, y, z = tres
+    _gravar(cliente, DATA, tipos[0], x, y)
+    _gravar(cliente, OUTRA_DATA, tipos[0], x, z)
+
+    todos = cliente.get("/api/pares")
+    sem_a_outra = cliente.get("/api/pares", params={"sem": OUTRA_DATA})
+    fila = cliente.get("/api/fila", params={"sem": OUTRA_DATA})
+
+    assert todos.status_code == sem_a_outra.status_code == fila.status_code == 200
+    assert todos.headers["Cache-Control"] == "no-store"
+    assert {"principal_id": x, "ajudante_id": y} in todos.json()
+    assert {"principal_id": x, "ajudante_id": z} in todos.json()
+    # Reabrir a semana de OUTRA_DATA para corrigir não pode acusar a dupla
+    # dela de repetida: é ela mesma que está sendo refeita.
+    assert {"principal_id": x, "ajudante_id": y} in sem_a_outra.json()
+    assert {"principal_id": x, "ajudante_id": z} not in sem_a_outra.json()
+    # O importado não tem data, e o `sem` não o alcança: se a dupla de
+    # OUTRA_DATA também veio do Notion, ela continua valendo.
+    with conexao() as conn, conn.cursor() as cursor:
+        cursor.execute(
+            "INSERT INTO historico_importado_par (principal_id, ajudante_id)"
+            " VALUES (%s, %s)",
+            (x, z),
+        )
+    com_importado = cliente.get("/api/pares", params={"sem": OUTRA_DATA})
+    assert {"principal_id": x, "ajudante_id": z} in com_importado.json()
+    # E a fila conta a última parte de X como a de DATA, não a de OUTRA_DATA.
+    por_id = {p["pessoa_id"]: p for p in fila.json()}
+    assert por_id[x]["ultima"] == {"data": DATA, "papel": "principal"}
+    assert por_id[z]["ultima"] is None
+
+
+@pytest.mark.banco
+def test_data_invalida_em_sem_e_recusada(
+    cliente: TestClient, administrador: None
+) -> None:
+    assert cliente.get("/api/pares", params={"sem": "2026-02-30"}).status_code == 422
+    resposta = cliente.get("/api/fila", params={"sem": "ontem"})
+    assert resposta.status_code == 422
+    # O handler de validação devolve onde e por quê, nunca o valor enviado.
+    # Sem ele, o 422 padrão do FastAPI ecoaria a entrada no corpo.
+    assert "ontem" not in resposta.text
+
+
+@pytest.mark.banco
+def test_os_pares_exigem_sessao(cliente: TestClient) -> None:
+    cliente.cookies.clear()
+    assert cliente.get("/api/pares").status_code == 401
+
+
+@pytest.mark.banco
+def test_quem_so_consulta_le_os_pares(cliente: TestClient, consulta: None) -> None:
+    assert cliente.get("/api/pares").status_code == 200

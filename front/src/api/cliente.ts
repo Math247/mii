@@ -256,7 +256,7 @@ export type Parte = {
 export type Historico = {
   /** Só os tipos com pelo menos uma parte. O zero é a tela que mostra. */
   contagem: { tipo_de_parte_id: number; quantidade: number }[];
-  ultima: { data: string; papel: "principal" | "ajudante" } | null;
+  ultima: UltimaParte | null;
   /** Quem já foi ajudante dela. O par é direcionado. */
   ajudantes: number[];
 };
@@ -282,4 +282,40 @@ export async function gravarSemana(data: string, partes: Parte[]): Promise<Parte
 export async function buscarHistorico(pessoaId: number): Promise<Historico> {
   const resposta = await pedir(`/api/pessoas/${pessoaId}/historico`);
   return (await resposta.json()) as Historico;
+}
+
+// ---------------------------------------------------------------------
+// Rodízio
+// ---------------------------------------------------------------------
+
+export type UltimaParte = { data: string; papel: "principal" | "ajudante" };
+
+export type PosicaoNaFila = {
+  pessoa_id: number;
+  /** A partir de 1, como a tela mostra: "1º". */
+  posicao: number;
+  ultima: UltimaParte | null;
+};
+
+export type ParFeito = { principal_id: number; ajudante_id: number };
+
+/**
+ * `sem` é a data da semana em edição. O que já está gravado nela fica de
+ * fora da conta, porque salvar vai substituí-lo: sem isso, reabrir uma
+ * semana para corrigir acusaria cada dupla dela de repetida.
+ */
+function comSem(caminho: string, sem: string | null): string {
+  return sem ? `${caminho}?sem=${encodeURIComponent(sem)}` : caminho;
+}
+
+/** As ativas na ordem do rodízio: quem fez parte há mais tempo primeiro. */
+export async function buscarFila(sem: string | null = null): Promise<PosicaoNaFila[]> {
+  const resposta = await pedir(comSem("/api/fila", sem));
+  return (await resposta.json()) as PosicaoNaFila[];
+}
+
+/** Os pares que já aconteceram, cada um na sua direção. */
+export async function buscarPares(sem: string | null = null): Promise<ParFeito[]> {
+  const resposta = await pedir(comSem("/api/pares", sem));
+  return (await resposta.json()) as ParFeito[];
 }

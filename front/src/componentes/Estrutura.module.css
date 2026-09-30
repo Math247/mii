@@ -149,4 +149,13 @@
     margin: 0;
     padding: var(--esp-8) var(--esp-6);
   }
+
+  /* A única tela que passa dos 48rem: Registrar semana, com a fila ao
+     lado do formulário. Quem pede é a própria tela, marcando-se com
+     `data-tela-larga`; a estrutura não precisa saber qual tela é. O
+     ponto de 64rem é o mesmo de `src/largura.ts`, que decide quando a
+     tela se marca: os dois andam juntos. */
+  .conteudo:has([data-tela-larga]) {
+    max-width: 58rem;
+  }
 }

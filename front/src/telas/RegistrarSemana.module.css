@@ -114,3 +114,67 @@
   padding-top: var(--esp-5);
   border-top: 1px solid var(--cor-borda);
 }
+
+/* ---------- O par repetido ---------- */
+
+/* A etiqueta "Regra forte cedeu" (docs/design-system.md, "A etiqueta de
+   regra afrouxada"): vermelho porque diz qual regra cedeu -- a mais
+   forte --, e não quem errou. O texto diz tudo; cor e ícone só aceleram
+   a leitura. Quebra linha, nunca trunca. */
+.parRepetido {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--esp-1);
+  min-height: 1.5rem;
+  margin: var(--esp-2) 0 0;
+  padding: var(--esp-1) var(--esp-3);
+
+  color: var(--cor-erro);
+  background: var(--cor-erro-fundo);
+  border: 1px solid var(--cor-erro);
+  border-radius: var(--raio-1);
+
+  font-size: var(--fs-100);
+  font-weight: var(--peso-medio);
+
+  /* Entra esmaecendo; sai na hora, como tudo o que sai. */
+  animation: esmaece var(--duracao-curta) var(--curva-entrada) both;
+}
+
+.parNaoConferido {
+  margin-top: var(--esp-2);
+}
+
+@keyframes esmaece {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+/* ---------- Tela larga: formulário e fila lado a lado ---------- */
+
+/* O painel tem largura fixa e o formulário é que cede. `minmax(0, ...)`
+   deixa a coluna encolher abaixo do conteúdo, em vez de empurrar o
+   painel para fora. */
+.colunas {
+  display: grid;
+  grid-template-columns: minmax(0, 38rem) 18rem;
+  gap: var(--esp-6);
+  align-items: start;
+}
+
+/* No celular, o invólucro não é nada: a coluna ocupa o lugar dele. */
+.uma {
+  display: contents;
+}
+
+.coluna {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-5);
+  min-width: 0;
+}
