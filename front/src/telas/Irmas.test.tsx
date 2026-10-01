@@ -213,7 +213,8 @@ describe("a lista", () => {
 
     const erro = await screen.findByRole("alert");
     expect(erro).toHaveTextContent("Não foi possível carregar as irmãs");
-    expect(erro).toHaveFocus();
+    // O foco vem de um efeito, depois do aviso aparecer: é preciso esperá-lo.
+    await waitFor(() => expect(erro).toHaveFocus());
 
     falharLista = false;
     pessoas = [irma({ id: 1, nome: "Irmã Alfa" })];
@@ -411,8 +412,8 @@ describe("o cadastro", () => {
     const aviso = await screen.findByRole("status");
     expect(aviso).toHaveTextContent("Irmã Épsilon cadastrada.");
     // O foco vai para o aviso, e não para o título: quem acabou de salvar
-    // quer saber se deu certo.
-    expect(aviso).toHaveFocus();
+    // quer saber se deu certo. Vem de um efeito, e por isso a espera.
+    await waitFor(() => expect(aviso).toHaveFocus());
     expect(await screen.findByText("Irmã Épsilon")).toBeInTheDocument();
 
     const post = pedidos.find((p) => p.metodo === "POST");

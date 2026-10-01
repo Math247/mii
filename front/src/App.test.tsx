@@ -152,7 +152,8 @@ describe("a troca de tela", () => {
 
     expect(screen.getByRole("heading", { level: 1, name: "Irmãs" })).not.toHaveFocus();
     expect(rolarParaOTopo).not.toHaveBeenCalled();
-    expect(document.title).toBe("Irmãs · Mii");
+    // O título é trocado num efeito, depois de a moldura aparecer.
+    await waitFor(() => expect(document.title).toBe("Irmãs · Mii"));
   });
 
   it("não trata mudança só de fragmento como troca de tela", async () => {
@@ -189,7 +190,8 @@ describe("a troca de tela", () => {
     expect(
       screen.getByRole("heading", { level: 1, name: "Olá, Pessoa de Teste." }),
     ).toBeInTheDocument();
-    expect(document.title).toBe("Início · Mii");
+    // O título é trocado num efeito, depois de a moldura aparecer.
+    await waitFor(() => expect(document.title).toBe("Início · Mii"));
   });
 });
 
@@ -234,7 +236,8 @@ describe("sair", () => {
     expect(
       screen.queryByRole("navigation", { name: "Seções" }),
     ).not.toBeInTheDocument();
-    // A aba não pode continuar dizendo "Irmãs · Mii" na tela de login.
-    expect(document.title).toBe("Entrar · Mii");
+    // A aba não pode continuar dizendo "Irmãs · Mii" na tela de login. O
+    // título é trocado num efeito, depois do desenho: é preciso esperá-lo.
+    await waitFor(() => expect(document.title).toBe("Entrar · Mii"));
   });
 });
