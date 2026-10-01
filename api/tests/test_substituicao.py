@@ -171,11 +171,16 @@ def test_a_pagina_e_a_fila_ignoram_a_substituicao_mas_contam_o_par(
     pares = cliente.get("/api/pares").json()
 
     # A última parte, na página e na fila, é a de verdade: 02/06, ajudante.
-    assert historico["ultima"] == {"data": SEMANA_ANTES, "papel": "ajudante"}
+    assert historico["ultima"] == {
+        "data": SEMANA_ANTES,
+        "papel": "ajudante",
+        "tipo_de_parte_id": tipos[0],
+    }
     # E a página sabe da substituição, para dizer que ela existe.
     assert historico["ultima_substituicao"] == {
         "data": SEMANA_DEPOIS,
         "papel": "principal",
+        "tipo_de_parte_id": tipos[0],
     }
     assert historico["substituicoes_depois"] == 1
     assert fila[y]["ultima"] == {"data": SEMANA_ANTES, "papel": "ajudante"}
@@ -213,10 +218,15 @@ def test_a_substituicao_antes_da_ultima_parte_nao_entra_na_conta(
 
     historico = cliente.get(f"/api/pessoas/{y}/historico").json()
 
-    assert historico["ultima"] == {"data": SEMANA_DEPOIS, "papel": "ajudante"}
+    assert historico["ultima"] == {
+        "data": SEMANA_DEPOIS,
+        "papel": "ajudante",
+        "tipo_de_parte_id": tipos[0],
+    }
     assert historico["ultima_substituicao"] == {
         "data": SEMANA_ANTES,
         "papel": "principal",
+        "tipo_de_parte_id": tipos[0],
     }
     assert historico["substituicoes_depois"] == 0
 
@@ -247,6 +257,7 @@ def test_quem_so_cobriu_nao_tem_ultima_parte_e_conta_todas(
     assert historico["ultima_substituicao"] == {
         "data": SEMANA_DEPOIS,
         "papel": "ajudante",
+        "tipo_de_parte_id": tipos[0],
     }
     assert historico["substituicoes_depois"] == 2
 
@@ -266,6 +277,10 @@ def test_regravar_sem_a_marca_a_tira_do_registro(
     historico = cliente.get(f"/api/pessoas/{y}/historico").json()
 
     assert lida["partes"][0]["ajudante_substituta"] is False
-    assert historico["ultima"] == {"data": SEMANA_DEPOIS, "papel": "ajudante"}
+    assert historico["ultima"] == {
+        "data": SEMANA_DEPOIS,
+        "papel": "ajudante",
+        "tipo_de_parte_id": tipos[0],
+    }
     assert historico["ultima_substituicao"] is None
     assert historico["substituicoes_depois"] == 0

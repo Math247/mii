@@ -304,3 +304,30 @@
 .legendaDaMarca {
   font-size: var(--fs-200);
 }
+
+/* Os campos de pessoa, quando a parte os pede. Entram esmaecendo, como o
+   formulário de ausências, e guardam entre si o espaço do cartão. */
+.pessoas {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-4);
+}
+
+.legendaDoGrupo {
+  font-size: var(--fs-200);
+  font-weight: var(--peso-medio);
+}
+
+/* "Irmãs, em dupla" e "Irmão, sozinho": empilhadas no celular, cada uma na
+   sua linha de toque; lado a lado a partir de 40rem. */
+.opcoesDoGrupo {
+  display: flex;
+  flex-direction: column;
+}
+
+@media (min-width: 40rem) {
+  .opcoesDoGrupo {
+    flex-direction: row;
+    gap: var(--esp-5);
+  }
+}

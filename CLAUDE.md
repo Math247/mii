@@ -360,7 +360,7 @@ o ADR 0007. O preparo do notebook está em docs/guias/o-notebook-servidor.md)*
         dupla), de irmãos (sozinho) ou dos dois; a aba Irmãos ao lado de
         Irmãs; tirar um grupo de uma parte guarda as marcas; para irmão,
         Discurso e Explicando andam juntos, numa fila só
-21. [ ] Parte de irmão em Registrar semana: um campo só quando a parte é
+21. [x] Parte de irmão em Registrar semana: um campo só quando a parte é
         de irmão, e o dono escolhe, parte por parte, se "Explicando" é de
         irmãs ou de irmão; a Leitura da Bíblia sempre primeiro
 22. [ ] Rodízio dos irmãos: duas filas (Leitura; Discurso com Explicando),

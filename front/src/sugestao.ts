@@ -66,6 +66,7 @@ function partes(numeros: number[]): string {
  */
 export function resumoDoPreencher(
   resultados: { numero: number; etiquetas: string[] | null }[],
+  deIrmao: number[] = [],
 ): string {
   const sugeridas = resultados.filter((r) => r.etiquetas !== null);
   const comObservacoes = sugeridas.filter((r) => (r.etiquetas ?? []).length > 0);
@@ -91,6 +92,16 @@ export function resumoDoPreencher(
     const texto = partes(semSugestao.map((r) => r.numero));
     frases.push(
       `${texto.charAt(0).toUpperCase()}${texto.slice(1)} ficaram sem sugestão; escolha as irmãs à mão.`,
+    );
+  }
+  // A parte de irmão não é "sem sugestão": o Mii nem tentou, e o resumo
+  // diz isso, em vez de calar sobre ela (Parte 21; a 22 tira esta frase).
+  if (deIrmao.length === 1) {
+    frases.push(`A Parte ${deIrmao[0]} é de irmão: o Mii ainda não sugere irmãos.`);
+  } else if (deIrmao.length > 1) {
+    const texto = partes(deIrmao);
+    frases.push(
+      `${texto.charAt(0).toUpperCase()}${texto.slice(1)} são de irmão: o Mii ainda não sugere irmãos.`,
     );
   }
   return frases.join(" ");

@@ -14,6 +14,7 @@ export function Opcao({
   aoMarcar,
   children,
   descritaPor,
+  id,
 }: {
   /** O `name` do grupo: é ele que faz as setas andarem entre as opções. */
   nome: string;
@@ -21,11 +22,14 @@ export function Opcao({
   aoMarcar: () => void;
   children: ReactNode;
   descritaPor?: string;
+  /** Para o foco chegar a esta opção pelo id, como chega aos campos. */
+  id?: string;
 }) {
   return (
     <label className={estilo.opcao}>
       <input
         type="radio"
+        id={id}
         name={nome}
         checked={marcada}
         onChange={aoMarcar}

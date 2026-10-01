@@ -488,11 +488,14 @@ def carregar(
         # O `id` desempata a mesma data, como em `designacoes.historico`:
         # a fila e a página da irmã não podem discordar sobre a última
         # parte se a premissa de um papel por reunião um dia falhar.
+        # Sem as partes de irmão, que não têm ajudante: não formam par, e
+        # quem as fez não está na fila das irmãs.
         cursor.execute(
             """
             SELECT data, principal_id, ajudante_id,
                    principal_substituta, ajudante_substituta
               FROM designacao
+             WHERE ajudante_id IS NOT NULL
              ORDER BY data, id
             """
         )

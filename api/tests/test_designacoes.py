@@ -399,7 +399,11 @@ def test_historico_conta_so_como_principal_e_respeita_a_direcao(
         key=lambda c: c["tipo_de_parte_id"],
     )
     assert de_a["ajudantes"] == [b]
-    assert de_a["ultima"] == {"data": "2999-01-20", "papel": "ajudante"}
+    assert de_a["ultima"] == {
+        "data": "2999-01-20",
+        "papel": "ajudante",
+        "tipo_de_parte_id": tipos[2],
+    }
     assert de_b["ajudantes"] == []
     assert de_b["contagem"] == []
 
@@ -440,7 +444,11 @@ def test_historico_soma_o_que_veio_do_notion_ao_que_foi_registrado(
 
     assert de_a["contagem"] == [{"tipo_de_parte_id": tipos[0], "quantidade": 3}]
     assert de_a["ajudantes"] == sorted([b, c])
-    assert de_a["ultima"] == {"data": DATA, "papel": "principal"}
+    assert de_a["ultima"] == {
+        "data": DATA,
+        "papel": "principal",
+        "tipo_de_parte_id": tipos[0],
+    }
 
 
 def test_historico_de_quem_nao_existe_e_404(

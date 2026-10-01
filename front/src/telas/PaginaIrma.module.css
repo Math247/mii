@@ -56,9 +56,36 @@
   padding: var(--esp-2) 0;
 }
 
+/* A fila de duas partes: o nome da fila em cima, e uma sublinha por parte,
+   recuada, cada uma com o seu número. */
+.contagemDaFila {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-1);
+  padding: var(--esp-2) 0;
+}
+
 .contagem + .contagem,
+.contagem + .contagemDaFila,
+.contagemDaFila + .contagem,
+.contagemDaFila + .contagemDaFila,
 .ajudante + .ajudante {
   border-top: 1px solid var(--cor-borda);
+}
+
+.sublinhas {
+  margin: 0;
+  padding: 0 0 0 var(--esp-4);
+  list-style: none;
+}
+
+.sublinha {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--esp-3);
+  min-height: var(--altura-controle);
+  font-size: var(--fs-200);
 }
 
 .nomeDaParte {

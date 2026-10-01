@@ -321,8 +321,10 @@ export async function atualizarPessoa(
 
 export type Parte = {
   tipo_de_parte_id: number;
+  /** Na parte de irmão, o irmão: a coluna diz quem fez a parte. */
   principal_id: number;
-  ajudante_id: number;
+  /** `null` na parte de irmão, que é de uma pessoa só. */
+  ajudante_id: number | null;
   /** Se ela só cobriu a parte de outra: a fila ignora, o par conta. */
   principal_substituta?: boolean;
   ajudante_substituta?: boolean;
@@ -367,7 +369,12 @@ export async function buscarHistorico(pessoaId: number): Promise<Historico> {
 // Rodízio
 // ---------------------------------------------------------------------
 
-export type UltimaParte = { data: string; papel: "principal" | "ajudante" };
+export type UltimaParte = {
+  data: string;
+  papel: "principal" | "ajudante";
+  /** A parte que foi. Vem no histórico de uma pessoa; a fila não o manda. */
+  tipo_de_parte_id?: number | null;
+};
 
 export type PosicaoNaFila = {
   pessoa_id: number;
@@ -488,7 +495,8 @@ export async function apagarAusencia(
 
 /**
  * Quem está ausente na data, com o último dia do período. É a etiqueta
- * "Ausente até" da lista de irmãos, que não tem fila de onde tirá-la.
+ * "Ausente até" da lista de irmãos, que não tem fila de onde tirá-la, e
+ * o aviso no cartão de uma parte de irmão em Registrar semana.
  */
 export async function buscarAusentes(
   em: string,
