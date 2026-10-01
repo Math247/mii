@@ -15,6 +15,14 @@ export function ordenarPorNome<T extends { nome: string }>(lista: T[]): T[] {
   return [...lista].sort((a, b) => COMPARADOR.compare(a.nome, b.nome));
 }
 
+/**
+ * O mesmo nome, quase como o servidor o grava: os espaços do meio contam
+ * como um só (o `\s` do JavaScript inclui o espaço não separável), e o
+ * acento escrito de outro jeito o `Intl.Collator` já trata como igual. Os
+ * casos exóticos em que o `\s` e o `split()` do Python discordam só mudam
+ * um aviso, e não o que é gravado.
+ */
 export function mesmoNome(a: string, b: string): boolean {
-  return COMPARADOR.compare(a.trim(), b.trim()) === 0;
+  const limpo = (nome: string) => nome.trim().replace(/\s+/g, " ");
+  return COMPARADOR.compare(limpo(a), limpo(b)) === 0;
 }

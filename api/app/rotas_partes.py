@@ -42,7 +42,7 @@ class DadosDaParte(BaseModel):
         # A mesma regra do nome de pessoa: sem espaço nas pontas, sem
         # caractere invisível. Um nome de parte aparece no seletor de toda
         # semana, e um invisível nele seria um item que parece repetido.
-        nome = nome.strip()
+        nome = pessoas.normalizar_nome(nome)
         problema = pessoas.problema_no_nome(nome)
         if problema == "nome_vazio":
             raise PydanticCustomError("nome_vazio", "informe o nome")

@@ -600,3 +600,41 @@ def test_a_sugestao_recusa_parte_de_irmao(
 
     assert resposta.status_code == 422
     assert resposta.json()["detail"] == "tipo_nao_encontrado"
+
+
+# ---------------------------------------------------------------------
+# Nomes numa forma só
+# ---------------------------------------------------------------------
+
+
+def test_o_nome_da_pessoa_e_gravado_numa_forma_so(
+    cliente: TestClient, administrador: None, tipos: list[int], criadas: list[int]
+) -> None:
+    # O "ã" decomposto (a + til combinante), dois espaços e um espaço não
+    # separável: na tela, o mesmo nome; em bytes, outro.
+    digitado = "  Irma\u0303 Teste  Cadastro\u00a0Papa "
+
+    pessoa = _cadastrar(cliente, criadas, digitado, partes=[tipos[0]])
+
+    assert pessoa["nome"] == "Irmã Teste Cadastro Papa"
+
+
+def test_a_leitura_com_o_acento_escrito_de_outro_jeito_e_repetida(
+    cliente: TestClient, administrador: None, partes_criadas: list[int]
+) -> None:
+    # "í" como "i" mais o acento combinante: sem a normalização, passaria
+    # como uma segunda Leitura da Bíblia.
+    leitura = _da_migracao(cliente)["leitura"]
+    decomposto = leitura["nome"].replace("\u00ed", "i\u0301")
+    assert decomposto != leitura["nome"]
+
+    resposta = cliente.post(
+        "/api/tipos-de-parte",
+        json={"nome": decomposto, "para_irmas": False, "para_irmaos": True},
+        headers=_csrf(cliente),
+    )
+    if resposta.status_code == 201:
+        partes_criadas.append(int(resposta.json()["id"]))
+
+    assert resposta.status_code == 409
+    assert resposta.json()["detail"] == "nome_repetido"
