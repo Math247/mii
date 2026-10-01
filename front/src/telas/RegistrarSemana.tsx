@@ -3,6 +3,8 @@ import { Link } from "react-router";
 import {
   buscarAusentes,
   buscarFila,
+  buscarFilasDosIrmaos,
+  buscarNoMes,
   buscarPares,
   buscarSemana,
   type Etiqueta,
@@ -26,7 +28,7 @@ import { Caixa } from "../componentes/Caixa";
 import { IconeDeAlerta } from "../componentes/IconeDeAlerta";
 import { IconeDeAtencao, IconeDeLapis } from "../componentes/IconesDaEtiqueta";
 import { Opcao } from "../componentes/Opcao";
-import { dataCurta, dataDaFila } from "../datas";
+import { dataCurta, dataDaFila, diasDoMes, mesPorExtenso, partesNoMes } from "../datas";
 import botoes from "../estilos/botoes.module.css";
 import campos from "../estilos/formulario.module.css";
 import { chaveDoPar, conjuntoDePares, ordenarPelaFila } from "../fila";
@@ -40,7 +42,11 @@ import {
   recusasNoTeto,
   resumoDoPreencher,
 } from "../sugestao";
-import { type EstadoDaFila, FilaDoRodizio } from "./FilaDoRodizio";
+import {
+  type EstadoDaFila,
+  type EstadoDasFilasDosIrmaos,
+  FilaDoRodizio,
+} from "./FilaDoRodizio";
 import estilo from "./RegistrarSemana.module.css";
 import telas from "./telas.module.css";
 
@@ -83,7 +89,8 @@ type LinhaNeutra =
   | "marca_ajudante_saiu"
   | "marcas_sairam"
   | "marca_irmao_saiu"
-  | "irmao_sem_sugestao";
+  | "irmao_sem_sugestao"
+  | "irmao_sem_outra";
 
 const TEXTO_DA_LINHA: Record<LinhaNeutra, string> = {
   sem_sugestao: "O Mii não encontrou dupla para esta parte. Escolha as irmãs à mão.",
@@ -99,9 +106,10 @@ const TEXTO_DA_LINHA: Record<LinhaNeutra, string> = {
   marca_ajudante_saiu: "A marca da ajudante saiu, porque o nome mudou.",
   marcas_sairam: "As marcas saíram, porque a dupla mudou.",
   marca_irmao_saiu: "A marca saiu, porque o nome mudou.",
-  // "Ainda", e não "não encontrou": o Mii nem tentou, e o rodízio dos
-  // irmãos está no roteiro (Parte 22).
-  irmao_sem_sugestao: "O Mii ainda não sugere irmãos. Escolha o irmão à mão.",
+  irmao_sem_sugestao:
+    "O Mii não encontrou irmão para esta parte. Escolha o irmão à mão.",
+  irmao_sem_outra:
+    "Não há outro irmão possível para esta parte. Este continua; você pode trocar o nome à mão.",
 };
 
 /** As linhas que falam das marcas moram no grupo delas, e não embaixo da ajudante. */
@@ -204,6 +212,10 @@ type EtiquetasDaParte = {
   /** As escolhidas que estão ausentes na data. */
   ausentes: { id: number; nome: string }[];
   ausenciaNaoConferida: boolean;
+  /** As escolhidas que já têm parte em outro dia do mês da reunião. */
+  mes: { id: number; nome: string; dias: string[] }[];
+  /** O mês ("outubro"), se não deu para conferir quem já tem parte nele. */
+  mesNaoConferido: string | null;
 };
 type Campo = "tipo" | "grupo" | "principal" | "ajudante";
 type Erros = Record<string, string>;
@@ -360,7 +372,7 @@ export function RegistrarSemana({ podeAlterar }: { podeAlterar: boolean }) {
         titulo="Registrar semana"
         apoio={
           podeAlterar
-            ? "Copie do Hourglass as partes desta reunião. Preencher sugere as duplas."
+            ? "Copie do Hourglass as partes desta reunião. Preencher sugere os nomes."
             : undefined
         }
       />
@@ -587,6 +599,55 @@ function Formulario({
       vale = false;
     };
   }, [sem, haIrmaos, versaoDosAusentes]);
+
+  // As filas dos irmãos, que só existem quando há parte ativa aberta a
+  // irmãos. Falham sozinhas: sem elas, as opções do campo do irmão voltam à
+  // ordem alfabética.
+  const haPartesDeIrmao = todosOsTipos.some((t) => t.ativo && t.para_irmaos);
+  const [filasDosIrmaos, setFilasDosIrmaos] = useState<EstadoDasFilasDosIrmaos>({
+    nome: "carregando",
+  });
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `versaoDaFila` não é lida aqui de propósito -- mudar o valor dela é o que pede de novo.
+  useEffect(() => {
+    if (!haPartesDeIrmao) return;
+    let vale = true;
+    setFilasDosIrmaos((antes) =>
+      antes.nome === "pronta" ? antes : { nome: "carregando" },
+    );
+    buscarFilasDosIrmaos(sem, sem)
+      .then((filas) => vale && setFilasDosIrmaos({ nome: "pronta", filas }))
+      .catch(() => vale && setFilasDosIrmaos({ nome: "erro" }));
+    return () => {
+      vale = false;
+    };
+  }, [sem, versaoDaFila, haPartesDeIrmao]);
+
+  // A regra do mês: quem já tem parte em outro dia do mês da reunião. Vale
+  // para irmãs e irmãos. Sem a resposta, a tela não avisa -- é aviso, e não
+  // trava nada.
+  const [noMes, setNoMes] = useState<Map<number, string[]>>(() => new Map());
+  // Se a busca falhou, a falta de etiqueta não pode querer dizer "conferi".
+  const [noMesFalhou, setNoMesFalhou] = useState(false);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `versaoDaFila` não é lida aqui de propósito -- mudar o valor dela é o que pede de novo.
+  useEffect(() => {
+    // O mês da data anterior seria um fato falso sobre esta.
+    setNoMes(new Map());
+    setNoMesFalhou(false);
+    if (!sem) return;
+    let vale = true;
+    buscarNoMes(sem)
+      .then(
+        (lista) => vale && setNoMes(new Map(lista.map((m) => [m.pessoa_id, m.dias]))),
+      )
+      .catch(() => {
+        if (!vale) return;
+        setNoMes(new Map());
+        setNoMesFalhou(true);
+      });
+    return () => {
+      vale = false;
+    };
+  }, [sem, versaoDaFila]);
 
   /** Até quando a pessoa está ausente na data, pela fonte do grupo dela. */
   function ausenteAte(pessoa: Pessoa): string | null {
@@ -863,8 +924,11 @@ function Formulario({
     return novos;
   }
 
+  /** A parte tem quem a faz: o irmão, ou a dupla inteira. */
   function completa(p: Rascunho): boolean {
-    return Boolean(p.principal && p.ajudante);
+    return formaDa(p) === "irmao"
+      ? Boolean(p.principal)
+      : Boolean(p.principal && p.ajudante);
   }
 
   // "Um pedido por vez" mora no botão, que fica inerte enquanto um pedido
@@ -873,15 +937,7 @@ function Formulario({
   async function preencher() {
     setRegiao(null);
 
-    // As partes de irmão ficam como estão: o Mii ainda não sugere irmãos
-    // (Parte 22). Uma parte de irmão vazia não impede Preencher, porque ele
-    // não precisa de nada dela.
-    const aPreencher = partes.flatMap((p, i) =>
-      formas[i] === "irmao" || completa(p) ? [] : [i],
-    );
-    const deIrmao = partes.flatMap((p, i) =>
-      formas[i] === "irmao" && !p.principal ? [i] : [],
-    );
+    const aPreencher = partes.flatMap((p, i) => (completa(p) ? [] : [i]));
     const novos = faltaParaSugerir(aPreencher);
     setErros(novos);
     const primeiro = ordemDosCampos(partes.length).find((chave) => novos[chave]);
@@ -904,50 +960,40 @@ function Formulario({
       });
       return;
     }
-    // A linha que diz por que a parte de irmão ficou vazia: só depois de um
-    // Preencher, e não para sempre -- o cartão da Leitura existe em toda
-    // semana nova, e uma linha fixa nele seria ruído.
-    const chavesDeIrmao = new Set(deIrmao.map((i) => partes[i]?.chave));
-    const marcarAsDeIrmao = () =>
-      setPartes((atuais) =>
-        atuais.map((p) =>
-          chavesDeIrmao.has(p.chave) && !p.principal
-            ? { ...p, linha: "irmao_sem_sugestao" }
-            : p,
-        ),
-      );
     if (aPreencher.length === 0) {
-      marcarAsDeIrmao();
       setRegiao({
         erro: false,
         texto:
-          deIrmao.length === 0
-            ? formas.includes("irmao")
-              ? "Nada a preencher: todas as partes já estão preenchidas. Para trocar uma dupla, use Outra sugestão nela."
-              : "Nada a preencher: todas as partes já têm principal e ajudante. Para trocar uma dupla, use Outra sugestão nela."
-            : formas.some((f) => f === "irmas")
-              ? "Nada a preencher: as partes de irmãs já estão completas, e o Mii ainda não sugere irmãos."
-              : "Nada a preencher: o Mii ainda não sugere irmãos.",
+          "Nada a preencher: todas as partes já estão completas. Para trocar alguém, use Outra sugestão na parte.",
       });
       return;
     }
 
     const vez = edicoes.current;
     const recomeco = recomecos.current;
-    // Só as partes de irmãs vão para o pedido -- as completas também, para
-    // as irmãs delas contarem como ocupadas e os pares, como do rascunho.
-    // A resposta casa com elas pela posição.
-    const pedidas = partes.filter((_, i) => formas[i] === "irmas");
+    // As partes com forma (dupla ou irmão): as completas também vão, para
+    // quem está nelas contar como ocupado e os pares, como do rascunho. A
+    // resposta casa com elas pela posição.
+    const pedidas = partes.filter(
+      (_, i) => formas[i] === "irmas" || formas[i] === "irmao",
+    );
     const recusas = recusasNoTeto(
       pedidas.map((p) => (completa(p) ? [] : p.recusadas)),
       MAXIMO_DE_RECUSAS,
     );
-    const pedido: ParteParaSugerir[] = pedidas.map((p, i) => ({
-      tipo_de_parte_id: p.tipo ? Number(p.tipo) : null,
-      principal_id: p.principal ? Number(p.principal) : null,
-      ajudante_id: p.ajudante ? Number(p.ajudante) : null,
-      evitar: recusas[i] ?? [],
-    }));
+    const pedido: ParteParaSugerir[] = pedidas.map((p, i) => {
+      const irmao = formaDa(p) === "irmao";
+      return {
+        tipo_de_parte_id: p.tipo ? Number(p.tipo) : null,
+        principal_id: p.principal ? Number(p.principal) : null,
+        ajudante_id: irmao || !p.ajudante ? null : Number(p.ajudante),
+        // Para o irmão, a recusa é uma pessoa só: guardada como par com a
+        // ajudante em zero, e mandada como lista de irmãos.
+        evitar: irmao ? [] : (recusas[i] ?? []),
+        grupo: irmao ? "irmao" : "irmas",
+        ...(irmao && { evitar_irmaos: (recusas[i] ?? []).map((r) => r.principal_id) }),
+      };
+    });
 
     setSugerindo("preencher");
     try {
@@ -961,22 +1007,30 @@ function Formulario({
         return;
       }
       const numero = ++sugestoes.current;
-      const resultados: { numero: number; etiquetas: string[] | null }[] = [];
+      const resultados: {
+        numero: number;
+        etiquetas: string[] | null;
+        deIrmao: boolean;
+      }[] = [];
       let primeiraSugerida = -1;
       const porChave = new Map<number, Rascunho>();
       pedidas.forEach((p, k) => {
         if (completa(p)) return;
         const i = partes.indexOf(p);
+        const irmao = formaDa(p) === "irmao";
         const dupla = resposta[k];
         if (!dupla) {
-          resultados.push({ numero: i + 1, etiquetas: null });
-          porChave.set(p.chave, { ...p, linha: "sem_sugestao" });
+          resultados.push({ numero: i + 1, etiquetas: null, deIrmao: irmao });
+          porChave.set(p.chave, {
+            ...p,
+            linha: irmao ? "irmao_sem_sugestao" : "sem_sugestao",
+          });
           return;
         }
-        resultados.push({ numero: i + 1, etiquetas: dupla.etiquetas });
+        resultados.push({ numero: i + 1, etiquetas: dupla.etiquetas, deIrmao: irmao });
         if (primeiraSugerida < 0) primeiraSugerida = i;
         const principal = String(dupla.principal_id);
-        const ajudante = String(dupla.ajudante_id);
+        const ajudante = dupla.ajudante_id === null ? "" : String(dupla.ajudante_id);
         porChave.set(p.chave, {
           ...p,
           principal,
@@ -988,7 +1042,7 @@ function Formulario({
           // a olho, que o que o dono escolheu ficou.
           destaque: {
             principal: p.principal ? p.destaque.principal : numero,
-            ajudante: p.ajudante ? p.destaque.ajudante : numero,
+            ajudante: irmao || p.ajudante ? p.destaque.ajudante : numero,
           },
         });
       });
@@ -999,28 +1053,22 @@ function Formulario({
       setPartes((atuais) =>
         atuais.map((p) => {
           const nova = porChave.get(p.chave);
-          if (nova) {
-            return {
-              ...nova,
-              principalSubstituta: p.principalSubstituta,
-              ajudanteSubstituta: p.ajudanteSubstituta,
-              substituicaoAberta: p.substituicaoAberta,
-            };
-          }
-          return chavesDeIrmao.has(p.chave) && !p.principal
-            ? { ...p, linha: "irmao_sem_sugestao" }
+          return nova
+            ? {
+                ...nova,
+                principalSubstituta: p.principalSubstituta,
+                ajudanteSubstituta: p.ajudanteSubstituta,
+                substituicaoAberta: p.substituicaoAberta,
+              }
             : p;
         }),
       );
       setRegiao({
         erro: false,
-        texto: resumoDoPreencher(
-          resultados.sort((a, b) => a.numero - b.numero),
-          deIrmao.map((i) => i + 1),
-        ),
+        texto: resumoDoPreencher(resultados.sort((a, b) => a.numero - b.numero)),
       });
       // Preencher fica embaixo, e o resultado está em cima: a revisão
-      // começa pela primeira parte sugerida. Uma parte de irmão nunca é ela.
+      // começa pela primeira parte sugerida.
       if (primeiraSugerida >= 0) focar(`titulo-parte-${primeiraSugerida}`);
     } catch (erro) {
       setRegiao({ erro: true, texto: mensagemDaSugestao(erro) });
@@ -1049,9 +1097,11 @@ function Formulario({
 
     // A dupla na tela conta como recusada, venha da sugestão ou da mão do
     // dono: tocar de novo nunca devolve a dupla que ele acabou de ver.
+    const irmao = formaDa(parte) === "irmao";
     const atual = {
       principal_id: Number(parte.principal),
-      ajudante_id: Number(parte.ajudante),
+      // O irmão não tem ajudante: o zero marca a recusa de uma pessoa só.
+      ajudante_id: irmao ? 0 : Number(parte.ajudante),
     };
     // Tocar de novo depois de "não há outra dupla" não empilha a mesma
     // recusa: repetida, ela empurraria para fora do teto as mais antigas.
@@ -1062,13 +1112,10 @@ function Formulario({
     const recusadas = (
       jaRecusada ? parte.recusadas : [...parte.recusadas, atual]
     ).slice(-MAXIMO_DE_RECUSAS);
-    // As irmãs das outras partes continuam ocupadas, mesmo as de uma
-    // parte pela metade. Os irmãos, não: a sugestão é das irmãs, e o
-    // servidor nem os conhece nessa conta.
+    // Quem está nas outras partes continua ocupado, mesmo numa parte pela
+    // metade.
     const ocupadas = partes
-      .flatMap((p, i) =>
-        i === indice || formas[i] !== "irmas" ? [] : [p.principal, p.ajudante],
-      )
+      .flatMap((p, i) => (i === indice ? [] : [p.principal, p.ajudante]))
       .filter(Boolean)
       .map(Number);
 
@@ -1085,7 +1132,9 @@ function Formulario({
               tipo_de_parte_id: Number(parte.tipo),
               principal_id: null,
               ajudante_id: null,
-              evitar: recusadas,
+              evitar: irmao ? [] : recusadas,
+              grupo: irmao ? "irmao" : "irmas",
+              ...(irmao && { evitar_irmaos: recusadas.map((r) => r.principal_id) }),
             },
           ],
           ocupadas,
@@ -1109,13 +1158,16 @@ function Formulario({
         mudarParte(chave, (p) => ({
           ...p,
           recusadas,
-          linha: "sem_outra",
-          anuncio: { texto: TEXTO_DA_LINHA.sem_outra, vez: numero },
+          linha: irmao ? "irmao_sem_outra" : "sem_outra",
+          anuncio: {
+            texto: TEXTO_DA_LINHA[irmao ? "irmao_sem_outra" : "sem_outra"],
+            vez: numero,
+          },
         }));
         return;
       }
       const principal = String(dupla.principal_id);
-      const ajudante = String(dupla.ajudante_id);
+      const ajudante = dupla.ajudante_id === null ? "" : String(dupla.ajudante_id);
       const nome = (id: string) => porId.get(Number(id))?.nome ?? "";
       mudarParte(chave, (p) => {
         // A marca é sobre a pessoa: sai do papel cujo nome mudou.
@@ -1127,7 +1179,9 @@ function Formulario({
           saiuPrincipal && saiuAjudante
             ? "marcas_sairam"
             : saiuPrincipal
-              ? "marca_principal_saiu"
+              ? irmao
+                ? "marca_irmao_saiu"
+                : "marca_principal_saiu"
               : saiuAjudante
                 ? "marca_ajudante_saiu"
                 : null;
@@ -1176,9 +1230,30 @@ function Formulario({
    * par repetido fariam a pessoa perguntar se ele aconteceu duas vezes.
    */
   function etiquetasDaParte(parte: Rascunho): EtiquetasDaParte {
-    const ausencia = ausenciaDaParte(parte);
-    // Sem ajudante não há par, e sem sugestão não há preferência: a parte
-    // de irmão só pode ter a etiqueta de ausência.
+    const ausencia = {
+      ...ausenciaDaParte(parte),
+      mes: mesDaParte(parte),
+      mesNaoConferido:
+        noMesFalhou && sem && (parte.principal || parte.ajudante)
+          ? mesPorExtenso(sem)
+          : null,
+    };
+    // Sem ajudante não há par: a parte de irmão só tem a ausência, o mês e,
+    // se o dono trocou o que o Mii sugeriu, "Trocado por você".
+    if (formaDa(parte) === "irmao") {
+      const s = parte.sugerida;
+      const trocado = Boolean(
+        s &&
+          parte.principal &&
+          (s.tipo !== parte.tipo || s.principal !== parte.principal),
+      );
+      return {
+        lista: trocado ? ["trocado"] : [],
+        daSugestao: false,
+        naoConferido: false,
+        ...ausencia,
+      };
+    }
     if (
       formaDa(parte) !== "irmas" ||
       !completa(parte) ||
@@ -1214,6 +1289,24 @@ function Formulario({
       naoConferido: situacao === "nao_conferido",
       ...ausencia,
     };
+  }
+
+  /**
+   * Quem desta parte já tem parte em outro dia do mês da reunião, com os
+   * dias. Vale para qualquer nome escolhido, à mão ou sugerido: a etiqueta
+   * é um fato sobre o mês, e não sobre quem escolheu.
+   */
+  function mesDaParte(parte: Rascunho): EtiquetasDaParte["mes"] {
+    if (!sem) return [];
+    const escolhidas = [
+      ...new Set([parte.principal, parte.ajudante].filter(Boolean).map(Number)),
+    ];
+    return escolhidas.flatMap((id) => {
+      const dias = noMes.get(id);
+      return dias && dias.length > 0
+        ? [{ id, nome: porId.get(id)?.nome ?? "Esta pessoa", dias }]
+        : [];
+    });
   }
 
   /**
@@ -1345,10 +1438,7 @@ function Formulario({
       // a substituta é mais um: ela não sai do lugar na fila. Só as irmãs:
       // os irmãos ainda não têm fila.
       const substitutas = partes.reduce(
-        (n, p, i) =>
-          formas[i] === "irmas"
-            ? n + Number(p.principalSubstituta) + Number(p.ajudanteSubstituta)
-            : n,
+        (n, p) => n + Number(p.principalSubstituta) + Number(p.ajudanteSubstituta),
         0,
       );
       const deIrmas = formas.includes("irmas");
@@ -1363,11 +1453,14 @@ function Formulario({
         `Semana de ${dataCurta(data)} ${registradas > 0 ? "corrigida" : "registrada"}, ` +
           `com ${gravadas.length} ${gravadas.length === 1 ? "parte" : "partes"}. ` +
           `As páginas ${paginas} já foram atualizadas.` +
-          (substitutas === 1
-            ? " A substituta continua no mesmo lugar da fila."
-            : substitutas > 1
-              ? " As substitutas continuam no mesmo lugar da fila."
-              : ""),
+          (substitutas === 0
+            ? ""
+            : deIrmao
+              ? // Os dois grupos: "quem só cobriu" serve a irmã e a irmão.
+                " Quem só cobriu continua no mesmo lugar da fila."
+              : substitutas === 1
+                ? " A substituta continua no mesmo lugar da fila."
+                : " As substitutas continuam no mesmo lugar da fila."),
       );
       recomecar();
     } catch (erro) {
@@ -1424,6 +1517,8 @@ function Formulario({
       larga={larga}
       comData={sem !== null}
       anoAtual={new Date().getFullYear()}
+      irmaos={haPartesDeIrmao ? { estado: filasDosIrmaos, tipos: todosOsTipos } : null}
+      noMes={noMes}
       aoTentarDeNovo={() => {
         setVersaoDaFila((v) => v + 1);
         if (pares.nome === "erro") setVersaoDosPares((v) => v + 1);
@@ -1521,6 +1616,8 @@ function Formulario({
               irmaos={irmaos}
               porId={porId}
               naFila={naFila}
+              filasDosIrmaos={filasDosIrmaos}
+              noMes={noMes}
               ausenteAte={ausenteAte}
               leituraForaDoLugar={
                 Boolean(tipoPorId.get(Number(parte.tipo))?.primeira) &&
@@ -1567,8 +1664,7 @@ function Formulario({
           {/* Sem esta frase, a primeira reação ao botão seria o medo de
               apagar o que já foi escolhido. */}
           <p className={campos.apoio} id={`${idPreencher}-apoio`}>
-            Sugere duplas de irmãs para o que estiver em branco. O que você já escolheu
-            fica.
+            Sugere nomes para o que estiver em branco. O que você já escolheu fica.
           </p>
           {/* O único anúncio de um Preencher: o resumo. Quatro cartões
               anunciando juntos seriam uma avalanche. */}
@@ -1647,6 +1743,8 @@ function CartaoDaParte({
   irmaos,
   porId,
   naFila,
+  filasDosIrmaos,
+  noMes,
   ausenteAte,
   leituraForaDoLugar,
   comData,
@@ -1676,6 +1774,10 @@ function CartaoDaParte({
   irmaos: Pessoa[];
   porId: Map<number, Pessoa>;
   naFila: Map<number, PosicaoNaFila> | null;
+  /** As filas dos irmãos: a ordem e os fatos das opções do campo do irmão. */
+  filasDosIrmaos: EstadoDasFilasDosIrmaos;
+  /** Quem já tem parte em outro dia do mês da reunião. */
+  noMes: Map<number, string[]>;
   ausenteAte: (pessoa: Pessoa) => string | null;
   /** A Leitura está aqui, e há outra parte antes dela. */
   leituraForaDoLugar: boolean;
@@ -1707,6 +1809,7 @@ function CartaoDaParte({
     etiquetas: `etiquetas-${indice}`,
     naoConferido: `nao-conferido-${indice}`,
     ausenciaNaoConferida: `ausencia-nao-conferida-${indice}`,
+    mesNaoConferido: `mes-nao-conferido-${indice}`,
     linha: `linha-${indice}`,
     erro: `erro-da-sugestao-${indice}`,
     apoioDaMarca: `apoio-da-marca-${indice}`,
@@ -1721,9 +1824,13 @@ function CartaoDaParte({
   // para serem ouvidas de novo ao voltar a qualquer um dos campos.
   const descricao =
     [
-      (etiquetas.lista.length > 0 || etiquetas.ausentes.length > 0) && ids.etiquetas,
+      (etiquetas.lista.length > 0 ||
+        etiquetas.ausentes.length > 0 ||
+        etiquetas.mes.length > 0) &&
+        ids.etiquetas,
       etiquetas.naoConferido && ids.naoConferido,
       etiquetas.ausenciaNaoConferida && ids.ausenciaNaoConferida,
+      etiquetas.mesNaoConferido && ids.mesNaoConferido,
       parte.linha && ids.linha,
     ]
       .filter(Boolean)
@@ -1767,7 +1874,26 @@ function CartaoDaParte({
     // tela até a nova chegar, e as marcas dela seriam de outra reunião.
     const ate = comData ? ausenteAte(pessoa) : null;
     if (ate) fatos.push(`ausente até ${dataDaFila(ate, anoAtual)}`);
+    // Depois da ausência, antes do cadastro: é aviso, e não impedimento.
+    const dias = comData ? noMes.get(pessoa.id) : undefined;
+    if (dias && dias.length > 0) {
+      fatos.push(`já tem ${partesNoMes(dias, anoAtual)}`);
+    }
     if (cadastro) fatos.push(cadastro);
+    if (pessoa.grupo === "irmao") {
+      // A fila da parte escolhida; a data da última, e não o papel, que o
+      // irmão não tem.
+      const daFila = posicaoNaFilaDosIrmaos.get(pessoa.id);
+      if (daFila) {
+        fatos.push(`${daFila.posicao}º na fila`);
+        fatos.push(
+          daFila.ultima
+            ? `fez em ${dataDaFila(daFila.ultima.data, anoAtual)}`
+            : "nunca fez",
+        );
+      }
+      return fatos.join(" · ");
+    }
     const posicao = naFila?.get(pessoa.id);
     if (posicao) {
       fatos.push(`${posicao.posicao}º na fila`);
@@ -1787,6 +1913,16 @@ function CartaoDaParte({
   // Principal: todas as ativas, porque o sistema sinaliza e nunca
   // bloqueia. Quem está fora do cadastro vai para um segundo grupo, com o
   // motivo no próprio nome.
+  // A fila dos irmãos da parte escolhida: Leitura, a da Leitura; Discurso e
+  // Explicando, a do Discurso. Trocar a parte reordena as opções, e o
+  // irmão escolhido continua escolhido.
+  const filaDoTipo =
+    filasDosIrmaos.nome === "pronta" && tipoEscolhido !== null
+      ? filasDosIrmaos.filas.find((f) => f.tipos.includes(tipoEscolhido))
+      : undefined;
+  const posicaoNaFilaDosIrmaos = new Map(
+    (filaDoTipo?.pessoas ?? []).map((p) => [p.pessoa_id, p]),
+  );
   const foraDoCadastro = (p: Pessoa): string | null =>
     p.so_ajudante
       ? "só ajudante"
@@ -1796,7 +1932,15 @@ function CartaoDaParte({
   // Para o irmão, a mesma divisão, pela caixa da fila no cadastro dele.
   // "Só ajudante" não existe para irmão.
   const grupoDasOpcoes = forma === "irmao" ? irmaos : ativas;
-  const pelo = grupoDasOpcoes.filter((p) => !foraDoCadastro(p));
+  const doCadastro = grupoDasOpcoes.filter((p) => !foraDoCadastro(p));
+  // Para o irmão, o topo do seletor é a recomendação, como nas irmãs. Sem a
+  // fila, a ordem alfabética de sempre.
+  const emPosicao = (id: number) =>
+    posicaoNaFilaDosIrmaos.get(id)?.posicao ?? Number.MAX_SAFE_INTEGER;
+  const pelo =
+    forma === "irmao" && filaDoTipo
+      ? [...doCadastro].sort((a, b) => emPosicao(a.id) - emPosicao(b.id))
+      : doCadastro;
   const fora = grupoDasOpcoes.filter((p) => foraDoCadastro(p));
   const principalExtra = extra(parte.principal);
   const ajudanteExtra = extra(parte.ajudante);
@@ -1809,8 +1953,8 @@ function CartaoDaParte({
     forma === "irmao"
       ? Boolean(parte.principal)
       : forma === "irmas" && Boolean(parte.principal && parte.ajudante);
-  // Outra sugestão é só para duplas: o Mii ainda não sugere irmãos.
-  const podeOutra = forma === "irmas" && completa;
+  // Outra sugestão pede alguém na tela: a dupla inteira, ou o irmão.
+  const podeOutra = completa;
 
   // Ao tocar "Marcar substituição", o botão deixa de existir: o foco vai
   // para a primeira caixa, e não cai no topo do documento.
@@ -1835,7 +1979,9 @@ function CartaoDaParte({
   // atropelariam a leitura. Quem anuncia é a região do fim do cartão.
   const blocoDasEtiquetas = (
     <>
-      {(etiquetas.lista.length > 0 || etiquetas.ausentes.length > 0) && (
+      {(etiquetas.lista.length > 0 ||
+        etiquetas.ausentes.length > 0 ||
+        etiquetas.mes.length > 0) && (
         // biome-ignore lint/a11y/noRedundantRoles: o Safari tira a semântica de lista de quem tem list-style: none
         <ul role="list" id={ids.etiquetas} className={estilo.etiquetas}>
           {/* Primeiro, antes até do par repetido: é a que tem consequência
@@ -1850,11 +1996,32 @@ function CartaoDaParte({
               </span>
             </li>
           ))}
-          {etiquetas.lista.map((codigo) => (
-            <li key={codigo}>
-              <EtiquetaDaRegra codigo={codigo} />
+          {etiquetas.lista
+            .filter((codigo) => ETIQUETAS[codigo].severidade === "forte")
+            .map((codigo) => (
+              <li key={codigo}>
+                <EtiquetaDaRegra codigo={codigo} />
+              </li>
+            ))}
+          {/* A regra do mês, no topo das âmbar: "Preferência cedeu", porque
+              protege a distribuição, como o rodízio, e a escolha manual
+              mais comum que a quebra (uma substituição) é legítima. Uma por
+              pessoa, com o nome e os dias. */}
+          {etiquetas.mes.map(({ id, nome, dias }) => (
+            <li key={`mes-${id}`}>
+              <span className={`${estilo.etiqueta} ${estilo.preferencia}`}>
+                <IconeDeAtencao />
+                {nome} já tem parte {diasDoMes(dias)}
+              </span>
             </li>
           ))}
+          {etiquetas.lista
+            .filter((codigo) => ETIQUETAS[codigo].severidade !== "forte")
+            .map((codigo) => (
+              <li key={codigo}>
+                <EtiquetaDaRegra codigo={codigo} />
+              </li>
+            ))}
         </ul>
       )}
       {etiquetas.naoConferido && (
@@ -1870,6 +2037,13 @@ function CartaoDaParte({
           {forma === "irmao"
             ? "Não foi possível conferir se o irmão escolhido está ausente nesta data."
             : "Não foi possível conferir se as irmãs escolhidas estão ausentes nesta data."}
+        </p>
+      )}
+      {etiquetas.mesNaoConferido && (
+        <p id={ids.mesNaoConferido} className={`${campos.apoio} ${estilo.linhaNeutra}`}>
+          {forma === "irmao"
+            ? `Não foi possível conferir se o irmão escolhido já tem parte em ${etiquetas.mesNaoConferido}.`
+            : `Não foi possível conferir se as irmãs escolhidas já têm parte em ${etiquetas.mesNaoConferido}.`}
         </p>
       )}
       {parte.linha && !linhaDaMarca && (
@@ -2168,7 +2342,7 @@ function CartaoDaParte({
               mesmo lugar da fila" não seria verdade sem fila. */}
           <p id={ids.apoioDaMarca} className={campos.apoio}>
             {forma === "irmao"
-              ? "Marcado, ele não fica com esta como a última parte. A contagem conta normalmente."
+              ? "Marcado, ele continua no mesmo lugar da fila. A contagem conta normalmente."
               : "Quem for marcada continua no mesmo lugar da fila. O par e a contagem de partes contam normalmente."}
           </p>
           {parte.linha && linhaDaMarca && (
@@ -2438,17 +2612,17 @@ function mensagemDaSugestao(erro: unknown): string {
   const motivo = erro instanceof FalhaNaApi ? erro.motivo : null;
   switch (motivo) {
     case "rede":
-      return "Sem conexão, e o Mii não conseguiu sugerir. Verifique a internet e tente de novo, ou escolha as irmãs à mão.";
+      return "Sem conexão, e o Mii não conseguiu sugerir. Verifique a internet e tente de novo, ou escolha os nomes à mão.";
     case "credenciais_invalidas":
       return "A sessão expirou, e o Mii não conseguiu sugerir. Entre de novo para continuar.";
     case "sem_permissao":
       return "Não foi possível sugerir com esta sessão. Recarregue a página e tente de novo.";
     case "sobrecarregado":
-      return "O sistema está ocupado. Tente de novo em instantes, ou escolha as irmãs à mão.";
+      return "O sistema está ocupado. Tente de novo em instantes, ou escolha os nomes à mão.";
     case "invalido":
       return "O servidor recusou o pedido de sugestão. Confira a data e as partes e tente de novo.";
     default:
-      return "Algo deu errado ao sugerir. Tente de novo, ou escolha as irmãs à mão.";
+      return "Algo deu errado ao sugerir. Tente de novo, ou escolha os nomes à mão.";
   }
 }
 

@@ -72,10 +72,13 @@ app.include_router(roteador_rodizio)
 app.include_router(roteador_ausencias)
 
 # Teto para o corpo de uma requisição. O maior corpo legítimo hoje é o
-# de uma semana com o máximo de 20 partes, que mede cerca de 1,7 KB; o
-# login e o cadastro de pessoa ficam bem abaixo disso. Quatro quilobytes
-# deixam folga -- quem for baixar este número precisa conferir aquela
-# conta antes.
+# de uma sugestão com o máximo de 20 partes, 30 recusas e 40 ocupadas, que
+# mede cerca de 4 KB no formato real (com `grupo` em toda parte, desde a
+# Parte 22) -- a folga é pequena, e o teste do maior pedido é quem avisa
+# se um campo novo a estourar. Uma semana gravada mede cerca de 1,7 KB; o
+# login e o cadastro de pessoa ficam bem abaixo. Quem for baixar este
+# número, ou acrescentar um campo por parte, precisa conferir aquela conta
+# antes.
 TAMANHO_MAXIMO_DO_CORPO = 4096
 
 

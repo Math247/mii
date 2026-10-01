@@ -65,8 +65,7 @@ function partes(numeros: number[]): string {
  * dela e as etiquetas que recebeu -- ou `null`, se ficou sem sugestão.
  */
 export function resumoDoPreencher(
-  resultados: { numero: number; etiquetas: string[] | null }[],
-  deIrmao: number[] = [],
+  resultados: { numero: number; etiquetas: string[] | null; deIrmao?: boolean }[],
 ): string {
   const sugeridas = resultados.filter((r) => r.etiquetas !== null);
   const comObservacoes = sugeridas.filter((r) => (r.etiquetas ?? []).length > 0);
@@ -84,24 +83,18 @@ export function resumoDoPreencher(
     const texto = partes(comObservacoes.map((r) => r.numero));
     frases.push(`${texto.charAt(0).toUpperCase()}${texto.slice(1)} têm observações.`);
   }
+  // Quem escolher à mão depende de quem faltou: só irmãs, só irmão, ou os dois.
+  const aMao = semSugestao.every((r) => r.deIrmao)
+    ? "escolha o irmão à mão"
+    : semSugestao.some((r) => r.deIrmao)
+      ? "escolha os nomes à mão"
+      : "escolha as irmãs à mão";
   if (semSugestao.length === 1) {
-    frases.push(
-      `A Parte ${semSugestao[0]?.numero} ficou sem sugestão; escolha as irmãs à mão.`,
-    );
+    frases.push(`A Parte ${semSugestao[0]?.numero} ficou sem sugestão; ${aMao}.`);
   } else if (semSugestao.length > 1) {
     const texto = partes(semSugestao.map((r) => r.numero));
     frases.push(
-      `${texto.charAt(0).toUpperCase()}${texto.slice(1)} ficaram sem sugestão; escolha as irmãs à mão.`,
-    );
-  }
-  // A parte de irmão não é "sem sugestão": o Mii nem tentou, e o resumo
-  // diz isso, em vez de calar sobre ela (Parte 21; a 22 tira esta frase).
-  if (deIrmao.length === 1) {
-    frases.push(`A Parte ${deIrmao[0]} é de irmão: o Mii ainda não sugere irmãos.`);
-  } else if (deIrmao.length > 1) {
-    const texto = partes(deIrmao);
-    frases.push(
-      `${texto.charAt(0).toUpperCase()}${texto.slice(1)} são de irmão: o Mii ainda não sugere irmãos.`,
+      `${texto.charAt(0).toUpperCase()}${texto.slice(1)} ficaram sem sugestão; ${aMao}.`,
     );
   }
   return frases.join(" ");
@@ -119,7 +112,10 @@ export function anuncioDaOutra(
   codigos: string[],
 ): string {
   const etiquetas = etiquetasConhecidas(codigos).map((c) => ETIQUETAS[c].texto);
-  const dupla = `Parte ${numero}: ${principal} com ${ajudante}`;
+  // Na parte de irmão, sem ajudante, é uma pessoa só.
+  const dupla = ajudante
+    ? `Parte ${numero}: ${principal} com ${ajudante}`
+    : `Parte ${numero}: ${principal}`;
   return etiquetas.length === 0
     ? `${dupla}, sem observações.`
     : `${dupla}. ${etiquetas.join(". ")}.`;

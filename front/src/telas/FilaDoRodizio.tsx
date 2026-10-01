@@ -1,8 +1,9 @@
 import { useEffect, useId, useRef } from "react";
-import type { Pessoa, PosicaoNaFila } from "../api/cliente";
+import type { FilaDosIrmaos, Pessoa, PosicaoNaFila, TipoDeParte } from "../api/cliente";
 import { IconeDeAlerta } from "../componentes/IconeDeAlerta";
-import { dataDaFila } from "../datas";
+import { dataDaFila, partesNoMes } from "../datas";
 import botoes from "../estilos/botoes.module.css";
+import { juntarNomes } from "../grupos";
 import estilo from "./FilaDoRodizio.module.css";
 
 /**
@@ -18,11 +19,18 @@ export type EstadoDaFila =
   | { nome: "erro"; ao: "carregar" | "atualizar" }
   | { nome: "pronta"; fila: PosicaoNaFila[]; atualizando: boolean };
 
+/** As filas dos irmãos: as mesmas três situações da das irmãs. */
+export type EstadoDasFilasDosIrmaos =
+  | { nome: "carregando" }
+  | { nome: "erro" }
+  | { nome: "pronta"; filas: FilaDosIrmaos[] };
+
 const APOIO =
   "Quem nunca fez vem primeiro; depois, quem fez há mais tempo. No empate, ordem alfabética.";
 // A data começa vazia em toda visita. Sem esta frase, quem abre a fila
 // antes da data concluiria que ninguém está ausente.
-const SEM_DATA = " Com a data escolhida, a fila mostra também quem está ausente nela.";
+const SEM_DATA =
+  " Com a data escolhida, a fila mostra também quem está ausente nela e quem já tem parte no mesmo mês.";
 const EMPATE =
   " Ainda não há semana registrada, então todas estão empatadas. A fila se ordena conforme as semanas forem salvas.";
 
@@ -47,8 +55,18 @@ export function FilaDoRodizio({
   comData,
   anoAtual,
   aoTentarDeNovo,
+  irmaos = null,
+  noMes,
 }: {
   estado: EstadoDaFila;
+  /**
+   * As filas dos irmãos, quando há parte ativa aberta a irmãos. Sem elas, o
+   * painel é só o das irmãs: uma seção "Filas dos irmãos" vazia, numa
+   * congregação sem parte de irmão, seria uma promessa sem conteúdo.
+   */
+  irmaos?: { estado: EstadoDasFilasDosIrmaos; tipos: TipoDeParte[] } | null;
+  /** Quem já tem parte em outro dia do mês da reunião, com os dias. */
+  noMes?: Map<number, string[]>;
   porId: Map<number, Pessoa>;
   larga: boolean;
   /** Se há data da reunião: sem ela, a fila não sabe quem está ausente. */
@@ -57,6 +75,10 @@ export function FilaDoRodizio({
   aoTentarDeNovo: () => void;
 }) {
   const idTitulo = useId();
+  // O mesmo `name` faz das duas seções um acordeão exclusivo, nativo: abrir
+  // uma fecha a outra, sem JavaScript. Num navegador que não o conheça, as
+  // duas funcionam soltas, e nada some.
+  const grupo = useId();
   const lista = useRef<HTMLDivElement>(null);
   const botao = useRef<HTMLButtonElement>(null);
   const tentou = useRef(false);
@@ -152,6 +174,7 @@ export function FilaDoRodizio({
                 pessoa={pessoa}
                 anoAtual={anoAtual}
                 comData={comData}
+                noMes={noMes?.get(posicao.pessoa_id)}
               />
             );
           })}
@@ -160,30 +183,279 @@ export function FilaDoRodizio({
     </div>
   );
 
-  if (larga) {
+  // Sem filas de irmãos, o painel é o da Parte 21, igual.
+  if (!irmaos) {
+    if (larga) {
+      return (
+        <aside className={estilo.painel} aria-labelledby={idTitulo}>
+          <h2 id={idTitulo} className={estilo.titulo}>
+            Fila das irmãs
+          </h2>
+          {apoio}
+          {corpo}
+        </aside>
+      );
+    }
     return (
-      <aside className={estilo.painel} aria-labelledby={idTitulo}>
-        {/* "das irmãs": com partes de irmão na mesma tela, "Fila do rodízio"
-            prometeria todo mundo, e o dono procuraria um irmão nela. */}
-        <h2 id={idTitulo} className={estilo.titulo}>
-          Fila das irmãs
-        </h2>
+      <details className={estilo.recolhida}>
+        {/* O texto não muda ao abrir: o leitor de tela já anuncia
+            "recolhido" e "expandido" sozinho. */}
+        <summary>
+          Ver a fila das irmãs{estado.nome === "erro" && " (não carregou)"}
+        </summary>
         {apoio}
         {corpo}
+      </details>
+    );
+  }
+
+  const falhou = irmaos.estado.nome === "erro";
+  const secaoDosIrmaos = (
+    <FilasDosIrmaos
+      estado={irmaos.estado}
+      tipos={irmaos.tipos}
+      porId={porId}
+      larga={larga}
+      comData={comData}
+      anoAtual={anoAtual}
+      noMes={noMes}
+      aoTentarDeNovo={aoTentarDeNovo}
+    />
+  );
+
+  // As duas seções, uma aberta por vez, nas duas larguras. Os rótulos
+  // ficam sempre à vista; na tela larga só as linhas rolam.
+  if (larga) {
+    return (
+      <aside
+        className={`${estilo.painel} ${estilo.comIrmaos}`}
+        aria-labelledby={idTitulo}
+      >
+        <h2 id={idTitulo} className={estilo.titulo}>
+          Filas do rodízio
+        </h2>
+        <details name={grupo} open className={estilo.secao}>
+          <summary>Fila das irmãs</summary>
+          {apoio}
+          {corpo}
+        </details>
+        <details name={grupo} className={estilo.secao}>
+          <summary>Filas dos irmãos{falhou && " (não carregou)"}</summary>
+          {secaoDosIrmaos}
+        </details>
       </aside>
     );
   }
 
   return (
-    <details className={estilo.recolhida}>
-      {/* O texto não muda ao abrir: o leitor de tela já anuncia
-          "recolhido" e "expandido" sozinho. */}
-      <summary>
-        Ver a fila das irmãs{estado.nome === "erro" && " (não carregou)"}
-      </summary>
+    <div className={estilo.cartaoDasFilas}>
+      <details name={grupo} className={estilo.dobra}>
+        <summary>
+          Ver a fila das irmãs{estado.nome === "erro" && " (não carregou)"}
+        </summary>
+        {apoio}
+        {corpo}
+      </details>
+      <details name={grupo} className={estilo.dobra}>
+        <summary>Ver as filas dos irmãos{falhou && " (não carregou)"}</summary>
+        {secaoDosIrmaos}
+      </details>
+    </div>
+  );
+}
+
+/** Quando o dia da reunião cai num mês em que a pessoa já tem parte. */
+function MarcaDoMes({ dias, anoAtual }: { dias: string[]; anoAtual: number }) {
+  return <span className={estilo.etiqueta}>Já tem {partesNoMes(dias, anoAtual)}</span>;
+}
+
+/**
+ * As filas dos irmãos, uma por fila do cadastro, com o nome das partes dela.
+ * Cada irmão aparece só nas filas que faz, com a última parte **daquela
+ * fila**: o Irmão Alfa pode ter feito o Discurso semana passada e ser "1º,
+ * nunca fez" na da Leitura -- as filas não se misturam.
+ */
+function FilasDosIrmaos({
+  estado,
+  tipos,
+  porId,
+  larga,
+  comData,
+  anoAtual,
+  noMes,
+  aoTentarDeNovo,
+}: {
+  estado: EstadoDasFilasDosIrmaos;
+  tipos: TipoDeParte[];
+  porId: Map<number, Pessoa>;
+  larga: boolean;
+  comData: boolean;
+  anoAtual: number;
+  noMes?: Map<number, string[]>;
+  aoTentarDeNovo: () => void;
+}) {
+  const idBase = useId();
+  const area = useRef<HTMLDivElement>(null);
+  const botao = useRef<HTMLButtonElement>(null);
+  const tentou = useRef(false);
+
+  // O mesmo cuidado da fila das irmãs: "Tentar de novo" desmonta o bloco de
+  // erro, e o foco que estava no botão iria para o topo da página. Quando a
+  // resposta chega, vai para o que o substituiu.
+  useEffect(() => {
+    if (!tentou.current) return;
+    if (estado.nome === "pronta") {
+      tentou.current = false;
+      area.current?.focus();
+    } else if (estado.nome === "erro") {
+      tentou.current = false;
+      botao.current?.focus();
+    }
+  }, [estado.nome]);
+
+  const nomeDe = (id: number) => tipos.find((t) => t.id === id)?.nome ?? "";
+  // "Discurso" é o nome atual da parte que não é a primeira: se for
+  // renomeada, a frase acompanha.
+  const discurso = tipos.find((t) => t.para_irmaos && !t.primeira && t.ativo)?.nome;
+  const haIrmaoAtivo = [...porId.values()].some((p) => p.grupo === "irmao" && p.ativa);
+  const apoio = (
+    <p className={estilo.apoio}>
+      Cada fila anda sozinha: uma parte numa não muda o lugar na outra. Quem nunca fez
+      vem primeiro; depois, quem fez há mais tempo. No empate, ordem alfabética. Ninguém
+      faz duas partes no mesmo mês
+      {discurso
+        ? `, e o ${discurso} vem antes: quem está no topo das duas fica com ele`
+        : ""}
+      .{!comData && SEM_DATA}
+    </p>
+  );
+  return (
+    <>
       {apoio}
-      {corpo}
-    </details>
+      <div
+        ref={area}
+        className={larga ? estilo.rolagem : estilo.corpo}
+        // Na tela larga a lista rola, e quem não usa mouse precisa poder
+        // focá-la; no celular o -1 só serve para receber o foco depois de
+        // "Tentar de novo".
+        tabIndex={larga ? 0 : -1}
+        aria-busy={estado.nome === "carregando" ? true : undefined}
+      >
+        {estado.nome === "carregando" && (
+          <Esqueleto texto="Carregando as filas dos irmãos…" linhas={3} />
+        )}
+        {estado.nome === "erro" && (
+          <div className={estilo.erro}>
+            <p className={estilo.textoDoErro}>
+              <IconeDeAlerta className={estilo.iconeDoErro} />
+              Não foi possível carregar as filas dos irmãos. Você pode registrar a
+              semana mesmo assim.
+            </p>
+            <button
+              ref={botao}
+              type="button"
+              className={`${botoes.botao} ${botoes.secundario}`}
+              onClick={() => {
+                tentou.current = true;
+                aoTentarDeNovo();
+              }}
+            >
+              Tentar de novo
+            </button>
+          </div>
+        )}
+        {estado.nome === "pronta" && !haIrmaoAtivo && (
+          <p className={estilo.apoio}>
+            Nenhum irmão ativo. Os irmãos se cadastram em Irmãos.
+          </p>
+        )}
+        {estado.nome === "pronta" &&
+          haIrmaoAtivo &&
+          estado.filas.map((fila) => {
+            const so = fila.tipos.length === 1;
+            const idTitulo = `${idBase}-fila-${fila.fila}`;
+            const empatados =
+              fila.pessoas.length > 0 && fila.pessoas.every((p) => p.ultima === null);
+            const titulo = juntarNomes(fila.tipos.map(nomeDe));
+            return (
+              <section key={fila.fila} className={estilo.filaDeIrmaos}>
+                {/* Título de nível 3 só na tela larga, onde há um <h2> acima.
+                    No celular não há, e o <h3> pularia um nível: texto comum,
+                    com a lista apontando para ele. */}
+                {larga ? (
+                  <h3 id={idTitulo} className={estilo.tituloDaFila}>
+                    {titulo}
+                  </h3>
+                ) : (
+                  <p id={idTitulo} className={estilo.tituloDaFila}>
+                    {titulo}
+                  </p>
+                )}
+                {fila.pessoas.length === 0 && (
+                  <p className={estilo.apoio}>
+                    Nenhum irmão faz esta parte ainda. As partes de cada irmão se marcam
+                    em Irmãos.
+                  </p>
+                )}
+                {empatados && (
+                  <p className={estilo.apoio}>
+                    Ainda não há parte registrada nesta fila, então todos estão
+                    empatados. Ela se ordena conforme as semanas forem salvas.
+                  </p>
+                )}
+                {fila.pessoas.length > 0 && (
+                  // biome-ignore lint/a11y/noRedundantRoles: o Safari precisa dele
+                  <ol role="list" aria-labelledby={idTitulo} className={estilo.lista}>
+                    {fila.pessoas.map((posicao) => {
+                      const pessoa = porId.get(posicao.pessoa_id);
+                      if (!pessoa) return null;
+                      const { ultima } = posicao;
+                      const dias = comData ? noMes?.get(pessoa.id) : undefined;
+                      return (
+                        <li key={pessoa.id} className={estilo.linha}>
+                          <span className={estilo.posicao}>{posicao.posicao}º</span>
+                          <span className={estilo.texto}>
+                            <span className={estilo.nome}>{pessoa.nome}</span>
+                            {comData && posicao.ausente_ate && (
+                              <span className={estilo.etiqueta}>
+                                Ausente até {dataDaFila(posicao.ausente_ate, anoAtual)}
+                              </span>
+                            )}
+                            {dias && dias.length > 0 && (
+                              <MarcaDoMes dias={dias} anoAtual={anoAtual} />
+                            )}
+                            <span className={estilo.ultima}>
+                              {ultima ? (
+                                <>
+                                  <span className={estilo.soLeitor}>
+                                    última parte nesta fila em{" "}
+                                  </span>
+                                  {dataDaFila(ultima.data, anoAtual)}
+                                  {/* Numa fila de uma parte só, repetir o nome
+                                      que está no título seria ruído. */}
+                                  {!so && (
+                                    <>
+                                      <span aria-hidden="true"> · </span>
+                                      <span className={estilo.soLeitor}>, </span>
+                                      {nomeDe(ultima.tipo_de_parte_id)}
+                                    </>
+                                  )}
+                                </>
+                              ) : (
+                                "nunca fez"
+                              )}
+                            </span>
+                          </span>
+                        </li>
+                      );
+                    })}
+                  </ol>
+                )}
+              </section>
+            );
+          })}
+      </div>
+    </>
   );
 }
 
@@ -192,11 +464,13 @@ function Linha({
   pessoa,
   anoAtual,
   comData,
+  noMes,
 }: {
   posicao: PosicaoNaFila;
   pessoa: Pessoa;
   anoAtual: number;
   comData: boolean;
+  noMes?: string[];
 }) {
   const { ultima } = posicao;
   return (
@@ -211,6 +485,9 @@ function Linha({
           <span className={estilo.etiqueta}>
             Ausente até {dataDaFila(posicao.ausente_ate, anoAtual)}
           </span>
+        )}
+        {comData && noMes && noMes.length > 0 && (
+          <MarcaDoMes dias={noMes} anoAtual={anoAtual} />
         )}
         {pessoa.so_ajudante && <span className={estilo.etiqueta}>Só ajudante</span>}
         {/* O que se vê é "07/10 · principal"; o que se ouve é "última
@@ -234,13 +511,19 @@ function Linha({
   );
 }
 
-/** Seis linhas no formato das reais, para a lista não pular quando chegar. */
-function Esqueleto() {
+/** Linhas no formato das reais, para a lista não pular quando chegar. */
+function Esqueleto({
+  texto = "Carregando a fila…",
+  linhas = 6,
+}: {
+  texto?: string;
+  linhas?: number;
+}) {
   return (
     <>
-      <p className={estilo.soLeitor}>Carregando a fila…</p>
+      <p className={estilo.soLeitor}>{texto}</p>
       <ul className={estilo.lista} aria-hidden="true">
-        {Array.from({ length: 6 }, (_, i) => (
+        {Array.from({ length: linhas }, (_, i) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: linhas fixas e idênticas
           <li key={i} className={`${estilo.linha} ${estilo.esqueleto}`}>
             <span className={estilo.barra} style={{ width: "2ch" }} />

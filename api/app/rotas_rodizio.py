@@ -11,6 +11,12 @@
 As duas aceitam `?sem=AAAA-MM-DD`: a data da semana que está sendo
 registrada fica de fora da conta (veja `rodizio.carregar`).
 
+- `GET /api/filas-dos-irmaos`: uma fila por fila do cadastro de partes, com
+  os irmãos ativos que a fazem, na ordem do rodízio. As filas dos irmãos
+  são independentes: a última parte de cada irmão é a **daquela fila**.
+- `GET /api/no-mes?em=AAAA-MM-DD`: quem (irmã ou irmão) tem parte em outra
+  data do mesmo mês do calendário, e em quais dias. É a regra do mês: a
+  sugestão a evita, e a tela avisa quando a escolha a quebra.
 - `POST /api/sugestao`: as duplas sugeridas para as partes vazias da
   semana, com as etiquetas do que foi afrouxado. Não grava nada: a
   semana só é gravada pelo `PUT /api/semanas/{data}`, quando o dono
@@ -63,6 +69,31 @@ class PosicaoNaFila(BaseModel):
     ausente_ate: datetime.date | None
 
 
+class UltimaNaFilaResposta(BaseModel):
+    data: datetime.date
+    # Qual parte foi: numa fila de duas partes (Explicando e Discurso) é a
+    # única coisa que distingue as duas.
+    tipo_de_parte_id: int
+
+
+class PosicaoNaFilaDosIrmaos(BaseModel):
+    pessoa_id: int
+    posicao: int
+    ultima: UltimaNaFilaResposta | None
+    ausente_ate: datetime.date | None
+
+
+class FilaDosIrmaos(BaseModel):
+    fila: int
+    tipos: list[int]
+    pessoas: list[PosicaoNaFilaDosIrmaos]
+
+
+class NoMes(BaseModel):
+    pessoa_id: int
+    dias: list[datetime.date]
+
+
 class ParFeito(BaseModel):
     principal_id: int
     ajudante_id: int
@@ -105,6 +136,46 @@ def fila(_: UsuarioAtual, sem: Sem = None, em: Em = None) -> list[PosicaoNaFila]
     return resposta
 
 
+@roteador.get("/filas-dos-irmaos")
+def filas_dos_irmaos(
+    _: UsuarioAtual, sem: Sem = None, em: Em = None
+) -> list[FilaDosIrmaos]:
+    atual = rodizio.carregar(sem, ausentes_em=em)
+    resposta = []
+    for fila in atual.filas_dos_irmaos():
+        posicoes = []
+        for posicao, pessoa in enumerate(fila.pessoas, start=1):
+            ultima = atual.ultima_na_fila(fila.fila, pessoa.id)
+            posicoes.append(
+                PosicaoNaFilaDosIrmaos(
+                    pessoa_id=pessoa.id,
+                    posicao=posicao,
+                    ultima=(
+                        None
+                        if ultima is None
+                        else UltimaNaFilaResposta(
+                            data=ultima.data, tipo_de_parte_id=ultima.tipo_de_parte_id
+                        )
+                    ),
+                    ausente_ate=atual.ausente_ate(pessoa.id),
+                )
+            )
+        resposta.append(
+            FilaDosIrmaos(fila=fila.fila, tipos=list(fila.tipos), pessoas=posicoes)
+        )
+    return resposta
+
+
+@roteador.get("/no-mes")
+def no_mes(_: UsuarioAtual, em: Annotated[datetime.date, Query()]) -> list[NoMes]:
+    # A data em edição sai da conta (`sem`): salvar vai substituí-la.
+    atual = rodizio.carregar(em, mes_em=em)
+    return [
+        NoMes(pessoa_id=pessoa_id, dias=list(dias))
+        for pessoa_id, dias in sorted(atual.no_mes().items())
+    ]
+
+
 @roteador.get("/pares")
 def pares(_: UsuarioAtual, sem: Sem = None) -> list[ParFeito]:
     return [
@@ -130,6 +201,13 @@ class ParteParaSugerir(BaseModel):
     principal_id: int | None = Field(default=None, gt=0)
     ajudante_id: int | None = Field(default=None, gt=0)
     evitar: list[ParFeito] = Field(default_factory=list)
+    # De quem é a parte. Sem ele, vale o da parte -- e uma parte dos dois
+    # grupos (Explicando) pede que o dono diga: o servidor não adivinha.
+    grupo: Literal["irmas", "irmao"] | None = None
+    # Os irmãos já recusados nesta parte, para "Outra sugestão".
+    evitar_irmaos: list[Annotated[int, Field(gt=0)]] = Field(
+        default_factory=list, max_length=30
+    )
 
     @model_validator(mode="after")
     def _duas_pessoas(self) -> "ParteParaSugerir":
@@ -137,7 +215,13 @@ class ParteParaSugerir(BaseModel):
             raise PydanticCustomError(
                 "ajudante_igual_a_principal", "a ajudante precisa ser outra pessoa"
             )
-        completa = self.principal_id is not None and self.ajudante_id is not None
+        if self.grupo == "irmao" and self.ajudante_id is not None:
+            raise PydanticCustomError(
+                "irmao_com_ajudante", "o irmão faz a parte sozinho"
+            )
+        completa = self.principal_id is not None and (
+            self.ajudante_id is not None or self.grupo == "irmao"
+        )
         if not completa and self.tipo_de_parte_id is None:
             raise PydanticCustomError(
                 "tipo_obrigatorio", "a parte a completar precisa do tipo"
@@ -158,14 +242,18 @@ class PedidoDeSugestao(BaseModel):
 
     @model_validator(mode="after")
     def _recusas_com_teto(self) -> "PedidoDeSugestao":
-        if sum(len(p.evitar) for p in self.partes) > MAXIMO_DE_RECUSAS:
+        if (
+            sum(len(p.evitar) + len(p.evitar_irmaos) for p in self.partes)
+            > MAXIMO_DE_RECUSAS
+        ):
             raise PydanticCustomError("recusas_demais", "recusas demais no pedido")
         return self
 
 
 class DuplaSugerida(BaseModel):
     principal_id: int
-    ajudante_id: int
+    # `None` na parte de irmão, que é de uma pessoa só.
+    ajudante_id: int | None
     etiquetas: list[rodizio.Etiqueta]
 
 
@@ -179,25 +267,37 @@ class SemanaSugerida(BaseModel):
 def sugestao(
     pedido: PedidoDeSugestao, _: ExigeAdministrador, __: ExigeCsrf
 ) -> SemanaSugerida:
-    # O que é barato vem primeiro: um tipo desconhecido é recusado antes
-    # de o histórico inteiro ser lido.
-    # Só as partes de irmãs: a sugestão é de duplas. As partes de irmão a
-    # tela nem manda, porque o Mii ainda não sugere irmãos (Parte 22).
-    tipos = {t.id for t in partes.listar() if t.para_irmas}
-    if any(
-        p.tipo_de_parte_id is not None and p.tipo_de_parte_id not in tipos
-        for p in pedido.partes
-    ):
-        raise recusa("tipo_nao_encontrado")
+    # O que é barato vem primeiro: um tipo desconhecido, ou que não é do
+    # grupo da parte, é recusado antes de o histórico inteiro ser lido.
+    cadastro = {t.id: t for t in partes.listar()}
+    de_irmao: list[bool] = []
+    for p in pedido.partes:
+        tipo = cadastro.get(p.tipo_de_parte_id) if p.tipo_de_parte_id else None
+        if p.tipo_de_parte_id is not None and tipo is None:
+            raise recusa("tipo_nao_encontrado")
+        irmao = p.grupo == "irmao"
+        if p.grupo is None and tipo is not None:
+            # Sem o grupo, vale o da parte; a parte dos dois (Explicando)
+            # sem grupo é dupla, como era antes dos irmãos. A tela sempre
+            # diz o grupo.
+            irmao = tipo.para_irmaos and not tipo.para_irmas
+        if tipo is not None and not (tipo.para_irmaos if irmao else tipo.para_irmas):
+            raise recusa("tipo_nao_encontrado")
+        de_irmao.append(irmao)
 
-    # Quem está ausente na data da reunião não é sugerida.
-    atual = rodizio.carregar(pedido.data, ausentes_em=pedido.data)
-    ids = set(pedido.ocupadas) | {
-        i
-        for p in pedido.partes
-        for i in (p.principal_id, p.ajudante_id)
-        if i is not None
-    }
+    # Quem está ausente na data da reunião não é sugerido, e quem já tem
+    # parte no mês fica para depois (a regra do mês não trava).
+    atual = rodizio.carregar(pedido.data, ausentes_em=pedido.data, mes_em=pedido.data)
+    ids = (
+        set(pedido.ocupadas)
+        | {
+            i
+            for p in pedido.partes
+            for i in (p.principal_id, p.ajudante_id)
+            if i is not None
+        }
+        | {i for p in pedido.partes for i in p.evitar_irmaos}
+    )
     if not all(atual.conhece(i) for i in ids):
         raise recusa("pessoa_nao_encontrada")
 
@@ -208,8 +308,10 @@ def sugestao(
                 principal=p.principal_id,
                 ajudante=p.ajudante_id,
                 evitar=tuple((e.principal_id, e.ajudante_id) for e in p.evitar),
+                irmao=irmao,
+                evitar_irmaos=tuple(p.evitar_irmaos),
             )
-            for p in pedido.partes
+            for p, irmao in zip(pedido.partes, de_irmao, strict=True)
         ],
         pedido.ocupadas,
     )

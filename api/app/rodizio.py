@@ -35,6 +35,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 from . import ausencias, pessoas
+from . import partes as cadastro_de_partes
 from .banco import conexao
 from .designacoes import UltimaParte
 
@@ -77,6 +78,37 @@ class Feita:
 
 
 @dataclass(frozen=True)
+class FeitaDeIrmao:
+    """Uma parte de irmão passada: quem fez, qual parte, em que data.
+
+    `substituta` diz que ele só cobriu a parte de outro: a fila ignora, como
+    nas irmãs.
+    """
+
+    data: datetime.date
+    pessoa_id: int
+    tipo_de_parte_id: int
+    substituta: bool = False
+
+
+@dataclass(frozen=True)
+class UltimaNaFila:
+    """A última parte de um irmão **numa fila**, e qual parte foi."""
+
+    data: datetime.date
+    tipo_de_parte_id: int
+
+
+@dataclass(frozen=True)
+class FilaDeIrmaos:
+    """Uma fila dos irmãos: as partes dela e quem a faz, na ordem do rodízio."""
+
+    fila: int
+    tipos: tuple[int, ...]
+    pessoas: tuple[pessoas.Pessoa, ...]
+
+
+@dataclass(frozen=True)
 class PedidoDeParte:
     """Uma parte da semana como está na tela, antes de sugerir.
 
@@ -90,9 +122,15 @@ class PedidoDeParte:
     principal: int | None = None
     ajudante: int | None = None
     evitar: tuple[Par, ...] = ()
+    # Parte de irmão: uma pessoa só, em `principal`. `evitar_irmaos` são os
+    # que o dono já recusou nesta parte com "Outra sugestão".
+    irmao: bool = False
+    evitar_irmaos: tuple[int, ...] = ()
 
     @property
     def completa(self) -> bool:
+        if self.irmao:
+            return self.principal is not None
         return self.principal is not None and self.ajudante is not None
 
     @property
@@ -114,7 +152,8 @@ class Sugestao:
     """Uma dupla sugerida e o que foi afrouxado para chegar nela."""
 
     principal_id: int
-    ajudante_id: int
+    # `None` na sugestão de uma parte de irmão, que é de uma pessoa só.
+    ajudante_id: int | None
     etiquetas: tuple[Etiqueta, ...]
 
 
@@ -137,14 +176,35 @@ class Rodizio:
         designacoes: Iterable[Feita],
         importados: Iterable[Par] = (),
         ausentes: Mapping[int, datetime.date] | None = None,
+        *,
+        irmaos: Iterable[pessoas.Pessoa] = (),
+        partes_dos_irmaos: Iterable[FeitaDeIrmao] = (),
+        tipos: Iterable[cadastro_de_partes.TipoDeParte] = (),
+        no_mes: Mapping[int, tuple[datetime.date, ...]] | None = None,
     ) -> None:
         cadastro = list(cadastro)
+        irmaos = list(irmaos)
+        tipos = list(tipos)
+        # Quem já tem parte em outra data do mesmo mês do calendário da
+        # reunião, com os dias. A sugestão evita; a tela avisa. Não trava.
+        self._no_mes = dict(no_mes or {})
+        self._tipos = {t.id: t for t in tipos}
         # Quem está ausente na data de referência, com o último dia da
         # ausência. A sugestão não a escolhe; a fila e a tela a mostram.
         self._ausentes = dict(ausentes or {})
         # Todas, ativas ou não: quem o dono escolheu à mão numa semana
         # antiga pode ter sido desativada depois, e a escolha dele vale.
-        self._por_id = {p.id: p for p in cadastro}
+        self._por_id = {p.id: p for p in [*cadastro, *irmaos]}
+        self._irmaos = irmaos
+        # A última parte de cada irmão em cada fila. As filas são
+        # independentes: quem fez a Leitura não sai do lugar na do Discurso.
+        self._ultima_na_fila: dict[tuple[int, int], UltimaNaFila] = {}
+        for f in sorted(partes_dos_irmaos, key=lambda f: f.data):
+            tipo = self._tipos.get(f.tipo_de_parte_id)
+            if tipo is not None and not f.substituta:
+                self._ultima_na_fila[(tipo.fila, f.pessoa_id)] = UltimaNaFila(
+                    f.data, f.tipo_de_parte_id
+                )
         self._ultima: dict[int, UltimaParte] = {}
         # A última vez que cada par aconteceu. `None` quando ele só existe
         # no histórico importado, que não sabe datas.
@@ -184,6 +244,47 @@ class Rodizio:
     def pares(self) -> list[Par]:
         """Todos os pares que já aconteceram, nas duas fontes, em ordem."""
         return sorted(self._quando)
+
+    def filas_dos_irmaos(self) -> list[FilaDeIrmaos]:
+        """As filas dos irmãos, na ordem do cadastro de partes.
+
+        Uma por fila do cadastro que tenha parte ativa aberta a irmãos. Cada
+        uma tem só os irmãos **ativos que a fazem**: quem não faz a Leitura
+        não tem lugar na fila dela, e a sugestão nunca o proporia ali.
+        """
+        tipos_da_fila: dict[int, list[int]] = {}
+        for t in self._tipos.values():
+            if t.ativo and t.para_irmaos:
+                tipos_da_fila.setdefault(t.fila, []).append(t.id)
+        filas = []
+        for fila, ids in tipos_da_fila.items():
+            membros = [
+                p for p in self._irmaos if p.ativa and any(i in p.partes for i in ids)
+            ]
+            membros.sort(key=lambda p: self._chave_de_irmao(fila, p))
+            filas.append(FilaDeIrmaos(fila, tuple(ids), tuple(membros)))
+        return filas
+
+    def ultima_na_fila(self, fila: int, pessoa_id: int) -> UltimaNaFila | None:
+        return self._ultima_na_fila.get((fila, pessoa_id))
+
+    def dias_no_mes(self, pessoa_id: int) -> tuple[datetime.date, ...]:
+        """Os dias, em outras datas do mês da reunião, em que a pessoa tem parte."""
+        return self._no_mes.get(pessoa_id, ())
+
+    def no_mes(self) -> dict[int, tuple[datetime.date, ...]]:
+        return dict(self._no_mes)
+
+    def _chave_de_irmao(
+        self, fila: int, pessoa: pessoas.Pessoa
+    ) -> tuple[datetime.date, str, str, int]:
+        ultima = self._ultima_na_fila.get((fila, pessoa.id))
+        return (
+            _NUNCA if ultima is None else ultima.data,
+            _sem_acento(pessoa.nome),
+            pessoa.nome,
+            pessoa.id,
+        )
 
     def ausente_ate(self, pessoa_id: int) -> datetime.date | None:
         """O último dia da ausência de quem está ausente na data, ou `None`."""
@@ -290,25 +391,42 @@ class Rodizio:
         # Primeiro, um par inédito. A do topo da fila tenta os dois papéis
         # -- o da alternância primeiro -- antes de a sugestão passar para a
         # seguinte. É o "tenta outra principal antes de desistir".
-        for ancora in livres:
-            for papel in self._papeis_por_preferencia(ancora):
-                if not pode(ancora, papel):
+        #
+        # **Duas passadas: a regra do mês cede antes do par repetido.** Na
+        # primeira, quem já tem parte no mês do calendário fica de fora (a
+        # escolha do dono não: ela vale). Se não sobra par, a segunda passada
+        # aceita quem tem parte no mês, e a tela avisa -- é a regra que
+        # "não trava". Só depois disso a sugestão repete um par, que o
+        # CLAUDE.md põe como último recurso.
+        for evitar_mes in (True, False):
+            if not evitar_mes and not self._no_mes:
+                break
+
+            def no_mes(p: pessoas.Pessoa, evitar: bool = evitar_mes) -> bool:
+                return evitar and p.id in self._no_mes and p.id not in fixas
+
+            for ancora in livres:
+                if no_mes(ancora):
                     continue
-                outro = _oposto(papel)
-                validas = [
-                    p
-                    for p in livres
-                    if p.id != ancora.id
-                    and pode(p, outro)
-                    and _par(ancora, papel, p) not in feitos
-                    and _par(ancora, papel, p) not in recusados
-                ]
-                if validas:
-                    parceira = self._pela_alternancia(validas, outro)
-                    esta_principal, esta_ajudante = _papeis(ancora, papel, parceira)
-                    return self._montar(
-                        esta_principal, esta_ajudante, livres, fixas, repetido=False
-                    )
+                for papel in self._papeis_por_preferencia(ancora):
+                    if not pode(ancora, papel):
+                        continue
+                    outro = _oposto(papel)
+                    validas = [
+                        p
+                        for p in livres
+                        if p.id != ancora.id
+                        and not no_mes(p)
+                        and pode(p, outro)
+                        and _par(ancora, papel, p) not in feitos
+                        and _par(ancora, papel, p) not in recusados
+                    ]
+                    if validas:
+                        parceira = self._pela_alternancia(validas, outro)
+                        esta_principal, esta_ajudante = _papeis(ancora, papel, parceira)
+                        return self._montar(
+                            esta_principal, esta_ajudante, livres, fixas, repetido=False
+                        )
 
         # Beco sem saída: todo par possível já aconteceu. Repete o que
         # aconteceu há mais tempo, e a etiqueta avisa. O importado, sem
@@ -336,30 +454,80 @@ class Rodizio:
             return None
         return self._montar(melhor[1], melhor[2], livres, fixas, repetido=True)
 
+    def sugerir_irmao(
+        self,
+        tipo_de_parte_id: int,
+        ocupadas: Iterable[int] = (),
+        *,
+        evitar: Iterable[int] = (),
+    ) -> int | None:
+        """O irmão para uma parte, ou `None` se não houver irmão possível.
+
+        O primeiro da fila **daquela parte** entre quem pode agora: ativo,
+        não ausente, sem outra parte nesta reunião, e que o dono não
+        recusou. Quem já tem parte no mês fica para depois, e só é proposto
+        se não sobra mais ninguém -- a regra do mês não trava. Entre os que
+        já têm parte no mês, vale a ordem da fila: a sugestão não vai
+        buscar "quem tem menos partes", que seria uma regra nova.
+        """
+        tipo = self._tipos.get(tipo_de_parte_id)
+        if tipo is None:
+            return None
+        fila = next((f for f in self.filas_dos_irmaos() if f.fila == tipo.fila), None)
+        if fila is None:
+            return None
+        fora = set(ocupadas) | set(evitar) | self._ausentes.keys()
+        livres = [p.id for p in fila.pessoas if p.id not in fora]
+        sem_mes = [i for i in livres if i not in self._no_mes]
+        escolhidos = sem_mes or livres
+        return escolhidos[0] if escolhidos else None
+
     def sugerir_semana(
         self, partes: Sequence[PedidoDeParte], ocupadas: Iterable[int] = ()
     ) -> list[Sugestao | None]:
-        """Uma dupla para cada parte, na ordem pedida.
+        """Uma sugestão para cada parte, na ordem pedida.
 
-        O que o dono escolheu à mão fica, e pesa antes de tudo: as irmãs
-        escolhidas em **qualquer** parte estão ocupadas para as outras --
-        uma parte vazia no topo não pode levar quem ele já pôs na Parte 3.
-        Por isso a dupla que ele completou não precisa entrar no
-        rascunho: com as duas ocupadas, ela não tem como ser sugerida de
-        novo. Depois, cada dupla sugerida ocupa as duas pessoas para as
-        partes seguintes e entra no rascunho, para a mesma dupla não sair
-        duas vezes.
+        O que o dono escolheu à mão fica, e pesa antes de tudo: quem ele pôs
+        em **qualquer** parte está ocupado para as outras -- uma parte vazia
+        no topo não pode levar quem ele já pôs na Parte 3. Por isso a dupla
+        que ele completou não precisa entrar no rascunho: com as duas
+        ocupadas, ela não tem como ser sugerida de novo. Depois, cada
+        sugestão ocupa as pessoas para as partes seguintes e, nas duplas,
+        entra no rascunho, para a mesma dupla não sair duas vezes.
 
         A parte completa volta como está, sem etiqueta: não há o que
         sugerir nela.
+
+        **O Discurso vem antes da Leitura.** As partes de irmão são
+        resolvidas com as que não são a primeira da semana na frente,
+        qualquer que seja a ordem dos cartões: quem está no topo das duas
+        filas fica com o Discurso, e a Leitura recebe o seguinte. Vale
+        dentro da semana sugerida; entre semanas, vale o que já está gravado.
         """
         fora = set(ocupadas)
         for parte in partes:
             fora.update(i for i in (parte.principal, parte.ajudante) if i is not None)
         rascunho: list[Par] = []
 
-        sugestoes: list[Sugestao | None] = []
-        for parte in partes:
+        sugestoes: list[Sugestao | None] = [None] * len(partes)
+        ordem = sorted(
+            range(len(partes)),
+            key=lambda i: (
+                partes[i].irmao and self._e_primeira(partes[i].tipo_de_parte_id),
+                i,
+            ),
+        )
+        for i in ordem:
+            parte = partes[i]
+            if parte.irmao:
+                if parte.principal is not None:
+                    sugestoes[i] = Sugestao(parte.principal, None, ())
+                    continue
+                irmao = self.sugerir_irmao(parte.tipo, fora, evitar=parte.evitar_irmaos)
+                if irmao is not None:
+                    sugestoes[i] = Sugestao(irmao, None, ())
+                    fora.add(irmao)
+                continue
             sugestao = self.sugerir(
                 # A completa não precisa de tipo: `sugerir` a devolve como
                 # está antes de olhá-lo.
@@ -370,14 +538,18 @@ class Rodizio:
                 ajudante=parte.ajudante,
                 evitar=parte.evitar,
             )
-            sugestoes.append(sugestao)
+            sugestoes[i] = sugestao
             # A parte completa também passa por aqui, e é inofensivo: as
             # duas já estavam ocupadas. Separá-la seria um guarda que
-            # nenhum teste distingue.
-            if sugestao is not None:
+            # nenhum teste distingue do outro.
+            if sugestao is not None and sugestao.ajudante_id is not None:
                 fora.update((sugestao.principal_id, sugestao.ajudante_id))
                 rascunho.append((sugestao.principal_id, sugestao.ajudante_id))
         return sugestoes
+
+    def _e_primeira(self, tipo_de_parte_id: int | None) -> bool:
+        tipo = self._tipos.get(tipo_de_parte_id) if tipo_de_parte_id else None
+        return bool(tipo and tipo.primeira)
 
     def _papeis_por_preferencia(self, pessoa: pessoas.Pessoa) -> tuple[Papel, Papel]:
         ultima = self._ultima.get(pessoa.id)
@@ -428,8 +600,14 @@ class Rodizio:
         # fora de um empate não é furar a fila.
         altura = max(self._data_na_fila(p) for p in sugeridas)
         escolhidas = {principal.id, ajudante.id}
+        # Quem tem parte no mês não conta como "livre": foi pulado pela regra
+        # do mês, e nenhuma regra cedeu por isso -- senão toda sugestão que a
+        # respeita ganharia uma etiqueta dizendo o contrário.
         if any(
-            p.id not in escolhidas and self._data_na_fila(p) < altura for p in livres
+            p.id not in escolhidas
+            and p.id not in self._no_mes
+            and self._data_na_fila(p) < altura
+            for p in livres
         ):
             etiquetas.append("fora_da_ordem")
 
@@ -455,7 +633,9 @@ class Rodizio:
 
 
 def carregar(
-    sem: datetime.date | None = None, ausentes_em: datetime.date | None = None
+    sem: datetime.date | None = None,
+    ausentes_em: datetime.date | None = None,
+    mes_em: datetime.date | None = None,
 ) -> Rodizio:
     """O rodízio com o cadastro e o histórico do banco, nas duas fontes.
 
@@ -478,32 +658,46 @@ def carregar(
     `ausentes_em` é a data em que se pergunta quem está ausente: a da
     reunião, para a sugestão; para a fila, a que a tela pedir. Sem ela,
     ninguém é tratado como ausente.
+
+    `mes_em` é a data cujo **mês do calendário** se consulta: quem tem
+    parte em outra data do mesmo mês e ano (a data em edição não conta).
+    Conta a parte de quem só cobriu, porque ele de fato a fez. Sem ela, a
+    regra do mês não age.
     """
-    # Só irmãs: a fila, os pares e a sugestão são de duplas. Sem este
-    # filtro, cada irmão cadastrado entraria na fila das irmãs como quem
-    # "nunca fez" e iria para a frente dela. O rodízio dos irmãos é a
-    # Parte 22.
-    cadastro = [p for p in pessoas.listar() if p.grupo == "irma"]
+    todas = pessoas.listar()
+    # As irmãs formam a fila delas e as duplas; os irmãos têm as filas
+    # deles, uma por fila do cadastro de partes. Misturar os dois poria
+    # cada irmão na fila das irmãs como quem "nunca fez".
+    cadastro = [p for p in todas if p.grupo == "irma"]
+    irmaos = [p for p in todas if p.grupo == "irmao"]
+    tipos = cadastro_de_partes.listar(incluir_desativados=True)
     with conexao() as conn, conn.cursor() as cursor:
         # O `id` desempata a mesma data, como em `designacoes.historico`:
         # a fila e a página da irmã não podem discordar sobre a última
         # parte se a premissa de um papel por reunião um dia falhar.
-        # Sem as partes de irmão, que não têm ajudante: não formam par, e
-        # quem as fez não está na fila das irmãs.
         cursor.execute(
             """
-            SELECT data, principal_id, ajudante_id,
+            SELECT data, tipo_de_parte_id, principal_id, ajudante_id,
                    principal_substituta, ajudante_substituta
               FROM designacao
-             WHERE ajudante_id IS NOT NULL
              ORDER BY data, id
             """
         )
-        feitas = [
-            Feita(d, int(p), int(a), bool(ps), bool(as_))
-            for d, p, a, ps, as_ in cursor.fetchall()
-            if d != sem
-        ]
+        feitas: list[Feita] = []
+        dos_irmaos: list[FeitaDeIrmao] = []
+        no_mes: dict[int, list[datetime.date]] = {}
+        for d, tipo, p, a, ps, as_ in cursor.fetchall():
+            if d == sem:
+                continue
+            # Sem ajudante é parte de irmão: não forma par.
+            if a is None:
+                dos_irmaos.append(FeitaDeIrmao(d, int(p), int(tipo), bool(ps)))
+            else:
+                feitas.append(Feita(d, int(p), int(a), bool(ps), bool(as_)))
+            if mes_em is not None and (d.year, d.month) == (mes_em.year, mes_em.month):
+                for pessoa in (p, a):
+                    if pessoa is not None:
+                        no_mes.setdefault(int(pessoa), []).append(d)
         cursor.execute("SELECT principal_id, ajudante_id FROM historico_importado_par")
         importados = [(int(p), int(a)) for p, a in cursor.fetchall()]
         ausentes = (
@@ -511,7 +705,16 @@ def carregar(
             if ausentes_em is not None
             else {}
         )
-    return Rodizio(cadastro, feitas, importados, ausentes)
+    return Rodizio(
+        cadastro,
+        feitas,
+        importados,
+        ausentes,
+        irmaos=irmaos,
+        partes_dos_irmaos=dos_irmaos,
+        tipos=tipos,
+        no_mes={i: tuple(sorted(set(ds))) for i, ds in no_mes.items()},
+    )
 
 
 def _sem_acento(nome: str) -> str:

@@ -35,10 +35,16 @@ describe("o resumo do Preencher", () => {
     );
   });
 
-  it("conta as partes de irmão à parte: o Mii nem tentou, e diz que ainda não sugere", () => {
-    expect(resumoDoPreencher([{ numero: 2, etiquetas: [] }], [1, 4])).toBe(
-      "Sugestão para a Parte 2. As partes 1 e 4 são de irmão: o Mii ainda não sugere irmãos.",
+  it("diz quem escolher à mão conforme o grupo da parte que ficou sem sugestão", () => {
+    expect(resumoDoPreencher([{ numero: 1, etiquetas: null, deIrmao: true }])).toBe(
+      "A Parte 1 ficou sem sugestão; escolha o irmão à mão.",
     );
+    expect(
+      resumoDoPreencher([
+        { numero: 1, etiquetas: null, deIrmao: true },
+        { numero: 2, etiquetas: null, deIrmao: false },
+      ]),
+    ).toBe("As partes 1 e 2 ficaram sem sugestão; escolha os nomes à mão.");
   });
 
   it("com várias, dizendo quais têm observações e quais ficaram sem sugestão", () => {

@@ -1263,7 +1263,7 @@ Cada etiqueta é uma linha com:
 
 | Severidade | Ícone (forma) | Quando aparece | Claro: texto / fundo / borda | Escuro: texto / fundo / borda |
 | ---------- | ------------- | -------------- | ---------------------------- | ----------------------------- |
-| **Preferência cedeu** | Triângulo com `!` | Regra 3 (alternância de papel) ou ordem do rodízio pulada | `#6E4D00` / `#FDF5E5` / `#A86E00` | `#F5BD6E` / `#4D2D00` / `#F5BD6E` |
+| **Preferência cedeu** | Triângulo com `!` | Regra 3 (alternância de papel) ou ordem do rodízio pulada. Pessoa que já tem parte no mês da reunião *(01/10/2026, Parte 22)* | `#6E4D00` / `#FDF5E5` / `#A86E00` | `#F5BD6E` / `#4D2D00` / `#F5BD6E` |
 | **Regra forte cedeu** | Círculo com `!` | Par repetido: no beco sem saída da sugestão, ou escolhido à mão em Registrar semana. Irmã ausente na data, escolhida à mão *(30/09/2026)* | `#BD1F26` / `#FDE5E5` / `#BD1F26` | `#FDA8A8` / `#4D1F1F` / `#FDA8A8` |
 | **Escolha manual** | Lápis | O usuário trocou o nome à mão | `#4D1A94` / `#EDE5FD` / `#6E1FBD` | `#D1BDFA` / `#4D1A94` / `#BDA8F5` |
 
@@ -1315,6 +1315,7 @@ dupla** — não citando o número da regra.
 | Par repetido na mesma direção | "Este par já aconteceu antes" | Regra forte cedeu |
 | Troca feita pelo usuário | "Trocado por você" | Escolha manual |
 | Escolhida à mão uma irmã ausente na data da reunião *(30/09/2026)* | "Irmã Alfa está ausente nesta data" | Regra forte cedeu |
+| Escolhida (à mão ou no beco sem saída da sugestão) uma pessoa que já tem outra parte no mesmo mês do calendário *(01/10/2026, Parte 22)* | "Irmão Alfa já tem parte em outubro, no dia 21" | Preferência cedeu |
 
 "Viola a regra 3" seria incompreensível para quem abre o sistema uma vez por
 mês. Ele não decorou a numeração das regras — nem deveria precisar.
@@ -2386,7 +2387,9 @@ O leitor de tela ouve: "1º, Irmã Alfa, ausente até 12/10, nunca fez".
 campo. Sem data, nenhuma marca de ausência**, nem na fila, nem nas opções,
 nem nos cartões. E a frase de apoio da fila ganha, enquanto a data estiver
 vazia, uma frase a mais: **"Com a data escolhida, a fila mostra também quem
-está ausente nela."**
+está ausente nela."** *(Com a Parte 22, a frase ganha "e quem já tem parte
+no mesmo mês", e a regra "sem data, nenhuma marca" vale também para a marca
+do mês. Ver "A regra do mês, na tela".)*
 
 A alternativa era usar hoje, como a lista de irmãs, e recusei. O dono monta
 o mês seguinte durante o corrente, então **a data da reunião quase nunca é
@@ -3463,6 +3466,13 @@ No lugar: "Para registrar uma semana, cadastre as irmãs primeiro." e o botão
 > `<summary>`, "Ver a fila das irmãs". O conteúdo não muda: a fila sempre
 > foi só das irmãs. Ver "Preencher, Outra sugestão e a fila, enquanto o Mii
 > não sugere irmãos".
+>
+> **Atualizado em 01/10/2026, com a Parte 22.** O painel ganha as filas dos
+> irmãos: duas seções recolhíveis, "Fila das irmãs" e "Filas dos irmãos",
+> abertas uma de cada vez, nas duas larguras; o `<h2>` do painel largo
+> volta a ser "Filas do rodízio". A linha ganha a marca "Já tem parte
+> em…". Ver "O painel: duas seções, uma aberta por vez", em "O rodízio dos
+> irmãos e a regra do mês".
 
 **O problema.** O backend já sabe calcular a fila — `GET /api/fila` devolve
 as ativas na ordem do rodízio, cada uma com a posição e a última parte. A
@@ -3752,6 +3762,13 @@ decisão**, todos separados por " · ", cada um só quando se aplica:
 > fatos, só com os que se aplicam (nome · impedimento · ausência ·
 > cadastro), em ordem alfabética, porque os irmãos ainda não têm fila. Ver
 > "As opções do campo do irmão", em "Parte de irmão".
+>
+> **Com a Parte 22 (01/10/2026),** entra um fato em quarto, "já tem parte
+> em 21/10", depois da ausência e antes do cadastro, nas seleções das irmãs
+> e no campo do irmão — a tabela passa a sete posições. O campo do irmão
+> passa à ordem da fila da parte escolhida, com posição e "fez em 07/10".
+> Ver "O fato na opção" e "As opções do campo do irmão seguem a fila", em
+> "O rodízio dos irmãos e a regra do mês".
 
 Exemplos, do mais curto ao mais longo:
 
@@ -4264,6 +4281,15 @@ backend (`par_repetido`, `fora_da_ordem`, `repetiu_principal`,
 > nesta data"**, na severidade "Regra forte cedeu": uma por irmã ausente, a
 > da principal primeiro, e só então "Este par já aconteceu antes". Ver "O
 > aviso no cartão da parte", em "Ausências".
+>
+> **Atualizado em 01/10/2026, com a Parte 22.** Depois do par repetido e
+> antes de "Fora da ordem do rodízio" entra, na severidade "Preferência
+> cedeu", **"Irmã Alfa já tem parte em outubro, no dia 21"**, uma por
+> pessoa, a da principal primeiro; vem do código da sugestão numa parte
+> sugerida e da conferência da tela nas outras, e nunca aparece duas vezes.
+> No cartão do irmão valem a ausência, o mês, "Fora da ordem do rodízio" e
+> "Trocado por você". Ver "A etiqueta: de onde vem, e quando muda", em "O
+> rodízio dos irmãos e a regra do mês".
 
 Código desconhecido (o backend acrescentou um e a tela ainda não o conhece):
 não aparece etiqueta para ele, e o front registra o fato para quem mantém o
@@ -4547,6 +4573,10 @@ abre a tela há um mês precisa relembrar.
 > "uma parte em branco": é a Leitura da Bíblia na Parte 1 e uma parte em
 > branco na Parte 2. Preencher continua no mesmo lugar e sem tratamento
 > especial. Ver "A Leitura da Bíblia vem primeiro".
+>
+> **Atualizado em 01/10/2026, com a Parte 22.** O apoio do cabeçalho passa
+> a "Copie do Hourglass as partes desta reunião. Preencher sugere os
+> nomes.", porque a Leitura, que está em toda semana, não é dupla.
 
 #### Leitor de tela na sugestão
 
@@ -5246,6 +5276,15 @@ um nome.
 
 ##### Preencher, Outra sugestão e a fila, enquanto o Mii não sugere irmãos
 
+> **Substituído pela Parte 22 (01/10/2026).** Este é o desenho do
+> meio-tempo, e fica registrado pelo raciocínio. Com o rodízio dos irmãos,
+> Preencher sugere as partes de irmão, a linha "O Mii ainda não sugere
+> irmãos" deixa de existir, Outra sugestão entra no cartão do irmão, e o
+> painel ganha as filas dos irmãos. O apoio de Preencher **não** volta a
+> "Sugere duplas…", como previsto abaixo, e sim a "Sugere nomes…". Ver
+> "Preencher e Outra sugestão, com irmãos", em "O rodízio dos irmãos e a
+> regra do mês".
+
 **Preencher sugere só as partes de irmãs.** Uma parte de irmão em branco
 fica em branco, e o cartão dela ganha a linha neutra **"O Mii ainda não
 sugere irmãos. Escolha o irmão à mão."** — só depois de um Preencher, e não
@@ -5491,6 +5530,11 @@ chegam com o resto da página.
 
 Nada disto é desenho da Parte 22; é o que ela vai encontrar no lugar.
 
+> **Desenhado em 01/10/2026,** em "O rodízio dos irmãos e a regra do mês",
+> logo abaixo. Todos os itens foram cumpridos como previstos, com uma
+> correção: o apoio de Preencher não volta a "Sugere duplas…", porque a
+> Leitura não é dupla.
+
 - **As opções do campo do irmão** ganham os fatos 5 e 6 (posição e última
   vez), e a ordem passa de alfabética à da fila, pela mesma regra das
   irmãs — inclusive "sem fila, alfabética".
@@ -5512,6 +5556,757 @@ do Cadastro de partes; as linhas novas usam o papel das linhas neutras; a
 etiqueta de ausência do irmão é a das irmãs; a página do irmão reusa texto
 comum e texto suave. As linhas estão em "Contraste dos elementos novos",
 com os números repetidos para a tabela ficar completa.
+
+#### O rodízio dos irmãos e a regra do mês
+
+*(Acrescentado em 01/10/2026, para a Parte 22.)*
+
+**O problema.** A Parte 21 deixou o Mii registrando partes de irmão sem
+sugeri-las. A tela foi desenhada para esse meio-tempo: alfabética no campo
+do irmão, "O Mii ainda não sugere irmãos" depois de um Preencher, e um
+painel que só conhece a fila das irmãs. A Parte 22 fecha o buraco. O que o
+dono decidiu, e que esta seção não reabre:
+
+- os irmãos têm **duas filas independentes**, cada uma por quem fez há mais
+  tempo, com quem nunca fez na frente: a da **Leitura da Bíblia** e a de
+  **Discurso com Explicando** (as partes com a mesma fila no cadastro). Quem
+  fez a Leitura não vai para o fim da fila do Discurso;
+- **ninguém repete no mês do calendário** (28/10 e 4/11 são meses
+  diferentes), e o Discurso tem prioridade sobre a Leitura. A regra vale
+  **também para as irmãs**, e não trava: a sugestão a respeita, e a escolha
+  manual que a quebra leva um aviso;
+- Preencher e Outra sugestão passam a valer para irmão; as opções do campo
+  do irmão seguem a fila; o painel ganha as filas dos irmãos;
+- a fila ignora a parte de quem só cobriu, como nas irmãs; ausente não é
+  sugerido, e a escolha manual avisa e aceita.
+
+A ideia que organiza tudo: **o irmão passa a ser tratado como a irmã já é,
+e a única coisa realmente nova é a regra do mês — que vale para os dois.**
+Quase tudo abaixo é a Parte 21 sendo completada no lugar que ela já tinha
+reservado. O que é desenho novo é a regra do mês e o painel com mais de uma
+fila.
+
+##### A regra do mês, na tela
+
+**O que conta.** Uma pessoa "já tem parte no mês" quando há outra
+designação dela, em **outra data do mesmo mês do calendário** da reunião
+que está na tela. Mês do calendário é mês e ano: a reunião de 28/10 e a de
+4/11 não se tocam, e o texto nunca vai dizer o contrário. Contam as datas
+de antes e as de depois, porque a sugestão já olha o histórico inteiro
+menos a data em edição (decisão da Parte 16): se o Irmão Alfa já está
+gravado no Discurso de 21/10, sugeri-lo para a Leitura de 7/10 quebraria a
+regra do mesmo jeito. A data em edição não conta, pelo motivo de sempre:
+salvar vai substituí-la. Se a parte de **substituto** conta para o mês é
+regra de domínio, e está no item 13 de "A confirmar com o dono", com a
+minha recomendação (que conte).
+
+**Sem data, sem mês.** É a regra das ausências levada adiante: a
+referência é a data da reunião no campo, e, sem ela, não há mês a
+perguntar. Nenhuma marca aparece, e a frase da fila que já avisa isso ganha
+o fato novo (ver "Na fila", abaixo).
+
+**Onde aparece: nos três lugares em que a ausência já aparece, e pelo
+mesmo motivo.** Na opção, antes de escolher; no cartão, depois de
+escolher; e na fila, para consulta. A ausência ensinou o padrão, e
+repeti-lo é o que deixa o dono ler a regra nova sem aprender nada:
+
+- **antes da escolha**, o fato na opção é o aviso no momento mais barato,
+  quando trocar de nome custa zero;
+- **depois da escolha**, a etiqueta no cartão é o fato permanente daquela
+  parte, que continua lá na revisão antes de salvar;
+- **na fila**, a marca explica o que de outro jeito pareceria defeito: a
+  sugestão pulou o 1º da fila, e nenhuma etiqueta disse por quê (ver
+  "Pular pelo mês não é sair da ordem", abaixo).
+
+###### A etiqueta: o texto
+
+**"Irmão Alfa já tem parte em outubro, no dia 21"**, ou, com duas ou mais,
+"Irmã Beta já tem parte em outubro, nos dias 7 e 21". O mesmo texto para
+irmãs e irmãos, com o nome à frente.
+
+Quatro decisões nessa frase:
+
+- **"já tem", e não "já fez".** A outra parte pode ser **depois** da data
+  na tela: quem monta 7/10 com 21/10 já gravado leria "já fez" como
+  mentira. "Já tem parte" é verdade para o passado e para o planejado, que
+  são os dois casos reais.
+- **O nome do mês, e não "neste mês".** O nome torna a regra visível: a
+  pessoa lê "outubro" e entende por que a parte de 4/11 não acendeu nada.
+  "Neste mês" pediria que ela fizesse a conta do calendário de cabeça. O
+  nome sai da data da reunião, em minúsculas, como se escreve em português.
+- **O dia, e não a data completa.** O mês já está dito; repetir "21/10"
+  depois de "outubro" seria dizer duas vezes. O dia responde a pergunta
+  seguinte, "em qual semana?", e com ela o dono sabe qual semana reabrir se
+  quiser trocar a outra parte em vez desta. A parte em si (Discurso,
+  Leitura) não entra: alongaria a etiqueta e não muda a decisão.
+- **O nome da pessoa no texto**, pela razão da ausência: o cartão das irmãs
+  tem duas pessoas, e "já tem parte em outubro" sem sujeito deixaria o dono
+  conferindo as duas seleções. Se as duas já têm parte no mês, são **duas
+  etiquetas**, a da principal primeiro. No cartão do irmão, que tem uma
+  pessoa só, o nome fica mesmo assim: a frase é a mesma nos dois grupos, e
+  uma frase única é uma frase aprendida uma vez.
+
+###### A etiqueta: a severidade
+
+**Recomendo "Preferência cedeu"** — âmbar, triângulo com "!" —, como
+"Fora da ordem do rodízio". A pergunta merece cuidado, porque o argumento
+contrário é bom, e por isso ela vai ao dono no item 13.
+
+O argumento pelo vermelho: a tabela das severidades diz que vermelho é
+"o que era regra forte e só cedeu no beco sem saída", e a sugestão só
+quebra a regra do mês exatamente no beco sem saída. Pela letra, ela caberia
+lá.
+
+Recomendo o âmbar mesmo assim, por três razões:
+
+- **O que a regra protege.** As duas etiquetas vermelhas que existem falam
+  do que pode dar errado de verdade: a ausente pode não estar no Salão, e o
+  par repetido é a regra que justifica o Mii existir. A regra do mês protege
+  a **distribuição**: ninguém sobrecarregado, todo mundo fazendo. É a mesma
+  família do rodízio, e o rodízio é âmbar. Quando a regra do mês cede, a
+  parte acontece, e acontece bem; o custo é de justiça entre as pessoas.
+- **O caso típico da escolha manual é legítimo.** O exemplo que o próprio
+  dono deu é a substituição: alguém que já fez parte em outubro cobre outra
+  na última hora. Isso vai acontecer todo semestre, e é uma decisão boa. Um
+  vermelho nesse caso ensinaria o dono a ver vermelho como rotina, e o
+  vermelho que importa — a ausente, o par repetido — perderia a força. Uma
+  severidade que aparece em decisão certa é uma severidade que se aprende a
+  ignorar.
+- **A ordem entre as regras fica legível.** O rodízio cede para a regra do
+  mês (quem tem parte no mês é pulado), e o `CLAUDE.md` diz que repetir o
+  par é o último recurso do beco sem saída. A ordem em que a sugestão cede
+  fica, então, a alternância, depois o rodízio, depois a regra do mês, e só
+  então o par — e a regra do mês no topo do âmbar faz a lista de etiquetas
+  de um cartão, lida de cima para baixo, continuar sendo a ordem do que
+  custou mais. O lugar da regra do mês **abaixo** do par é leitura minha do
+  `CLAUDE.md`, e não decisão escrita do dono; por ser regra de domínio, vai
+  para o item 13.
+
+O custo da recomendação, declarado: a palavra "preferência" é um pouco
+fraca para uma regra que a sugestão só quebra quando não há saída. O nome
+da severidade não aparece na tela — o dono lê a cor, a forma e o texto —,
+então o custo fica no vocabulário deste documento, e não na experiência
+dele.
+
+**A ordem na lista de etiquetas**, completa, passa a ser:
+
+1. ausência da principal (ou do irmão), ausência da ajudante — vermelho;
+2. "Este par já aconteceu antes" — vermelho;
+3. **mês da principal (ou do irmão), mês da ajudante — âmbar**;
+4. "Fora da ordem do rodízio" — âmbar;
+5. "Repetiu o papel de principal", "Repetiu o papel de ajudante" — âmbar;
+6. "Trocado por você" — roxo.
+
+A regra do mês vem primeiro dentro do âmbar porque o rodízio cede para ela:
+quem tem parte no mês é pulado na fila, e não o contrário.
+
+###### A etiqueta: de onde vem, e quando muda
+
+**Duas fontes, uma etiqueta**, exatamente como o par repetido. A sugestão
+devolve um código novo quando, para fechar a parte, precisou escolher quem
+já tem parte no mês (o nome é do backend; aqui, `mes_repetido`). E a tela
+confere o mês de **qualquer** pessoa escolhida, como confere a ausência,
+porque o caso mais comum — a substituição — é escolha à mão. A regra de
+"aparece uma vez só" vale igual:
+
+- **parte sugerida, sem troca:** vale o código da sugestão, que já foi
+  calculada sobre o mesmo histórico;
+- **parte trocada à mão, ou escolhida à mão desde o início:** vale a
+  conferência da tela. Na troca, as etiquetas da sugestão saem, entram "Irmã
+  Beta já tem parte em outubro…" (se for o caso) no lugar dela na lista, e
+  "Trocado por você" no fim. Voltar à dupla sugerida devolve as da sugestão.
+
+**Quando muda:** a cada troca de nome na parte, e em todas as partes quando
+a data muda e os dados da data nova chegam. Ela entra esmaecendo em
+`--duracao-curta` e sai na hora, como as outras etiquetas. **Com a data
+nova, a etiqueta pode aparecer ou sumir sem que a parte tenha sido
+tocada**: trocar 28/10 por 4/11 muda o mês. É o mesmo caso da ausência, com
+o mesmo anúncio (ver "Leitor de tela", abaixo).
+
+**Se não deu para conferir.** O princípio é o do par não conferido: a falta
+de etiqueta tem de querer dizer "conferi". Se os dados do mês não chegarem,
+cada cartão com nome escolhido ganha uma linha neutra no lugar da etiqueta.
+Recomendo que o mês venha no **mesmo pedido** que já traz as ausências da
+data (ver "Lacunas"); nesse caso as duas falhas são uma só, e as duas
+linhas viram uma:
+
+- irmãs: "Não foi possível conferir se as irmãs escolhidas estão ausentes
+  ou já têm parte em outubro.";
+- irmão: "Não foi possível conferir se o irmão escolhido está ausente ou já
+  tem parte em outubro."
+
+Se vierem em pedidos separados, a linha da ausência fica como está, e a do
+mês é "Não foi possível conferir se as irmãs escolhidas já têm parte em
+outubro." (ou "o irmão escolhido já tem"). Numa parte sugerida e não
+trocada, a linha **não aparece**: a sugestão conferiu, pelo raciocínio que
+já dispensa ali as linhas de pares e de ausência.
+
+**"Salvar semana" grava sem pergunta.** Nada de diálogo, pela razão que a
+ausência já deu: o aviso estava na opção antes da escolha e está no cartão
+depois dela.
+
+###### O fato na opção
+
+**O fato entra em quarto, logo depois da ausência**, e a tabela de "A
+posição nas seleções" passa a sete posições, nas seleções das irmãs e no
+campo do irmão:
+
+| Ordem | O quê | Textos |
+| ----: | ----- | ------ |
+| 1 | Nome | "Irmã Alfa" |
+| 2 | Impedimento nesta reunião | "já na Parte 2", "principal desta parte" |
+| 3 | Ausente nesta data | "ausente até 12/10" |
+| 4 | **Já tem parte no mês** | "já tem parte em 21/10"; com duas ou mais, "já tem 2 partes em outubro" |
+| 5 | Fora do cadastro | "só ajudante", "não faz esta parte", "desativada" |
+| 6 | Posição | "3º na fila" |
+| 7 | Última vez | irmãs: "foi principal", "foi ajudante", "nunca fez"; irmão: "fez em 07/10", "nunca fez" |
+
+Exemplos: "Irmã Alfa · já tem parte em 21/10 · 6º na fila · foi
+ajudante"; "Irmão Bravo · ausente até 12/10 · 1º na fila · nunca fez";
+"Irmão Charlie · já tem 2 partes em outubro · 4º na fila · fez em 07/10".
+
+**Por que depois da ausência.** As duas são avisos que a escolha aceita, e
+nenhuma das duas tem reserva na seleção, mas a ausência pesa mais: com ela,
+a parte pode não acontecer. **Por que antes do cadastro:** o cadastro tem
+reserva no título do `<optgroup>`; o mês não tem. **E por que a frase
+começa por "já tem parte"**, com a data no fim: no celular o campo fechado
+corta o fim, e o que precisa sobreviver é a ideia, não o dia. "Irmão Alfa ·
+já tem parte em 2…" ainda diz tudo o que decide; o dia está no cartão,
+depois da escolha.
+
+Como a ausência, **a pessoa não muda de lugar na lista**: continua na
+posição dela na fila, no grupo dela, com o número dela. Pela regra do
+dono, a fila não muda por causa do mês — quem fez a Leitura não vai para o
+fim da fila do Discurso, só não faz outra parte no mês —, e o seletor
+discordando da fila ensinaria a desconfiar dos dois.
+
+###### Na fila
+
+**Uma etiqueta neutra na linha de cima, depois da ausência e antes de "Só
+ajudante"** — a mesma ordem da opção —, com o texto da opção começando em
+maiúscula: **"Já tem parte em 21/10"**, ou "Já tem 2 partes em outubro".
+
+```
+│  1º  Irmão Alfa             │
+│      [Já tem parte em 21/10]│  etiqueta neutra, quebra para baixo
+│      nunca fez              │
+│─────────────────────────────│
+│  2º  Irmão Bravo            │
+│      23/09                  │
+```
+
+**Neutra, e não âmbar, pela razão da ausência na fila:** ali ainda não há
+regra afrouxada, há um fato. Âmbar é para o que **cedeu**, e na fila nada
+cedeu: ninguém escolheu ninguém. A posição continua, o número continua em
+roxo, e a linha não esmaece, porque a pessoa pode ser escolhida.
+
+**Por que a marca existe também na fila das irmãs**, onde ela parece
+redundante. Nas irmãs, quase sempre quem já tem parte no mês está no fim
+da fila, porque a última parte dela é justamente essa. O "quase" é a
+substituta: a fila ignora a parte em que ela só cobriu, e ela continua lá
+no alto — com uma parte no mês. É nesse caso que a marca responde "por que
+o Mii pulou a 2ª?". E a mesma coisa no mesmo lugar, nos dois grupos, é a
+regra que deixa a tela ser lida sem pensar.
+
+**A frase de apoio sem data muda junto:** "Com a data escolhida, a fila
+mostra também quem está ausente nela **e quem já tem parte no mesmo
+mês**." Sem ela, quem abre a fila antes da data concluiria que ninguém tem
+parte no mês.
+
+O leitor de tela ouve: "1º, Irmão Alfa, já tem parte em 21/10, nunca fez".
+
+###### Pular pelo mês não é sair da ordem
+
+Quando a sugestão pula o 1º da fila porque ele já tem parte no mês, a
+parte sugerida **não** ganha "Fora da ordem do rodízio". O rodízio é "quem
+fez há mais tempo, **entre quem pode fazer agora**", e quem já tem parte no
+mês não pode, do mesmo jeito que a ausente e quem já está em outra parte
+desta reunião. Nenhuma regra cedeu; a regra do mês foi **respeitada**, e
+uma etiqueta âmbar ali diria o contrário. "Fora da ordem" continua
+reservada para quando alguém que podia fazer, e fez há mais tempo, ficou
+de fora.
+
+O que explica o pulo, para quem olha a fila e a sugestão lado a lado, é a
+marca "Já tem parte em 21/10" na linha do 1º. Isso é contrato da sugestão,
+e não só da tela, e está em "Lacunas".
+
+##### As filas dos irmãos
+
+**Quantas, e com que nome.** Uma por fila dos irmãos do cadastro, e não
+duas fixas: a Parte 20 decidiu que cada parte nova aberta a irmãos nasce
+com fila própria, e o painel tem de acompanhar sem redesenho. Cada uma se
+chama **pelos nomes das partes dela, na ordem do cadastro** — o mesmo
+rótulo derivado da caixa do formulário do irmão e da linha da página dele:
+**"Leitura da Bíblia"** e **"Explicando suas crenças e Discurso"**.
+
+Pesei dar nomes próprios ("Fila da Leitura", "Fila do Discurso") e recusei
+por dois motivos. "Fila do Discurso" esconde que Explicando anda junto, que
+é a regra que o dono decidiu garantir e que a Parte 20 se esforçou para
+mostrar. E o rótulo derivado já é o que o dono lê no formulário e na
+página: o que se marca numa caixa se lê numa linha, e agora também numa
+fila. As filas aparecem na ordem do cadastro, o que põe a Leitura primeiro,
+como na semana.
+
+**Quem está em cada fila: os irmãos ativos que fazem aquela fila.** É a
+diferença para as irmãs, que têm uma fila só para todas. Na fila das irmãs,
+quem "não faz esta parte" ainda tem lugar, porque faz outras; um irmão que
+não faz a Leitura não tem nada a fazer na fila da Leitura, e a sugestão
+nunca vai propô-lo ali. Pôr na fila quem nunca será chamado por ela faria o
+número mentir.
+
+**A linha** é a da fila das irmãs, com a última vez ajustada:
+
+- linha de cima: posição, nome e as etiquetas neutras ("Ausente até…", "Já
+  tem parte em…"), como hoje;
+- linha de baixo: a última parte **desta fila**. Numa fila de uma parte só,
+  só a data: "07/10" — "07/10 · Leitura da Bíblia" debaixo do título
+  "Leitura da Bíblia" repetiria o nome por nada. Numa fila de duas partes ou
+  mais, a data e a parte, porque é a única coisa que distingue as duas:
+  "21/10 · Discurso", "07/10 · Explicando suas crenças". Sem ano quando é do
+  ano corrente; com ano quando não é. "nunca fez" quando não há.
+
+**"Desta fila" é o ponto que mais vai surpreender**, e por isso a frase de
+apoio o diz antes de qualquer coisa. O Irmão Alfa pode ter feito o Discurso
+semana passada e aparecer como "1º, nunca fez" na fila da Leitura. Pela
+regra do dono, é exatamente isso: as filas não se misturam. A frase de
+apoio do grupo dos irmãos, logo abaixo do `<summary>`:
+
+**"Cada fila anda sozinha: uma parte numa não muda o lugar na outra. Quem
+nunca fez vem primeiro; depois, quem fez há mais tempo. No empate, ordem
+alfabética. Ninguém faz duas partes no mesmo mês, e o Discurso vem antes:
+quem está no topo das duas fica com ele."**
+
+A primeira frase é a nova regra, dita pelo efeito; a do meio é a de sempre;
+a última junta a regra do mês e a prioridade numa frase só, porque é ela
+que explica o caso mais estranho de ver: o 1º da Leitura sugerido para o
+Discurso, e a Leitura com o 2º. "Discurso" é o nome atual da parte que o
+sistema reconhece como Discurso, e não um texto fixo: se ela for renomeada,
+a frase acompanha. Se o dono não confirmar a leitura de "prioridade" do
+item 13, a última frase muda; a estrutura, não.
+
+**O leitor de tela ouve** cada linha como a das irmãs, com a palavra da
+última vez ajustada: "1º, Irmão Alfa, já tem parte em 21/10, nunca fez" e
+"1º, Irmão Charlie, última parte nesta fila em 16/09, Discurso". O "nesta
+fila" entra como texto só para leitor de tela, pela mesma razão do "como"
+das irmãs: ouvido fora do contexto visual, "última parte em 21/10" seria
+lido como a última parte dele em geral.
+
+##### O painel: duas seções, uma aberta por vez
+
+**O problema.** O painel de tela larga tem 18rem e fica parado enquanto a
+página rola, com as linhas rolando dentro dele. Ele foi desenhado para uma
+lista. Agora são três — a das irmãs, com umas quarenta linhas, e as dos
+irmãos, com oito ou dez cada —, e no celular a fila já mora num `<details>`
+fechado antes da Parte 1.
+
+Pesei quatro respostas para a tela larga:
+
+- **Lado a lado.** A aritmética recusa: em 1024px, com o menu lateral e o
+  recuo, o formulário já fica com uns 27rem ao lado de um painel de 18rem.
+  Um segundo painel deixaria o formulário com 9rem, menos do que uma
+  seleção precisa. Só caberia a partir de uns 1400px, e desenhar a tela
+  para a largura que o dono não usa é desenhar para ninguém.
+- **Abas.** Três abas em 18rem pedem rótulos curtos, e os nomes das filas
+  são longos de propósito ("Explicando suas crenças e Discurso"). Encurtar
+  seria abreviar, que este documento evita, ou inventar um nome que não
+  existe em nenhum outro lugar do Mii. E abas são um componente feito à mão
+  (`role="tablist"`, setas, foco itinerante), um padrão a mais para o front
+  manter e para o dono aprender, numa tela usada doze vezes por ano.
+- **A fila acompanha a parte com foco**: no cartão da Leitura, o painel
+  mostra a fila da Leitura. Parece esperto e é o que este documento mais
+  recusa: a tela mudando onde a pessoa não mexeu. Quem desce a página com o
+  Tab veria o painel trocar de conteúdo a cada cartão, e quem usa leitor de
+  tela nem saberia que trocou.
+- **Empilhadas e todas abertas**, numa rolagem só. Com a das irmãs
+  primeiro, as dos irmãos ficam quarenta linhas abaixo; com as dos irmãos
+  primeiro, a das irmãs — a que se usa em quatro de seis partes — sai da
+  vista. Qualquer ordem esconde uma.
+
+**A recomendação: duas seções recolhíveis, "Fila das irmãs" e "Filas dos
+irmãos", que abrem uma de cada vez — o mesmo componente nas duas
+larguras.** Cada uma é um `<details>`, e as duas levam o mesmo atributo
+`name`, que faz do par um acordeão exclusivo nativo: abrir uma fecha a
+outra, sem JavaScript. A divisão segue a da navegação, "Irmãs" e "Irmãos",
+que o dono já tem na barra: dois grupos, dois nomes que ele já conhece. As
+duas filas dos irmãos ficam juntas numa seção porque são curtas, e porque
+quem monta as partes de irmão de uma semana quer ver as duas.
+
+**Na tela larga:**
+
+```
+┌─ Filas do rodízio ────┐   <aside>, h2, --fs-300
+│ ▾ Fila das irmãs      │   <summary>, aberto de início
+│ Quem nunca fez vem    │   apoio, fixo no alto da seção
+│ primeiro; ...         │
+│───────────────────────│
+│  1º Irmã Alfa         │   só as linhas rolam
+│     nunca fez         │
+│  ...           rola   │
+│───────────────────────│
+│ ▸ Filas dos irmãos    │   <summary>, sempre à vista, no pé
+└───────────────────────┘
+
+┌─ Filas do rodízio ────┐   aberta a dos irmãos
+│ ▸ Fila das irmãs      │
+│ ▾ Filas dos irmãos    │
+│ Cada fila anda        │   apoio do grupo
+│ sozinha: ...          │
+│ Leitura da Bíblia     │   h3, --fs-200, --peso-forte
+│  1º Irmão Alfa        │
+│     [Já tem parte em  │
+│      21/10]           │
+│     nunca fez         │
+│  2º Irmão Bravo       │
+│     23/09             │
+│                       │   ← --esp-4
+│ Explicando suas       │   h3
+│ crenças e Discurso    │
+│  1º Irmão Charlie     │
+│     16/09 · Discurso  │
+│  ...           rola   │
+└───────────────────────┘
+```
+
+- O painel continua com 18rem, `--cor-superficie`, `--raio-3`,
+  `--sombra-1`, parado ao rolar. O `<h2>` volta a ser **"Filas do
+  rodízio"**: a Parte 21 o trocou por "Fila das irmãs" porque "do rodízio"
+  prometia todo mundo numa fila que era só delas; agora ele tem todo mundo,
+  e o plural diz que são várias. "Fila das irmãs" continua existindo, sem
+  ser renomeada — como a Parte 21 previu —, no `<summary>` dela.
+- **Os dois `<summary>` ficam sempre à vista**, um no alto e outro no pé
+  do conteúdo aberto; só as linhas da seção aberta rolam, dentro dela, com o
+  apoio fixo no topo da seção. É a regra do painel de hoje ("o título e a
+  frase de apoio ficam fixos; só as linhas rolam") aplicada a cada seção.
+  Sem isso, o `<summary>` dos irmãos rolaria para fora junto com a lista
+  das irmãs, e a fila deles ficaria escondida atrás de quarenta linhas.
+- **Começa com a das irmãs aberta**, que é o painel da Parte 21 tal como o
+  dono o conhece, e a fila mais usada. Abrir a outra é um toque, no rótulo
+  que está à vista. O estado não reinicia ao salvar: ele não é parte do
+  formulário.
+- Dentro de "Filas dos irmãos", cada fila tem o nome num `<h3>` (`--fs-200`,
+  `--peso-forte`, `--cor-texto`), a `--esp-4` da fila anterior e a
+  `--esp-2` da primeira linha.
+
+**No celular**, um cartão só, logo depois da data e antes da Parte 1, como
+hoje, com os dois `<details>` separados por uma divisória `--cor-borda`:
+
+```
+┌─────────────────────────────┐
+│ ▸ Ver a fila das irmãs      │  <summary>, 44px de alvo
+│─────────────────────────────│  divisória decorativa
+│ ▸ Ver as filas dos irmãos   │  <summary>, 44px de alvo
+└─────────────────────────────┘
+```
+
+- Os dois **começam fechados**, como hoje. O custo para o formulário é uma
+  linha de 44px a mais antes da Parte 1, e é o menor custo possível para
+  uma informação que antes nem existia.
+- **Um cartão, e não dois**: as duas são "as filas", e dois cartões
+  seguidos pareceriam duas coisas diferentes no meio do formulário.
+- Aberto, cada um cresce inteiro, **sem rolagem interna** — a decisão da
+  Parte 15, pelo mesmo motivo do polegar. Abrir um fecha o outro, e isso
+  aqui ajuda ainda mais: a página nunca carrega as duas listas de uma vez.
+- Os textos seguem o padrão do celular: "Ver a fila das irmãs" e **"Ver as
+  filas dos irmãos"**, com "(não carregou)" no fim quando for o caso.
+
+**A divisão de trabalho continua a da Parte 15**: o painel e o `<details>`
+servem para ver o topo da fila; na hora de escolher, quem leva a fila é a
+própria seleção, que agora também segue a fila no campo do irmão.
+
+**Um ponto a confirmar: o `name` do `<details>`.** O acordeão exclusivo é
+recurso recente dos navegadores, e não consegui confirmar em fonte
+verificável a partir de qual versão ele funciona no Safari do iPhone e no
+Chrome do Android. Fica **a confirmar** com o `revisor-front`, no aparelho
+do dono. O risco é pequeno, porque a degradação é boa: num navegador que
+não o conheça, os dois `<details>` funcionam soltos, e o pior caso é as
+duas seções abertas ao mesmo tempo, com o `<summary>` dos irmãos depois da
+lista das irmãs. Nada some e nada quebra. **Não** recomendo refazer a
+exclusividade à mão em JavaScript para cobrir esse caso: seria trocar um
+comportamento nativo, que o leitor de tela já entende, por um imitado.
+
+**Uma lista só na árvore**, como antes: o front decide a largura e desenha
+o `<aside>` ou o cartão do celular, nunca os dois. Com dois desenhados e um
+escondido, o leitor de tela leria seis filas.
+
+**Sem nenhuma parte ativa de irmãos**, a seção dos irmãos não existe, e o
+painel volta a ser exatamente o da Parte 21 — o `<h2>` "Fila das irmãs" no
+largo, "Ver a fila das irmãs" no celular. Uma seção "Filas dos irmãos"
+vazia, numa congregação sem parte de irmão, seria uma promessa sem
+conteúdo.
+
+##### As filas dos irmãos em cada estado
+
+As regras são as da fila das irmãs, aplicadas a cada seção:
+
+- **Carregando:** três linhas-esqueleto por fila, `aria-busy="true"` no
+  contêiner da seção, e "Carregando as filas dos irmãos…" só para leitor de
+  tela. O formulário não espera, e o campo do irmão fica em ordem
+  alfabética até elas chegarem.
+- **Erro ao carregar:** o bloco de erro da fila, com **"Não foi possível
+  carregar as filas dos irmãos. Você pode registrar a semana mesmo
+  assim."** e **Tentar de novo**, e o `<summary>` ganha "(não carregou)".
+  O foco não vai para o erro, e nada de `role="alert"`, pela razão de
+  sempre: a fila é apoio. Se as filas dos irmãos vierem no mesmo pedido que
+  a das irmãs, as duas falham juntas, cada uma com o seu bloco e o seu
+  "(não carregou)", e qualquer um dos dois "Tentar de novo" pede tudo de
+  novo. Isso é contrato (ver "Lacunas"); a tela cobre os dois casos.
+- **Recarga:** nos mesmos três momentos (data mudou, depois de salvar ou
+  apagar, Tentar de novo), com a resposta da data anterior descartada; a
+  lista antiga fica com `aria-busy` enquanto a nova não chega, e **sai** se
+  a recarga falhar. Uma fila velha dos irmãos poria no topo quem acabou de
+  fazer a Leitura.
+- **Todos empatados numa fila:** quando ninguém daquela fila tem última
+  parte, abaixo do nome dela: "Ainda não há parte registrada nesta fila,
+  então todos estão empatados. A fila se ordena conforme as semanas forem
+  salvas." É a frase das irmãs, no masculino e por fila — porque uma fila
+  pode estar empatada e a outra não.
+- **Uma fila sem ninguém** (a parte existe, mas nenhum irmão ativo a faz):
+  abaixo do nome, "Nenhum irmão faz esta parte ainda. As partes de cada
+  irmão se marcam em Irmãos." Texto, e não link, para não perder a semana
+  montada.
+- **Nenhum irmão ativo:** a seção mostra só "Nenhum irmão ativo. Os irmãos
+  se cadastram em Irmãos.", a mesma frase do campo do irmão, em vez de
+  filas vazias uma por uma.
+
+##### As opções do campo do irmão seguem a fila
+
+Como a Parte 21 deixou pronto, **a ordem passa de alfabética à da fila**,
+pela regra que o dono decidiu para as irmãs: o topo do seletor é a
+recomendação.
+
+- **Que fila:** a da parte escolhida em "Qual parte". Leitura, a da
+  Leitura; Discurso, a de Explicando e Discurso; Explicando com "Irmão,
+  sozinho", também. Trocar "Qual parte" por uma parte de outra fila
+  reordena as opções e troca os números; **o irmão escolhido continua
+  escolhido**, pela regra de que a escolha é identificada pelo valor.
+- **Os grupos ficam:** em "Pelo cadastro", a ordem da fila; em "Fora do
+  cadastro", **ordem alfabética, sem posição nem última vez**, porque quem
+  não faz a parte não está na fila dela (ver "As filas dos irmãos"); em
+  "Desativado", no fim. A diferença para as irmãs, cujo "Fora do cadastro"
+  segue a fila, vem do que cada fila é: a das irmãs tem todas, as dos
+  irmãos têm só quem as faz.
+- **Os fatos** são os sete da tabela acima, os que se aplicam: nome ·
+  impedimento · ausência · mês · cadastro · posição · última vez.
+- **A última vez do irmão é a data**, "fez em 07/10", e não o papel, que
+  ele não tem. Nas irmãs a data foi deixada de fora porque o papel decide a
+  alternância e o celular cortaria o resto; no irmão não há alternância, e
+  a data é a única coisa que a última vez tem a dizer. É a última parte
+  **desta fila**, como no painel. Ela vai no fim, onde o corte do celular
+  pode levá-la: tem reserva no painel.
+
+Exemplos, no cartão da Leitura:
+
+- "Irmão Alfa · 1º na fila · nunca fez"
+- "Irmão Bravo · já tem parte em 21/10 · 2º na fila · fez em 23/09"
+- "Irmão Charlie · já na Parte 3 · 3º na fila · fez em 09/09"
+- "Irmão Delta · não faz esta parte" *(Fora do cadastro)*
+
+**Sem fila, alfabética**, como sempre: enquanto carrega, ou se falhou, as
+opções ficam em ordem alfabética e sem os fatos 6 e 7.
+
+##### Preencher e Outra sugestão, com irmãos
+
+**Preencher passa a sugerir as partes de irmão em branco.** A tabela de
+"Preencher" ganha duas linhas:
+
+| A parte tem | Preencher faz |
+| ----------- | ------------- |
+| o irmão | nada; a parte fica como está |
+| o campo Irmão vazio | sugere o irmão |
+
+Tudo o que a Parte 21 escreveu para o meio-tempo sai: a linha **"O Mii
+ainda não sugere irmãos. Escolha o irmão à mão."** deixa de existir, e o
+resumo deixa de dizer "A Parte 1 é de irmão: o Mii ainda não sugere
+irmãos." O tudo ou nada continua igual: uma parte sem tipo, ou uma
+Explicando sem "Quem faz esta parte", impede Preencher, agora com mais
+razão, porque a parte de irmão também vai ser sugerida. O foco depois de
+Preencher continua indo para a primeira parte que recebeu sugestão, que
+agora pode ser a Leitura na Parte 1.
+
+**Os textos que diziam "duplas".** A Parte 21 previu tirar três palavras do
+apoio, "de irmãs", e voltar a "Sugere duplas para o que estiver em branco".
+Ao escrever, ficou claro que a frase original também não serve mais: a
+Leitura, que está em toda semana, não é dupla. Tirar "de irmãs" trocaria
+uma meia-verdade por outra. Por isso:
+
+- o apoio de Preencher passa a **"Sugere nomes para o que estiver em
+  branco. O que você já escolheu fica."** — "nomes" cobre o irmão, a dupla
+  e a dupla pela metade, e a segunda frase, a que tira o medo, não muda;
+- o apoio do cabeçalho passa a **"Copie do Hourglass as partes desta
+  reunião. Preencher sugere os nomes."**;
+- "Nada a preencher" passa a **"Nada a preencher: todas as partes já estão
+  completas. Para trocar alguém, use Outra sugestão na parte."**; a versão
+  da Parte 21 para "só partes de irmão por preencher" deixa de existir;
+- a segunda saída da tabela de erros ao sugerir, "ou escolha as irmãs à
+  mão", passa a **"ou escolha os nomes à mão"**, nas quatro linhas em que
+  aparece.
+
+**O que a sugestão faz no irmão**, do ponto de vista de quem olha a tela:
+propõe o primeiro da fila daquela parte entre quem pode fazer agora — ativo,
+não ausente, sem outra parte nesta reunião e **sem parte no mês**. Quando a
+semana tem Discurso e Leitura, o Discurso é resolvido primeiro, qualquer que
+seja a ordem dos cartões: o irmão que está no topo das duas filas vai para
+o Discurso, e a Leitura recebe o seguinte, sem etiqueta nenhuma, porque
+nada cedeu (a opção do 1º diz "· já na Parte 3"). O alcance exato de
+"prioridade" está no item 13.
+
+**Quando o único irmão livre já tem parte no mês** — o caso que a regra
+"nunca trava" existe para cobrir —, a sugestão o propõe mesmo assim, e o
+cartão mostra a etiqueta âmbar:
+
+```
+┌─────────────────────────────┐
+│ Parte 1                     │  h2
+│ Qual parte                  │
+│ [ Leitura da Bíblia      ▾] │
+│ Irmão                       │
+│ [ Irmão Alfa · já tem pa▾] │  destaque passageiro, como nas irmãs
+│                             │  ← --esp-2
+│ /!\ Irmão Alfa já tem parte │  etiqueta "Preferência cedeu"
+│     em outubro, no dia 21   │
+│                             │  ← --esp-3
+│ Marcar substituição         │  botão de texto
+│                             │  ← --esp-4
+│ [     Outra sugestão      ] │  secundário, com irmão escolhido
+│ Remover a Parte 1           │  botão de texto, só se houver 2+
+└─────────────────────────────┘
+```
+
+Pesei deixar o campo vazio, com uma linha "Todos os irmãos livres já têm
+parte em outubro", e recusei: é exatamente o "trava" que o dono proibiu,
+com outro nome. O Mii propõe a melhor resposta que existe e diz o que ela
+custou; o dono decide se aceita, se pede Outra sugestão (que, nesse caso,
+vai propor o próximo que também já tem parte no mês, com a mesma
+etiqueta), ou se troca à mão. Entre os que já têm parte no mês, vale a
+ordem da fila — a sugestão não vai buscar "o que tem menos partes no mês",
+que seria uma regra nova. O mesmo vale para as irmãs, num beco que lá vai
+ser bem mais raro, porque a fila delas é cinco vezes maior.
+
+**Quando não há irmão nenhum** — ninguém ativo faz a parte, ou todos estão
+ausentes ou já em outra parte desta reunião —, aí sim a parte fica em
+branco, com a linha neutra do caso das irmãs ajustada: **"O Mii não
+encontrou irmão para esta parte. Escolha o irmão à mão."** E o resumo:
+"A Parte 1 ficou sem sugestão; escolha o irmão à mão."
+
+**O resumo ao lado de Preencher não ganha frase própria para o mês.** Ele
+continua no formato da Parte 16: "Sugestões para as partes 1, 2 e 3. A
+Parte 1 tem observações." Pesei uma frase específica ("A Parte 1 tem
+alguém que já tem parte em outubro") e recusei: o resumo diz **onde
+olhar**, e o cartão diz **o quê**. Se o resumo começasse a contar um tipo
+de etiqueta, o próximo tipo pediria o mesmo, e em pouco tempo ele seria a
+lista de etiquetas da semana inteira, num anúncio só — a avalanche que a
+Parte 16 desenhou essa região para evitar. O foco vai para o título da
+primeira parte sugerida, e a etiqueta está ligada ao campo.
+
+**Outra sugestão entra no cartão do irmão**, no lugar onde a Parte 21 a
+reservou: no pé do cartão, depois de "Marcar substituição" e antes de
+Remover, assim que houver irmão escolhido. O comportamento é o das irmãs,
+com uma pessoa só:
+
+- troca o irmão, mantém a parte, e evita os já recusados **naquela parte**
+  (o que está na tela no momento do toque conta como recusado);
+- o nome acessível é "Outra sugestão para a Parte 1";
+- o foco fica no botão; o campo ganha o destaque passageiro;
+- sem outro possível: a parte fica como está, e a linha neutra é **"Não há
+  outro irmão possível para esta parte. Este continua; você pode trocar o
+  nome à mão."**;
+- "Trocado por você" funciona igual: trocar à mão o irmão sugerido tira as
+  etiquetas da sugestão e põe a do roxo; voltar ao sugerido as devolve. A
+  marca de substituto sai ao trocar o nome, com a linha que a Parte 21 já
+  tem.
+
+**A ordem de foco no cartão do irmão** fica: Qual parte; Quem faz esta
+parte, quando houver; Irmão; Marcar substituição (ou a caixa); Outra
+sugestão; Remover.
+
+##### Os textos que voltam ao efeito completo
+
+A Parte 21 escreveu três frases pela metade, por honestidade, e marcou cada
+uma para voltar. Elas voltam, e com elas uma quarta, do aviso de sucesso:
+
+| Onde | Na Parte 21 | Na Parte 22 |
+| ---- | ----------- | ----------- |
+| Apoio do formulário de ausência do irmão | "Os dois dias contam. Nesse período, o Mii avisa se ele for escolhido. Não é preciso dizer o motivo." | **"Os dois dias contam. Nesse período, o Mii não o sugere. Não é preciso dizer o motivo."** |
+| Vazio das ausências do irmão | "…Nesses dias, o Mii avisa se ele for escolhido." | **"Marque aqui os dias em que ele não pode fazer parte. Nesses dias, o Mii não o sugere."** |
+| Apoio da substituição do irmão | "Marcado, ele não fica com esta como a última parte. A contagem conta normalmente." | **"Marcado, ele continua no mesmo lugar da fila. A contagem de partes conta normalmente."** |
+| Página do irmão, depois de "Cobriu a parte…" | "Substituição não conta como última parte." | **"Substituição não mexe no lugar dele na fila."** |
+| Página do irmão, vazio quando só houve substituição | "Nenhuma parte que conte como última ainda." | **"Nenhuma parte que conte para a fila ainda."**, o texto da irmã |
+| Aviso de sucesso, com substituto | só irmãs: "A substituta continua no mesmo lugar da fila." | conforme o que foi gravado: "A substituta continua…"; "O substituto continua no mesmo lugar da fila." (ou "Os substitutos continuam…"); com os dois grupos, **"Quem só cobriu continua no mesmo lugar da fila."** |
+
+**Por que "não o sugere" e não "não o sugere e avisa se ele for
+escolhido".** O aviso continua existindo, como nas irmãs, e a frase das
+irmãs também não o menciona. A frase diz o efeito que dá sentido a cadastrar
+a ausência; o aviso, a pessoa descobre no dia em que escolher à mão — e ele
+se explica sozinho. Duas frases diferentes para o mesmo comportamento, uma
+na página da irmã e outra na do irmão, fariam perguntar se o sistema trata
+os dois de jeitos diferentes.
+
+**"No lugar dele na fila", no singular**, mesmo que ele tenha duas. A frase
+vem logo depois de "cobriu a parte Leitura da Bíblia", e a fila de que ela
+fala é a daquela parte. A independência das filas garante que é só ela.
+
+##### Leitor de tela
+
+- **A etiqueta do mês** entra na lista comum de etiquetas, ligada aos
+  campos por `aria-describedby`, e é anunciada pela região só para leitor
+  do cartão quando nasce de uma troca de nome: "Irmã Beta já tem parte em
+  outubro, no dia 21." Num Preencher, nada se anuncia por cartão; o resumo
+  é o anúncio, como antes.
+- **Outra sugestão no cartão do irmão** anuncia "Parte 1: Irmão Bravo, sem
+  observações." ou "Parte 1: Irmão Alfa. Irmão Alfa já tem parte em
+  outubro, no dia 21."
+- **Quando a data muda e alguém passa a ter parte no mês**, a região que já
+  informa a situação da data acrescenta uma frase, no padrão da ausência:
+  "Com esta data, há quem já tenha parte em outubro: veja a Parte 3." Se a
+  frase da ausência também couber, as duas entram, a da ausência primeiro,
+  e nunca mais que essas duas: uma por parte viraria avalanche. Fica **a
+  confirmar** com o `revisor-front`, como a da ausência.
+- **O painel:** "Ver as filas dos irmãos, recolhido" no celular; no largo,
+  o marco complementar "Filas do rodízio", com os dois `<summary>` dentro.
+  Abrindo os irmãos, cada fila soa como uma lista com nome: "Leitura da
+  Bíblia, título nível 3. Lista, 8 itens." No celular, onde não há `<h2>`
+  acima, **os nomes das filas não são títulos**: um `<h3>` sem `<h2>`
+  pularia um nível, e um `<h2>` "Leitura da Bíblia" entraria na lista de
+  títulos ao lado de "Parte 1", como se fosse um cartão. Ali o nome é texto
+  comum, com o mesmo desenho, e a `<ol>` aponta para ele com
+  `aria-labelledby`, para soar "Leitura da Bíblia, lista, 8 itens".
+- **A área que rola** da seção aberta, no largo, leva `tabindex="0"` e o
+  anel interno, como hoje. Com o acordeão, só existe uma por vez.
+
+##### Estados
+
+- **Repouso, foco, erro, carregando e desabilitado** da etiqueta do mês
+  são os de qualquer etiqueta: ela não é clicável, não recebe foco, não tem
+  erro próprio, não aparece enquanto o dado do mês carrega (e tem a linha
+  de "não foi possível conferir" se ele falhar), e nunca está desabilitada.
+- **Os `<summary>`** seguem o da fila de hoje: `--fs-200`, `--peso-medio`,
+  `--cor-primaria-texto`, 44px de alvo, o anel de foco padrão. Nenhum dos
+  dois fica desabilitado, nem quando a seção está vazia: aberta, ela diz
+  por que está vazia.
+- **Outra sugestão no irmão** tem a espera, o erro e o inerte de todas
+  ("Sugerindo…", `aria-disabled`, um pedido por vez).
+
+##### O que fica de fora, de propósito
+
+- **Planejar o mês inteiro de uma vez.** "O Discurso tem prioridade" só
+  pode ser cumprida dentro do que a sugestão vê: a semana na tela, com as
+  outras semanas já gravadas como fato. Reservar o 1º da fila para o
+  Discurso de uma semana que ainda não foi montada pediria um Preencher do
+  mês, que é tela nova. Fica como observação no item 13.
+- **Mexer na fila por causa do mês.** Pela decisão do dono, a fila não
+  muda: quem tem parte no mês continua no lugar, com a marca.
+
+##### Contraste
+
+Nada aqui usa cor nova. A etiqueta do mês é a severidade âmbar já medida;
+a marca na fila é a etiqueta neutra; os `<summary>` são os da fila; o `<h2>`
+e os nomes das filas são texto comum sobre a superfície. Conferi de novo o
+par que decide a etiqueta: `#6E4D00` tem luminância **0.0863** (canais 110,
+77 e 0: 0.1559, 0.0743 e 0), `#FDF5E5` tem **0.9184** (canais 253, 245 e
+229: 0.9821, 0.9130 e 0.7834), e (0.9184 + 0.05) / (0.0863 + 0.05) =
+**7.11:1**. A borda, `#A86E00` (0.1947) contra o branco do cartão, dá
+(1.0 + 0.05) / (0.1947 + 0.05) = **4.29:1**. As linhas estão em "Contraste
+dos elementos novos".
 
 ### O aviso de sucesso
 
@@ -5855,6 +6650,12 @@ medido lá, o número foi repetido para a tabela ficar completa.
 | Parte 21: "Escolha a parte primeiro…", apoio do grupo e linhas neutras ("…saíram desta parte", "Ao salvar, ela vai para o começo", "O Mii ainda não sugere irmãos") | `--cor-texto-suave` `#4D4D6E` | `#FFFFFF` | **8.07:1** | 4.5 | passa AA |
 | Parte 21: "Irmão Alfa está ausente nesta data", texto e ícone / borda contra o cartão | `#BD1F26` | `#FDE5E5` / `#FFFFFF` | **5.17:1** / **6.20:1** | 4.5 / 3.0 | passa AA |
 | Página do irmão: "Última parte", nomes das partes e números, no cartão / sobre o fundo | `#2D1F3D` | `#FFFFFF` / `#F5EDFD` | **15.27:1** / **13.40:1** | 4.5 | passa AA |
+| Parte 22: etiqueta "…já tem parte em outubro…", texto e ícone | `--cor-atencao` `#6E4D00` | `--cor-atencao-fundo` `#FDF5E5` | **7.11:1** | 4.5 | passa AA |
+| Parte 22: a mesma etiqueta, borda contra o cartão | `--cor-atencao-borda` `#A86E00` | `#FFFFFF` | **4.29:1** | 3.0 | passa AA |
+| Parte 22: marca neutra "Já tem parte em…" na fila | `--cor-texto-suave` `#4D4D6E` | `#FFFFFF` | **8.07:1** | 4.5 | passa AA |
+| Parte 22: `<h2>` "Filas do rodízio" e nomes das filas dos irmãos | `--cor-texto` `#2D1F3D` | `#FFFFFF` | **15.27:1** | 4.5 | passa AA |
+| Parte 22: `<summary>` "Fila das irmãs", "Filas dos irmãos" e anel de foco | `--cor-primaria-texto` `#6E1FBD` | `#FFFFFF` | **8.10:1** | 4.5 / 3.0 | passa AA |
+| Parte 22: apoio das filas dos irmãos, "fez em 07/10", linhas neutras novas | `--cor-texto-suave` `#4D4D6E` | `#FFFFFF` | **8.07:1** | 4.5 | passa AA |
 
 ### Tema escuro
 
@@ -5932,6 +6733,21 @@ medido lá, o número foi repetido para a tabela ficar completa.
 | Parte 21: "Escolha a parte primeiro…", apoio do grupo e linhas neutras | `--cor-texto-suave` `#D1D1E5` | `#2D1F3D` | **10.16:1** | 4.5 | passa AA |
 | Parte 21: "Irmão Alfa está ausente nesta data", texto e ícone / borda contra o cartão | `#FDA8A8` | `#4D1F1F` / `#2D1F3D` | **7.41:1** / **8.25:1** | 4.5 / 3.0 | passa AA |
 | Página do irmão: "Última parte", nomes das partes e números, no cartão / sobre o fundo | `#F5F5FA` | `#2D1F3D` / `#1A141F` | **14.05:1** / **16.60:1** | 4.5 | passa AA |
+| Parte 22: etiqueta "…já tem parte em outubro…", texto e ícone | `--cor-atencao` `#F5BD6E` | `--cor-atencao-fundo` `#4D2D00` | **7.33:1** | 4.5 | passa AA |
+| Parte 22: a mesma etiqueta, borda contra o cartão | `--cor-atencao-borda` `#F5BD6E` | `#2D1F3D` | **9.01:1** | 3.0 | passa AA |
+| Parte 22: marca neutra "Já tem parte em…" na fila | `--cor-texto-suave` `#D1D1E5` | `#2D1F3D` | **10.16:1** | 4.5 | passa AA |
+| Parte 22: `<h2>` "Filas do rodízio" e nomes das filas dos irmãos | `--cor-texto` `#F5F5FA` | `#2D1F3D` | **14.05:1** | 4.5 | passa AA |
+| Parte 22: `<summary>` "Fila das irmãs", "Filas dos irmãos" e anel de foco | `--cor-primaria-texto` `#BDA8F5` | `#2D1F3D` | **7.33:1** | 4.5 / 3.0 | passa AA |
+| Parte 22: apoio das filas dos irmãos, "fez em 07/10", linhas neutras novas | `--cor-texto-suave` `#D1D1E5` | `#2D1F3D` | **10.16:1** | 4.5 | passa AA |
+
+**Os pares da Parte 22 (01/10/2026) não trazem cor nova.** A etiqueta do
+mês usa a severidade âmbar, medida desde a primeira versão deste documento;
+a conta do tema claro está refeita em "Contraste", no fim de "O rodízio dos
+irmãos e a regra do mês". No escuro, a mesma etiqueta dá 7.33:1, o número
+já declarado para "Fora da ordem do rodízio". Nenhum par reprovado, nenhum
+"a confirmar" de cor. Fica **a confirmar** um ponto que não é de cor: a
+partir de qual versão o Safari do iPhone e o Chrome do Android respeitam o
+`name` do `<details>` (ver "O painel: duas seções, uma aberta por vez").
 
 **Os pares da Parte 21 (01/10/2026) não trazem cor nova.** Todos reusam
 papéis já medidos: o botão de opção do Cadastro de partes, as linhas
@@ -6393,6 +7209,76 @@ aviso) foram aceitas como estão. As outras seguem a escolha da tabela.
   em 07/10"). Ajudaria a escolher sem fila, mas é exatamente o que a fila
   da Parte 22 vai fazer, com as regras dela.
 
+### 13. O rodízio dos irmãos e a regra do mês (01/10/2026)
+
+O dono decidiu o quê: duas filas independentes para os irmãos, a regra do
+mês do calendário para irmãs e irmãos, que a sugestão respeita e a escolha
+manual quebra com aviso, o Discurso com prioridade sobre a Leitura, e
+Preencher e Outra sugestão valendo para irmão. O desenho está em "O rodízio
+dos irmãos e a regra do mês", em "Registrar semana".
+
+**Três perguntas são de regra de domínio, e não de tela** — a tela muda
+pouco com a resposta, mas a sugestão muda. Vão primeiro, com a minha
+recomendação:
+
+1. **A parte de quem só cobriu conta para a regra do mês?** A Irmã Delta
+   cobriu uma parte em 7/10; em 21/10, a sugestão pode escolhê-la?
+   **Recomendo que conte**: ela fez parte em outubro, e a regra existe para
+   ninguém fazer duas no mês. A fila continua ignorando a substituição (ela
+   não perde o lugar, que era a preocupação do dono); o que muda é só que,
+   pelo resto daquele mês, a sugestão a pula, e a escolha manual avisa. Se
+   o dono preferir que não conte, a etiqueta e a marca simplesmente não
+   aparecem para ela, sem redesenho.
+2. **Até onde vai "o Discurso tem prioridade sobre a Leitura"?**
+   **Recomendo: dentro da semana que está sendo sugerida.** Quando a mesma
+   semana tem Discurso e Leitura, a sugestão resolve o Discurso primeiro, e
+   o irmão do topo das duas filas fica com ele. Entre semanas diferentes,
+   vale o que já está gravado: se o Irmão Alfa já tem a Leitura de 7/10, o
+   Discurso de 21/10 vai para o seguinte. Cumprir a prioridade entre
+   semanas exigiria planejar o mês inteiro de uma vez (ver a observação
+   abaixo). E uma pergunta de carona: numa semana com **Explicando de
+   irmão e Discurso**, as duas da mesma fila, recomendo resolver as partes
+   da fila do Discurso antes da Leitura, e, entre as duas, o Discurso
+   primeiro.
+3. **No beco sem saída, a regra do mês cede antes do par repetido?** Se,
+   para uma parte de irmãs, as únicas saídas forem repetir um par com quem
+   não tem parte no mês ou fazer um par novo com quem já tem,
+   **recomendo o par novo**, com a etiqueta do mês: o `CLAUDE.md` diz que
+   repetir o par é o último recurso. É a leitura que deixa as etiquetas em
+   ordem de custo.
+
+As escolhas abaixo são de **como**, e foram minhas. **As quatro primeiras
+mudam o que ele vai sentir ao usar, e valem a conversa**; todas são
+reversíveis sem redesenho.
+
+| Decisão | Escolha | Alternativa |
+| ------- | ------- | ----------- |
+| **Severidade da etiqueta do mês** | **Preferência cedeu** (âmbar, triângulo), no topo do âmbar: a regra protege a distribuição, como o rodízio, e o caso típico da escolha manual (a substituição) é legítimo | Regra forte cedeu (vermelho, círculo), porque a sugestão só a quebra no beco sem saída — recusada: vermelho em decisão certa ensina a ignorar o vermelho que importa |
+| **Texto da etiqueta** | **"Irmão Alfa já tem parte em outubro, no dia 21"**: "já tem" vale para o passado e para o planejado; o mês por extenso mostra a regra; o dia diz qual semana reabrir | "Já fez parte neste mês" — falso quando a outra parte é depois da data, e "neste mês" pede a conta do calendário |
+| **O painel com três filas** | **Duas seções recolhíveis, "Fila das irmãs" e "Filas dos irmãos", abertas uma de cada vez** (`<details name>`), nas duas larguras; a das irmãs aberta de início no largo | Lado a lado — não cabe em 1024px; abas — componente feito à mão e nomes longos demais para 18rem; seguir a parte com foco — a tela mudaria onde ninguém mexeu |
+| **O mês antes da escolha** | **Um fato na opção** ("já tem parte em 21/10") **e uma marca neutra na fila**, como a ausência | Só a etiqueta no cartão, depois de escolher — menos texto na opção, mas o aviso chegaria só depois do gesto, e a fila não explicaria por que a sugestão pulou o 1º |
+| O único irmão livre já tem parte no mês | **Sugere mesmo assim**, com a etiqueta | Deixar em branco com uma linha — é travar com outro nome |
+| Resumo de Preencher | **Formato de sempre**, "A Parte 1 tem observações." | Uma frase própria para o mês — o resumo viraria a lista de etiquetas |
+| Pular pelo mês | **Não é "Fora da ordem do rodízio"**: a regra foi respeitada; a marca na fila explica | Marcar "Fora da ordem" — diria que algo cedeu quando nada cedeu |
+| Nome de cada fila dos irmãos | **Os nomes das partes**, como na caixa do formulário: "Leitura da Bíblia", "Explicando suas crenças e Discurso" | "Fila do Discurso" — esconde Explicando |
+| Quem está numa fila dos irmãos | **Só quem faz aquela fila**; no seletor, "Fora do cadastro" em ordem alfabética, sem posição | Todos os irmãos, como na fila das irmãs — o número de quem nunca será sugerido ali mentiria |
+| A última vez do irmão | **A data** ("fez em 07/10"), **desta fila** | Nada, por falta de papel; ou a última parte em qualquer fila — contradiria a independência |
+| Apoio de Preencher | **"Sugere nomes para o que estiver em branco."** | "Sugere duplas…", como a Parte 21 previu — a Leitura não é dupla |
+| Ausências do irmão | **"o Mii não o sugere"**, a frase da irmã | "não o sugere e avisa se ele for escolhido" — duas frases para o mesmo comportamento nas duas páginas |
+| Sucesso com substitutos dos dois grupos | **"Quem só cobriu continua no mesmo lugar da fila."** | Uma frase por grupo, em sequência |
+
+**Duas observações que não desenhei**, por serem funcionalidade nova:
+
+- **Preencher o mês inteiro.** Montar as quatro ou cinco semanas de uma
+  vez deixaria a sugestão cumprir a prioridade do Discurso entre semanas e
+  distribuir a regra do mês com folga. Mas é outra tela, ou outro modo
+  desta, e o dono decidiu que a sugestão mora em Registrar semana, semana a
+  semana.
+- **Ver o mês de uma pessoa** ("quem já tem parte em outubro?") numa lista
+  só. A marca na fila responde por pessoa, mas uma visão do mês pouparia
+  abrir a fila semana por semana ao planejar. É a mesma observação da
+  visão de ausências por período, no item 9.
+
 ---
 
 ## Lacunas
@@ -6656,6 +7542,40 @@ ainda:
   partes de irmão, e a resposta precisa continuar casando com as partes de
   irmãs pela posição.
 
+**O contrato da Parte 22.** *(01/10/2026.)* A spec supõe, sem que exista
+ainda:
+
+- **As filas dos irmãos**, uma por fila do cadastro, cada uma com os
+  irmãos ativos que a fazem, na ordem do rodízio, e, por irmão, a posição,
+  a última parte **daquela fila** (data e qual parte, quando a fila tem
+  mais de uma) já sem as partes de substituto, e o fim da ausência na data.
+  Se vêm no `GET /api/fila`, junto da fila das irmãs, ou num pedido
+  próprio, é do backend; a tela cobre os dois casos, inclusive a falha
+  separada.
+- **O mês na data.** Para a data da reunião, quem (irmã ou irmão) tem
+  outras partes no mesmo mês do calendário, em quais dias, sem as da data
+  em edição. Recomendo que venha junto das ausências da data, que já são
+  pedidas nos mesmos momentos: uma falha a menos para desenhar, e as duas
+  linhas de "não foi possível conferir" viram uma. Depende da resposta do
+  item 13 sobre a substituição contar.
+- **A sugestão com partes de irmão.** O pedido de Preencher já manda a
+  semana inteira (Parte 21); agora o backend sugere também as partes de
+  irmão, respondendo, por parte, um irmão (sem ajudante) e os códigos, ou
+  "sem sugestão". Outra sugestão manda os irmãos recusados daquela parte.
+- **Um código novo para o mês** (aqui, `mes_repetido`), que a tela mostra
+  com o nome da pessoa. Numa dupla de irmãs, ele precisa dizer **de quem**
+  é — da principal, da ajudante ou das duas —, porque a etiqueta leva o
+  nome: um código só para a dupla não basta.
+- **Pular pelo mês não gera `fora_da_ordem`.** Hoje `fora_da_ordem` acende
+  quando alguém "livre" fez parte há mais tempo e ficou de fora. Quem tem
+  parte no mês não pode contar como livre para essa conta, senão toda
+  sugestão que respeita a regra do mês ganharia uma etiqueta dizendo que
+  algo cedeu. É o tipo de detalhe que nenhum teste de tela pega, e por
+  isso fica escrito aqui para o `revisor-backend`.
+- **A prioridade do Discurso** como ordem de resolução dentro do pedido,
+  conforme a resposta do item 13, e reconhecida pelo sistema (como a
+  Leitura), não pelo nome.
+
 **Os requisitos e o `CLAUDE.md` depois da Parte 21.** *(01/10/2026.)* O
 roteiro do `CLAUDE.md` descreve a Parte 21 em uma linha, e
 `requisitos-do-piloto.md` não fala de parte de irmão. Não são arquivos que
@@ -6723,6 +7643,11 @@ e de teste seguem a mesma regra do `CLAUDE.md`: nomes fictícios, sempre.
   substituição é um "Marcar substituição" discreto em cada cartão, que abre
   uma caixa por papel com o nome no rótulo. A marca é sobre uma pessoa, não
   sobre uma cadeira: trocado o nome, ela sai, e a tela diz por quê.
+- Uma regra nova aparece onde a parecida já aparece: a regra do mês segue
+  a ausência — fato na opção, etiqueta no cartão, marca na fila —, e o
+  dono a lê sem aprender nada. A severidade sai do que a regra protege, e
+  não só de quando ela cede: vermelho em decisão certa ensina a ignorar o
+  vermelho.
 
 ---
 
