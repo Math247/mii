@@ -21,6 +21,7 @@ from .respostas import sobrecarregado
 from .rotas_ausencias import roteador as roteador_ausencias
 from .rotas_designacoes import roteador as roteador_designacoes
 from .rotas_login import roteador as roteador_login
+from .rotas_partes import roteador as roteador_partes
 from .rotas_pessoas import roteador as roteador_pessoas
 from .rotas_rodizio import roteador as roteador_rodizio
 
@@ -65,6 +66,7 @@ app = FastAPI(
 
 app.include_router(roteador_login)
 app.include_router(roteador_pessoas)
+app.include_router(roteador_partes)
 app.include_router(roteador_designacoes)
 app.include_router(roteador_rodizio)
 app.include_router(roteador_ausencias)

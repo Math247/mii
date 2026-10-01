@@ -32,7 +32,7 @@ from fastapi import APIRouter, Depends, Query, Response
 from pydantic import BaseModel, Field, model_validator
 from pydantic_core import PydanticCustomError
 
-from . import pessoas, rodizio
+from . import partes, rodizio
 from .dependencias import ExigeAdministrador, ExigeCsrf, UsuarioAtual
 from .respostas import recusa
 from .rotas_designacoes import MAXIMO_DE_PARTES
@@ -181,7 +181,9 @@ def sugestao(
 ) -> SemanaSugerida:
     # O que é barato vem primeiro: um tipo desconhecido é recusado antes
     # de o histórico inteiro ser lido.
-    tipos = {t.id for t in pessoas.listar_tipos()}
+    # Só as partes de irmãs: a sugestão é de duplas. Parte de irmão
+    # sozinho entra em Registrar semana na Parte 21.
+    tipos = {t.id for t in partes.listar() if t.para_irmas}
     if any(
         p.tipo_de_parte_id is not None and p.tipo_de_parte_id not in tipos
         for p in pedido.partes

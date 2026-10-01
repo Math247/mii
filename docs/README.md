@@ -37,6 +37,7 @@ comandos, as armadilhas e um resumo.
 | 17 | Mensagens | *adiada pelo dono — ver "No radar" no CLAUDE.md* |
 | 18 | [As ausências](18-as-ausencias.md) | Intervalo fechado × semiaberto, dado que não se guarda não vaza (sem motivo), período contínuo derivado na leitura, regra dura para o sistema e aviso para o dono, avisar escolha × recusar dado impossível, a fila que não precisa mudar, o "hoje" vem da tela e não do servidor em UTC, IDOR e a pessoa no `WHERE`, a mesma coisa no mesmo lugar (página mínima), aritmética de datas na borda do calendário, teste que chega à linha que estoura, gesto fiel ao controle real, teste que confere a própria premissa, mutação equivalente, migração só se edita antes do merge |
 | 19 | [A substituição](19-a-substituicao.md) | O registro com uma segunda palavra, "contar" não é uma pergunta só (a vez × o que aconteceu), marca por papel e não por designação, fato gravado e interpretação na leitura, a substituída que volta sozinha, `NOT NULL DEFAULT false` como metadado (`atthasmissing`), um conceito num lugar só, campo opcional com padrão mais salvar que substitui apaga calado, atualização perdida (*lost update*) no React, exceção a uma proteção, filtro testado por um dado que ele exclui, nome acessível × `textContent`, atualizador de estado puro |
+| 20 | [O cadastro de partes e os irmãos](20-o-cadastro-de-partes-e-os-irmaos.md) | Estado errado impossível em vez de validado (duas colunas com `CHECK`, três rádios, uma caixa por fila), a marca é o fato e "pode fazer" é derivado, promessa defendida em toda tela que grava o mesmo dado, fila como id de uma parte com `COALESCE`, reconhecer pelo registro e não pelo nome, índice único parcial e índice de expressão, a conferência dá a mensagem e o índice dá a garantia, `FOR SHARE` × `FOR UPDATE`, migração que confere o próprio efeito (`IF NOT FOUND`), sequência que não volta no `ROLLBACK`, região viva e `display: none`, uma tela para dois grupos com os textos juntos, o que ainda não conhece o grupo novo e o filtra |
 
 ## Decisões de arquitetura
 
@@ -270,6 +271,14 @@ natureza: duas decisões certas, "marcar não é edição" e "o contador de
 edições descarta a resposta velha", juntas faziam o Preencher desfazer uma
 marca quando a resposta chegava. **Toda exceção a uma proteção precisa ser
 conferida contra quem dependia dela.**
+Na Parte 20 o princípio entrou na migração. Um `UPDATE ... WHERE nome =
+'Explicando suas crenças'` que não achasse a parte afetaria zero linhas e
+terminaria verde, sem a regra que só ele cria; o bloco `DO` passou a
+conferir `FOUND` e parar com `RAISE EXCEPTION`. **Em migração, "não deu
+erro" não quer dizer "fez o que devia".** E a rodada de controle das
+mutações pagou o que custa: ela falhou sem mutação nenhuma, porque uma
+suíte interrompida ainda rodava no mesmo banco. Sem o controle, as
+mutações daquela rodada teriam parecido pegas, e a suíte, completa.
 
 **O caminho preguiçoso deve ser o caminho correto.** Quando a segurança de
 um arranjo depende de alguém lembrar de fazer a coisa certa, ela vai falhar
@@ -289,7 +298,11 @@ que produção vai ter um endereço só. Na Parte 14 ele definiu o padrão de um
 o importador do Notion **só simula** se ninguém disser nada, e gravar exige
 escrever `--gravar`. Na Parte 10 ele decidiu que não existe backup sem
 conferência: o `backup.sh` não tem opção para pular a restauração de
-teste, e o arquivo só ganha o nome `.dump` depois de ter voltado inteiro.
+teste, e o arquivo só ganha o nome `.dump` depois de ter voltado inteiro. Na Parte 20 ele virou a
+forma de um controle de tela: "quem faz Discurso faz Explicando" é uma
+caixa só no formulário do irmão, e não duas caixas com uma validação. O
+erro deixa de ser algo que se evita lembrando, e passa a ser algo que não
+se consegue cometer.
 
 **A última hora barata.** Algumas decisões ficam caras de reverter no
 momento exato em que o sistema passa a ser usado. Esquema de banco é o
@@ -320,4 +333,7 @@ para a `main`. **Depois do merge, uma migração não se edita: escreve-se
 outra**, porque o Alembic só sabe qual revisão cada banco aplicou, e não
 que o arquivo mudou. E a mesma parte fez a conta pelo lado dos dados: a
 tabela nasceu **sem campo de motivo**, porque acrescentar uma coluna depois
-é barato, e tirar dos backups um motivo de saúde já gravado é impossível.
+é barato, e tirar dos backups um motivo de saúde já gravado é impossível. Na Parte 20 a
+conta da Parte 12 fechou: os irmãos entraram na tabela `pessoa` sem
+renomear nada, e a coluna `grupo` chegou no dia em que chegou a regra que
+a usa — a irmã faz em dupla, o irmão sozinho —, nem antes nem depois.

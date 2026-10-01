@@ -293,5 +293,6 @@ logout.
 16. [x] [Montar a semana](docs/16-montar-a-semana.md)
 18. [x] [Ausências](docs/18-as-ausencias.md)
 19. [x] [Substituição ao editar uma semana](docs/19-a-substituicao.md)
+20. [x] [Cadastro de partes e irmãos](docs/20-o-cadastro-de-partes-e-os-irmaos.md)
 
 O item 17, Mensagens, foi adiado: uma integração com o WhatsApp é cara e, por ora, desnecessária.

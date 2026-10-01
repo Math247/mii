@@ -356,6 +356,16 @@ o ADR 0007. O preparo do notebook está em docs/guias/o-notebook-servidor.md)*
         escolhe quem está ausente, e a escolha manual avisa e aceita
 19. [x] Substituição: ao editar uma semana, marcar quem só cobriu; a fila
         ignora a participação dela, e o par conta como feito
+20. [x] Cadastro de partes e irmãos: cada parte diz se é de irmãs (em
+        dupla), de irmãos (sozinho) ou dos dois; a aba Irmãos ao lado de
+        Irmãs; tirar um grupo de uma parte guarda as marcas; para irmão,
+        Discurso e Explicando andam juntos, numa fila só
+21. [ ] Parte de irmão em Registrar semana: um campo só quando a parte é
+        de irmão, e o dono escolhe, parte por parte, se "Explicando" é de
+        irmãs ou de irmão; a Leitura da Bíblia sempre primeiro
+22. [ ] Rodízio dos irmãos: duas filas (Leitura; Discurso com Explicando),
+        por quem fez há mais tempo; nenhum irmão repete no mês, e o
+        Discurso tem prioridade sobre a Leitura
 
 O item 17, Mensagens, foi adiado pelo dono e está em "No radar".
 

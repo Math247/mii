@@ -1635,6 +1635,12 @@ mostra "Registrar semana" para quem não pode registrar. Renomear
 `/irmas` para `/pessoas` no futuro custa um redirecionamento — barato
 agora e depois, e por isso não vale antecipar.
 
+> **Atualizado em 01/10/2026, com a Parte 20.** O dono escolheu outro
+> caminho para os irmãos: em vez de uma seção "Pessoas", **"Irmãs" e
+> "Irmãos" lado a lado**, e a barra passa a ter quatro itens. `/irmas`
+> continua onde está, e os irmãos ganham `/irmaos`. O Cadastro de partes
+> fica no Início, sem item próprio. Ver "Cadastro de partes e irmãos".
+
 ---
 
 ## As telas do piloto
@@ -2493,6 +2499,826 @@ são apoio, não condição.
 - Na página, os Remover têm o período no nome acessível, e as confirmações
   de acrescentar e remover moram numa região `role="status"` que existe
   sempre no alto da seção, vazia até o primeiro gesto.
+
+### Cadastro de partes e irmãos
+
+*(Acrescentado em 01/10/2026, para a Parte 20.)*
+
+**O problema.** Até aqui o Mii só conhece irmãs, e as quatro partes que
+elas fazem nasceram dentro de uma migração, sem tela. Agora entram os
+**irmãos**, com três partes: Leitura da Bíblia, Discurso e Explicando suas
+crenças. A terceira é **a mesma parte** das irmãs, que passa a servir aos
+dois. E a diferença entre os dois grupos não é só de lista: a irmã faz a
+parte **em dupla**, principal e ajudante; o irmão faz **sozinho, sempre**.
+O que o dono decidiu, e que esta seção não reabre:
+
+- uma página **"Cadastro de partes"**, onde se indica, em cada parte, **quem
+  pode fazer: irmã, irmão ou os dois**, e por onde nasce uma parte nova;
+- **"Irmãs" e "Irmãos" lado a lado na navegação**, como dois itens da barra;
+- a página do irmão é **igual à da irmã** — ativo ou não, as partes que pode
+  fazer, ausências —, **sem "só ajudante" e sem nada de dupla** (ajudantes,
+  par repetido);
+- os irmãos de hoje são de três tipos: só Leitura; só Discurso e
+  Explicando; ou os três.
+
+> **Decidido pelo dono em 01/10/2026**, depois da primeira versão desta
+> seção. Cinco respostas, e duas delas mudaram o desenho:
+>
+> - o Cadastro de partes fica numa **linha do Início**, e Irmãs e Irmãos
+>   são **dois itens da barra** — as duas recomendações, confirmadas;
+> - **a ordem não se edita.** "Leitura da Bíblia é sempre a primeira parte
+>   da semana; é a única fixa." A ordem das outras varia de semana para
+>   semana e vem do Hourglass, então a ordem cadastrada **só serve para
+>   listar**. O campo "Vem depois de" saiu;
+> - ao tirar um grupo de uma parte, **as marcas ficam guardadas** e voltam
+>   sozinhas — a recomendação, confirmada;
+> - **"quem faz Discurso faz Explicando" é regra, e o sistema tem de
+>   garantir.** Para irmão, as duas andam sempre juntas, e é exatamente a
+>   segunda fila da Parte 22. O modelo, proposto pelo coordenador e adotado
+>   aqui: **cada parte aberta a irmãos pertence a uma fila dos irmãos**.
+>   Leitura tem a sua; Discurso e Explicando compartilham uma; uma parte
+>   nova de irmãos ganha fila própria. No formulário do irmão, **a caixa é
+>   por fila, e não por parte**. Garantido por construção, sem aviso.
+>
+> Por isso **Leitura da Bíblia e Discurso entram pela migração**, como as
+> quatro atuais, e não pela página: o sistema precisa reconhecê-las — a
+> Leitura por ser a primeira fixa, o Discurso pelo vínculo com Explicando.
+
+O escopo é **só o cadastro**. Registrar semana com parte de irmão é a Parte
+21; o rodízio dos irmãos é a Parte 22. Nenhuma das duas está desenhada aqui,
+mas a última subseção diz o que esta parte precisa deixar pronto para elas.
+
+**Duas premissas que a spec assume**, porque depende delas:
+
+- **Cada pessoa pertence a um grupo, irmã ou irmão, definido por onde ela
+  foi cadastrada.** "Cadastrar irmão", na aba Irmãos, cria um irmão. O
+  grupo **não é editável** no formulário: quem cadastrou alguém na aba
+  errada desativa e cadastra de novo. Trocar de grupo arrastaria um
+  histórico de duplas para quem não faz dupla, e é um caso raro demais para
+  pagar esse desenho. Como o banco guarda isso é do backend (ver "Lacunas").
+- **A migração deixa as seis partes prontas.** Leitura da Bíblia, de
+  irmãos, com a ordem **antes de todas**; as quatro de hoje, de irmãs, na
+  ordem que já têm; Discurso, de irmãos, depois delas; e Explicando suas
+  crenças aberta aos **dois**, na mesma fila dos irmãos que o Discurso. Na
+  primeira versão, eu deixava o dono abrir Explicando aos irmãos pela tela,
+  para ela ensinar o gesto. Com a fila, isso deixa de ser possível: a fila
+  compartilhada é uma ligação entre duas partes que a página não expõe, e
+  Explicando precisa já nascer nela. É a consequência direta da regra ser
+  garantida pelo sistema, e não lembrada pelo dono.
+
+#### A navegação: quatro itens, e as partes no Início
+
+**"Irmãos" entra como o terceiro item da barra, logo depois de "Irmãs".**
+A barra passa a ter quatro destinos: Início, Irmãs, Irmãos, Registrar
+semana.
+
+```
+├─────────────────────────────┤
+│  (C)    (PP)    (P)    (Cal) │  ícone 24px; indicador atrás do ativo
+│ Início  Irmãs  Irmãos Regis- │  rótulo --fs-100; quatro colunas iguais
+│                       trar   │  (ver a nota de largura abaixo)
+│                       semana │
+└─────────────────────────────┘
+  C = casa · PP = duas pessoas · P = uma pessoa · Cal = calendário
+```
+
+O "Regis-/trar" do desenho é só limite do ASCII: na tela, a palavra
+**não** é hifenizada (`hyphens: manual`, o padrão), e é exatamente por isso
+que a largura dela precisa ser conferida.
+
+- **Irmãs antes de Irmãos**, porque Irmãs já mora na segunda posição e o
+  polegar do dono já sabe onde ela fica. O custo, declarado: **Registrar
+  semana sai da terceira posição para a quarta**, e nas primeiras visitas o
+  polegar vai tocar em Irmãos procurando por ela. É um tropeço de uma ou
+  duas vezes, e a alternativa — Irmãos no fim — separaria dois destinos que
+  o dono pediu lado a lado.
+- **Os ícones contam o domínio**: Irmãs com **duas pessoas**, Irmãos com
+  **uma pessoa**. As palavras "Irmãs" e "Irmãos" diferem em duas letras, e
+  dois ícones iguais lado a lado deixariam o rótulo sozinho para
+  distingui-las. Duas pessoas e uma pessoa é o fato que mais separa os dois
+  grupos no Mii — dupla e sozinho — e evita o caminho fácil e ruim dos
+  ícones de gênero (saia, gravata), que estereotipam e não dizem nada sobre
+  a escala. O rótulo continua sendo o sinal principal; o ícone é reforço.
+- **A largura, e um número que não verifiquei.** Com quatro itens, cada
+  coluna tem 80px numa tela de 320px. A palavra mais longa que não pode
+  quebrar é "Registrar", e ela precisa caber inteira em 80px menos o
+  respiro lateral, em `--fs-100` (14px) na fonte do sistema. Pela largura
+  média da fonte, cabe com pouca folga; mas a largura real depende da fonte
+  de cada aparelho, e por isso fica **a confirmar** no protótipo, em 320px,
+  no Android e no iPhone. Com cinco itens (64px por coluna) eu já não
+  esperaria que coubesse — e esse é um dos motivos da decisão seguinte.
+
+**O Cadastro de partes não ganha item na barra. Ele mora no Início.**
+*Decidido pelo dono em 01/10/2026.* Pesei três caminhos.
+
+**A. Um quinto item, "Partes".** Sempre visível, o que é o argumento mais
+forte deste documento a favor de qualquer coisa. Recusei por três razões. A
+primeira é de frequência: o cadastro de partes é **configuração**. Com
+Leitura e Discurso chegando pela migração, o dono talvez nem precise dele
+no começo; vai usá-lo quando a apostila trouxer uma parte nova ou mudar o
+nome de uma. Um lugar
+permanente no pé de toda tela, para uma tarefa de duas vezes por ano, tira
+espaço das tarefas de todo mês. A segunda é de largura: cinco colunas de
+64px a 320px não comportam "Registrar" inteiro, e o rótulo não pode ser
+truncado. A terceira é de vocabulário: "Partes" na barra, ao lado de
+"Registrar semana", se lê como "as partes da semana", que é outra coisa — e
+o rótulo longo, "Cadastro de partes", não cabe.
+
+**B. Um link de dentro dos formulários de irmã e de irmão,** junto da lista
+"Partes que pode fazer", que é onde a falta de uma parte é sentida. É o
+lugar certo para **dizer** onde as partes se cadastram, e por isso o
+formulário diz (ver abaixo). Mas um **link** ali tira a pessoa de um
+formulário que ainda não foi salvo, e o que ela digitou se perde. Recusei
+como entrada principal.
+
+**C. Uma linha no Início, "Cadastro de partes".** O Início já é o ponto de
+partida e a única seção que não é sobre uma coisa só. A página fica em
+`/partes`, e no menu o item ativo é **Início**, pela regra de que a subtela
+pertence à seção de onde veio; o link de volta é "‹ Início". **Foi a
+escolhida.** O custo: quem procura "partes" olhando só a barra não acha, e
+precisa abrir o Início. Para compensar, os formulários e a lista de irmãos
+dizem em palavras onde ela fica, sem link que perca dado.
+
+No Início, abaixo do cartão "Por onde começar", em todas as variações do
+painel:
+
+```
+│ Cadastros                   │  h2, --fs-400
+│ ┌─────────────────────────┐ │
+│ │ Cadastro de partes    › │ │  --fs-300, --peso-forte; linha inteira é o alvo
+│ │ As partes da reunião e  │ │  --fs-100, --cor-texto-suave
+│ │ quem pode fazer cada uma│ │
+│ └─────────────────────────┘ │
+```
+
+O título "Cadastros" e a linha no desenho das linhas da lista de irmãs
+(64px no mínimo, seta `›`, fundo `--cor-primaria-suave` ao pressionar) não
+são elemento novo: são a lista do Mii com um item só. Quando o conteúdo real
+do painel for decidido e o cartão "Por onde começar" sair, esta linha fica.
+
+**Quem só consulta também vê**, em modo de leitura. A regra que o front já
+segue é "quem só consulta vê as telas, mas não as ações de alterar", e a
+página de partes responde uma pergunta que interessa a essa conta: por que
+tal irmão nunca aparece em tal parte. Não vejo motivo para uma exceção.
+
+Os endereços novos, que entram na tabela de "Cada tela tem um endereço":
+
+| Tela | Endereço | Item ativo |
+| ---- | -------- | ---------- |
+| Lista de irmãos | `/irmaos` | Irmãos |
+| Cadastrar irmão | `/irmaos/novo` | Irmãos |
+| Página do irmão | `/irmaos/<id>` | Irmãos |
+| Editar irmão | `/irmaos/<id>/editar` | Irmãos |
+| Cadastro de partes | `/partes` | Início |
+| Cadastrar parte | `/partes/nova` | Início |
+| Editar parte | `/partes/<id>/editar` | Início |
+
+O título da aba segue o padrão: "Irmãos · Mii", "Cadastro de partes · Mii".
+
+#### O Cadastro de partes: a lista
+
+```
+┌─────────────────────────────┐
+│ ‹ Início                    │  link de volta, 44px de alvo
+│ Cadastro de partes          │  h1
+│ As partes que a reunião pode│  apoio, --cor-texto-suave
+│ ter, e quem pode fazer cada │
+│ uma.                        │
+│ [    Cadastrar parte      ] │  primário, largura total
+│                             │
+│ ┌─────────────────────────┐ │
+│ │ Leitura da Bíblia     › │ │  --fs-300, --peso-forte
+│ │ Irmãos, sozinho         │ │  --fs-100, --cor-texto-suave
+│ ├─────────────────────────┤ │
+│ │ Iniciando conversas   › │ │
+│ │ Irmãs, em dupla         │ │
+│ ├─────────────────────────┤ │
+│ │ Cultivando o interesse› │ │
+│ │ Irmãs, em dupla         │ │
+│ ├─────────────────────────┤ │
+│ │ Explicando suas       › │ │
+│ │ crenças                 │ │
+│ │ Irmãs, em dupla, e      │ │
+│ │ irmãos, sozinho         │ │
+│ │ Para irmãos, anda junto │ │  terceira linha, --fs-100, --cor-texto-suave
+│ │ com Discurso.           │ │
+│ ├─────────────────────────┤ │
+│ │ Fazendo discípulos    › │ │
+│ │ Irmãs, em dupla         │ │
+│ ├─────────────────────────┤ │
+│ │ Discurso              › │ │
+│ │ Irmãos, sozinho         │ │
+│ │ Para irmãos, anda junto │ │
+│ │ com Explicando suas     │ │
+│ │ crenças.                │ │
+│ └─────────────────────────┘ │
+│                             │
+│ ▸ Mostrar desativadas (1)   │  <details>, fechado
+└─────────────────────────────┘
+```
+
+**A ordem só serve para listar, e é fixa.** Leitura da Bíblia vem sempre
+primeiro, porque é a única parte com lugar fixo na semana (decisão do
+dono); as outras vêm na ordem em que foram cadastradas — as quatro de hoje,
+depois Discurso, depois as que o dono criar, sempre no fim. Não é a ordem da
+reunião, porque a reunião não tem uma: ela muda de semana para semana e vem
+do Hourglass, a cada vez, em Registrar semana. Uma ordem editável aqui
+prometeria um controle que não serve para nada além desta lista, e por isso
+não existe. E não é alfabética, como a das pessoas, por um motivo prático:
+com seis a oito partes, ninguém procura uma pelo nome, e uma ordem que não
+muda de uma visita para outra é a mais fácil de reconhecer.
+
+**A terceira linha conta o que anda junto.** Quando uma parte divide a fila
+dos irmãos com outra parte ativa, a linha diz com quem: "Para irmãos, anda
+junto com Discurso." Pesei não mostrar — a fila é interna, e a página não a
+deixa mudar — e recusei, por uma razão concreta: é aqui que a pergunta "por
+que não consigo marcar só Discurso para o Irmão Alfa?" vai ser feita. Uma
+regra que o sistema garante sem dizer em lugar nenhum é uma regra que
+parece defeito. Ela aparece nas **duas** partes, com o mesmo texto, porque
+quem abre qualquer uma delas precisa saber da outra. Leitura da Bíblia, que
+está sozinha na fila dela, não ganha linha: "anda sozinha" não diz nada que
+"Irmãos, sozinho" já não diga.
+
+**A segunda linha diz para quem e como, numa frase só**: "Irmãs, em dupla",
+"Irmãos, sozinho", "Irmãs, em dupla, e irmãos, sozinho". Pesei dizer só
+"Irmãs", "Irmãos" ou "Os dois", que é mais curto, e recusei: o efeito que
+mais muda o resto do sistema não é **quem**, é **como** — uma parte de irmão
+tem um campo, uma de irmã tem dois. Escrito na lista, o dono aprende a
+consequência da escolha antes de precisar dela na Parte 21. Na de três
+grupos a linha quebra em duas no celular, e isso é permitido; truncar não é.
+
+**Não mostro aqui quantas pessoas fazem cada parte.** Seria útil ("Podem
+fazer: ninguém ainda" diria, numa parte recém-criada, que falta marcar os
+irmãos), mas é uma conta nova no backend para uma página que se abre duas
+vezes por ano, e o caso que ela resolveria já está coberto pelo aviso de
+sucesso de "Cadastrar parte" e pela lista de irmãos (ver adiante). O número
+aparece só onde ele muda uma decisão: no aviso de quando se tira um grupo de
+uma parte.
+
+**Cada linha inteira é o alvo** e abre a edição da parte — não há página da
+parte, porque ela não tem o que mostrar além do próprio cadastro. O nome
+acessível é "Discurso, irmãos, sozinho, para irmãos anda junto com
+Explicando suas crenças, editar parte". O botão
+**Cadastrar parte** fica no topo pelo mesmo motivo da lista de irmãs.
+
+**As desativadas** ficam num `<details>` "Mostrar desativadas (N)" no fim,
+com a etiqueta neutra **Desativada**, como as irmãs desativadas. É de lá que
+se reativa.
+
+**Quem só consulta** vê a lista inteira, sem o botão Cadastrar parte, e as
+linhas **não são links** nem têm a seta: são texto. O apoio do cabeçalho é o
+mesmo.
+
+#### Cadastrar e editar uma parte
+
+```
+┌─────────────────────────────┐
+│ ‹ Cadastro de partes        │
+│ Cadastrar parte             │  h1
+│                             │
+│ Nome                        │
+│ [                         ] │
+│ Escreva como está no        │  apoio, --fs-100, --cor-texto-suave
+│ Hourglass.                  │
+│                             │
+│ Quem pode fazer             │  <fieldset> + <legend>
+│ ( ) Irmãs                   │  radio de 24px na linha de 48px
+│     Em dupla: principal e   │  apoio da opção
+│     ajudante.               │
+│ ( ) Irmãos                  │
+│     Sozinho.                │
+│ ( ) Irmãs e irmãos          │
+│     Em dupla quando for de  │
+│     irmãs; sozinho quando   │
+│     for de irmão.           │
+│                             │
+│ [      Salvar parte       ] │  primário
+│ [        Cancelar         ] │  secundário
+└─────────────────────────────┘
+```
+
+**O que a página permite, e o que não.** O princípio do `CLAUDE.md` é não
+construir o que não é preciso, sem fechar o amanhã. Passei cada operação por
+essa régua:
+
+| Operação | Entra? | Por quê |
+| -------- | ------ | ------- |
+| Criar | **Sim** | Pedido do dono: a parte que a apostila trouxer nasce aqui. Leitura e Discurso não: vêm da migração. |
+| "Quem pode fazer" | **Sim** | Pedido do dono; é a razão da página. |
+| Renomear | **Sim** | Sem ele, um erro de digitação na criação só se corrige desativando e criando outra — e as marcações ficariam na errada. Criar sem poder corrigir é uma armadilha. Vale também para as partes da migração: o sistema reconhece a Leitura e o Discurso pelo registro, e não pelo nome. |
+| Desativar e reativar | **Sim** | A coluna `ativo` já existe, e uma parte criada por engano ficaria para sempre em todos os formulários. É a mesma régua das irmãs: desativar tira de cena e nunca apaga. |
+| Apagar | **Não** | O banco recusa apagar tipo em uso (`ON DELETE RESTRICT`), e uma regra "apaga se nunca foi usada, senão desativa" seria duas regras para decorar. Desativar resolve os dois casos. |
+| Ordem | **Não** — decidido pelo dono | Só a Leitura tem lugar fixo, e ela já nasce primeiro; a ordem das outras vem do Hourglass a cada semana. Parte nova vai para o fim. |
+| Fila dos irmãos | **Não, na Parte 20** | Vem da migração, e a página não a expõe. Parte nova aberta a irmãos ganha fila própria. Se um dia o dono quiser juntar partes numa fila nova, é um campo a mais neste formulário (ver "Lacunas"). |
+
+**Uma regra só para todas as partes, inclusive as da migração.** A Leitura
+e o Discurso podem ser renomeados, desativados e ter "quem pode fazer"
+mudado, como qualquer outra. Travar os controles nessas duas seria uma
+exceção a decorar e um controle que existe numa parte e some noutra; e
+nenhuma dessas mudanças é irreversível. O que o sistema garante delas — a
+Leitura primeiro, o Discurso junto de Explicando — não depende do nome nem
+de controle nenhum desta tela.
+
+**"Escreva como está no Hourglass."** O apoio do nome não é enfeite. O dono
+copia do Hourglass as partes de cada semana, e um nome igual nos dois
+sistemas é um nome que se acha no seletor sem pensar. A frase ensina isso
+na única hora em que o nome é escolhido.
+
+**"Quem pode fazer" é um grupo de três rádios, e não duas caixas de
+seleção.** Duas caixas, "Irmãs" e "Irmãos", parecem mais naturais para "um,
+outro ou os dois", e têm um quarto estado: nenhuma marcada, que é uma parte
+que ninguém pode fazer. Com três rádios, esse estado **não existe** — não é
+preciso validar nem explicar o que ele significa. E cada opção ganha espaço
+para o seu apoio, que diz **como** a parte é feita: "Em dupla: principal e
+ajudante.", "Sozinho.", "Em dupla quando for de irmãs; sozinho quando for de
+irmão.". É o mesmo raciocínio da lista: o efeito vem escrito junto da
+escolha. Ao criar, **nenhuma opção vem marcada**: o cadastro é deliberado,
+como o das irmãs, e a validação diz "Escolha quem pode fazer esta parte.".
+
+**Não há um campo "em dupla ou sozinho".** O formato sai do grupo: irmã faz
+em dupla, irmão faz sozinho, sempre — é regra do dono, não preferência de
+cada parte. Um campo separado convidaria a combinações que não existem
+("irmãos, em dupla") e precisaria de uma tela inteira de explicação. O
+`CLAUDE.md` pede para não fixar "dupla" como verdade imutável no **esquema**,
+e isto não fixa: se um dia houver parte em dupla de irmãos, o campo entra
+neste formulário, que é feito de campos empilhados. Hoje, seria futuro
+construído antes da hora.
+
+**Não há campo de ordem.** A primeira versão tinha um "Vem depois de", e o
+dono o cortou: a ordem cadastrada só serve para listar. A parte nova vai
+para o fim da lista, e a tela não diz isso, porque não há o que decidir.
+
+**Editar** é a mesma tela, preenchida, com título "Editar Discurso" e botão
+**Salvar alterações**. Três diferenças:
+
+- abaixo do nome, o apoio ganha uma frase: "Escreva como está no Hourglass.
+  **Mudar o nome muda também nas semanas já registradas.**" — porque é
+  verdade (as semanas apontam para a parte, não para o nome) e porque é a
+  pergunta que a pessoa faria antes de renomear;
+- numa parte que divide a fila dos irmãos, o apoio do grupo "Quem pode
+  fazer" diz, abaixo das opções: "Para irmãos, esta parte anda junto com
+  Explicando suas crenças: quem faz uma faz a outra." É a terceira linha da
+  lista, dita onde ela pesa — logo acima dos rádios que mexem nela;
+- no fim, separado por `--esp-7` e uma divisória, o bloco **Desativar**,
+  igual ao das irmãs: "Ela sai dos formulários e de Registrar semana. O
+  histórico continua guardado e dá para reativar depois." e o botão
+  secundário **Desativar Discurso**, sem diálogo de confirmação, porque é
+  reversível. Numa parte desativada, o bloco vira **Reativar**, primário.
+
+**Depois de salvar**, volta para a lista, com o aviso de sucesso no topo e a
+linha destacada. Ao criar, o aviso diz o **próximo passo**, que é o que a
+tela não mostra: "<Nome da parte> cadastrada. Para alguém poder fazê-la,
+marque-a no cadastro de cada irmão." — "de cada irmã", "de cada irmã e de
+cada irmão", conforme a escolha. Sem essa frase, o dono criaria a parte e
+não entenderia por que ninguém pode fazê-la.
+
+**Erros de validação, ao salvar**, no padrão do Mii (mensagem no campo,
+`aria-invalid`, foco no primeiro com problema):
+
+- "Informe o nome.";
+- "Escolha quem pode fazer esta parte." — no `<fieldset>`, com
+  `aria-describedby`;
+- "Já existe uma parte com este nome." — ou, se a outra estiver desativada,
+  "Já existe uma parte desativada com este nome. Para usá-la de novo,
+  reative-a em Mostrar desativadas.".
+
+O nome repetido é **erro**, e não aviso como no cadastro de pessoas, e a
+diferença é a mesma das datas de ausência. Duas irmãs com o mesmo nome são
+duas pessoas reais; duas partes com o mesmo nome são uma parte só
+cadastrada duas vezes, e o seletor de Registrar semana mostraria dois itens
+iguais sem como distinguir. Não é uma escolha do dono que o sistema
+recusa; é um dado que não pode existir — e o banco já o recusa (`UNIQUE`).
+
+**Erros ao salvar ou carregar** seguem a tabela das ausências, trocando o
+objeto: "Sem conexão, e a parte não foi salva…", "Esta parte não existe
+mais.", e assim por diante. O formulário continua preenchido, e o bloco de
+erro aparece acima dos botões, com o foco.
+
+#### Mudar "quem pode fazer" de uma parte em uso
+
+**O caso.** O dono abre Iniciando conversas, que tem catorze irmãs marcadas
+e dezenas de semanas registradas, e troca "Irmãs" por "Irmãos" — por
+engano, ou porque a parte mudou de verdade. O que acontece?
+
+**Acrescentar um grupo não custa nada**, e a tela não diz nada além do
+apoio da opção. Irmãs para "Irmãs e irmãos" é exatamente o que o dono vai
+fazer com Explicando suas crenças: as irmãs continuam marcadas, e os irmãos
+passam a poder ser marcados.
+
+**Tirar um grupo é o caso que pede cuidado**, e a decisão de fundo é sobre
+o que acontece com as marcas de quem saiu. Pesei dois caminhos.
+
+**Apagar as marcas** ("14 irmãs deixam de fazer esta parte") e pedir
+confirmação, porque refazer catorze marcações à mão é o tipo de coisa que
+não se desfaz com um toque.
+
+**Guardar as marcas, adormecidas.** A marca de que a Irmã Alfa faz
+Iniciando conversas continua no banco; ela só **deixa de valer** enquanto a
+parte não for de irmãs. Se o dono voltar atrás, as catorze marcas voltam
+sozinhas. É o mesmo comportamento que o formulário da irmã já tem com "Só
+ajudante": desmarcar devolve as caixas como estavam.
+
+**Recomendo guardar.** Com as marcas guardadas, a troca é **reversível**, e
+a régua do Mii para o reversível é sinalizar sem perguntar: confirmação fica
+para o irreversível, e o único ponto do sistema com diálogo continua sendo
+"Apagar a semana". "Pode fazer" passa a ser derivado em tempo de leitura —
+a marca **e** a parte ser do grupo da pessoa —, que é a mesma filosofia do
+histórico: guardar o fato, derivar o resto.
+
+**O que a tela faz.** Assim que um rádio que **tira** um grupo é marcado, e
+só se houver gente desse grupo marcada para a parte, aparece abaixo do
+grupo, em `--fs-200` e `--cor-texto`:
+
+```
+│ Quem pode fazer             │
+│ ( ) Irmãs                   │
+│ (•) Irmãos                  │
+│ ( ) Irmãs e irmãos          │
+│                             │
+│ Hoje, 14 irmãs estão        │  --fs-200, --cor-texto; region role="status"
+│ marcadas para esta parte.   │
+│ Sem as irmãs, elas deixam de│
+│ poder fazê-la. As marcas    │
+│ ficam guardadas e voltam se │
+│ as irmãs forem incluídas de │
+│ novo. As semanas já         │
+│ registradas não mudam.      │
+```
+
+Quatro frases, cada uma respondendo a uma pergunta que a pessoa faria: quem
+é afetado e quantas (o número muda a decisão: catorze não é um), o que
+acontece com elas, se dá para desfazer, e o que acontece com o histórico.
+Texto comum, sem cor de severidade: não é regra afrouxada, é consequência
+dita antes de ela acontecer. "Salvar alterações" grava sem pergunta. O
+aviso de sucesso repete o essencial: "Alterações salvas. Iniciando conversas
+agora é só de irmãos; as marcas das irmãs ficaram guardadas."
+
+**As semanas já registradas não mudam, e as páginas mostram o histórico.**
+Uma irmã que fez Iniciando conversas três vezes continua tendo feito, mesmo
+que a parte agora seja só de irmãos. Por isso a regra das páginas é: **a
+página mostra as partes do grupo da pessoa, e mais qualquer parte em que
+ela tenha histórico**, esta com uma etiqueta neutra — "Agora só de irmãos",
+"Agora só de irmãs" ou "Desativada". É o mesmo princípio da irmã desativada
+que continua no grupo "Já foi ajudante": o histórico é um fato, e o
+cadastro é o presente. Nos formulários, só as partes do grupo aparecem.
+
+**Um cuidado que o backend precisa ter, e a tela depende dele:** salvar o
+formulário de uma irmã ou de um irmão **só mexe nas partes que o formulário
+mostra**. Se salvar regravasse a lista inteira de "pode fazer", a primeira
+edição do nome de uma irmã apagaria, calada, a marca adormecida que o aviso
+acabou de prometer guardar. Está em "Lacunas".
+
+**O caso extremo**, tirar das irmãs a última parte que elas fazem, ou
+desativá-la: o aviso ganha uma frase, "Nenhuma outra parte ativa é de
+irmãs: sem esta, nenhuma irmã poderá ser principal.", e salva mesmo assim.
+É improvável, e é exatamente o tipo de coisa que precisa ser dita.
+
+**Numa parte que divide a fila dos irmãos**, mexer nos irmãos de uma mexe
+na caixa que o formulário do irmão mostra para as duas. A régua é a mesma
+— as marcas ficam guardadas, a tela diz antes, salva sem perguntar —, e o
+aviso ganha a frase que conta o efeito na outra parte:
+
+- **Tirar os irmãos de Explicando suas crenças:** "Hoje, 6 irmãos estão
+  marcados para esta parte. Sem os irmãos, eles deixam de poder fazê-la, e
+  continuam fazendo Discurso. No cadastro do irmão, a caixa passa a ser só
+  'Discurso'. As marcas ficam guardadas e voltam se os irmãos forem
+  incluídos de novo. As semanas já registradas não mudam."
+- **Devolver os irmãos a Explicando**, com irmãos marcados para Discurso:
+  "Para irmãos, esta parte anda junto com Discurso. Os 6 irmãos que fazem
+  Discurso passam a poder fazer esta também." Aqui há aviso mesmo sendo um
+  acréscimo, ao contrário do caso comum, porque o acréscimo **não é só o de
+  abrir a porta**: ele marca gente sem que ninguém toque no cadastro dela,
+  inclusive irmãos cadastrados enquanto Explicando estava fechada. É a
+  regra do dono — quem faz Discurso faz Explicando — aplicada no único
+  momento em que ela poderia ficar quebrada. Como o backend garante isso é
+  dele (ver "Lacunas"); a tela só precisa dizer.
+
+**Desativar** uma das duas tem o mesmo efeito de tirar os irmãos dela, e o
+bloco Desativar ganha a mesma frase sobre a outra parte.
+
+#### A lista de irmãos
+
+```
+┌─────────────────────────────┐
+│ Irmãos                      │  h1
+│ 8 ativos                    │  --fs-100, --cor-texto-suave
+│ [    Cadastrar irmão      ] │  primário, largura total
+│                             │
+│ ┌─────────────────────────┐ │
+│ │ Irmão Alfa            › │ │  --fs-300, --peso-forte
+│ │ Leitura da Bíblia       │ │  --fs-100, --cor-texto-suave
+│ ├─────────────────────────┤ │
+│ │ Irmão Bravo           › │ │
+│ │ Explicando suas crenças │ │
+│ │ e Discurso              │ │
+│ │ [Ausente até 12/10]     │ │  etiqueta neutra, só se ausente hoje
+│ ├─────────────────────────┤ │
+│ │ Irmão Charlie         › │ │
+│ │ Leitura da Bíblia,      │ │
+│ │ Explicando suas crenças │ │
+│ │ e Discurso              │ │
+│ └─────────────────────────┘ │
+│                             │
+│ ▸ Mostrar desativados (1)   │  <details>, fechado
+└─────────────────────────────┘
+```
+
+**A segunda linha diz as partes que ele faz, pelo nome**, na ordem do
+cadastro, unidas por vírgula e "e". Na lista de irmãs, a segunda linha é
+"Principal e ajudante" ou "Só ajudante", porque é o que separa uma irmã da
+outra. Entre irmãos, o que separa é **quais partes** — é assim que o próprio
+dono os descreveu: "só Leitura", "só Discurso e Explicando", "os três".
+A lista responde, sem abrir página, a pergunta que ele vai fazer ao montar
+a semana.
+
+**As filas não mudam esta linha.** Ela diz as partes, e não as filas, na
+ordem do cadastro: "Leitura da Bíblia", "Explicando suas crenças e
+Discurso", "Leitura da Bíblia, Explicando suas crenças e Discurso". Pesei
+separar por fila com um ponto ("Leitura da Bíblia · Explicando suas crenças
+e Discurso") e recusei: o texto é o mesmo nos dois jeitos, e um separador
+diferente da vírgula pediria uma explicação que a lista não tem onde dar. Como
+o sistema garante que Discurso e Explicando venham juntos, a linha nunca
+mostra uma das duas sem a outra.
+
+Pesei duas abreviações e recusei as duas. **"As três partes"** é curto, mas
+deixa de ser verdade em silêncio no dia em que o dono criar uma quarta parte
+para irmãos. **Contar** ("3 partes") obriga a abrir a página para saber
+quais. Os nomes são sempre verdadeiros, e a linha que quebra em duas ou três
+no celular é o preço; truncar continua proibido.
+
+Ordem alfabética (`Intl.Collator('pt-BR')`), linha inteira como alvo, 64px
+no mínimo, a etiqueta "Ausente até…" pela mesma regra da lista de irmãs, e
+o nome acessível "Irmão Bravo, Explicando suas crenças e Discurso, ausente
+até 12/10, abrir página". Os desativados ficam em "Mostrar desativados (N)",
+com a etiqueta neutra **Desativado**. Para quem só consulta, as linhas
+seguem a regra que vale hoje para as irmãs (ver "Lacunas").
+
+**O plural e o gênero acompanham o grupo** em todos os textos: "8 ativos",
+"Desativado", "Irmão Alfa cadastrado.", "Ele sai da escala". Parece óbvio, e
+é o tipo de coisa que escapa quando o componente da lista de irmãs é
+reaproveitado com uma troca de rótulo só.
+
+**Um estado raro, mas possível: nenhuma parte é de irmãos.** Com Leitura,
+Discurso e Explicando chegando pela migração, ele não acontece no primeiro
+uso, como a primeira versão desta seção supunha. Mas acontece se o dono
+desativar as três, ou tirar delas os irmãos, e então um formulário de irmão
+abriria com a lista de partes vazia. Por isso, enquanto nenhuma parte ativa
+for de irmãos, a lista ganha, para quem monta a escala, um cartão neutro
+acima do botão:
+
+```
+│ ┌─────────────────────────┐ │  cartão --cor-superficie, borda --cor-borda
+│ │ Ainda não há partes para│ │  --cor-texto
+│ │ irmãos.                 │ │
+│ │ Antes de cadastrar,     │ │  --cor-texto-suave
+│ │ indique no Cadastro de  │ │
+│ │ partes quais partes eles│ │
+│ │ fazem.                  │ │
+│ │ [Abrir o Cadastro de    │ │  secundário
+│ │  partes]                │ │
+│ └─────────────────────────┘ │
+│ [    Cadastrar irmão      ] │  continua lá, operável
+```
+
+O botão **Cadastrar irmão não fica desabilitado** — controle apagado sem
+motivo é o que este documento mais combate —, e o cartão vem antes dele
+para ser lido antes. Este é o único lugar, além do Início, com um **link**
+para o Cadastro de partes, e aqui o link é seguro: ninguém digitou nada
+ainda.
+
+**Estados**, como os da lista de irmãs: seis linhas-esqueleto ao carregar;
+vazio com "Nenhum irmão cadastrado ainda." / "Cadastre o primeiro para que
+ele possa receber partes."; erro com "Não foi possível carregar os irmãos.
+Verifique a internet." e **Tentar de novo**.
+
+#### O formulário do irmão
+
+```
+┌─────────────────────────────┐
+│ ‹ Irmãos                    │
+│ Cadastrar irmão             │  h1
+│                             │
+│ Nome                        │
+│ [                         ] │
+│                             │
+│ Partes que pode fazer       │  <fieldset> + <legend>
+│ [ ] Leitura da Bíblia       │  linha de 48px, caixa de 24px
+│ [ ] Explicando suas crenças │  uma caixa só, rótulo em duas linhas
+│     e Discurso              │
+│     As duas andam juntas:   │  apoio da caixa, --fs-100, --cor-texto-suave
+│     quem faz uma faz a      │
+│     outra.                  │
+│ Ele faz cada parte sozinho. │  apoio do grupo
+│ Falta uma parte? Ela se     │
+│ cadastra no Cadastro de     │
+│ partes, no Início.          │
+│                             │
+│ [      Salvar irmão       ] │  primário
+│ [        Cancelar         ] │  secundário
+└─────────────────────────────┘
+```
+
+**É o formulário da irmã com duas coisas a menos e uma frase a mais.** Sai
+"Só ajudante", que não tem sentido para quem faz tudo sozinho. Sai o "como
+principal" da legenda: "Partes que pode fazer", porque não existe principal
+sem ajudante. E entra o apoio, que diz o formato ("Ele faz cada parte
+sozinho.") e **onde se resolve a falta de uma parte**, em texto e não em
+link, pelo motivo da navegação: um link aqui perderia o nome digitado.
+
+**Uma caixa por fila dos irmãos, e não por parte.** É a decisão do dono, e
+ela é a forma mais barata de garantir uma regra: em vez de deixar marcar
+Discurso sem Explicando e depois reclamar, a tela **não tem como** marcar
+um sem o outro. Nada a validar, nada a avisar, nenhuma mensagem de erro
+para escrever. Pesei as alternativas, para registrar por que esta é melhor:
+
+- **Duas caixas, com uma marcando a outra sozinha.** Tocar em Discurso
+  acenderia Explicando. É controle que mexe em outro controle sem o gesto
+  da pessoa, e desmarcar Explicando com Discurso marcado precisaria de uma
+  terceira regra (desmarca os dois? recusa?). Recusada.
+- **Duas caixas, com aviso** quando só uma está marcada. É o "sinaliza,
+  nunca bloqueia" do Mii — mas ele vale para **escolhas** do dono, e aqui o
+  dono decidiu que não há escolha: é regra. Avisar seria deixar gravar
+  um dado que o rodízio da Parte 22 não saberia tratar. Recusada.
+
+**O rótulo é o nome das partes da fila**, unidos por "e", na ordem do
+cadastro: "Explicando suas crenças e Discurso". O rótulo **não é digitado
+em lugar nenhum**: sai das partes, e muda sozinho se uma for renomeada ou
+deixar de ser de irmãos (aí a caixa vira "Discurso"). Uma fila com uma parte
+só, como a da Leitura, é uma caixa com o nome dela, e não tem apoio.
+
+**A caixa de duas partes tem apoio próprio:** "As duas andam juntas: quem
+faz uma faz a outra." Não é aviso, é explicação — sem ela, a pessoa que
+procura "Discurso" vê uma caixa de nome composto e pode achar que foi erro
+de digitação. O apoio fica ligado à caixa por `aria-describedby`: o leitor
+diz "Explicando suas crenças e Discurso, caixa de seleção, não marcada. As
+duas andam juntas: quem faz uma faz a outra."
+
+**As caixas são as filas com alguma parte ativa aberta a irmãos**, na ordem
+da primeira parte de cada uma: Leitura da Bíblia, depois Explicando suas
+crenças e Discurso. Nenhuma vem marcada.
+
+**A validação** tem uma saída só, porque não há "Só ajudante" para
+oferecer: "Informe o nome." e "Marque pelo menos uma parte.". Um irmão sem
+parte nenhuma não teria o que fazer na escala; quem não está fazendo partes
+por um tempo se desativa.
+
+**O formulário não confere mais nada.** A regra do Discurso com Explicando
+está garantida pela forma da caixa, e o backend recusa, por baixo, marcar
+uma sem a outra (defesa em profundidade, como os `CHECK` do banco). Se o
+backend recusar mesmo assim — só aconteceria com um pedido feito fora da
+tela —, o erro é o genérico: "O servidor recusou as partes marcadas.
+Recarregue a página e tente de novo."
+
+**Sem nenhuma parte de irmãos**, o grupo mostra, no lugar das caixas,
+"Nenhuma parte está cadastrada para irmãos ainda." e o botão secundário
+**Abrir o Cadastro de partes**. Aqui o link aparece, ao preço do nome
+digitado, porque sem partes o formulário não pode ser salvo de qualquer
+jeito. Na prática, o cartão da lista já terá avisado antes.
+
+**Editar e desativar** seguem a irmã: "Editar Irmão Alfa", **Salvar
+alterações**, o bloco "Desativar" com "Ele sai da escala. O histórico
+continua guardado e dá para reativar depois." e **Desativar Irmão Alfa**,
+sem diálogo. A verificação de nome repetido entre pessoas, que é aviso e não
+erro, vale como no cadastro das irmãs.
+
+**Depois de salvar**, volta para a lista, com "Irmão Delta cadastrado." —
+pela mesma razão da irmã: cadastrar costuma vir em sequência, e agora vai
+vir de verdade, com todos os irmãos de uma vez.
+
+**O formulário da irmã muda numa coisa só**: as caixas passam a ser as
+partes ativas que são de irmãs, em vez de todas as partes. Leitura da
+Bíblia e Discurso não aparecem para ela.
+
+#### A página do irmão
+
+```
+┌─────────────────────────────┐
+│ ‹ Irmãos                    │
+│ Irmão Bravo                 │  h1
+│ [Ausente até 12/10]         │  etiqueta neutra, só se ausente hoje
+│ [         Editar          ] │  secundário
+│                             │
+│ Partes que pode fazer       │  h2, --fs-400
+│ Leitura da Bíblia           │
+│   Não faz esta parte        │  etiqueta neutra
+│ Explicando suas crenças e   │  uma linha por fila, como no formulário
+│ Discurso                    │
+│                             │
+│ ┌─────────────────────────┐ │
+│ │ Ausências               │ │  a seção das ausências, igual
+│ │ ...                     │ │
+│ └─────────────────────────┘ │
+└─────────────────────────────┘
+```
+
+**A página da Parte 20 tem só o que pode ter dado.** A página da irmã tem
+"Última parte", "Partes como principal" com contagem, "Ausências" e
+"Ajudantes". Para o irmão, "Ajudantes" não existe, por decisão do dono. E
+"Última parte" e as contagens só terão dado quando a Parte 21 permitir
+registrar parte de irmão — até lá, seriam seções eternamente vazias, com
+frases explicando por que estão vazias. Por isso esta parte entrega o
+cabeçalho, **"Partes que pode fazer"** e **"Ausências"**. A página é feita
+de seções empilhadas, e a regra da navegação vale aqui: quando o dado
+chegar, é uma seção a mais, e não uma página nova. O lugar delas já está
+decidido para não ser inventado depois: "Última parte" no alto, como na
+irmã, dizendo a parte em vez do papel ("quarta-feira, 21/10/2026 —
+Discurso"); e a contagem à direita de cada linha de "Partes que pode fazer",
+como na irmã.
+
+**"Partes que pode fazer" tem uma linha por fila, como o formulário**, com
+a etiqueta neutra "Não faz esta parte" nas que ele não faz, e não só as
+marcadas. É a decisão da página da irmã, e pela mesma razão: uma parte
+omitida faz perguntar se o sistema esqueceu. Uma linha por fila, e não por
+parte, porque é a regra de "a mesma coisa mora no mesmo lugar" aplicada à
+forma: o que se marca numa caixa se lê numa linha. Duas linhas,
+"Explicando suas crenças" e "Discurso", cada uma podendo ter ou não a
+etiqueta, sugeririam que elas se marcam separadas.
+
+Partes em que ele tenha histórico e que deixaram de ser de irmãos aparecem
+à parte, uma por linha, com "Agora só de irmãs", pela regra de "Mudar quem
+pode fazer".
+
+**A porta para a Parte 21.** Quando as contagens chegarem, elas são **por
+parte** (quantos Discursos, quantas Explicando), e a linha da fila ganha,
+abaixo do nome, uma sublinha por parte com o número à direita. A linha de
+cima continua dizendo o que ele faz; as de baixo, quantas vezes. Não
+desenhei mais do que isso, porque é a Parte 21 que vai saber o que a
+contagem precisa dizer.
+
+**Não há linha de apoio abaixo do nome.** Na irmã, ela diz "Principal e
+ajudante" ou "Só ajudante"; no irmão, o equivalente seria a lista de
+partes, que está logo abaixo, inteira.
+
+**As ausências são a mesma seção**, com o mesmo comportamento, os mesmos
+estados e o gênero ajustado ("Este irmão não existe mais."). **Uma frase
+muda, e por honestidade:** o apoio do formulário e o estado vazio das
+irmãs dizem "Nesse período, o Mii não a sugere.". Para o irmão, isso só
+será verdade na Parte 22, quando existir sugestão para ele. Até lá, o
+apoio é "Os dois dias contam. Não é preciso dizer o motivo." e o vazio é
+"Nenhuma ausência marcada." / "Marque aqui os dias em que ele não pode
+fazer parte.". A Parte 22 devolve a frase do efeito. Prometer um efeito
+que não acontece ensinaria a desconfiar das outras frases.
+
+#### O que a Parte 20 deixa pronto para as Partes 21 e 22
+
+Nada disto é desenho das próximas partes; é o que esta precisa garantir para
+elas não terem de desfazer nada.
+
+- **Registrar semana não muda, e não vê os irmãos.** Na Parte 20, o seletor
+  "Qual parte" mostra só as partes ativas que são de irmãs (inclusive
+  Explicando, se for dos dois, tratada como dupla de irmãs); as seleções de
+  principal e ajudante, a fila e a sugestão mostram **só irmãs**. Isto é
+  essencial, e fácil de errar: a regra atual da seleção é "mostra todas as
+  ativas, com Fora do cadastro à parte", e, sem esse cuidado, os irmãos
+  recém-cadastrados entrariam no grupo "Fora do cadastro" de toda parte de
+  irmã, com "não faz esta parte" — e a fila das irmãs ganharia oito irmãos
+  que "nunca fizeram".
+- **"Quem pode fazer" diz também o formato**, e é dele que a Parte 21 vai
+  tirar se o cartão da parte tem um campo ou dois. Numa parte "Irmãs e
+  irmãos", a escolha de qual dos dois, semana a semana, é da Parte 21.
+- **As filas da Parte 22 já existem.** A fila dos irmãos de cada parte
+  nasce na Parte 20 (pela migração, e fila própria para cada parte nova de
+  irmãos), porque é dela que sai a caixa do formulário. A Parte 22 só
+  precisa ordenar quem está em cada fila. Se um dia o dono quiser juntar
+  partes numa fila nova, o lugar é um campo a mais no formulário da parte —
+  não desenhado, e registrado em "Lacunas".
+- **A Leitura da Bíblia é reconhecida pelo sistema**, e não pelo nome, para
+  a Parte 21 poder pô-la sempre em primeiro na semana.
+- **As ausências dos irmãos já ficam gravadas**, e a Parte 22 só precisa
+  lê-las.
+
+#### Ordem de foco e leitor de tela
+
+- **Cadastro de partes:** "‹ Início", Cadastrar parte, as linhas na ordem do
+  cadastro, o `<summary>` das desativadas.
+- **Formulário da parte:** Nome, o grupo de rádios (o Tab entra na opção
+  marcada, ou na primeira, e as setas trocam entre elas — comportamento
+  nativo, que não se refaz à mão), Salvar, Cancelar e, na edição,
+  Desativar.
+- O `<fieldset>` "Quem pode fazer" tem `<legend>`, e o apoio de cada opção
+  fica ligado ao rádio dela por `aria-describedby`: o leitor diz "Irmãos,
+  botão de opção, 2 de 3, Sozinho.".
+- **O aviso de quem perde a parte mora numa região `role="status"`** que
+  existe sempre abaixo do grupo, vazia até ser preciso. Quem navega com as
+  setas pelos rádios está com o foco no grupo, e não leria um texto que
+  aparece abaixo dele; a região anuncia sem tirar o foco do lugar. Ela
+  também fica ligada ao `<fieldset>` por `aria-describedby`.
+- **Formulário do irmão:** Nome, as caixas (uma por fila), Salvar,
+  Cancelar. O apoio do grupo, ligado ao `<fieldset>`; o apoio da caixa de
+  duas partes, ligado à caixa.
+- **Na lista do Cadastro de partes**, a terceira linha ("Para irmãos, anda
+  junto com…") é texto da linha e entra no nome acessível; não precisa de
+  mais nada.
+- **Na barra**, os ícones têm `aria-hidden="true"`; o nome do item é o
+  rótulo. Duas pessoas e uma pessoa são reforço para quem vê, e não
+  informação a mais para quem ouve.
+
+#### Contraste
+
+Só um controle é novo, o **botão de opção**, e ele usa as cores da caixa de
+seleção, já medidas: borda `--cor-borda-campo` em repouso, anel e ponto em
+`--cor-primaria` quando marcado. O resto reusa papéis medidos. As linhas
+estão em "Contraste dos elementos novos".
 
 ### Registrar semana
 
@@ -4391,6 +5217,16 @@ medido lá, o número foi repetido para a tabela ficar completa.
 | Substituição: anel de foco da caixa | `--cor-foco` `#6E1FBD` | `#FFFFFF` | **8.10:1** | 3.0 | passa AA |
 | Substituição: apoio e linha neutra "A marca… saiu" | `--cor-texto-suave` `#4D4D6E` | `#FFFFFF` | **8.07:1** | 4.5 | passa AA |
 | Página da irmã: "Depois, cobriu uma parte em…", no cartão / sobre o fundo | `#4D4D6E` | `#FFFFFF` / `#F5EDFD` | **8.07:1** / **7.08:1** | 4.5 | passa AA |
+| Partes: botão de opção desmarcado (borda) | `--cor-borda-campo` `#8080A8` | `#FFFFFF` | **3.77:1** | 3.0 | passa AA |
+| Partes: botão de opção marcado (anel e ponto) | `--cor-primaria` `#802DD1` | `#FFFFFF` | **6.53:1** | 3.0 | passa AA |
+| Partes: anel de foco do botão de opção | `--cor-foco` `#6E1FBD` | `#FFFFFF` | **8.10:1** | 3.0 | passa AA |
+| Partes: rótulo da opção / apoio da opção | `#2D1F3D` / `#4D4D6E` | `#FFFFFF` | **15.27:1** / **8.07:1** | 4.5 | passa AA |
+| Partes: aviso "Hoje, 14 irmãs estão marcadas…" | `--cor-texto` `#2D1F3D` | `#FFFFFF` | **15.27:1** | 4.5 | passa AA |
+| Partes e irmãos: segunda e terceira linha da lista ("Irmãos, sozinho", "Para irmãos, anda junto com…", as partes do irmão) e apoio da caixa de duas partes | `#4D4D6E` | `#FFFFFF` / `#EDE5FD` (pressionada) | **8.07:1** / **6.62:1** | 4.5 | passa AA |
+| Etiqueta neutra "Agora só de irmãos", "Desativado" | `#4D4D6E` | `#FFFFFF` | **8.07:1** | 4.5 | passa AA |
+| Início: linha "Cadastro de partes", nome / apoio | `#2D1F3D` / `#4D4D6E` | `#FFFFFF` | **15.27:1** / **8.07:1** | 4.5 | passa AA |
+| Início: título "Cadastros", sobre o fundo | `#2D1F3D` | `--cor-fundo` `#F5EDFD` | **13.40:1** | 4.5 | passa AA |
+| Irmãos: cartão "Ainda não há partes para irmãos", título / apoio | `#2D1F3D` / `#4D4D6E` | `#FFFFFF` | **15.27:1** / **8.07:1** | 4.5 | passa AA |
 
 ### Tema escuro
 
@@ -4453,6 +5289,28 @@ medido lá, o número foi repetido para a tabela ficar completa.
 | Substituição: anel de foco da caixa | `--cor-foco` `#BDA8F5` | `#2D1F3D` | **7.33:1** | 3.0 | passa AA |
 | Substituição: apoio e linha neutra "A marca… saiu" | `--cor-texto-suave` `#D1D1E5` | `#2D1F3D` | **10.16:1** | 4.5 | passa AA |
 | Página da irmã: "Depois, cobriu uma parte em…", no cartão / sobre o fundo | `#D1D1E5` | `#2D1F3D` / `#1A141F` | **10.16:1** / **12.00:1** | 4.5 | passa AA |
+| Partes: botão de opção desmarcado (borda) | `--cor-borda-campo` `#8080A8` | `#2D1F3D` | **4.05:1** | 3.0 | passa AA |
+| Partes: botão de opção marcado (anel e ponto) | `--cor-primaria` `#BDA8F5` | `#2D1F3D` | **7.33:1** | 3.0 | passa AA |
+| Partes: anel de foco do botão de opção | `--cor-foco` `#BDA8F5` | `#2D1F3D` | **7.33:1** | 3.0 | passa AA |
+| Partes: rótulo da opção / apoio da opção | `#F5F5FA` / `#D1D1E5` | `#2D1F3D` | **14.05:1** / **10.16:1** | 4.5 | passa AA |
+| Partes: aviso "Hoje, 14 irmãs estão marcadas…" | `--cor-texto` `#F5F5FA` | `#2D1F3D` | **14.05:1** | 4.5 | passa AA |
+| Partes e irmãos: segunda e terceira linha da lista e apoio da caixa de duas partes | `#D1D1E5` | `#2D1F3D` / `#4D1A94` (pressionada) | **10.16:1** / **7.38:1** | 4.5 | passa AA |
+| Etiqueta neutra "Agora só de irmãos", "Desativado" | `#D1D1E5` | `#2D1F3D` | **10.16:1** | 4.5 | passa AA |
+| Início: linha "Cadastro de partes", nome / apoio | `#F5F5FA` / `#D1D1E5` | `#2D1F3D` | **14.05:1** / **10.16:1** | 4.5 | passa AA |
+| Início: título "Cadastros", sobre o fundo | `#F5F5FA` | `--cor-fundo` `#1A141F` | **16.6:1** | 4.5 | passa AA |
+| Irmãos: cartão "Ainda não há partes para irmãos", título / apoio | `#F5F5FA` / `#D1D1E5` | `#2D1F3D` | **14.05:1** / **10.16:1** | 4.5 | passa AA |
+
+**Os pares do cadastro de partes e irmãos (01/10/2026) não trazem cor
+nova.** O botão de opção usa exatamente as cores da caixa de seleção. Dois
+números não estavam declarados em lugar nenhum, embora o par já existisse
+na tela (o `<h1>` sobre o fundo): o texto comum sobre o fundo da
+aplicação. No claro, `#F5EDFD` tem luminância **0.8707** (canais 245, 237 e
+253: 0.9130, 0.8469 e 0.9821), e (0.8707 + 0.05) / (0.0187 + 0.05) =
+**13.40:1**. No escuro, `#1A141F` tem **0.0082** (canais 26, 20 e 31:
+0.0103, 0.0070 e 0.0137), e (0.9162 + 0.05) / (0.0082 + 0.05) = **16.60:1**.
+Nenhum par reprovado. Fica **a confirmar** um número que não é de cor: se
+"Registrar" cabe inteiro numa coluna de 80px a 320px (ver a navegação da
+Parte 20).
 
 **Os pares da substituição (30/09/2026) não trazem cor nova.** Todos reusam
 papéis já medidos. Conferi de novo o que decide o botão de texto:
@@ -4809,6 +5667,50 @@ sem redesenho.
 | Etiqueta no cartão | **Nenhuma**: a caixa marcada, com o grupo aberto, é a marca | Etiqueta "Substituta" — o mesmo fato duas vezes, e na lista de regra afrouxada, que não é o caso |
 | Aviso de sucesso | **Uma frase a mais**: "A substituta continua no mesmo lugar da fila." | Nada — o efeito mais invisível do salvamento ficaria sem ser dito |
 
+### 11. O cadastro de partes e irmãos (01/10/2026)
+
+O dono decidiu o quê: a página "Cadastro de partes" com "quem pode fazer"
+por parte, "Irmãs" e "Irmãos" lado a lado na navegação, e a página do irmão
+igual à da irmã sem nada de dupla.
+
+> ### Decidido em 01/10/2026
+>
+> O dono respondeu às cinco perguntas da primeira versão. Três
+> recomendações foram confirmadas (o Início, os dois itens da barra, as
+> marcas guardadas); a ordem editável **foi cortada**; e "quem faz Discurso
+> faz Explicando" **virou regra garantida**, pela fila dos irmãos, com uma
+> caixa por fila no formulário. Leitura e Discurso passam a vir da
+> migração.
+
+| Decisão | Escolha | Alternativa |
+| ------- | ------- | ----------- |
+| **Onde mora o Cadastro de partes** | **Uma linha no Início**, em "Cadastros"; Início fica ativo no menu — decidido pelo dono | Quinto item "Partes" na barra — sempre visível, mas ocupa lugar permanente com uma tarefa rara, não cabe a 320px e se confunde com as partes da semana. Link dentro dos formulários — perde o que foi digitado |
+| **"Aba" Irmãs e Irmãos** | **Dois itens da barra**, Irmãs antes de Irmãos; a barra passa a quatro — decidido pelo dono | Um item "Pessoas" com duas abas internas |
+| **Ordem das partes** | **Não se edita**: Leitura sempre primeiro, as outras na ordem de cadastro, parte nova no fim — decidido pelo dono | Campo "Vem depois de" — recomendação original, recusada: a ordem da semana vem do Hourglass, e a cadastrada só serve para listar |
+| **Tirar um grupo de uma parte em uso** | **As marcas ficam guardadas**, adormecidas; aviso com o número de afetados, sem diálogo — decidido pelo dono | Apagar as marcas e pedir confirmação |
+| **Discurso e Explicando, para irmãos** | **Regra garantida**: as duas na mesma fila dos irmãos, **uma caixa por fila** no formulário, recusa no backend — decidido pelo dono | Formulário livre, sem conferir — a primeira versão, quando ainda não se sabia se era regra. Duas caixas que se marcam uma à outra; ou duas caixas com aviso |
+| Leitura e Discurso | **Vêm da migração**, com Explicando já aberta aos dois | Criados pela página — o sistema não teria como reconhecê-las |
+| Mostrar a fila compartilhada | **Terceira linha na lista** ("Para irmãos, anda junto com…") e apoio no formulário da parte | Não mostrar — a regra pareceria defeito |
+| Rótulo da caixa de duas partes | **Os nomes na ordem do cadastro**, "Explicando suas crenças e Discurso", derivado e nunca digitado | "Discurso e Explicando suas crenças", como o dono escreveu — exigiria uma regra de ordem só para o rótulo |
+| Página do irmão | **Uma linha por fila**, como a caixa | Uma linha por parte |
+| O que a página permite | **Criar, renomear, quem pode fazer, ordem, desativar e reativar**; não apagar | Só criar e "quem pode fazer" — um erro de digitação na criação não teria correção |
+| Controle de "quem pode fazer" | **Três rádios**, com o formato no apoio de cada um | Duas caixas "Irmãs" e "Irmãos" — permitem "nenhuma", que não existe |
+| Formato da parte | **Sai do grupo** (irmã em dupla, irmão sozinho); sem campo próprio | Campo "em dupla ou sozinho" — combinações que não existem |
+| Nome de parte repetido | **Erro**, como o banco já impõe | Aviso, como no nome de pessoa — duas partes iguais no seletor seriam indistinguíveis |
+| Segunda linha da lista de irmãos | **Os nomes das partes**, por extenso | "As três partes", que mente ao surgir uma quarta; ou a contagem |
+| Ícones da barra | **Duas pessoas (Irmãs) e uma pessoa (Irmãos)** | O mesmo ícone nos dois; ou ícones de gênero |
+| Página do irmão na Parte 20 | **Partes que pode fazer e Ausências**; "Última parte" e contagens entram na Parte 21 | Todas as seções da irmã, vazias até a Parte 21 |
+| Grupo da pessoa | **Definido pela aba do cadastro**, não editável | Campo editável — arrastaria um histórico de duplas para quem não faz dupla |
+
+**Duas observações que não desenhei**, por serem funcionalidade nova:
+
+- **Marcar quem pode fazer a partir da parte**, com a lista de irmãos e uma
+  caixa por irmão na edição da parte. Pouparia abrir irmão por irmão depois
+  de criar uma parte nova; mas, como os irmãos ainda vão ser cadastrados, o
+  mais provável é que ele marque as partes no próprio cadastro de cada um.
+- **Quantos podem fazer cada parte**, na lista do Cadastro de partes.
+  Diria de cara que uma parte recém-criada ainda não tem ninguém.
+
 ---
 
 ## Lacunas
@@ -4986,6 +5888,69 @@ com data foi uma substituição aparece na fila como "nunca fez". É verdade
 para a fila e soa falso, o mesmo caso do histórico do Notion, acima. A
 página dela diz "Nenhuma parte que conte para a fila ainda" e explica; a
 fila, não. Se incomodar no uso, a troca é de texto.
+
+**O contrato do cadastro de partes e irmãos.** *(01/10/2026.)* A spec
+supõe, sem que exista ainda: que cada pessoa tem um **grupo** (irmã ou
+irmão), fixado na criação — hoje a migração da tabela `pessoa` diz, de
+propósito, que não há "coluna de tipo de pessoa" até os irmãos chegarem, e
+eles chegaram; que cada parte tem **para quem** (irmãs, irmãos ou os dois);
+que cada parte aberta a irmãos tem uma **fila dos irmãos**; que a migração
+cria Leitura (irmãos, ordem antes de todas, fila própria) e Discurso
+(irmãos, depois das atuais) e abre Explicando aos dois, na fila do
+Discurso; que a Leitura e o Discurso são reconhecidos por algo que não é o
+nome; que dá para criar, renomear e desativar uma parte; e que a edição de
+uma parte sabe **quantas pessoas ativas de cada grupo estão marcadas** para
+ela, para o aviso de "Hoje, 14 irmãs…". Os nomes e a forma são do backend.
+
+**A regra do Discurso com Explicando, por baixo da tela.** *(01/10/2026.)*
+O backend recusa marcar só uma parte da fila, e a spec supõe três coisas
+que ele precisa decidir. **Quais partes contam:** só as ativas e abertas a
+irmãos — senão, com Explicando fechada aos irmãos, nenhum irmão novo
+conseguiria marcar Discurso. **O que acontece quando uma parte volta à
+fila** (Explicando reaberta aos irmãos, ou reativada): quem tem marca em
+Discurso precisa passar a poder fazer Explicando, inclusive quem foi
+cadastrado enquanto ela estava fora. A tela diz isso no aviso; como cumprir
+é do backend, e o jeito mais simples de garantir por construção talvez seja
+ler o "pode fazer" do irmão **pela fila**, e não parte a parte. **Qual fila
+recebe uma parte de irmãs aberta aos irmãos depois** (Iniciando conversas,
+por exemplo): a spec supõe fila própria, como uma parte nova.
+
+**Outra fila, quando o dono quiser.** *(01/10/2026.)* A fila dos irmãos não
+aparece na página de partes na Parte 20. Se o dono quiser juntar uma parte
+nova a uma fila existente, ou separar Discurso de Explicando, é um campo a
+mais no formulário da parte, e precisa ser desenhado então — inclusive o
+que acontece com as marcas de quem estava na fila antiga.
+
+**Salvar o formulário de uma pessoa não pode apagar marcas adormecidas.**
+*(01/10/2026.)* Se uma parte deixou de ser de irmãs, a marca de que a Irmã
+Alfa a faz fica guardada, e o formulário dela não a mostra. Se salvar o
+formulário regravar a lista inteira de "pode fazer", a marca some na
+primeira edição do nome. A gravação precisa mexer só nas partes do grupo
+dela. É o tipo de defeito que nenhum teste de tela pega, e por isso fica
+escrito aqui, para o backend e para o `revisor-backend`.
+
+**Nome de parte: comparar sem diferenciar maiúsculas, e um tamanho
+máximo.** *(01/10/2026.)* O `UNIQUE` de `tipo_de_parte.nome` diferencia
+"Leitura da Bíblia" de "leitura da bíblia", e a tela trataria as duas como
+partes diferentes. Recomendo que a comparação de nome repetido ignore
+maiúsculas. E `tipo_de_parte`, ao contrário de `pessoa`, não tem limite de
+tamanho no banco; a tela precisa de um número para o `maxlength`. Os dois
+são do backend.
+
+**Uma semana reaberta com uma parte desativada.** *(01/10/2026.)* Com a
+desativação de partes na tela, passa a ser possível reabrir em Registrar
+semana uma semana cuja parte foi desativada depois. O seletor "Qual parte"
+precisa mostrar o nome dela (por exemplo, no grupo "Desativadas"), em vez de
+aparecer vazio. Não redesenhei Registrar semana nesta parte; fica para o
+front conferir, e para a Parte 21.
+
+**"Quem faz Discurso faz Explicando" é regra ou fato?** *(01/10/2026.)*
+*Resolvido no mesmo dia, com o dono: é regra, e o sistema garante*, pela
+fila dos irmãos e pela caixa por fila (ver "O formulário do irmão").
+
+**Os requisitos do piloto e o `CLAUDE.md` falam só de irmãs.**
+*(01/10/2026.)* `requisitos-do-piloto.md` e o roteiro do `CLAUDE.md` precisam
+registrar a Parte 20; não são arquivos que esta spec edite.
 
 **Nenhum dado real.** Os nomes usados nos exemplos são "Irmã Alfa" e
 "Irmã Beta", inventados. Quando o front for implementado, os dados de exemplo

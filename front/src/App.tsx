@@ -4,7 +4,9 @@ import estilo from "./App.module.css";
 import { PAPEL_ADMINISTRADOR, quemSouEu, sair, type Usuario } from "./api/cliente";
 import { Estrutura } from "./componentes/Estrutura";
 import { TelaDeLogin } from "./componentes/TelaDeLogin";
+import { CadastroDePartes } from "./telas/CadastroDePartes";
 import { FormularioIrma } from "./telas/FormularioIrma";
+import { FormularioParte } from "./telas/FormularioParte";
 import { Inicio } from "./telas/Inicio";
 import { Irmas } from "./telas/Irmas";
 import { NaoEncontrada } from "./telas/NaoEncontrada";
@@ -94,6 +96,19 @@ export function App() {
         <Route path="irmas/nova" element={<FormularioIrma />} />
         <Route path="irmas/:id" element={<PaginaIrma podeAlterar={podeAlterar} />} />
         <Route path="irmas/:id/editar" element={<FormularioIrma />} />
+        <Route
+          path="irmaos"
+          element={<Irmas podeAlterar={podeAlterar} grupo="irmao" />}
+        />
+        <Route path="irmaos/novo" element={<FormularioIrma grupo="irmao" />} />
+        <Route
+          path="irmaos/:id"
+          element={<PaginaIrma podeAlterar={podeAlterar} grupo="irmao" />}
+        />
+        <Route path="irmaos/:id/editar" element={<FormularioIrma grupo="irmao" />} />
+        <Route path="partes" element={<CadastroDePartes podeAlterar={podeAlterar} />} />
+        <Route path="partes/nova" element={<FormularioParte />} />
+        <Route path="partes/:id/editar" element={<FormularioParte />} />
         <Route path="semana" element={<RegistrarSemana podeAlterar={podeAlterar} />} />
         <Route path="*" element={<NaoEncontrada />} />
       </Route>

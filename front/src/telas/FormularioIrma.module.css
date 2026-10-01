@@ -37,3 +37,15 @@
   padding-top: var(--esp-5);
   border-top: 1px solid var(--cor-borda);
 }
+
+/* O aviso de quem perde a parte ao mudar "Quem pode fazer". Texto comum,
+   sem cor de severidade: não é regra afrouxada, é consequência dita antes
+   de acontecer. Vazio, não tem altura -- e **não** leva `display: none`:
+   isso o tiraria da árvore de acessibilidade, e o texto que chegasse
+   depois seria uma região nova, já preenchida, que o leitor de tela
+   costuma não anunciar. */
+.efeito {
+  margin: 0;
+  color: var(--cor-texto);
+  font-size: var(--fs-200);
+}

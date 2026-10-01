@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { NavLink } from "react-router";
+import { Link, NavLink, useLocation } from "react-router";
 import estilo from "./Menu.module.css";
 
 /**
@@ -17,7 +17,13 @@ import estilo from "./Menu.module.css";
  *
  * As subtelas pertencem à seção de onde vieram. `/irmas/12` mantém
  * **Irmãs** aceso porque o `NavLink` casa o começo do endereço; só o
- * Início precisa de `end`, senão casaria com tudo.
+ * Início precisa de `end`, senão casaria com tudo. O Cadastro de partes
+ * (`/partes`) não tem item: ele se abre do Início, e é o Início que fica
+ * aceso enquanto ele está na tela.
+ *
+ * Irmãs e Irmãos são dois itens, lado a lado (decisão do dono). Os ícones
+ * contam o que separa os dois grupos no Mii: duas pessoas, porque a irmã
+ * faz em dupla; uma, porque o irmão faz sozinho.
  */
 
 type Item = {
@@ -58,6 +64,19 @@ const ITENS: Item[] = [
     ),
   },
   {
+    para: "/irmaos",
+    rotulo: "Irmãos",
+    icone: (
+      <>
+        <circle className={estilo.preenche} cx="12" cy="8" r="3.5" />
+        <path
+          className={estilo.preenche}
+          d="M5.5 20c0-3.8 2.9-6.2 6.5-6.2s6.5 2.4 6.5 6.2z"
+        />
+      </>
+    ),
+  },
+  {
     para: "/semana",
     rotulo: "Registrar semana",
     icone: (
@@ -74,12 +93,14 @@ const ITENS: Item[] = [
 ];
 
 export function Menu() {
+  const { pathname } = useLocation();
+  const noCadastroDePartes = pathname === "/partes" || pathname.startsWith("/partes/");
   return (
     <nav className={estilo.menu} aria-label="Seções">
       <ul className={estilo.itens}>
-        {ITENS.map((item) => (
-          <li key={item.para}>
-            <NavLink to={item.para} end={item.para === "/"} className={estilo.item}>
+        {ITENS.map((item) => {
+          const conteudo = (
+            <>
               <span className={estilo.icone}>
                 {/* Decorativo: o rótulo ao lado já diz tudo, e o leitor de
                     tela leria o ícone como "imagem" sem nome. */}
@@ -88,9 +109,25 @@ export function Menu() {
                 </svg>
               </span>
               <span>{item.rotulo}</span>
-            </NavLink>
-          </li>
-        ))}
+            </>
+          );
+          return (
+            <li key={item.para}>
+              {item.para === "/" && noCadastroDePartes ? (
+                // O `NavLink` só se acende quando o endereço casa, e o
+                // Início usa `end`. Em /partes, ele é aceso à mão, com o
+                // mesmo atributo de que o CSS e o leitor de tela dependem.
+                <Link to="/" className={estilo.item} aria-current="page">
+                  {conteudo}
+                </Link>
+              ) : (
+                <NavLink to={item.para} end={item.para === "/"} className={estilo.item}>
+                  {conteudo}
+                </NavLink>
+              )}
+            </li>
+          );
+        })}
       </ul>
     </nav>
   );

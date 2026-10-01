@@ -201,8 +201,19 @@ export function RegistrarSemana({ podeAlterar }: { podeAlterar: boolean }) {
 
   useEffect(() => {
     let vale = true;
+    // Só irmãs, e só as partes delas, até a Parte 21. Sem este filtro, cada
+    // irmão entraria no grupo "Fora do cadastro" de toda parte, e as partes
+    // de irmão sozinho apareceriam com dois campos.
     Promise.all([listarTiposDeParte(), listarPessoas()])
-      .then(([tipos, pessoas]) => vale && setBase({ nome: "pronta", tipos, pessoas }))
+      .then(
+        ([tipos, pessoas]) =>
+          vale &&
+          setBase({
+            nome: "pronta",
+            tipos: tipos.filter((t) => t.para_irmas),
+            pessoas: pessoas.filter((p) => p.grupo === "irma"),
+          }),
+      )
       .catch(() => vale && setBase({ nome: "erro" }));
     return () => {
       vale = false;
