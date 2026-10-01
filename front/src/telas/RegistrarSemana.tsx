@@ -846,7 +846,9 @@ function Formulario({
    */
   function faltaParaSugerir(indices: number[]): Erros {
     const novos: Erros = {};
-    if (!data) novos.data = FALTA_DATA;
+    // Só pede a data se houver o que sugerir: com só partes de irmão, o
+    // Preencher não chama a API, e a explicação não depende dela.
+    if (!data && indices.length > 0) novos.data = FALTA_DATA;
     for (const i of indices) {
       const forma = formas[i];
       if (forma === "sem_tipo") novos[`tipo-${i}`] = FALTA_TIPO;
@@ -916,7 +918,9 @@ function Formulario({
         erro: false,
         texto:
           deIrmao.length === 0
-            ? "Nada a preencher: todas as partes já têm principal e ajudante. Para trocar uma dupla, use Outra sugestão nela."
+            ? formas.includes("irmao")
+              ? "Nada a preencher: todas as partes já estão preenchidas. Para trocar uma dupla, use Outra sugestão nela."
+              : "Nada a preencher: todas as partes já têm principal e ajudante. Para trocar uma dupla, use Outra sugestão nela."
             : formas.some((f) => f === "irmas")
               ? "Nada a preencher: as partes de irmãs já estão completas, e o Mii ainda não sugere irmãos."
               : "Nada a preencher: o Mii ainda não sugere irmãos.",
@@ -1287,7 +1291,9 @@ function Formulario({
         // A repetição é marcada na parte que vem **depois**: a primeira
         // escolha estava certa, a segunda é que colide.
         if (!novos[chave] && antes !== null && antes < i + 1) {
-          const nome = porId.get(Number(p[campo]))?.nome ?? "Esta irmã";
+          const nome =
+            porId.get(Number(p[campo]))?.nome ??
+            (forma === "irmao" ? "Este irmão" : "Esta irmã");
           novos[chave] =
             `${nome} já está na Parte ${antes}. Ninguém faz duas partes na mesma reunião.`;
         }

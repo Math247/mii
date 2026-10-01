@@ -295,7 +295,8 @@ function Conteudo({
         <h2 id="partes-como-principal" className={estilo.titulo}>
           Partes como principal
         </h2>
-        <ul className={estilo.contagens}>
+        {/* biome-ignore lint/a11y/noRedundantRoles: o Safari tira a semântica de lista de quem tem list-style: none */}
+        <ul role="list" className={estilo.contagens}>
           {tipos
             .filter((t) => abertaA(t, "irma") || quantas.has(t.id))
             .map((tipo) => (
@@ -533,7 +534,8 @@ function PartesDoIrmao({
       {filas.length === 0 && antigas.length === 0 && (
         <p className={telas.apoio}>Nenhuma parte está aberta a irmãos agora.</p>
       )}
-      <ul className={estilo.contagens}>
+      {/* biome-ignore lint/a11y/noRedundantRoles: o Safari tira a semântica de lista de quem tem list-style: none */}
+      <ul role="list" className={estilo.contagens}>
         {filas.map((fila) => {
           const sozinha = fila.partes.length === 1 ? fila.partes[0] : undefined;
           return (
@@ -550,7 +552,8 @@ function PartesDoIrmao({
               {sozinha ? (
                 <Vezes n={quantas.get(sozinha.id) ?? 0} />
               ) : (
-                <ul className={estilo.sublinhas}>
+                // biome-ignore lint/a11y/noRedundantRoles: o Safari tira a semântica de lista de quem tem list-style: none
+                <ul role="list" className={estilo.sublinhas}>
                   {fila.partes.map((tipo) => (
                     <li key={tipo.id} className={estilo.sublinha}>
                       <span>{tipo.nome}</span>

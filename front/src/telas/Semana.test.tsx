@@ -2532,6 +2532,18 @@ describe("a parte de irmão", () => {
     expect(pedidosDeSugestao()[0]?.corpo).toMatchObject({ ocupadas: [] });
   });
 
+  it("Preencher só com partes de irmão não pede a data, que não faria diferença", async () => {
+    await abrirSemana();
+    await usuario.click(screen.getByRole("button", { name: "Remover a Parte 2" }));
+
+    await usuario.click(screen.getByRole("button", { name: "Preencher" }));
+
+    expect(screen.queryByText(/Informe a data da reunião/)).toBeNull();
+    expect(
+      screen.getByText("Nada a preencher: o Mii ainda não sugere irmãos."),
+    ).toBeInTheDocument();
+  });
+
   it("com só a parte de irmão por preencher, não pede nada e diz por quê", async () => {
     await comData();
     await usuario.click(screen.getByRole("button", { name: "Remover a Parte 2" }));
