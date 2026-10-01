@@ -22,7 +22,10 @@
 
 .itens {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  /* Quatro destinos: Início, Irmãs, Irmãos, Registrar semana. O Cadastro
+     de partes mora no Início, e não aqui: com cinco colunas, a 320px,
+     "Registrar" não cabe inteira. */
+  grid-template-columns: repeat(4, 1fr);
   margin: 0;
   padding: 0 var(--esp-1);
   padding-left: max(var(--esp-1), env(safe-area-inset-left));

@@ -23,7 +23,14 @@ const TIPOS = [
   { id: 12, nome: "Cultivando o interesse" },
   { id: 13, nome: "Explicando suas crenças" },
   { id: 14, nome: "Fazendo discípulos" },
-];
+].map((t) => ({
+  ...t,
+  ativo: true,
+  para_irmas: true,
+  para_irmaos: false,
+  fila: t.id,
+  primeira: false,
+}));
 
 let pessoas: Pessoa[];
 let papel: string;
@@ -65,7 +72,13 @@ beforeEach(() => {
       pedidos.push({ metodo, caminho, corpo });
 
       if (caminho === "/api/eu") return json({ nome: "Pessoa de Teste", papel });
-      if (caminho === "/api/tipos-de-parte") return json(TIPOS);
+      if (caminho.startsWith("/api/tipos-de-parte")) return json(TIPOS);
+      if (caminho.startsWith("/api/ausentes")) {
+        if (falharFila) return json({ detail: "erro" }, 500);
+        return json(
+          [...ausentesNaFila].map(([pessoa_id, ate]) => ({ pessoa_id, ate })),
+        );
+      }
       if (caminho.startsWith("/api/fila")) {
         if (falharFila) return json({ detail: "erro" }, 500);
         return json(
@@ -122,7 +135,7 @@ afterEach(() => {
 });
 
 function irma(dados: Partial<Pessoa> & { id: number; nome: string }): Pessoa {
-  return { so_ajudante: false, ativa: true, partes: [11], ...dados };
+  return { so_ajudante: false, ativa: true, partes: [11], grupo: "irma", ...dados };
 }
 
 async function abrirEm(endereco: string) {
@@ -251,7 +264,7 @@ describe("a lista", () => {
     ).toBeInTheDocument();
     // "Ausente até hoje" soaria como "esteve ausente até agora".
     expect(screen.getByText("Ausente hoje")).toBeInTheDocument();
-    expect(pedidos.some((p) => p.caminho === `/api/fila?em=${hoje}`)).toBe(true);
+    expect(pedidos.some((p) => p.caminho === `/api/ausentes?em=${hoje}`)).toBe(true);
   });
 
   it("se não dá para conferir as ausências, diz isso em vez de calar", async () => {

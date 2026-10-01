@@ -4,6 +4,9 @@
   para a mais nova.
 - `POST /api/pessoas/{id}/ausencias`: acrescenta uma, de uma data a outra.
 - `DELETE /api/pessoas/{id}/ausencias/{ausencia_id}`: tira uma.
+- `GET /api/ausentes?em=<data>`: quem está ausente na data, com o último
+  dia do período. É a etiqueta "Ausente até" da lista de irmãos, que não
+  tem fila de onde tirá-la.
 
 As mesmas exigências das outras rotas do cadastro: ler com qualquer
 sessão, gravar só como administrador e com CSRF, e nada vai para cache.
@@ -16,7 +19,7 @@ import datetime
 import logging
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Path, Response, status
+from fastapi import APIRouter, Depends, Path, Query, Response, status
 from pydantic import BaseModel, Field, model_validator
 from pydantic_core import PydanticCustomError
 
@@ -70,6 +73,24 @@ class AusenciaResposta(BaseModel):
 
 def _resposta(ausencia: ausencias.Ausencia) -> AusenciaResposta:
     return AusenciaResposta(id=ausencia.id, inicio=ausencia.inicio, fim=ausencia.fim)
+
+
+class AusenteResposta(BaseModel):
+    pessoa_id: int
+    ate: datetime.date
+
+
+@roteador.get("/ausentes")
+def ausentes(
+    _: UsuarioAtual,
+    # A data vem da tela, e não do relógio do servidor, pelo mesmo motivo
+    # da fila: o container roda em UTC.
+    em: Annotated[datetime.date, Query(ge=PRIMEIRA_DATA, le=ULTIMA_DATA)],
+) -> list[AusenteResposta]:
+    return [
+        AusenteResposta(pessoa_id=pessoa_id, ate=ate)
+        for pessoa_id, ate in sorted(ausencias.ausentes_na_data(em).items())
+    ]
 
 
 @roteador.get("/pessoas/{pessoa_id}/ausencias")

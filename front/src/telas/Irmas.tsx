@@ -1,12 +1,20 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
-import { buscarFila, listarPessoas, type Pessoa } from "../api/cliente";
+import {
+  buscarAusentes,
+  type Grupo,
+  listarPessoas,
+  listarTiposDeParte,
+  type Pessoa,
+  type TipoDeParte,
+} from "../api/cliente";
 import { hojeLocal, textoDeAusente } from "../ausencias";
 import { nomeContem } from "../busca";
 import { Aviso } from "../componentes/Aviso";
 import { Cabecalho } from "../componentes/Cabecalho";
 import botoes from "../estilos/botoes.module.css";
 import campos from "../estilos/formulario.module.css";
+import { abertaA, juntarNomes, TEXTOS } from "../grupos";
 import { ordenarPorNome } from "../ordenar";
 import estilo from "./Irmas.module.css";
 import telas from "./telas.module.css";
@@ -27,10 +35,11 @@ export type RecadoParaALista = {
 type Estado =
   | { nome: "carregando" }
   | { nome: "erro" }
-  | { nome: "pronta"; pessoas: Pessoa[]; animar: boolean };
+  | { nome: "pronta"; pessoas: Pessoa[]; tipos: TipoDeParte[]; animar: boolean };
 
 /**
- * A lista de irmãs.
+ * A lista de irmãs, ou a de irmãos: a mesma tela, com o grupo dizendo
+ * quem aparece e com que palavras (ver `grupos.ts`).
  *
  * As ativas vêm em ordem alfabética do português; as desativadas ficam
  * num `<details>` no fim, fora da escala mas ao alcance. Toda linha abre
@@ -39,13 +48,25 @@ type Estado =
  *
  * Quem está ausente **hoje** ganha a marca "Ausente até 12/10". Hoje, e
  * não uma reunião: a lista é o diretório, e hoje é a única data que ela
- * tem. As ausências vêm da fila, perguntada na data do aparelho.
+ * tem. As ausências vêm de `/api/ausentes`, perguntado na data do
+ * aparelho -- e não da fila, que é só das irmãs.
+ *
+ * Na lista de irmãs, a segunda linha diz o papel ("Só ajudante"); na de
+ * irmãos, as partes que ele faz, pelo nome: é o que separa um irmão do
+ * outro, e é como o dono os descreve ("só Leitura", "os três").
  *
  * A busca filtra as duas listas enquanto se digita. Ela mora só aqui, no
  * navegador: a lista inteira já chegou, e com algumas dezenas de nomes
  * perguntar à API a cada tecla seria ida e volta pela rede para nada.
  */
-export function Irmas({ podeAlterar }: { podeAlterar: boolean }) {
+export function Irmas({
+  podeAlterar,
+  grupo = "irma",
+}: {
+  podeAlterar: boolean;
+  grupo?: Grupo;
+}) {
+  const textos = TEXTOS[grupo];
   const [estado, setEstado] = useState<Estado>({ nome: "carregando" });
   const recado = useRecado();
   const blocoDeErro = useRef<HTMLDivElement>(null);
@@ -57,14 +78,10 @@ export function Irmas({ podeAlterar }: { podeAlterar: boolean }) {
 
   useEffect(() => {
     let vale = true;
-    buscarFila(null, hoje)
-      .then((fila) => {
+    buscarAusentes(hoje)
+      .then((lista) => {
         if (!vale) return;
-        setAusentes(
-          new Map(
-            fila.flatMap((p) => (p.ausente_ate ? [[p.pessoa_id, p.ausente_ate]] : [])),
-          ),
-        );
+        setAusentes(new Map(lista.map((a) => [a.pessoa_id, a.ate])));
       })
       .catch(() => vale && setAusentes("erro"));
     return () => {
@@ -86,17 +103,24 @@ export function Irmas({ podeAlterar }: { podeAlterar: boolean }) {
     const este = ++ultimoPedido.current;
     setEstado({ nome: "carregando" });
     try {
-      const pessoas = await listarPessoas();
+      // Na lista de irmãos, as partes vêm junto: a linha do irmão diz o
+      // nome delas, e a lista sabe se há alguma parte de irmãos para
+      // cadastrar. A de irmãs não precisa delas, e não as pede.
+      const [todas, tipos] = await Promise.all([
+        listarPessoas(),
+        grupo === "irmao" ? listarTiposDeParte() : Promise.resolve([]),
+      ]);
       if (este !== ultimoPedido.current) return;
+      const pessoas = todas.filter((p) => p.grupo === grupo);
       // A lista anima quando os dados chegam no lugar do esqueleto --
       // na abertura e depois de "Tentar de novo". Voltar para a lista já
       // carregada, sem esqueleto, não anima de novo.
-      setEstado({ nome: "pronta", pessoas, animar: true });
+      setEstado({ nome: "pronta", pessoas, tipos, animar: true });
     } catch {
       if (este !== ultimoPedido.current) return;
       setEstado({ nome: "erro" });
     }
-  }, []);
+  }, [grupo]);
 
   useEffect(() => {
     void carregar();
@@ -124,6 +148,13 @@ export function Irmas({ podeAlterar }: { podeAlterar: boolean }) {
   const ativasVisiveis = ativas.filter((p) => nomeContem(p.nome, busca));
   const desativadasVisiveis = desativadas.filter((p) => nomeContem(p.nome, busca));
   const encontradas = ativasVisiveis.length + desativadasVisiveis.length;
+  const tipos = estado.nome === "pronta" ? estado.tipos : [];
+  // O estado raro em que nenhuma parte ativa é de irmãos: o formulário do
+  // irmão abriria sem caixa nenhuma. Na lista de irmãs, não se aplica.
+  const semPartes =
+    grupo === "irmao" &&
+    estado.nome === "pronta" &&
+    !tipos.some((t) => abertaA(t, "irmao"));
 
   function limparBusca() {
     setBusca("");
@@ -137,21 +168,33 @@ export function Irmas({ podeAlterar }: { podeAlterar: boolean }) {
       {recado && <Aviso texto={recado.aviso} />}
 
       <Cabecalho
-        titulo="Irmãs"
-        apoio={
-          estado.nome === "pronta"
-            ? `${ativas.length} ${ativas.length === 1 ? "ativa" : "ativas"}`
-            : undefined
-        }
+        titulo={textos.titulo}
+        apoio={estado.nome === "pronta" ? textos.ativas(ativas.length) : undefined}
       />
 
       {estado.nome === "pronta" && ausentes === "erro" && (
         <p className={telas.apoio}>Não foi possível conferir quem está ausente hoje.</p>
       )}
 
+      {/* Antes do botão, para ser lido antes. O botão continua lá: controle
+          apagado sem motivo parece defeito. É o único link para o Cadastro
+          de partes fora do Início, e aqui ele é seguro -- ninguém digitou
+          nada ainda. */}
+      {podeAlterar && semPartes && (
+        <section className={telas.cartao}>
+          <h2 className={telas.tituloDoCartao}>Ainda não há partes para irmãos.</h2>
+          <p className={telas.apoio}>
+            Antes de cadastrar, indique no Cadastro de partes quais partes eles fazem.
+          </p>
+          <Link to="/partes" className={`${botoes.botao} ${botoes.secundario}`}>
+            Abrir o Cadastro de partes
+          </Link>
+        </section>
+      )}
+
       {podeAlterar && (
-        <Link to="/irmas/nova" className={`${botoes.botao} ${botoes.primario}`}>
-          Cadastrar irmã
+        <Link to={textos.novo} className={`${botoes.botao} ${botoes.primario}`}>
+          {textos.cadastrar}
         </Link>
       )}
 
@@ -159,9 +202,7 @@ export function Irmas({ podeAlterar }: { podeAlterar: boolean }) {
 
       {estado.nome === "erro" && (
         <div className={estilo.erro} ref={blocoDeErro} tabIndex={-1} role="alert">
-          <p className={estilo.textoDoErro}>
-            Não foi possível carregar as irmãs. Verifique a internet.
-          </p>
+          <p className={estilo.textoDoErro}>{textos.naoCarregou}</p>
           <button
             type="button"
             className={`${botoes.botao} ${botoes.secundario}`}
@@ -174,11 +215,11 @@ export function Irmas({ podeAlterar }: { podeAlterar: boolean }) {
 
       {estado.nome === "pronta" && estado.pessoas.length === 0 && (
         <section className={telas.cartao}>
-          <h2 className={telas.tituloDoCartao}>Nenhuma irmã cadastrada ainda.</h2>
+          <h2 className={telas.tituloDoCartao}>{textos.nenhumaCadastrada}</h2>
           <p className={telas.apoio}>
             {podeAlterar
-              ? "Cadastre a primeira para começar a registrar semanas. O botão está logo acima."
-              : "Quando alguém cadastrar, elas aparecem aqui."}
+              ? textos.cadastreAPrimeira
+              : "Quando alguém cadastrar, aparecem aqui."}
           </p>
         </section>
       )}
@@ -186,7 +227,7 @@ export function Irmas({ podeAlterar }: { podeAlterar: boolean }) {
       {estado.nome === "pronta" && estado.pessoas.length > 0 && (
         <div className={campos.grupo}>
           <label className={campos.rotulo} htmlFor={idBusca}>
-            Buscar irmã
+            {textos.buscar}
           </label>
           <input
             ref={campoDeBusca}
@@ -204,7 +245,7 @@ export function Irmas({ podeAlterar }: { podeAlterar: boolean }) {
               encontrado" logo abaixo entra calado, e é justamente quando
               a lista some que quem não vê a tela mais precisa saber. */}
           <p className={campos.apoio} aria-live="polite">
-            {buscando && contarEncontradas(encontradas)}
+            {buscando && textos.encontradas(encontradas)}
           </p>
         </div>
       )}
@@ -213,7 +254,7 @@ export function Irmas({ podeAlterar }: { podeAlterar: boolean }) {
           limpar a busca, não cadastrar. */}
       {buscando && encontradas === 0 && (
         <section className={telas.cartao}>
-          <h2 className={telas.tituloDoCartao}>Nenhuma irmã encontrada.</h2>
+          <h2 className={telas.tituloDoCartao}>{textos.nenhumaEncontrada}</h2>
           <p className={`${telas.apoio} ${estilo.termoBuscado}`}>
             Nenhum nome tem “{busca.trim()}”.
           </p>
@@ -241,6 +282,7 @@ export function Irmas({ podeAlterar }: { podeAlterar: boolean }) {
               podeAlterar={podeAlterar}
               ausenteAte={ausenteAte(pessoa.id)}
               hoje={hoje}
+              tipos={tipos}
             />
           ))}
         </ul>
@@ -248,7 +290,7 @@ export function Irmas({ podeAlterar }: { podeAlterar: boolean }) {
 
       {desativadasVisiveis.length > 0 && (
         <details className={estilo.desativadas}>
-          <summary>Mostrar desativadas ({desativadasVisiveis.length})</summary>
+          <summary>{textos.mostrarDesativadas(desativadasVisiveis.length)}</summary>
           <ul className={estilo.lista}>
             {desativadasVisiveis.map((pessoa, i) => (
               <Linha
@@ -260,6 +302,7 @@ export function Irmas({ podeAlterar }: { podeAlterar: boolean }) {
                 podeAlterar={podeAlterar}
                 ausenteAte={ausenteAte(pessoa.id)}
                 hoje={hoje}
+                tipos={tipos}
               />
             ))}
           </ul>
@@ -277,16 +320,28 @@ function Linha({
   podeAlterar,
   ausenteAte,
   hoje,
+  tipos,
 }: {
   ausenteAte: string | null;
   hoje: string;
+  tipos: TipoDeParte[];
   pessoa: Pessoa;
   indice: number;
   animar: boolean;
   destacar: boolean;
   podeAlterar: boolean;
 }) {
-  const papel = pessoa.so_ajudante ? "Só ajudante" : "Principal e ajudante";
+  const textos = TEXTOS[pessoa.grupo];
+  // Do irmão, as partes pelo nome, na ordem da lista. "As três partes"
+  // deixaria de ser verdade, calado, no dia em que surgir uma quarta.
+  const papel =
+    pessoa.grupo === "irmao"
+      ? juntarNomes(
+          tipos.filter((t) => pessoa.partes.includes(t.id)).map((t) => t.nome),
+        )
+      : pessoa.so_ajudante
+        ? "Só ajudante"
+        : "Principal e ajudante";
   const ausente = ausenteAte
     ? textoDeAusente(ausenteAte, hoje, new Date().getFullYear())
     : null;
@@ -299,7 +354,7 @@ function Linha({
         {/* Neutra, e não uma severidade: ausência não é regra afrouxada,
             é um fato, como "Desativada". */}
         {ausente && <span className={estilo.etiqueta}>{ausente}</span>}
-        {!pessoa.ativa && <span className={estilo.etiqueta}>Desativada</span>}
+        {!pessoa.ativa && <span className={estilo.etiqueta}>{textos.desativada}</span>}
       </span>
       {podeAlterar && (
         <span className={estilo.seta} aria-hidden="true">
@@ -318,13 +373,13 @@ function Linha({
     <li className={animar ? estilo.entra : undefined} style={estiloDaLinha}>
       {podeAlterar ? (
         <Link
-          to={`/irmas/${pessoa.id}`}
+          to={`${textos.base}/${pessoa.id}`}
           className={`${estilo.linha} ${destacar ? estilo.destaque : ""}`}
           aria-label={[
             pessoa.nome,
             papel.toLowerCase(),
             ausente?.toLowerCase(),
-            pessoa.ativa ? null : "desativada",
+            pessoa.ativa ? null : textos.desativada.toLowerCase(),
             "abrir página",
           ]
             .filter(Boolean)
@@ -337,11 +392,6 @@ function Linha({
       )}
     </li>
   );
-}
-
-function contarEncontradas(quantas: number): string {
-  if (quantas === 0) return "Nenhuma encontrada";
-  return `${quantas} ${quantas === 1 ? "encontrada" : "encontradas"}`;
 }
 
 /** Seis linhas no formato das reais, para a lista não pular quando chegar. */

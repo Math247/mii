@@ -920,3 +920,5 @@ o mesmo tipo.
 ---
 
 Anterior: [Parte 18 — As ausências](18-as-ausencias.md)
+
+Próximo: [Parte 20 — O cadastro de partes e os irmãos](20-o-cadastro-de-partes-e-os-irmaos.md)

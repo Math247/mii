@@ -46,8 +46,16 @@ export function SecaoDeAusencias({
   hoje,
   anoAtual,
   aoMudar,
+  irmao = false,
 }: {
   pessoaId: number;
+  /**
+   * A frase do efeito ("o Mii não a sugere") só vale para irmã: para irmão,
+   * ela só será verdade quando houver sugestão para ele (Parte 22).
+   * Prometer um efeito que não acontece ensinaria a desconfiar das outras
+   * frases.
+   */
+  irmao?: boolean;
   podeAlterar: boolean;
   hoje: string;
   anoAtual: number;
@@ -175,7 +183,7 @@ export function SecaoDeAusencias({
     } catch (erro) {
       // As datas digitadas ficam: perder o que foi escrito por causa de
       // uma rede que falhou seria punir quem não errou.
-      setErroDoFormulario(mensagemAoSalvar(erro));
+      setErroDoFormulario(mensagemAoSalvar(erro, irmao));
       focar("erro");
     } finally {
       setPedido(null);
@@ -313,8 +321,9 @@ export function SecaoDeAusencias({
               <p className={pagina.texto}>Nenhuma ausência marcada.</p>
               {podeAlterar && (
                 <p className={campos.apoio}>
-                  Marque aqui os dias em que ela não pode fazer parte. Nesses dias, o
-                  Mii não a sugere.
+                  {irmao
+                    ? "Marque aqui os dias em que ele não pode fazer parte."
+                    : "Marque aqui os dias em que ela não pode fazer parte. Nesses dias, o Mii não a sugere."}
                 </p>
               )}
             </>
@@ -410,8 +419,9 @@ export function SecaoDeAusencias({
                   </p>
                 )}
                 <p className={campos.apoio} id={`${id}-apoio`}>
-                  Os dois dias contam. Nesse período, o Mii não a sugere. Não é preciso
-                  dizer o motivo.
+                  {irmao
+                    ? "Os dois dias contam. Não é preciso dizer o motivo."
+                    : "Os dois dias contam. Nesse período, o Mii não a sugere. Não é preciso dizer o motivo."}
                 </p>
               </div>
 
@@ -446,7 +456,7 @@ export function SecaoDeAusencias({
   );
 }
 
-function mensagemAoSalvar(erro: unknown): string {
+function mensagemAoSalvar(erro: unknown, irmao: boolean): string {
   const motivo = erro instanceof FalhaNaApi ? erro.motivo : null;
   switch (motivo) {
     case "rede":
@@ -456,7 +466,7 @@ function mensagemAoSalvar(erro: unknown): string {
     case "sem_permissao":
       return "Não foi possível salvar com esta sessão. Recarregue a página e tente de novo.";
     case "nao_encontrada":
-      return "Esta irmã não existe mais.";
+      return irmao ? "Este irmão não existe mais." : "Esta irmã não existe mais.";
     case "sobrecarregado":
       return "O sistema está ocupado. Tente de novo em instantes.";
     case "invalido":

@@ -28,7 +28,14 @@ const TIPOS = [
   { id: CULTIVANDO, nome: "Cultivando o interesse" },
   { id: EXPLICANDO, nome: "Explicando suas crenças" },
   { id: FAZENDO, nome: "Fazendo discípulos" },
-];
+].map((t) => ({
+  ...t,
+  ativo: true,
+  para_irmas: true,
+  para_irmaos: false,
+  fila: t.id,
+  primeira: false,
+}));
 
 let pessoas: Pessoa[];
 let semanas: Map<string, Parte[]>;
@@ -240,15 +247,31 @@ beforeEach(() => {
       nome: "Irmã Alfa",
       so_ajudante: false,
       ativa: true,
+      grupo: "irma",
       partes: [INICIANDO, CULTIVANDO],
     },
-    { id: 2, nome: "Irmã Beta", so_ajudante: true, ativa: true, partes: [] },
-    { id: 3, nome: "Irmã Gama", so_ajudante: false, ativa: true, partes: [INICIANDO] },
+    {
+      id: 2,
+      nome: "Irmã Beta",
+      so_ajudante: true,
+      ativa: true,
+      grupo: "irma",
+      partes: [],
+    },
+    {
+      id: 3,
+      nome: "Irmã Gama",
+      so_ajudante: false,
+      ativa: true,
+      grupo: "irma",
+      partes: [INICIANDO],
+    },
     {
       id: 4,
       nome: "Irmã Delta",
       so_ajudante: false,
       ativa: true,
+      grupo: "irma",
       partes: [INICIANDO, FAZENDO],
     },
     {
@@ -256,6 +279,7 @@ beforeEach(() => {
       nome: "Irmã Ômicron",
       so_ajudante: false,
       ativa: false,
+      grupo: "irma",
       partes: [INICIANDO],
     },
   ];
@@ -285,7 +309,7 @@ beforeEach(() => {
       pedidos.push({ metodo, caminho, corpo });
 
       if (caminho === "/api/eu") return json({ nome: "Pessoa de Teste", papel });
-      if (caminho === "/api/tipos-de-parte") return json(TIPOS);
+      if (caminho.startsWith("/api/tipos-de-parte")) return json(TIPOS);
       if (caminho === "/api/pessoas") return json(pessoas);
 
       const endereco = new URL(caminho, "https://mii.teste");

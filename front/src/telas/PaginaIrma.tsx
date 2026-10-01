@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router";
+import { Link, Navigate, useParams } from "react-router";
 import {
   type Ausencia,
   buscarHistorico,
   buscarPessoa,
   FalhaNaApi,
+  type Grupo as GrupoDaPessoa,
   type Historico,
   listarPessoas,
   listarTiposDeParte,
@@ -16,6 +17,7 @@ import { Aviso } from "../componentes/Aviso";
 import { Cabecalho } from "../componentes/Cabecalho";
 import { dataCurta, dataLonga } from "../datas";
 import botoes from "../estilos/botoes.module.css";
+import { abertaA, filasDosIrmaos, juntarNomes, TEXTOS } from "../grupos";
 import { ordenarPorNome } from "../ordenar";
 import { useRecado } from "./Irmas";
 import estilo from "./PaginaIrma.module.css";
@@ -46,8 +48,19 @@ type Carga =
  * ela. Antes ela não tinha página nenhuma; as ausências mudaram isso (o
  * dono decidiu em 30/09/2026): elas são um fato datado, como o histórico,
  * e precisam morar no mesmo lugar para todas.
+ *
+ * É também a página do irmão. Na Parte 20 ela tem só o que pode ter dado:
+ * "Partes que pode fazer", uma linha por fila, e as ausências. "Última
+ * parte" e as contagens chegam com a Parte 21, quando houver parte de
+ * irmão registrada; "Ajudantes" não existe para quem faz sozinho.
  */
-export function PaginaIrma({ podeAlterar }: { podeAlterar: boolean }) {
+export function PaginaIrma({
+  podeAlterar,
+  grupo: grupoDaRota = "irma",
+}: {
+  podeAlterar: boolean;
+  grupo?: GrupoDaPessoa;
+}) {
   const { id } = useParams();
   const pessoaId = Number(id);
   const idValido = Number.isInteger(pessoaId) && pessoaId > 0;
@@ -59,9 +72,12 @@ export function PaginaIrma({ podeAlterar }: { podeAlterar: boolean }) {
   useEffect(() => {
     if (!idValido) return;
     let vale = true;
+    // Todas as partes, também as desativadas: a página mostra as partes
+    // em que ela tem histórico, mesmo que tenham deixado de ser do grupo
+    // dela ou saído de cena.
     Promise.all([
       buscarPessoa(pessoaId),
-      listarTiposDeParte(),
+      listarTiposDeParte(true),
       listarPessoas(),
       buscarHistorico(pessoaId),
     ])
@@ -87,23 +103,34 @@ export function PaginaIrma({ podeAlterar }: { podeAlterar: boolean }) {
 
   const pessoa = carga.nome === "pronta" ? carga.pessoa : null;
   const ate = ausencias ? ausenteAte(ausencias, hoje) : null;
+  // O grupo é o da pessoa, quando ela chega; até lá, o do endereço.
+  const grupo = pessoa?.grupo ?? grupoDaRota;
+  const textos = TEXTOS[grupo];
+
+  // A pessoa do outro grupo, aberta por este endereço, vai para o dela: a
+  // página já seria a certa, mas o menu acenderia a aba errada.
+  if (pessoa && pessoa.grupo !== grupoDaRota) {
+    return <Navigate to={`${textos.base}/${pessoa.id}`} replace />;
+  }
 
   // O cabeçalho é um só, do carregando à página pronta, pelo mesmo motivo
   // do formulário: é o `<h1>` que recebe o foco na troca de tela, e ele
   // não pode ser desmontado quando os dados chegam.
   return (
     <>
-      <Link to="/irmas" className={estilo.voltar}>
-        <span aria-hidden="true">‹</span> Irmãs
+      <Link to={textos.base} className={estilo.voltar}>
+        <span aria-hidden="true">‹</span> {textos.titulo}
       </Link>
 
       {recado && <Aviso texto={recado.aviso} />}
 
       <Cabecalho
-        titulo={pessoa?.nome ?? "Irmã"}
-        aba={pessoa?.nome ?? "Irmã"}
+        titulo={pessoa?.nome ?? textos.singular}
+        aba={pessoa?.nome ?? textos.singular}
+        // No irmão, não há linha de apoio: o equivalente seria a lista de
+        // partes, que está logo abaixo, inteira.
         apoio={
-          pessoa
+          pessoa && grupo === "irma"
             ? pessoa.so_ajudante
               ? "Só ajudante"
               : "Principal e ajudante"
@@ -123,7 +150,7 @@ export function PaginaIrma({ podeAlterar }: { podeAlterar: boolean }) {
         <section className={telas.cartao}>
           <p className={telas.apoio}>
             {carga.motivo === "nao_encontrada"
-              ? "Esta irmã não existe. Ela pode ter sido cadastrada em outro endereço."
+              ? `${textos.naoExiste} Pode estar em outro endereço.`
               : "Não foi possível carregar a página. Verifique a internet e recarregue."}
           </p>
         </section>
@@ -143,6 +170,7 @@ export function PaginaIrma({ podeAlterar }: { podeAlterar: boolean }) {
               hoje={hoje}
               anoAtual={anoAtual}
               aoMudar={setAusencias}
+              irmao={carga.pessoa.grupo === "irmao"}
             />
           }
         />
@@ -181,20 +209,31 @@ function Conteudo({
 
   // Irmãs desativadas aparecem em "Já foi" -- o histórico é um fato --,
   // mas não em "Ainda não", porque ela não está mais na escala.
-  const outras = todas.filter((p) => p.id !== pessoa.id);
+  // Só irmãs: irmão não é ajudante de ninguém.
+  const outras = todas.filter((p) => p.id !== pessoa.id && p.grupo === "irma");
   const ja = ordenarPorNome(outras.filter((p) => jaFoi.has(p.id)));
   const ainda = ordenarPorNome(outras.filter((p) => !jaFoi.has(p.id) && p.ativa));
 
   const editar = podeAlterar && (
     <div className={botoes.acoes}>
       <Link
-        to={`/irmas/${pessoa.id}/editar`}
+        to={`${TEXTOS[pessoa.grupo].base}/${pessoa.id}/editar`}
         className={`${botoes.botao} ${botoes.secundario}`}
       >
         Editar
       </Link>
     </div>
   );
+
+  if (pessoa.grupo === "irmao") {
+    return (
+      <>
+        {editar}
+        <PartesDoIrmao pessoa={pessoa} tipos={tipos} quantas={quantas} />
+        {ausencias}
+      </>
+    );
+  }
 
   // A página mínima de quem é só ajudante: nada do histórico de principal
   // se aplica a ela. Nenhuma frase explicando por quê -- o "Só ajudante"
@@ -256,17 +295,23 @@ function Conteudo({
           Partes como principal
         </h2>
         <ul className={estilo.contagens}>
-          {tipos.map((tipo) => (
-            <li key={tipo.id} className={estilo.contagem}>
-              <span className={estilo.nomeDaParte}>
-                {tipo.nome}
-                {!pessoa.partes.includes(tipo.id) && (
-                  <span className={estilo.etiqueta}>Não faz esta parte</span>
-                )}
-              </span>
-              <span className={estilo.numero}>{quantas.get(tipo.id) ?? 0}</span>
-            </li>
-          ))}
+          {tipos
+            .filter((t) => abertaA(t, "irma") || quantas.has(t.id))
+            .map((tipo) => (
+              <li key={tipo.id} className={estilo.contagem}>
+                <span className={estilo.nomeDaParte}>
+                  {tipo.nome}
+                  {abertaA(tipo, "irma") ? (
+                    !pessoa.partes.includes(tipo.id) && (
+                      <span className={estilo.etiqueta}>Não faz esta parte</span>
+                    )
+                  ) : (
+                    <span className={estilo.etiqueta}>{foraDoGrupo(tipo, "irma")}</span>
+                  )}
+                </span>
+                <span className={estilo.numero}>{quantas.get(tipo.id) ?? 0}</span>
+              </li>
+            ))}
         </ul>
       </section>
 
@@ -353,4 +398,64 @@ function fraseDaSubstituicao(
     ? `Depois, ${quando}`
     : quando.charAt(0).toUpperCase() + quando.slice(1);
   return `${inicio} Substituição não mexe no lugar dela na fila.`;
+}
+
+/**
+ * A etiqueta da parte em que a pessoa tem histórico, mas que já não é do
+ * grupo dela, ou saiu de cena. O histórico é um fato; o cadastro, o
+ * presente.
+ */
+function foraDoGrupo(tipo: TipoDeParte, grupo: GrupoDaPessoa): string {
+  if (!tipo.ativo) return "Desativada";
+  return grupo === "irma" ? "Agora só de irmãos" : "Agora só de irmãs";
+}
+
+/**
+ * "Partes que pode fazer", do irmão: uma linha por fila, como a caixa do
+ * formulário. Duas linhas, "Explicando suas crenças" e "Discurso", cada uma
+ * com ou sem a etiqueta, sugeririam que elas se marcam separadas.
+ */
+function PartesDoIrmao({
+  pessoa,
+  tipos,
+  quantas,
+}: {
+  pessoa: Pessoa;
+  tipos: TipoDeParte[];
+  quantas: Map<number, number>;
+}) {
+  const filas = filasDosIrmaos(tipos);
+  // As partes com histórico que deixaram de ser de irmãos aparecem à
+  // parte, uma por linha.
+  const antigas = tipos.filter((t) => !abertaA(t, "irmao") && quantas.has(t.id));
+  return (
+    <section className={estilo.secao} aria-labelledby="partes-que-pode-fazer">
+      <h2 id="partes-que-pode-fazer" className={estilo.titulo}>
+        Partes que pode fazer
+      </h2>
+      {filas.length === 0 && antigas.length === 0 && (
+        <p className={telas.apoio}>Nenhuma parte está aberta a irmãos agora.</p>
+      )}
+      <ul className={estilo.contagens}>
+        {filas.map((fila) => (
+          <li key={fila.fila} className={estilo.contagem}>
+            <span className={estilo.nomeDaParte}>
+              {juntarNomes(fila.partes.map((t) => t.nome))}
+              {!fila.partes.some((t) => pessoa.partes.includes(t.id)) && (
+                <span className={estilo.etiqueta}>Não faz esta parte</span>
+              )}
+            </span>
+          </li>
+        ))}
+        {antigas.map((tipo) => (
+          <li key={tipo.id} className={estilo.contagem}>
+            <span className={estilo.nomeDaParte}>
+              {tipo.nome}
+              <span className={estilo.etiqueta}>{foraDoGrupo(tipo, "irmao")}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
 }

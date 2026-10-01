@@ -165,3 +165,46 @@
   color: var(--cor-texto-suave);
   font-size: var(--fs-100);
 }
+
+/* ---------- Botão de opção ----------
+ * O mesmo desenho da caixa de seleção, redondo: a nativa invisível, e a
+ * desenhada acompanhando pelo `:checked + .bolinha`. As cores são as da
+ * caixa, já medidas: borda --cor-borda-campo, anel e ponto
+ * --cor-primaria.
+ */
+.bolinha {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+
+  background: var(--cor-superficie);
+  border: 2px solid var(--cor-borda-campo);
+  border-radius: 50%;
+
+  transition: border-color var(--transicao-rapida);
+}
+
+.bolinha::after {
+  content: "";
+  width: 0.75rem;
+  height: 0.75rem;
+  background: var(--cor-primaria);
+  border-radius: 50%;
+  opacity: 0;
+  transition: opacity var(--transicao-rapida);
+}
+
+.opcao input:checked + .bolinha {
+  border-color: var(--cor-primaria);
+}
+
+.opcao input:checked + .bolinha::after {
+  opacity: 1;
+}
+
+.opcao input:focus-visible + .bolinha {
+  outline: 3px solid var(--cor-foco);
+  outline-offset: 2px;
+}

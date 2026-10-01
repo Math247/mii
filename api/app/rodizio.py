@@ -479,7 +479,11 @@ def carregar(
     reunião, para a sugestão; para a fila, a que a tela pedir. Sem ela,
     ninguém é tratado como ausente.
     """
-    cadastro = pessoas.listar()
+    # Só irmãs: a fila, os pares e a sugestão são de duplas. Sem este
+    # filtro, cada irmão cadastrado entraria na fila das irmãs como quem
+    # "nunca fez" e iria para a frente dela. O rodízio dos irmãos é a
+    # Parte 22.
+    cadastro = [p for p in pessoas.listar() if p.grupo == "irma"]
     with conexao() as conn, conn.cursor() as cursor:
         # O `id` desempata a mesma data, como em `designacoes.historico`:
         # a fila e a página da irmã não podem discordar sobre a última

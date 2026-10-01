@@ -1,10 +1,11 @@
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router";
+import { Link, Navigate, useNavigate, useParams } from "react-router";
 import {
   atualizarPessoa,
   buscarPessoa,
   cadastrarPessoa,
   FalhaNaApi,
+  type Grupo,
   listarPessoas,
   listarTiposDeParte,
   type Pessoa,
@@ -14,6 +15,7 @@ import { Cabecalho } from "../componentes/Cabecalho";
 import { Caixa } from "../componentes/Caixa";
 import botoes from "../estilos/botoes.module.css";
 import campos from "../estilos/formulario.module.css";
+import { abertaA, filasDosIrmaos, juntarNomes, TEXTOS } from "../grupos";
 import { mesmoNome } from "../ordenar";
 import estilo from "./FormularioIrma.module.css";
 import type { RecadoParaALista } from "./Irmas";
@@ -31,8 +33,14 @@ type Carga =
  * `/irmas/:id/editar` edita. Uma tela só porque os campos são os mesmos,
  * e duas telas parecidas divergem devagar: um ajuste feito numa e
  * esquecido na outra.
+ *
+ * É também a do irmão (`/irmaos/novo`), pela mesma razão. Ele tem duas
+ * coisas a menos -- "Só ajudante", que não existe sem dupla, e o "como
+ * principal" da legenda -- e uma caixa **por fila**, e não por parte:
+ * "quem faz Discurso faz Explicando" é regra do dono, e a forma da caixa
+ * a garante sem aviso nem validação.
  */
-export function FormularioIrma() {
+export function FormularioIrma({ grupo: grupoDaRota = "irma" }: { grupo?: Grupo }) {
   const { id } = useParams();
   const pessoaId = id === undefined ? null : Number(id);
   // `/irmas/abc/editar` daria `NaN`, e a API responderia 422 -- que a tela
@@ -76,8 +84,21 @@ export function FormularioIrma() {
     };
   }, [pessoaId, idValido]);
 
-  const aba = pessoaId === null ? "Cadastrar irmã" : "Editar irmã";
   const pessoa = carga.nome === "pronto" ? carga.pessoa : null;
+  // Na edição, quem diz o grupo é a pessoa, e não o endereço: o grupo nunca
+  // muda, e um endereço de irmã apontando para um irmão não pode mostrar o
+  // formulário errado.
+  const grupo = pessoa?.grupo ?? grupoDaRota;
+  const textos = TEXTOS[grupo];
+  const aba =
+    pessoaId === null ? textos.cadastrar : `Editar ${textos.singular.toLowerCase()}`;
+
+  // Um irmão aberto pelo endereço de irmã (ou o contrário) vai para o
+  // endereço certo: o formulário já seria o dele, mas o menu acenderia a
+  // aba errada.
+  if (pessoa && pessoa.grupo !== grupoDaRota) {
+    return <Navigate to={`${textos.base}/${pessoa.id}/editar`} replace />;
+  }
 
   // O cabeçalho é um só, do carregando ao formulário pronto, e isso é o
   // que segura o foco. A `Estrutura` leva o foco ao `<h1>` assim que a
@@ -88,7 +109,7 @@ export function FormularioIrma() {
   // mesmo.
   return (
     <>
-      <Voltar pessoa={pessoa} />
+      <Voltar pessoa={pessoa} grupo={grupo} />
       <Cabecalho titulo={pessoa ? `Editar ${pessoa.nome}` : aba} aba={aba} />
 
       {carga.nome === "carregando" && <p className={telas.apoio}>Carregando…</p>}
@@ -97,7 +118,7 @@ export function FormularioIrma() {
         <section className={telas.cartao}>
           <p className={telas.apoio}>
             {carga.motivo === "nao_encontrada"
-              ? "Esta irmã não existe. Ela pode ter sido cadastrada em outro endereço."
+              ? `${textos.naoExiste} Pode estar em outro endereço.`
               : "Não foi possível carregar os dados. Verifique a internet e recarregue a página."}
           </p>
         </section>
@@ -105,9 +126,10 @@ export function FormularioIrma() {
 
       {carga.nome === "pronto" && (
         <Preenchimento
-          tipos={carga.tipos}
-          outras={carga.outras}
+          tipos={carga.tipos.filter((t) => abertaA(t, grupo))}
+          outras={carga.outras.filter((p) => p.grupo === grupo)}
           pessoa={carga.pessoa}
+          grupo={grupo}
         />
       )}
     </>
@@ -119,14 +141,15 @@ export function FormularioIrma() {
  * lista, no cadastro. Desde as ausências (30/09/2026), quem é só ajudante
  * também tem página, e o caminho é o mesmo para todas.
  */
-function origem(pessoa: Pessoa | null): { para: string; rotulo: string } {
+function origem(pessoa: Pessoa | null, grupo: Grupo): { para: string; rotulo: string } {
+  const textos = TEXTOS[grupo];
   return pessoa
-    ? { para: `/irmas/${pessoa.id}`, rotulo: pessoa.nome }
-    : { para: "/irmas", rotulo: "Irmãs" };
+    ? { para: `${textos.base}/${pessoa.id}`, rotulo: pessoa.nome }
+    : { para: textos.base, rotulo: textos.titulo };
 }
 
-function Voltar({ pessoa }: { pessoa: Pessoa | null }) {
-  const { para, rotulo } = origem(pessoa);
+function Voltar({ pessoa, grupo }: { pessoa: Pessoa | null; grupo: Grupo }) {
+  const { para, rotulo } = origem(pessoa, grupo);
   return (
     <Link to={para} className={estilo.voltar}>
       <span aria-hidden="true">‹</span> {rotulo}
@@ -138,13 +161,19 @@ function Preenchimento({
   tipos,
   outras,
   pessoa,
+  grupo: grupoDaPessoa,
 }: {
+  /** Só as partes ativas do grupo: as outras não são do formulário. */
   tipos: TipoDeParte[];
   outras: Pessoa[];
   pessoa: Pessoa | null;
+  grupo: Grupo;
 }) {
   const navegar = useNavigate();
   const editando = pessoa !== null;
+  const textos = TEXTOS[grupoDaPessoa];
+  const irmao = grupoDaPessoa === "irmao";
+  const filas = irmao ? filasDosIrmaos(tipos) : [];
 
   const [nome, setNome] = useState(pessoa?.nome ?? "");
   const [soAjudante, setSoAjudante] = useState(pessoa?.so_ajudante ?? false);
@@ -167,6 +196,8 @@ function Preenchimento({
   const idRepetido = useId();
   const idErroPartes = useId();
   const idApoioSo = useId();
+  const idApoioDasPartes = useId();
+  const idApoioDaFila = useId();
 
   // O bloco de erro recebe o foco quando aparece, pelo mesmo caminho da
   // lista: um efeito que roda depois de o bloco existir no DOM. A
@@ -191,6 +222,19 @@ function Preenchimento({
     });
   }
 
+  // Uma caixa marca a fila inteira: é ela que diz "quem faz uma faz a
+  // outra".
+  function alternarFila(ids: number[], marcada: boolean) {
+    setPartes((antes) => {
+      const depois = new Set(antes);
+      for (const tipoId of ids) {
+        if (marcada) depois.add(tipoId);
+        else depois.delete(tipoId);
+      }
+      return depois;
+    });
+  }
+
   function alternarSoAjudante(marcada: boolean) {
     setSoAjudante(marcada);
     setGrupoVoltou(!marcada);
@@ -207,7 +251,11 @@ function Preenchimento({
 
     setErroNome(faltaNome ? "Informe o nome." : null);
     setErroPartes(
-      faltaParte ? "Marque pelo menos uma parte, ou marque Só ajudante." : null,
+      faltaParte
+        ? irmao
+          ? "Marque pelo menos uma parte."
+          : "Marque pelo menos uma parte, ou marque Só ajudante."
+        : null,
     );
     setErroGeral(null);
 
@@ -231,10 +279,10 @@ function Preenchimento({
     try {
       const salva = editando
         ? await atualizarPessoa(pessoa.id, { ...dados, ativa: pessoa.ativa })
-        : await cadastrarPessoa(dados);
+        : await cadastrarPessoa({ ...dados, grupo: grupoDaPessoa });
 
       const recado: RecadoParaALista = {
-        aviso: editando ? "Alterações salvas." : `${salva.nome} cadastrada.`,
+        aviso: editando ? "Alterações salvas." : textos.cadastrada(salva.nome),
         destaque: salva.id,
       };
       // Cadastrar volta para a lista, porque o caso comum é cadastrar
@@ -243,7 +291,7 @@ function Preenchimento({
       //
       // `replace`: o voltar do navegador não deve reabrir o formulário
       // com os dados de antes de salvar.
-      navegar(editando ? origem(salva).para : "/irmas", {
+      navegar(editando ? origem(salva, grupoDaPessoa).para : textos.base, {
         replace: true,
         state: recado,
       });
@@ -265,13 +313,18 @@ function Preenchimento({
         ativa,
       });
       const recado: RecadoParaALista = ativa
-        ? { aviso: `${pessoa.nome} reativada.`, destaque: pessoa.id }
+        ? {
+            aviso: `${pessoa.nome} ${irmao ? "reativado" : "reativada"}.`,
+            destaque: pessoa.id,
+          }
         : {
-            aviso: `${pessoa.nome} desativada. Ela saiu da escala; o histórico continua guardado.`,
+            aviso: irmao
+              ? `${pessoa.nome} desativado. Ele saiu da escala; o histórico continua guardado.`
+              : `${pessoa.nome} desativada. Ela saiu da escala; o histórico continua guardado.`,
           };
       // `replace`: o voltar do navegador não deve reabrir o formulário
       // com os dados de antes de salvar.
-      navegar("/irmas", { replace: true, state: recado });
+      navegar(textos.base, { replace: true, state: recado });
     } catch (erro) {
       setEnviando(false);
       setErroGeral(mensagemDe(erro));
@@ -313,24 +366,26 @@ function Preenchimento({
           )}
           {repetido && (
             <p className={campos.apoio} id={idRepetido}>
-              Já existe uma irmã com este nome. Dá para salvar assim mesmo, se forem
-              pessoas diferentes.
+              Já existe {irmao ? "um irmão" : "uma irmã"} com este nome. Dá para salvar
+              assim mesmo, se forem pessoas diferentes.
             </p>
           )}
         </div>
 
-        <div className={campos.grupo}>
-          <Caixa
-            marcada={soAjudante}
-            aoMudar={alternarSoAjudante}
-            descritaPor={idApoioSo}
-          >
-            Só ajudante
-          </Caixa>
-          <p className={campos.apoioDaOpcao} id={idApoioSo}>
-            Pode ajudar em qualquer parte, e não conduz nenhuma.
-          </p>
-        </div>
+        {!irmao && (
+          <div className={campos.grupo}>
+            <Caixa
+              marcada={soAjudante}
+              aoMudar={alternarSoAjudante}
+              descritaPor={idApoioSo}
+            >
+              Só ajudante
+            </Caixa>
+            <p className={campos.apoioDaOpcao} id={idApoioSo}>
+              Pode ajudar em qualquer parte, e não conduz nenhuma.
+            </p>
+          </div>
+        )}
 
         {/* O grupo sai da tela quando "Só ajudante" está marcado, em vez de
             ficar desabilitado: quatro caixas apagadas parecem defeito, e a
@@ -338,6 +393,7 @@ function Preenchimento({
         {!soAjudante && (
           <fieldset
             ref={grupo}
+            aria-describedby={idApoioDasPartes}
             // Sem `aria-invalid` aqui: o `<fieldset>` tem papel de grupo, e
             // grupo não aceita esse atributo -- o leitor de tela o ignora ou
             // o anuncia de um jeito imprevisível. O erro é marcado por
@@ -350,23 +406,75 @@ function Preenchimento({
             ].join(" ")}
           >
             <legend className={campos.rotulo}>
-              Partes que pode fazer como principal
+              {irmao ? "Partes que pode fazer" : "Partes que pode fazer como principal"}
             </legend>
-            {tipos.map((tipo, i) => (
-              <Caixa
-                key={tipo.id}
-                marcada={partes.has(tipo.id)}
-                aoMudar={(marcada) => alternarParte(tipo.id, marcada)}
-                descritaPor={i === 0 && erroPartes ? idErroPartes : undefined}
-              >
-                {tipo.nome}
-              </Caixa>
-            ))}
+            {irmao
+              ? filas.map((fila, i) => {
+                  const ids = fila.partes.map((t) => t.id);
+                  const juntas = ids.length > 1;
+                  return (
+                    <div key={fila.fila}>
+                      <Caixa
+                        marcada={ids.every((t) => partes.has(t))}
+                        aoMudar={(marcada) => alternarFila(ids, marcada)}
+                        descritaPor={
+                          [
+                            i === 0 && erroPartes && idErroPartes,
+                            juntas && `${idApoioDaFila}-${fila.fila}`,
+                          ]
+                            .filter(Boolean)
+                            .join(" ") || undefined
+                        }
+                      >
+                        {juntarNomes(fila.partes.map((t) => t.nome))}
+                      </Caixa>
+                      {juntas && (
+                        <p
+                          className={campos.apoioDaOpcao}
+                          id={`${idApoioDaFila}-${fila.fila}`}
+                        >
+                          {ids.length === 2
+                            ? "As duas andam juntas: quem faz uma faz a outra."
+                            : "Andam juntas: quem faz uma faz as outras."}
+                        </p>
+                      )}
+                    </div>
+                  );
+                })
+              : tipos.map((tipo, i) => (
+                  <Caixa
+                    key={tipo.id}
+                    marcada={partes.has(tipo.id)}
+                    aoMudar={(marcada) => alternarParte(tipo.id, marcada)}
+                    descritaPor={i === 0 && erroPartes ? idErroPartes : undefined}
+                  >
+                    {tipo.nome}
+                  </Caixa>
+                ))}
+            {/* Sem partes de irmãos, o grupo diz por quê e leva até onde
+                se resolve. O link custa o nome digitado, mas sem partes o
+                formulário não pode ser salvo de qualquer jeito. */}
+            {irmao && filas.length === 0 && (
+              <>
+                <p className={campos.apoio}>
+                  Nenhuma parte está cadastrada para irmãos ainda.
+                </p>
+                <Link to="/partes" className={`${botoes.botao} ${botoes.secundario}`}>
+                  Abrir o Cadastro de partes
+                </Link>
+              </>
+            )}
             {erroPartes && (
               <p className={campos.erro} id={idErroPartes}>
                 {erroPartes}
               </p>
             )}
+            {/* Em texto, e não em link: um link aqui perderia o que já foi
+                digitado. */}
+            <p className={campos.apoio} id={idApoioDasPartes}>
+              {irmao && "Ele faz cada parte sozinho. "}
+              Falta uma parte? Ela se cadastra no Cadastro de partes, no Início.
+            </p>
           </fieldset>
         )}
 
@@ -376,10 +484,14 @@ function Preenchimento({
             className={`${botoes.botao} ${botoes.primario}`}
             aria-busy={enviando || undefined}
           >
-            {enviando ? "Salvando…" : editando ? "Salvar alterações" : "Salvar irmã"}
+            {enviando
+              ? "Salvando…"
+              : editando
+                ? "Salvar alterações"
+                : `Salvar ${textos.singular.toLowerCase()}`}
           </button>
           <Link
-            to={origem(pessoa).para}
+            to={origem(pessoa, grupoDaPessoa).para}
             className={`${botoes.botao} ${botoes.secundario}`}
           >
             Cancelar
@@ -394,10 +506,7 @@ function Preenchimento({
               <h2 id="titulo-ativacao" className={telas.tituloDoCartao}>
                 Desativar
               </h2>
-              <p className={telas.apoio}>
-                Ela sai da escala. O histórico continua guardado e dá para reativar
-                depois.
-              </p>
+              <p className={telas.apoio}>{textos.sai}</p>
               {/* Sem "tem certeza?": desativar se desfaz com um toque.
                   Confirmação para o que é reversível ensina a clicar em
                   "sim" sem ler. */}
@@ -415,8 +524,9 @@ function Preenchimento({
                 Reativar
               </h2>
               <p className={telas.apoio}>
-                Ela está fora da escala. Reativar a devolve à escala, com o histórico de
-                antes.
+                {irmao
+                  ? "Ele está fora da escala. Reativar o devolve à escala, com o histórico de antes."
+                  : "Ela está fora da escala. Reativar a devolve à escala, com o histórico de antes."}
               </p>
               <button
                 type="button"
@@ -446,7 +556,7 @@ function mensagemDe(erro: unknown): string {
     case "credenciais_invalidas":
       return "A sessão expirou. Entre de novo para salvar.";
     case "nao_encontrada":
-      return "Esta irmã não existe mais.";
+      return "Esta pessoa não existe mais.";
     case "invalido":
       return "O servidor recusou os dados. Recarregue a página e tente de novo.";
     case "sobrecarregado":

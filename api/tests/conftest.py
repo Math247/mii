@@ -202,4 +202,8 @@ def consulta(cliente: TestClient, usuario: dict[str, str]) -> Iterator[None]:
 @pytest.fixture
 def tipos(cliente: TestClient, administrador: None) -> list[int]:
     """Os ids dos tipos de parte ativos, na ordem da reunião."""
-    return [t["id"] for t in cliente.get("/api/tipos-de-parte").json()]
+    # Só as de irmãs: os testes montam duplas, e a Leitura da Bíblia, que
+    # vem primeiro, é de irmãos.
+    return [
+        t["id"] for t in cliente.get("/api/tipos-de-parte").json() if t["para_irmas"]
+    ]

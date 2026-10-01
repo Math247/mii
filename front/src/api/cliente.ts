@@ -35,6 +35,7 @@ export type MotivoDaFalha =
   | "sem_permissao"
   | "nao_encontrada"
   | "invalido"
+  | "conflito"
   | "rede"
   | "desconhecido";
 
@@ -42,6 +43,8 @@ export class FalhaNaApi extends Error {
   constructor(
     readonly motivo: MotivoDaFalha,
     readonly segundosParaTentar?: number,
+    /** No conflito, o código do servidor: "nome_repetido", por exemplo. */
+    readonly detalhe?: string,
   ) {
     super(motivo);
     this.name = "FalhaNaApi";
@@ -105,13 +108,13 @@ async function pedir(caminho: string, opcoes: RequestInit = {}): Promise<Respons
   }
 
   if (!resposta.ok) {
-    throw falhaDe(resposta);
+    throw await falhaDe(resposta);
   }
 
   return resposta;
 }
 
-function falhaDe(resposta: Response): FalhaNaApi {
+async function falhaDe(resposta: Response): Promise<FalhaNaApi> {
   if (resposta.status === 401) {
     return new FalhaNaApi("credenciais_invalidas");
   }
@@ -143,6 +146,20 @@ function falhaDe(resposta: Response): FalhaNaApi {
   // desativado no meio do caminho, por exemplo.
   if (resposta.status === 422) {
     return new FalhaNaApi("invalido");
+  }
+
+  // O conflito é o único erro em que a tela precisa do código: "já existe
+  // uma parte com este nome" e "já existe, desativada" pedem frases
+  // diferentes. Se o corpo não vier legível, fica sem detalhe.
+  if (resposta.status === 409) {
+    let detalhe: string | undefined;
+    try {
+      const corpo = (await resposta.json()) as { detail?: unknown };
+      if (typeof corpo.detail === "string") detalhe = corpo.detail;
+    } catch {
+      detalhe = undefined;
+    }
+    return new FalhaNaApi("conflito", undefined, detalhe);
   }
 
   return new FalhaNaApi("desconhecido");
@@ -184,16 +201,41 @@ export async function quemSouEu(): Promise<Usuario | null> {
 // Pessoas e tipos de parte
 // ---------------------------------------------------------------------
 
+/**
+ * Uma parte, com para quem ela é.
+ *
+ * `fila` é a fila dos irmãos: duas partes com a mesma fila andam juntas
+ * para irmão ("quem faz Discurso faz Explicando"). `primeira` é a Leitura
+ * da Bíblia, a única com lugar fixo na semana.
+ */
 export type TipoDeParte = {
   id: number;
   nome: string;
+  ativo: boolean;
+  para_irmas: boolean;
+  para_irmaos: boolean;
+  fila: number;
+  primeira: boolean;
 };
+
+/** Uma parte, com quantas pessoas ativas de cada grupo estão marcadas. */
+export type TipoDeParteComMarcadas = TipoDeParte & {
+  marcadas: { irmas: number; irmaos: number };
+};
+
+export type DadosDaParte = {
+  nome: string;
+  para_irmas: boolean;
+  para_irmaos: boolean;
+};
+
+export type Grupo = "irma" | "irmao";
 
 /**
  * Uma pessoa da escala, no formato da API.
  *
- * O nome é "pessoa", e não "irmã", pelo mesmo motivo da tabela: o dono
- * quer cadastrar irmãos no futuro. É a tela que diz "Irmãs".
+ * O nome é "pessoa", e não "irmã", pelo mesmo motivo da tabela: há irmãs
+ * e irmãos, e é a tela que diz qual. `grupo` nasce no cadastro e não muda.
  */
 export type Pessoa = {
   id: number;
@@ -201,6 +243,7 @@ export type Pessoa = {
   so_ajudante: boolean;
   ativa: boolean;
   partes: number[];
+  grupo: Grupo;
 };
 
 export type DadosDaPessoa = {
@@ -209,9 +252,36 @@ export type DadosDaPessoa = {
   partes: number[];
 };
 
-export async function listarTiposDeParte(): Promise<TipoDeParte[]> {
-  const resposta = await pedir("/api/tipos-de-parte");
+/** As partes ativas, na ordem da lista. Com `todas`, também as desativadas. */
+export async function listarTiposDeParte(todas = false): Promise<TipoDeParte[]> {
+  const resposta = await pedir(
+    todas ? "/api/tipos-de-parte?todas=true" : "/api/tipos-de-parte",
+  );
   return (await resposta.json()) as TipoDeParte[];
+}
+
+export async function buscarTipoDeParte(id: number): Promise<TipoDeParteComMarcadas> {
+  const resposta = await pedir(`/api/tipos-de-parte/${id}`);
+  return (await resposta.json()) as TipoDeParteComMarcadas;
+}
+
+export async function cadastrarTipoDeParte(dados: DadosDaParte): Promise<TipoDeParte> {
+  const resposta = await pedir("/api/tipos-de-parte", {
+    method: "POST",
+    body: JSON.stringify(dados),
+  });
+  return (await resposta.json()) as TipoDeParte;
+}
+
+export async function atualizarTipoDeParte(
+  id: number,
+  dados: DadosDaParte & { ativo: boolean },
+): Promise<TipoDeParte> {
+  const resposta = await pedir(`/api/tipos-de-parte/${id}`, {
+    method: "PUT",
+    body: JSON.stringify(dados),
+  });
+  return (await resposta.json()) as TipoDeParte;
 }
 
 export async function listarPessoas(): Promise<Pessoa[]> {
@@ -224,7 +294,9 @@ export async function buscarPessoa(id: number): Promise<Pessoa> {
   return (await resposta.json()) as Pessoa;
 }
 
-export async function cadastrarPessoa(dados: DadosDaPessoa): Promise<Pessoa> {
+export async function cadastrarPessoa(
+  dados: DadosDaPessoa & { grupo: Grupo },
+): Promise<Pessoa> {
   const resposta = await pedir("/api/pessoas", {
     method: "POST",
     body: JSON.stringify(dados),
@@ -412,4 +484,15 @@ export async function apagarAusencia(
   ausenciaId: number,
 ): Promise<void> {
   await pedir(`/api/pessoas/${pessoaId}/ausencias/${ausenciaId}`, { method: "DELETE" });
+}
+
+/**
+ * Quem está ausente na data, com o último dia do período. É a etiqueta
+ * "Ausente até" da lista de irmãos, que não tem fila de onde tirá-la.
+ */
+export async function buscarAusentes(
+  em: string,
+): Promise<{ pessoa_id: number; ate: string }[]> {
+  const resposta = await pedir(`/api/ausentes?em=${encodeURIComponent(em)}`);
+  return (await resposta.json()) as { pessoa_id: number; ate: string }[];
 }

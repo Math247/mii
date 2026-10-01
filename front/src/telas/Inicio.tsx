@@ -1,6 +1,7 @@
 import { Link } from "react-router";
 import { Cabecalho } from "../componentes/Cabecalho";
 import botoes from "../estilos/botoes.module.css";
+import lista from "./Irmas.module.css";
 import estilo from "./telas.module.css";
 
 /**
@@ -26,7 +27,7 @@ export function Inicio({ nome }: { nome: string }) {
           Por onde começar
         </h2>
         <p className={estilo.apoio}>
-          Registre as partes de uma reunião, ou veja as irmãs cadastradas.
+          Registre as partes de uma reunião, ou veja as irmãs e os irmãos cadastrados.
         </p>
         <div className={botoes.acoes}>
           <Link to="/semana" className={`${botoes.botao} ${botoes.primario}`}>
@@ -36,6 +37,31 @@ export function Inicio({ nome }: { nome: string }) {
             Ver irmãs
           </Link>
         </div>
+      </section>
+
+      {/* O Cadastro de partes mora aqui, e não na barra (decisão do dono):
+          é configuração de duas vezes por ano, e um quinto item não caberia
+          a 320px. Quem só consulta também vê -- em modo de leitura. */}
+      <section className={estilo.secao} aria-labelledby="cadastros">
+        <h2 id="cadastros" className={estilo.tituloDaSecao}>
+          Cadastros
+        </h2>
+        {/* A lista do Mii com um item só, e não um elemento novo. */}
+        <ul className={lista.lista}>
+          <li>
+            <Link to="/partes" className={lista.linha}>
+              <span className={lista.texto}>
+                <span className={lista.nome}>Cadastro de partes</span>
+                <span className={lista.papel}>
+                  As partes da reunião e quem pode fazer cada uma
+                </span>
+              </span>
+              <span className={lista.seta} aria-hidden="true">
+                ›
+              </span>
+            </Link>
+          </li>
+        </ul>
       </section>
     </>
   );

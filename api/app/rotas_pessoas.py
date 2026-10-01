@@ -1,4 +1,7 @@
-"""As rotas das pessoas da escala e dos tipos de parte.
+"""As rotas das pessoas da escala.
+
+As dos tipos de parte moram em `rotas_partes.py`, desde que eles ganharam
+cadastro próprio (Parte 20).
 
 São as primeiras rotas desde o login que **gravam dados vindos de fora**,
 e cada uma declara na assinatura o que exige:
@@ -15,14 +18,15 @@ pessoas -- dado de terceiro. Sem isso, um proxy ou o cache do navegador
 num computador compartilhado poderia guardar a lista.
 """
 
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
-from pydantic import BaseModel, Field, ValidationInfo, field_validator
+from pydantic import BaseModel, Field, ValidationInfo, field_validator, model_validator
 from pydantic_core import PydanticCustomError
 
 from . import pessoas
 from .dependencias import ExigeAdministrador, ExigeCsrf, UsuarioAtual
+from .respostas import recusa
 
 
 def _sem_cache(resposta: Response) -> None:
@@ -117,15 +121,29 @@ class DadosDaPessoa(BaseModel):
         return partes
 
 
+class NovaPessoa(DadosDaPessoa):
+    """O corpo do cadastro: os dados, mais o grupo.
+
+    O grupo só entra aqui, e não na edição: ele é definido por onde a
+    pessoa foi cadastrada (aba Irmãs ou Irmãos) e nunca muda. Trocar de
+    grupo arrastaria um histórico de duplas para quem não faz dupla.
+    """
+
+    grupo: Literal["irma", "irmao"] = "irma"
+
+    @model_validator(mode="after")
+    def _irmao_nao_e_so_ajudante(self) -> "NovaPessoa":
+        if self.grupo == "irmao" and self.so_ajudante:
+            raise PydanticCustomError(
+                "so_ajudante_e_de_irma", "só ajudante existe só em dupla"
+            )
+        return self
+
+
 class AtualizacaoDaPessoa(DadosDaPessoa):
     """O corpo da edição: tudo do cadastro, mais se ela está ativa."""
 
     ativa: bool
-
-
-class TipoDeParteResposta(BaseModel):
-    id: int
-    nome: str
 
 
 class PessoaResposta(BaseModel):
@@ -142,6 +160,7 @@ class PessoaResposta(BaseModel):
     so_ajudante: bool
     ativa: bool
     partes: list[int]
+    grupo: Literal["irma", "irmao"]
 
 
 def _resposta(pessoa: pessoas.Pessoa) -> PessoaResposta:
@@ -151,6 +170,7 @@ def _resposta(pessoa: pessoas.Pessoa) -> PessoaResposta:
         so_ajudante=pessoa.so_ajudante,
         ativa=pessoa.ativa,
         partes=list(pessoa.partes),
+        grupo="irmao" if pessoa.grupo == "irmao" else "irma",
     )
 
 
@@ -170,12 +190,6 @@ def _nao_encontrada() -> HTTPException:
     )
 
 
-@roteador.get("/tipos-de-parte")
-def listar_tipos(_: UsuarioAtual) -> list[TipoDeParteResposta]:
-    """Os tipos de parte em uso, na ordem da reunião."""
-    return [TipoDeParteResposta(id=t.id, nome=t.nome) for t in pessoas.listar_tipos()]
-
-
 @roteador.get("/pessoas")
 def listar(_: UsuarioAtual) -> list[PessoaResposta]:
     """Todas as pessoas, ativas e desativadas. Quem ordena é o front."""
@@ -191,11 +205,15 @@ def buscar(pessoa_id: int, _: UsuarioAtual) -> PessoaResposta:
 
 
 @roteador.post("/pessoas", status_code=status.HTTP_201_CREATED)
-def criar(dados: DadosDaPessoa, _: ExigeAdministrador, __: ExigeCsrf) -> PessoaResposta:
+def criar(dados: NovaPessoa, _: ExigeAdministrador, __: ExigeCsrf) -> PessoaResposta:
     try:
-        pessoa = pessoas.criar(dados.nome, dados.so_ajudante, dados.partes)
+        pessoa = pessoas.criar(dados.nome, dados.so_ajudante, dados.partes, dados.grupo)
     except pessoas.TipoDeParteInvalido as erro:
         raise _tipo_invalido() from erro
+    except pessoas.FilaIncompleta as erro:
+        raise recusa("fila_incompleta") from erro
+    # `SoAjudanteDeIrmao` não chega aqui: o validador de `NovaPessoa` barra
+    # antes, com o grupo que veio no corpo.
     return _resposta(pessoa)
 
 
@@ -212,6 +230,10 @@ def atualizar(
         )
     except pessoas.TipoDeParteInvalido as erro:
         raise _tipo_invalido() from erro
+    except pessoas.FilaIncompleta as erro:
+        raise recusa("fila_incompleta") from erro
+    except pessoas.SoAjudanteDeIrmao as erro:
+        raise recusa("so_ajudante_e_de_irma") from erro
     if pessoa is None:
         raise _nao_encontrada()
     return _resposta(pessoa)

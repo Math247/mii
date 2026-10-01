@@ -21,3 +21,18 @@
   margin: 0;
   color: var(--cor-texto-suave);
 }
+
+/* Uma seção da tela com título próprio, fora de cartão: "Cadastros", no
+   Início. */
+.secao {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-3);
+}
+
+.tituloDaSecao {
+  margin: 0;
+  font-size: var(--fs-400);
+  font-weight: var(--peso-forte);
+  line-height: var(--lh-apertada);
+}
