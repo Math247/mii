@@ -216,3 +216,55 @@
     animation: none;
   }
 }
+
+/* O painel com as filas dos irmãos: duas seções, uma aberta por vez. Os
+   rótulos ficam à vista e só as linhas da seção aberta rolam. */
+.secao > summary,
+.dobra > summary {
+  display: flex;
+  align-items: center;
+  min-height: var(--toque-min);
+
+  color: var(--cor-primaria-texto);
+  font-weight: var(--peso-medio);
+  border-radius: var(--raio-2);
+  cursor: pointer;
+}
+
+.secao + .secao {
+  border-top: 1px solid var(--cor-borda);
+}
+
+.comIrmaos .rolagem {
+  max-height: calc(100dvh - 22rem);
+}
+
+/* No celular, um cartão só com as duas dobras, separadas por uma divisória. */
+.cartaoDasFilas {
+  padding: 0 var(--esp-4);
+  background: var(--cor-superficie);
+  border-radius: var(--raio-3);
+  box-shadow: var(--sombra-1);
+}
+
+.dobra + .dobra {
+  border-top: 1px solid var(--cor-borda);
+}
+
+.dobra[open] {
+  padding-bottom: var(--esp-4);
+}
+
+.dobra[open] > .apoio {
+  margin-bottom: var(--esp-3);
+}
+
+.filaDeIrmaos + .filaDeIrmaos {
+  margin-top: var(--esp-4);
+}
+
+.tituloDaFila {
+  margin: 0 0 var(--esp-2);
+  font-size: var(--fs-200);
+  font-weight: var(--peso-forte);
+}

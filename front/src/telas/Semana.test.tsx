@@ -189,6 +189,63 @@ function pares(sem: string | null) {
     });
 }
 
+/**
+ * As filas dos irmãos como o servidor as calcula: uma por fila do cadastro,
+ * só com os irmãos ativos que a fazem, por quem fez há mais tempo na fila
+ * (a última parte **daquela fila**, sem as de quem só cobriu).
+ */
+function filasDosIrmaos(sem: string | null, em: string | null) {
+  const porFila = new Map<number, typeof tipos>();
+  for (const t of tipos.filter((t) => t.ativo && t.para_irmaos)) {
+    porFila.set(t.fila, [...(porFila.get(t.fila) ?? []), t]);
+  }
+  return [...porFila].map(([fila, doGrupo]) => {
+    const ids = doGrupo.map((t) => t.id);
+    const ultima = new Map<number, { data: string; tipo_de_parte_id: number }>();
+    for (const d of designacoes(sem).sort((a, b) => a.data.localeCompare(b.data))) {
+      if (ids.includes(d.tipo_de_parte_id) && d.ajudante_id === null) {
+        if (!d.principal_substituta) {
+          ultima.set(d.principal_id, {
+            data: d.data,
+            tipo_de_parte_id: d.tipo_de_parte_id,
+          });
+        }
+      }
+    }
+    const membros = pessoas
+      .filter(
+        (p) => p.ativa && p.grupo === "irmao" && p.partes.some((i) => ids.includes(i)),
+      )
+      .sort(
+        (a, b) =>
+          (ultima.get(a.id)?.data ?? "").localeCompare(ultima.get(b.id)?.data ?? "") ||
+          a.nome.localeCompare(b.nome, "pt-BR"),
+      );
+    return {
+      fila,
+      tipos: ids,
+      pessoas: membros.map((p, i) => ({
+        pessoa_id: p.id,
+        posicao: i + 1,
+        ultima: ultima.get(p.id) ?? null,
+        ausente_ate: ausenteEm(p.id, em),
+      })),
+    };
+  });
+}
+
+/** Quem tem parte em outra data do mês de `em`, como o servidor responde. */
+function noMesFalso(em: string) {
+  const mapa = new Map<number, string[]>();
+  for (const d of designacoes(em)) {
+    if (!d.data.startsWith(em.slice(0, 7))) continue;
+    for (const id of [d.principal_id, d.ajudante_id]) {
+      if (id !== null) mapa.set(id, [...(mapa.get(id) ?? []), d.data]);
+    }
+  }
+  return [...mapa].map(([pessoa_id, dias]) => ({ pessoa_id, dias: dias.sort() }));
+}
+
 type PedidoDeSugestao = {
   data: string;
   partes: {
@@ -196,6 +253,8 @@ type PedidoDeSugestao = {
     principal_id: number | null;
     ajudante_id: number | null;
     evitar: { principal_id: number; ajudante_id: number }[];
+    grupo?: string;
+    evitar_irmaos?: number[];
   }[];
   ocupadas: number[];
 };
@@ -216,6 +275,27 @@ function sugerir(pedido: PedidoDeSugestao) {
     if (parte.ajudante_id) naSemana.add(parte.ajudante_id);
   }
   return pedido.partes.map((parte) => {
+    if (parte.grupo === "irmao") {
+      // Uma pessoa só. O que o dono escolheu volta como está; senão, o
+      // primeiro da fila da parte, deixando para depois quem tem parte no mês.
+      if (parte.principal_id) {
+        return { principal_id: parte.principal_id, ajudante_id: null, etiquetas: [] };
+      }
+      if (semSugestao) return null;
+      const daFila = filasDosIrmaos(pedido.data, pedido.data).find((f) =>
+        f.tipos.includes(parte.tipo_de_parte_id ?? 0),
+      );
+      const recusados = new Set(parte.evitar_irmaos ?? []);
+      const livres = (daFila?.pessoas ?? []).filter(
+        (p) =>
+          !naSemana.has(p.pessoa_id) && !recusados.has(p.pessoa_id) && !p.ausente_ate,
+      );
+      const comMes = new Set(noMesFalso(pedido.data).map((m) => m.pessoa_id));
+      const escolhido = livres.find((p) => !comMes.has(p.pessoa_id)) ?? livres[0];
+      if (!escolhido) return null;
+      naSemana.add(escolhido.pessoa_id);
+      return { principal_id: escolhido.pessoa_id, ajudante_id: null, etiquetas: [] };
+    }
     if (parte.principal_id && parte.ajudante_id) {
       return {
         principal_id: parte.principal_id,
@@ -333,6 +413,12 @@ beforeEach(() => {
 
       const endereco = new URL(caminho, "https://mii.teste");
       const sem = endereco.searchParams.get("sem");
+      if (endereco.pathname === "/api/filas-dos-irmaos") {
+        return json(filasDosIrmaos(sem, endereco.searchParams.get("em")));
+      }
+      if (endereco.pathname === "/api/no-mes") {
+        return json(noMesFalso(endereco.searchParams.get("em") ?? ""));
+      }
       if (endereco.pathname === "/api/ausentes") {
         const em = endereco.searchParams.get("em");
         return json(
@@ -465,7 +551,7 @@ async function avisoDeSucesso(texto: RegExp): Promise<HTMLElement> {
 async function abrirSemana({ esperarFila = true } = {}) {
   await abrirEm("/semana");
   const data = await screen.findByLabelText("Data da reunião");
-  if (esperarFila) await screen.findByText("1º");
+  if (esperarFila) await screen.findAllByText("1º");
   return data;
 }
 
@@ -845,9 +931,11 @@ describe("a fila do rodízio e o par repetido", () => {
     const parte = screen.getByRole("region", { name: "Parte 1" });
     expect(await within(parte).findByText(JA_ACONTECEU)).toBeInTheDocument();
     const ajudante = within(parte).getByLabelText("Ajudante");
-    expect(ajudante).toHaveAccessibleDescription(JA_ACONTECEU);
+    // A regra do mês fala das mesmas irmãs (as duas têm parte em setembro), e o
+    // par repetido vem junto na descrição.
+    expect(ajudante).toHaveAccessibleDescription(expect.stringContaining(JA_ACONTECEU));
     expect(within(parte).getByLabelText("Principal")).toHaveAccessibleDescription(
-      JA_ACONTECEU,
+      expect.stringContaining(JA_ACONTECEU),
     );
     // É informação, não erro.
     expect(ajudante).not.toHaveAttribute("aria-invalid");
@@ -1180,7 +1268,7 @@ describe("a sugestão de duplas", () => {
     await usuario.click(screen.getByRole("button", { name: "Preencher" }));
 
     expect(
-      screen.getByText(/Nada a preencher: todas as partes já têm/),
+      screen.getByText(/Nada a preencher: todas as partes já estão completas/),
     ).toBeInTheDocument();
     expect(pedidosDeSugestao()).toHaveLength(0);
   });
@@ -1450,7 +1538,7 @@ describe("a sugestão de duplas", () => {
 
     expect(
       await screen.findByText(
-        "Algo deu errado ao sugerir. Tente de novo, ou escolha as irmãs à mão.",
+        "Algo deu errado ao sugerir. Tente de novo, ou escolha os nomes à mão.",
       ),
     ).toBeInTheDocument();
     // O foco não se move: o botão continua ali.
@@ -1738,7 +1826,7 @@ describe("as ausências", () => {
 
     expect(
       screen.getByText(
-        /Com a data escolhida, a fila mostra também quem está ausente nela\./,
+        /Com a data escolhida, a fila mostra também quem está ausente nela e quem já tem parte no mesmo mês\./,
       ),
     ).toBeInTheDocument();
     expect(screen.queryByText(/Ausente até/)).toBeNull();
@@ -2269,7 +2357,7 @@ describe("a parte de irmão", () => {
   async function comData() {
     const data = await abrirSemana();
     await usuario.type(data, "2026-09-23");
-    await screen.findByText("1º");
+    await screen.findAllByText("1º");
     return data;
   }
 
@@ -2296,12 +2384,15 @@ describe("a parte de irmão", () => {
     expect(within(parte(2)).queryByLabelText("Principal")).toBeNull();
   });
 
-  it("o campo do irmão tem só irmãos ativos, em ordem alfabética, sem fila", async () => {
+  it("o campo do irmão tem só irmãos ativos, e quem não faz a parte fica fora da fila", async () => {
     await abrirSemana();
     const campo = within(parte(1)).getByLabelText("Irmão");
 
     expect(textos(within(campo).getByRole("group", { name: "Pelo cadastro" }))).toEqual(
-      ["Irmão Bravo", "Irmão Charlie"],
+      [
+        "Irmão Bravo · 1º na fila · nunca fez",
+        "Irmão Charlie · 2º na fila · nunca fez",
+      ],
     );
     expect(
       textos(within(campo).getByRole("group", { name: "Fora do cadastro" })),
@@ -2309,16 +2400,21 @@ describe("a parte de irmão", () => {
     // Nem irmãs, nem o desativado, nem posição na fila.
     expect(textos(campo).some((t) => t?.startsWith("Irmã "))).toBe(false);
     expect(textos(campo).some((t) => t?.includes("Zulu"))).toBe(false);
-    expect(textos(campo).some((t) => t?.includes("na fila"))).toBe(false);
+    // Quem não faz a Leitura não tem posição na fila dela.
+    expect(
+      textos(within(campo).getByRole("group", { name: "Fora do cadastro" })).some((t) =>
+        t?.includes("na fila"),
+      ),
+    ).toBe(false);
   });
 
   it("grava a parte de irmão sem ajudante, e o aviso fala dos dois grupos", async () => {
     await comData();
     await escolher(within(parte(1)).getByLabelText("Irmão"), "Irmão Bravo");
-    // Não há o que sugerir no cartão do irmão.
+    // Com o irmão escolhido, o cartão dele também tem Outra sugestão.
     expect(
-      within(parte(1)).queryByRole("button", { name: /Outra sugestão/ }),
-    ).toBeNull();
+      within(parte(1)).getByRole("button", { name: "Outra sugestão para a Parte 1" }),
+    ).toBeInTheDocument();
     await preencher(2, "Iniciando conversas", "Irmã Alfa", "Irmã Beta");
 
     await usuario.click(screen.getByRole("button", SALVAR));
@@ -2486,79 +2582,364 @@ describe("a parte de irmão", () => {
     expect(within(parte(1)).queryByText(/sempre a primeira parte/)).toBeNull();
   });
 
-  it("Preencher sugere só as duplas, e diz por que a Leitura ficou vazia", async () => {
+  it("Preencher sugere o irmão da Leitura e a dupla, e o pedido leva as duas partes", async () => {
     await comData();
     await qualParte(2, "Iniciando conversas");
 
     await usuario.click(screen.getByRole("button", { name: "Preencher" }));
 
+    // O topo da fila da Leitura: o Bravo e o Charlie fazem; o Alfa, não.
     await waitFor(() =>
-      expect(within(parte(2)).getByLabelText("Principal")).toHaveDisplayValue(
-        nomeDe("Irmã Alfa"),
+      expect(within(parte(1)).getByLabelText("Irmão")).toHaveDisplayValue(
+        nomeDe("Irmão Bravo"),
       ),
     );
-    expect(within(parte(1)).getByLabelText("Irmão")).toHaveDisplayValue(
-      "Escolha o irmão",
+    expect(within(parte(2)).getByLabelText("Principal")).toHaveDisplayValue(
+      nomeDe("Irmã Alfa"),
     );
-    expect(
-      within(parte(1)).getByText(
-        "O Mii ainda não sugere irmãos. Escolha o irmão à mão.",
-      ),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText(
-        "Sugestão para a Parte 2. A Parte 1 é de irmão: o Mii ainda não sugere irmãos.",
-      ),
-    ).toBeInTheDocument();
-    // O pedido leva só a parte de irmãs.
+    expect(screen.getByText("Sugestões para as partes 1 e 2.")).toBeInTheDocument();
+    expect(screen.queryByText(/ainda não sugere irmãos/)).toBeNull();
     expect(pedidosDeSugestao()[0]?.corpo).toMatchObject({
-      partes: [{ tipo_de_parte_id: INICIANDO, principal_id: null }],
+      partes: [
+        { tipo_de_parte_id: LEITURA, grupo: "irmao", ajudante_id: null },
+        { tipo_de_parte_id: INICIANDO, grupo: "irmas" },
+      ],
     });
-    const corpo = pedidosDeSugestao()[0]?.corpo as { partes: unknown[] } | undefined;
-    expect(corpo?.partes).toHaveLength(1);
   });
 
-  it("Outra sugestão não manda o irmão da Leitura como ocupado", async () => {
+  it("sem irmão possível, a parte fica em branco e a linha diz por quê", async () => {
+    semSugestao = true;
+    await comData();
+    await usuario.click(screen.getByRole("button", { name: "Remover a Parte 2" }));
+
+    await usuario.click(screen.getByRole("button", { name: "Preencher" }));
+
+    expect(
+      await within(parte(1)).findByText(
+        "O Mii não encontrou irmão para esta parte. Escolha o irmão à mão.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("A Parte 1 ficou sem sugestão; escolha o irmão à mão."),
+    ).toBeInTheDocument();
+  });
+
+  it("as opções do campo do irmão seguem a fila da parte, com o mês e a última vez", async () => {
+    // O Bravo fez a Leitura em 09/09: vai para o fim da fila da Leitura, e
+    // tem parte no mês da reunião de 23/09.
+    semanas.set("2026-09-09", [
+      { tipo_de_parte_id: LEITURA, principal_id: 33, ajudante_id: null },
+    ]);
+    await comData();
+
+    const campo = within(parte(1)).getByLabelText("Irmão");
+    const pelo = within(campo).getByRole("group", { name: "Pelo cadastro" });
+    expect(textos(pelo)).toEqual([
+      "Irmão Charlie · 1º na fila · nunca fez",
+      "Irmão Bravo · já tem parte em 09/09 · 2º na fila · fez em 09/09",
+    ]);
+    // Fora do cadastro: quem não faz a parte não está na fila dela.
+    expect(
+      textos(within(campo).getByRole("group", { name: "Fora do cadastro" })),
+    ).toEqual(["Irmão Alfa · não faz esta parte"]);
+  });
+
+  it("a fila do Discurso é outra: quem fez a Leitura continua na frente dela", async () => {
+    semanas.set("2026-09-09", [
+      { tipo_de_parte_id: LEITURA, principal_id: 33, ajudante_id: null },
+    ]);
+    await comData();
+    await qualParte(2, "Discurso");
+
+    const pelo = within(within(parte(2)).getByLabelText("Irmão")).getByRole("group", {
+      name: "Pelo cadastro",
+    });
+
+    // O Alfa e o Bravo fazem o Discurso, e nenhum fez nesta fila: pelo nome.
+    expect(textos(pelo)[0]).toBe("Irmão Alfa · 1º na fila · nunca fez");
+    expect(textos(pelo)[1]).toMatch(
+      /^Irmão Bravo · já tem parte em 09\/09 · 2º na fila · nunca fez$/,
+    );
+  });
+
+  it("a regra do mês avisa na escolha à mão, para irmão e para irmã, e deixa salvar", async () => {
+    semanas.set("2026-09-09", [
+      { tipo_de_parte_id: LEITURA, principal_id: 33, ajudante_id: null },
+      { tipo_de_parte_id: INICIANDO, principal_id: 1, ajudante_id: 2 },
+    ]);
+    // O Bravo tem parte em dois dias do mês: a etiqueta diz os dois.
+    semanas.set("2026-09-16", [
+      { tipo_de_parte_id: DISCURSO, principal_id: 33, ajudante_id: null },
+    ]);
     await comData();
     await escolher(within(parte(1)).getByLabelText("Irmão"), "Irmão Bravo");
-    await preencher(2, "Iniciando conversas", "Irmã Alfa", "Irmã Beta");
+    await preencher(2, "Cultivando o interesse", "Irmã Alfa", "Irmã Gama");
 
-    await usuario.click(
-      within(parte(2)).getByRole("button", { name: "Outra sugestão para a Parte 2" }),
-    );
-
-    await waitFor(() => expect(pedidosDeSugestao()).toHaveLength(1));
-    // A sugestão é das irmãs: o servidor nem conhece o irmão nessa conta.
-    expect(pedidosDeSugestao()[0]?.corpo).toMatchObject({ ocupadas: [] });
-  });
-
-  it("Preencher só com partes de irmão não pede a data, que não faria diferença", async () => {
-    await abrirSemana();
-    await usuario.click(screen.getByRole("button", { name: "Remover a Parte 2" }));
-
-    await usuario.click(screen.getByRole("button", { name: "Preencher" }));
-
-    expect(screen.queryByText(/Informe a data da reunião/)).toBeNull();
-    expect(
-      screen.getByText("Nada a preencher: o Mii ainda não sugere irmãos."),
-    ).toBeInTheDocument();
-  });
-
-  it("com só a parte de irmão por preencher, não pede nada e diz por quê", async () => {
-    await comData();
-    await usuario.click(screen.getByRole("button", { name: "Remover a Parte 2" }));
-
-    await usuario.click(screen.getByRole("button", { name: "Preencher" }));
-
-    expect(
-      screen.getByText("Nada a preencher: o Mii ainda não sugere irmãos."),
-    ).toBeInTheDocument();
     expect(
       within(parte(1)).getByText(
-        "O Mii ainda não sugere irmãos. Escolha o irmão à mão.",
+        "Irmão Bravo já tem parte em setembro, nos dias 9 e 16",
       ),
     ).toBeInTheDocument();
-    expect(pedidosDeSugestao()).toHaveLength(0);
+    expect(
+      within(parte(2)).getByText("Irmã Alfa já tem parte em setembro, no dia 9"),
+    ).toBeInTheDocument();
+    // Quem não tem parte no mês não leva etiqueta.
+    expect(within(parte(2)).queryByText(/Irmã Gama já tem parte/)).toBeNull();
+
+    // É aviso, e não trava.
+    await usuario.click(screen.getByRole("button", SALVAR));
+    expect(await avisoDeSucesso(/Semana de 23\/09\/2026 registrada/)).toBeTruthy();
+  });
+
+  it("o mês é o do calendário: 28/09 e 04/10 não se tocam", async () => {
+    semanas.set("2026-09-28", [
+      { tipo_de_parte_id: LEITURA, principal_id: 33, ajudante_id: null },
+    ]);
+    const data = await abrirSemana();
+    await usuario.type(data, "2026-10-07");
+    await screen.findAllByText("1º");
+    await escolher(within(parte(1)).getByLabelText("Irmão"), "Irmão Bravo");
+
+    expect(within(parte(1)).queryByText(/já tem parte em/)).toBeNull();
+  });
+
+  it("Outra sugestão no cartão do irmão troca o irmão, evita o recusado e diz quando acabam", async () => {
+    await comData();
+    await usuario.click(screen.getByRole("button", { name: "Remover a Parte 2" }));
+    await usuario.click(screen.getByRole("button", { name: "Preencher" }));
+    await waitFor(() =>
+      expect(within(parte(1)).getByLabelText("Irmão")).toHaveDisplayValue(
+        nomeDe("Irmão Bravo"),
+      ),
+    );
+    const outra = () =>
+      within(parte(1)).getByRole("button", { name: "Outra sugestão para a Parte 1" });
+
+    await usuario.click(outra());
+
+    await waitFor(() =>
+      expect(within(parte(1)).getByLabelText("Irmão")).toHaveDisplayValue(
+        nomeDe("Irmão Charlie"),
+      ),
+    );
+    expect(pedidosDeSugestao().at(-1)?.corpo).toMatchObject({
+      partes: [{ grupo: "irmao", evitar_irmaos: [33] }],
+    });
+
+    await usuario.click(outra());
+
+    expect(
+      await within(parte(1)).findByText(
+        "Não há outro irmão possível para esta parte. Este continua; você pode trocar o nome à mão.",
+      ),
+    ).toBeInTheDocument();
+    expect(within(parte(1)).getByLabelText("Irmão")).toHaveDisplayValue(
+      nomeDe("Irmão Charlie"),
+    );
+  });
+
+  it("no celular, as filas dos irmãos ficam numa dobra ao lado da das irmãs", async () => {
+    semanas.set("2026-09-09", [
+      { tipo_de_parte_id: DISCURSO, principal_id: 32, ajudante_id: null },
+    ]);
+    await abrirSemana();
+
+    expect(screen.getByText("Ver a fila das irmãs")).toBeInTheDocument();
+    const dobra = screen.getByText("Ver as filas dos irmãos").closest("details");
+    expect(dobra).not.toBeNull();
+    const nela = within(dobra as HTMLElement);
+    expect(nela.getByText("Leitura da Bíblia")).toBeInTheDocument();
+    expect(nela.getByText("Explicando suas crenças e Discurso")).toBeInTheDocument();
+    // Sem <h2> acima, um <h3> pularia um nível: texto comum, com a lista
+    // apontando para ele.
+    expect(nela.queryByRole("heading")).toBeNull();
+    expect(nela.getAllByRole("list")[0]).toHaveAccessibleName("Leitura da Bíblia");
+    expect(nela.getByText(/Cada fila anda sozinha/)).toBeInTheDocument();
+    // A última vez de cada fila: o Alfa fez o Discurso, e a fila diz qual parte.
+    expect(nela.getByText("09/09", { exact: false })).toBeInTheDocument();
+    expect(nela.getByText(/Discurso$/, { selector: "span" })).toBeInTheDocument();
+  });
+
+  it("nas filas dos irmãos, a marca do mês e a última vez de cada fila", async () => {
+    semanas.set("2026-09-02", [
+      { tipo_de_parte_id: DISCURSO, principal_id: 32, ajudante_id: null },
+    ]);
+    semanas.set("2026-09-09", [
+      { tipo_de_parte_id: LEITURA, principal_id: 33, ajudante_id: null },
+    ]);
+    await comData();
+
+    const dobra = screen.getByText("Ver as filas dos irmãos").closest("details");
+    const nela = within(dobra as HTMLElement);
+    // No celular o título é texto comum (não há <h2> acima dele).
+    const fila = (titulo: string) =>
+      nela.getByText(titulo).closest("section") as HTMLElement;
+    // Numa fila de uma parte só, a última é a data: o nome está no título.
+    const leitura = within(fila("Leitura da Bíblia")).getAllByRole("listitem");
+    const bravo = leitura.find((li) => li.textContent?.includes("Irmão Bravo"));
+    expect(bravo).toHaveTextContent("Já tem parte em 09/09");
+    expect(bravo).toHaveTextContent("09/09");
+    expect(bravo?.textContent).not.toMatch(/Leitura da Bíblia/);
+    // Numa de duas partes, a data e qual parte foi.
+    const discurso = within(fila("Explicando suas crenças e Discurso")).getAllByRole(
+      "listitem",
+    );
+    const alfa = discurso.find((li) => li.textContent?.includes("Irmão Alfa"));
+    expect(alfa).toHaveTextContent("Já tem parte em 02/09");
+    expect(alfa).toHaveTextContent(/02\/09.*Discurso/);
+  });
+
+  it("a regra do mês: com duas partes, a opção e a fila dizem quantas, e não as datas", async () => {
+    semanas.set("2026-09-02", [
+      { tipo_de_parte_id: LEITURA, principal_id: 33, ajudante_id: null },
+    ]);
+    semanas.set("2026-09-09", [
+      { tipo_de_parte_id: DISCURSO, principal_id: 33, ajudante_id: null },
+    ]);
+    await comData();
+
+    const campo = within(parte(1)).getByLabelText("Irmão");
+    expect(textos(campo).some((t) => t?.includes("já tem 2 partes em setembro"))).toBe(
+      true,
+    );
+    const dobra = screen.getByText("Ver as filas dos irmãos").closest("details");
+    expect(
+      within(dobra as HTMLElement).getAllByText("Já tem 2 partes em setembro").length,
+    ).toBeGreaterThan(0);
+  });
+
+  it("se o mês não chega, o cartão diz que não conferiu, em vez de calar", async () => {
+    const original = globalThis.fetch;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (caminho: string, opcoes?: RequestInit) =>
+        String(caminho).startsWith("/api/no-mes")
+          ? new Response("{}", { status: 500 })
+          : original(caminho, opcoes),
+      ),
+    );
+    await comData();
+    await escolher(within(parte(1)).getByLabelText("Irmão"), "Irmão Bravo");
+
+    expect(
+      await within(parte(1)).findByText(
+        "Não foi possível conferir se o irmão escolhido já tem parte em setembro.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("sem irmão ativo, a seção explica em vez de mostrar lista vazia", async () => {
+    pessoas = pessoas.map((p) => (p.grupo === "irmao" ? { ...p, ativa: false } : p));
+    await abrirSemana();
+
+    const dobra = screen.getByText("Ver as filas dos irmãos").closest("details");
+    expect(
+      within(dobra as HTMLElement).getByText(
+        "Nenhum irmão ativo. Os irmãos se cadastram em Irmãos.",
+      ),
+    ).toBeInTheDocument();
+    expect(within(dobra as HTMLElement).queryByRole("list")).toBeNull();
+  });
+
+  it("uma fila sem ninguém que a faça diz isso, e a empatada também", async () => {
+    pessoas = pessoas.map((p) =>
+      p.grupo === "irmao" ? { ...p, partes: p.partes.filter((i) => i !== LEITURA) } : p,
+    );
+    await abrirSemana();
+
+    const dobra = within(
+      screen.getByText("Ver as filas dos irmãos").closest("details") as HTMLElement,
+    );
+    expect(
+      dobra.getByText(
+        "Nenhum irmão faz esta parte ainda. As partes de cada irmão se marcam em Irmãos.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      dobra.getByText(/Ainda não há parte registrada nesta fila, então todos estão/),
+    ).toBeInTheDocument();
+  });
+
+  it("Tentar de novo nas filas dos irmãos devolve o foco ao que o substituiu", async () => {
+    const original = globalThis.fetch;
+    let falhar = true;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (caminho: string, opcoes?: RequestInit) =>
+        falhar && String(caminho).startsWith("/api/filas-dos-irmaos")
+          ? new Response("{}", { status: 500 })
+          : original(caminho, opcoes),
+      ),
+    );
+    await abrirSemana({ esperarFila: false });
+    const dobra = (await screen.findByText(/Ver as filas dos irmãos/)).closest(
+      "details",
+    ) as HTMLElement;
+    const nela = within(dobra);
+    const tentar = await nela.findByRole("button", { name: "Tentar de novo" });
+    expect(
+      screen.getByText("Ver as filas dos irmãos (não carregou)"),
+    ).toBeInTheDocument();
+
+    falhar = false;
+    await usuario.click(tentar);
+
+    await waitFor(() =>
+      expect(nela.getAllByText("Irmão Bravo").length).toBeGreaterThan(0),
+    );
+    // O botão sumiu: o foco vai para a área da lista, e não para o topo.
+    await waitFor(() =>
+      expect(document.activeElement).toBe(dobra.querySelector("[tabindex='-1']")),
+    );
+  });
+
+  it("se Tentar de novo nas filas dos irmãos falha outra vez, o foco volta ao botão", async () => {
+    const original = globalThis.fetch;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (caminho: string, opcoes?: RequestInit) =>
+        String(caminho).startsWith("/api/filas-dos-irmaos")
+          ? new Response("{}", { status: 500 })
+          : original(caminho, opcoes),
+      ),
+    );
+    await abrirSemana({ esperarFila: false });
+    const dobra = (await screen.findByText(/Ver as filas dos irmãos/)).closest(
+      "details",
+    ) as HTMLElement;
+    const nela = within(dobra);
+
+    await usuario.click(await nela.findByRole("button", { name: "Tentar de novo" }));
+
+    await waitFor(() =>
+      expect(nela.getByRole("button", { name: "Tentar de novo" })).toHaveFocus(),
+    );
+  });
+
+  it("na tela larga, o painel junta as filas, uma seção aberta por vez", async () => {
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn(() => ({
+        matches: true,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      })),
+    );
+    await abrirSemana();
+
+    const painel = screen.getByRole("complementary", { name: "Filas do rodízio" });
+    const secoes = painel.querySelectorAll("details");
+    expect(secoes).toHaveLength(2);
+    expect(secoes[0]).toHaveAttribute("open");
+    expect(secoes[1]).not.toHaveAttribute("open");
+    // O mesmo `name` faz do par um acordeão nativo.
+    expect(secoes[0]?.getAttribute("name")).toBe(secoes[1]?.getAttribute("name"));
+    expect(within(painel).getByText("Fila das irmãs")).toBeInTheDocument();
+    expect(within(painel).getByText("Filas dos irmãos")).toBeInTheDocument();
+    // Na tela larga há um <h2> acima, e as filas dos irmãos são <h3>.
+    expect(
+      within(painel).getByRole("heading", { level: 3, name: "Leitura da Bíblia" }),
+    ).toBeInTheDocument();
   });
 
   it("Preencher com Explicando sem grupo leva o foco à escolha", async () => {
@@ -2612,7 +2993,7 @@ describe("a parte de irmão", () => {
 
     expect(
       await within(campo).findByRole("option", {
-        name: "Irmão Bravo · ausente até 27/09",
+        name: /^Irmão Bravo · ausente até 27\/09/,
       }),
     ).toBeInTheDocument();
     await escolher(campo, "Irmão Bravo");
@@ -2636,7 +3017,7 @@ describe("a parte de irmão", () => {
     });
     expect(within(marca).getAllByRole("checkbox")).toHaveLength(1);
     expect(marca).toHaveAccessibleDescription(
-      "Marcado, ele não fica com esta como a última parte. A contagem conta normalmente.",
+      "Marcado, ele continua no mesmo lugar da fila. A contagem conta normalmente.",
     );
     await usuario.click(within(marca).getByRole("checkbox", { name: "Irmão Bravo" }));
 
@@ -2650,7 +3031,10 @@ describe("a parte de irmão", () => {
 
     await usuario.click(caixa);
     await usuario.click(screen.getByRole("button", SALVAR));
-    await avisoDeSucesso(/Semana de 23\/09\/2026 registrada/);
+    // Quem só cobriu, irmã ou irmão, continua no mesmo lugar da fila.
+    expect(await avisoDeSucesso(/Semana de 23\/09\/2026 registrada/)).toHaveTextContent(
+      "Quem só cobriu continua no mesmo lugar da fila.",
+    );
     expect(pedidos.find((p) => p.metodo === "PUT")?.corpo).toEqual({
       partes: [
         {
@@ -2687,7 +3071,7 @@ describe("a parte de irmão", () => {
     ).toBeInTheDocument();
     expect(
       within(ultima).getByText(
-        "Depois, cobriu a parte Leitura da Bíblia em 28/10/2026. Substituição não conta como última parte.",
+        "Depois, cobriu a parte Leitura da Bíblia em 28/10/2026. Substituição não mexe no lugar dele na fila.",
       ),
     ).toBeInTheDocument();
 

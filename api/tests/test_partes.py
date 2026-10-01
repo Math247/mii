@@ -575,24 +575,21 @@ def test_ausentes_na_data_inclui_os_irmaos(
     assert all(a["pessoa_id"] != irmao["id"] for a in depois)
 
 
-def test_a_sugestao_recusa_parte_de_irmao(
+def test_a_sugestao_recusa_parte_que_nao_e_do_grupo_pedido(
     cliente: TestClient, administrador: None
 ) -> None:
-    # A sugestão é de duplas, e só de irmãs, até a Parte 21.
-    leitura = _da_migracao(cliente)["leitura"]["id"]
+    # Uma parte só de irmãs não é de irmão: pedir "irmao" para ela é erro de
+    # quem chamou, e sai como tipo não encontrado, antes de ler o histórico.
+    lista = cliente.get("/api/tipos-de-parte").json()
+    so_de_irmas = next(
+        t["id"] for t in lista if t["para_irmas"] and not t["para_irmaos"]
+    )
 
     resposta = cliente.post(
         "/api/sugestao",
         json={
             "data": "2999-07-07",
-            "partes": [
-                {
-                    "tipo_de_parte_id": leitura,
-                    "principal_id": None,
-                    "ajudante_id": None,
-                    "evitar": [],
-                }
-            ],
+            "partes": [{"tipo_de_parte_id": so_de_irmas, "grupo": "irmao"}],
             "ocupadas": [],
         },
         headers=_csrf(cliente),

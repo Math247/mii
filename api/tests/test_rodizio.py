@@ -71,6 +71,7 @@ def ids(fila: list[pessoas.Pessoa]) -> list[int]:
 def dupla(rodizio: Rodizio, **kwargs: Any) -> tuple[int, int, tuple[str, ...]]:
     sugestao = rodizio.sugerir(TIPO, **kwargs)
     assert sugestao is not None
+    assert sugestao.ajudante_id is not None
     return (sugestao.principal_id, sugestao.ajudante_id, sugestao.etiquetas)
 
 
@@ -856,8 +857,8 @@ def test_o_maior_pedido_de_sugestao_cabe_no_teto_de_corpo(
     cliente: TestClient, administrador: None
 ) -> None:
     # 20 partes cheias, 30 recusas e 40 ocupadas, com ids de seis dígitos,
-    # no formato exato que a tela manda (`sugerirSemana`): as quatro chaves
-    # em toda parte, inclusive `"evitar":[]`, e compacto, como o
+    # no formato exato que a tela manda (`sugerirSemana`): as chaves em toda
+    # parte, inclusive `"evitar":[]` e `"grupo"` (Parte 22), e compacto, como o
     # `JSON.stringify` do navegador. Medir um formato mais leve que o real
     # daria uma folga que não existe. Se o teto do `main.py` baixar, ou o
     # pedido crescer, este teste é quem avisa.
@@ -868,6 +869,7 @@ def test_o_maior_pedido_de_sugestao_cabe_no_teto_de_corpo(
             "principal_id": grande,
             "ajudante_id": grande - 1,
             "evitar": [],
+            "grupo": "irmas",
         }
         for _ in range(20)
     ]
@@ -901,14 +903,16 @@ def test_a_sugestao_deixa_de_fora_a_semana_em_edicao(
     # Com as irmãs de verdade no topo da fila, o efeito do `sem` não
     # aparece em quem é sugerida. O que se confere é a chamada: a rota
     # carrega o rodízio sem a data do pedido.
-    chamadas: list[tuple[datetime.date | None, datetime.date | None]] = []
+    chamadas: list[tuple[datetime.date | None, ...]] = []
     original = rodizio.carregar
 
     def espiao(
-        sem: datetime.date | None = None, ausentes_em: datetime.date | None = None
+        sem: datetime.date | None = None,
+        ausentes_em: datetime.date | None = None,
+        mes_em: datetime.date | None = None,
     ) -> Rodizio:
-        chamadas.append((sem, ausentes_em))
-        return original(sem, ausentes_em)
+        chamadas.append((sem, ausentes_em, mes_em))
+        return original(sem, ausentes_em, mes_em)
 
     # A rota chama `rodizio.carregar` pelo módulo, e é ali que o espião entra.
     monkeypatch.setattr(rodizio, "carregar", espiao)
@@ -916,10 +920,11 @@ def test_a_sugestao_deixa_de_fora_a_semana_em_edicao(
     resposta = _sugerir(cliente, [{"tipo_de_parte_id": tipos[0]}])
 
     assert resposta.status_code == 200
-    # A data da reunião serve às duas perguntas: o que está gravado nela
-    # sai da conta, e quem está ausente nela não é sugerida.
+    # A data da reunião serve às três perguntas: o que está gravado nela
+    # sai da conta, quem está ausente nela não é sugerida, e o mês dela é
+    # o da regra do mês.
     reuniao = datetime.date.fromisoformat(DATA_DA_SUGESTAO)
-    assert chamadas == [(reuniao, reuniao)]
+    assert chamadas == [(reuniao, reuniao, reuniao)]
 
 
 @pytest.mark.banco

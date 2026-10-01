@@ -477,7 +477,7 @@ function fraseDaCobertura(
   const inicio = depoisDeOutra
     ? `Depois, ${quando}`
     : quando.charAt(0).toUpperCase() + quando.slice(1);
-  return `${inicio} Substituição não conta como última parte.`;
+  return `${inicio} Substituição não mexe no lugar dele na fila.`;
 }
 
 /** O número à vista, e a unidade dita ao leitor de tela: "5 vezes". */

@@ -363,7 +363,7 @@ o ADR 0007. O preparo do notebook está em docs/guias/o-notebook-servidor.md)*
 21. [x] Parte de irmão em Registrar semana: um campo só quando a parte é
         de irmão, e o dono escolhe, parte por parte, se "Explicando" é de
         irmãs ou de irmão; a Leitura da Bíblia sempre primeiro
-22. [ ] Rodízio dos irmãos: duas filas (Leitura; Discurso com Explicando),
+22. [x] Rodízio dos irmãos: duas filas (Leitura; Discurso com Explicando),
         por quem fez há mais tempo, **independentes** (quem fez Leitura em
         outubro não vai para o fim da fila do Discurso; só não faz outra
         parte em outubro); nenhum irmão repete no **mês do calendário**

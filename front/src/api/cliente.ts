@@ -387,6 +387,22 @@ export type PosicaoNaFila = {
 
 export type ParFeito = { principal_id: number; ajudante_id: number };
 
+/** Uma fila dos irmãos: as partes dela e quem a faz, na ordem do rodízio. */
+export type FilaDosIrmaos = {
+  fila: number;
+  tipos: number[];
+  pessoas: {
+    pessoa_id: number;
+    posicao: number;
+    /** A última parte **desta fila**, e qual parte foi. */
+    ultima: { data: string; tipo_de_parte_id: number } | null;
+    ausente_ate: string | null;
+  }[];
+};
+
+/** Quem tem parte em outra data do mês da reunião, e em quais dias. */
+export type NoMes = { pessoa_id: number; dias: string[] };
+
 /**
  * `sem` é a data da semana em edição. O que já está gravado nela fica de
  * fora da conta, porque salvar vai substituí-lo: sem isso, reabrir uma
@@ -416,6 +432,26 @@ export async function buscarFila(
 }
 
 /** Os pares que já aconteceram, cada um na sua direção. */
+export async function buscarFilasDosIrmaos(
+  sem: string | null = null,
+  em: string | null = null,
+): Promise<FilaDosIrmaos[]> {
+  const parametros = new URLSearchParams();
+  if (sem) parametros.set("sem", sem);
+  if (em) parametros.set("em", em);
+  const consulta = parametros.toString();
+  const resposta = await pedir(
+    consulta ? `/api/filas-dos-irmaos?${consulta}` : "/api/filas-dos-irmaos",
+  );
+  return (await resposta.json()) as FilaDosIrmaos[];
+}
+
+/** A regra do mês: quem já tem parte em outra data do mês de `em`. */
+export async function buscarNoMes(em: string): Promise<NoMes[]> {
+  const resposta = await pedir(`/api/no-mes?em=${encodeURIComponent(em)}`);
+  return (await resposta.json()) as NoMes[];
+}
+
 export async function buscarPares(sem: string | null = null): Promise<ParFeito[]> {
   const resposta = await pedir(comSem("/api/pares", sem));
   return (await resposta.json()) as ParFeito[];
@@ -434,11 +470,16 @@ export type ParteParaSugerir = {
   ajudante_id: number | null;
   /** Duplas já recusadas nesta parte com "Outra sugestão". */
   evitar: ParFeito[];
+  /** De quem é a parte. A tela sempre diz; sem isso, vale o da parte. */
+  grupo?: "irmas" | "irmao";
+  /** Os irmãos já recusados nesta parte com "Outra sugestão". */
+  evitar_irmaos?: number[];
 };
 
 export type DuplaSugerida = {
   principal_id: number;
-  ajudante_id: number;
+  /** `null` na parte de irmão, que é de uma pessoa só. */
+  ajudante_id: number | null;
   etiquetas: Etiqueta[];
 };
 

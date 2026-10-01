@@ -41,3 +41,39 @@ export function dataDaFila(iso: string, anoAtual: number): string {
   const [ano, mes, dia] = iso.split("-");
   return Number(ano) === anoAtual ? `${dia}/${mes}` : `${dia}/${mes}/${ano}`;
 }
+
+/**
+ * Os dias de uma pessoa em outras datas do mês da reunião, para a etiqueta
+ * da regra do mês: "em outubro, no dia 21" ou "em outubro, nos dias 7 e 21".
+ * O mês por extenso deixa a regra à vista: é por ele que 28/10 e 4/11 não
+ * se tocam. Recebe datas ISO do mesmo mês.
+ */
+export function diasDoMes(dias: string[]): string {
+  const primeiro = dias[0];
+  if (!primeiro) return "";
+  const mes = mesPorExtenso(primeiro);
+  const numeros = dias.map((d) => String(Number(d.slice(8, 10))));
+  const ultimo = numeros.pop();
+  const lista = numeros.length > 0 ? `${numeros.join(", ")} e ${ultimo}` : ultimo;
+  return `em ${mes}, ${dias.length === 1 ? "no dia" : "nos dias"} ${lista}`;
+}
+
+/** O nome do mês de uma data ISO: "outubro". */
+export function mesPorExtenso(iso: string): string {
+  return new Intl.DateTimeFormat("pt-BR", { month: "long", timeZone: "UTC" }).format(
+    comoDiaEmUtc(iso),
+  );
+}
+
+/**
+ * O fato da regra do mês, para a opção e a fila: com uma parte, o dia
+ * ("parte em 21/10"); com duas ou mais, só a contagem e o mês ("2 partes em
+ * outubro"). A opção do `<select>` é cortada no celular, e uma lista de datas
+ * empurraria o resto para fora.
+ */
+export function partesNoMes(dias: string[], anoAtual: number): string {
+  const primeiro = dias[0];
+  if (!primeiro) return "";
+  if (dias.length === 1) return `parte em ${dataDaFila(primeiro, anoAtual)}`;
+  return `${dias.length} partes em ${mesPorExtenso(primeiro)}`;
+}

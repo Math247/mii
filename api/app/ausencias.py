@@ -97,7 +97,7 @@ def ausentes_na_data(data: datetime.date) -> dict[int, datetime.date]:
     """`ausentes_em`, com uma conexão própria.
 
     É a pergunta da lista de irmãos, que não passa pela fila: a fila é das
-    irmãs, e a dos irmãos só chega na Parte 22.
+    irmãs, e as dos irmãos têm rota própria (`/api/filas-dos-irmaos`).
     """
     with conexao() as conn, conn.cursor() as cursor:
         return ausentes_em(cursor, data)

@@ -322,7 +322,7 @@ export function SecaoDeAusencias({
               {podeAlterar && (
                 <p className={campos.apoio}>
                   {irmao
-                    ? "Marque aqui os dias em que ele não pode fazer parte. Nesses dias, o Mii avisa se ele for escolhido."
+                    ? "Marque aqui os dias em que ele não pode fazer parte. Nesses dias, o Mii não o sugere."
                     : "Marque aqui os dias em que ela não pode fazer parte. Nesses dias, o Mii não a sugere."}
                 </p>
               )}
@@ -420,7 +420,7 @@ export function SecaoDeAusencias({
                 )}
                 <p className={campos.apoio} id={`${id}-apoio`}>
                   {irmao
-                    ? "Os dois dias contam. Nesse período, o Mii avisa se ele for escolhido. Não é preciso dizer o motivo."
+                    ? "Os dois dias contam. Nesse período, o Mii não o sugere. Não é preciso dizer o motivo."
                     : "Os dois dias contam. Nesse período, o Mii não a sugere. Não é preciso dizer o motivo."}
                 </p>
               </div>

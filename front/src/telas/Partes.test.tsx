@@ -498,7 +498,21 @@ describe("os irmãos", () => {
     // "Não o sugere" só vale na Parte 22; até lá, o efeito que existe.
     expect(
       await screen.findByText(
-        "Marque aqui os dias em que ele não pode fazer parte. Nesses dias, o Mii avisa se ele for escolhido.",
+        "Marque aqui os dias em que ele não pode fazer parte. Nesses dias, o Mii não o sugere.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("o formulário de ausência do irmão promete o que o Mii faz: não o sugere", async () => {
+    await abrirEm("/irmaos/3");
+
+    await usuario.click(
+      await screen.findByRole("button", { name: "Acrescentar ausência" }),
+    );
+
+    expect(
+      screen.getByText(
+        "Os dois dias contam. Nesse período, o Mii não o sugere. Não é preciso dizer o motivo.",
       ),
     ).toBeInTheDocument();
   });
