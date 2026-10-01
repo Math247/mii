@@ -1,4 +1,11 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { StrictMode } from "react";
 import { MemoryRouter } from "react-router";
@@ -928,6 +935,9 @@ describe("a fila do rodízio e o par repetido", () => {
     const data = screen.getByLabelText("Data da reunião");
     await usuario.type(data, "2026-09-23");
     await screen.findByText("1º");
+    // O roubo viria de um efeito, depois de a fila aparecer: sem o `act`
+    // vazio, o foco seria conferido antes de ele ter a chance de rodar.
+    await act(async () => {});
     expect(data).toHaveFocus();
   });
 
@@ -948,19 +958,40 @@ describe("a fila do rodízio e o par repetido", () => {
         .getAllByRole("option")
         .map((o) => o.textContent),
     ).toEqual(["Irmã Alfa", "Irmã Delta", "Irmã Gama"]);
-    // O erro da fila não rouba o foco de quem está preenchendo.
-    expect(screen.getByText(/Não foi possível carregar a fila/)).not.toHaveFocus();
+    // O erro da fila não rouba o foco de quem está preenchendo. O roubo
+    // iria para o botão, e viria de um efeito: o `act` vazio deixa os
+    // efeitos pendentes rodarem antes de conferir, ou a afirmação passaria
+    // no vazio.
+    await act(async () => {});
+    expect(screen.getByRole("button", { name: "Tentar de novo" })).not.toHaveFocus();
 
     await usuario.type(data, "2026-09-23");
     await preencher(1, "Iniciando conversas", "Irmã Alfa", "Irmã Beta");
+    // Salvar pede a fila de novo (a data volta ao vazio), e ela falha outra
+    // vez. Sem segurar essa resposta, o teste não sabe quando ela chega: se
+    // ligasse a fila e clicasse antes, a recarga traria a fila sozinha, o
+    // botão sairia da tela no meio do clique, e o foco ficaria onde estava.
+    let soltar = () => {};
+    segurarFila = {
+      data: "",
+      ate: new Promise((resolver) => {
+        soltar = resolver;
+      }),
+    };
     await usuario.click(screen.getByRole("button", { name: "Salvar semana" }));
     expect(await avisoDeSucesso(/Semana de 23\/09\/2026 registrada/)).toBeTruthy();
+    expect(await screen.findByText("Carregando a fila…")).toBeInTheDocument();
+    soltar();
+    expect(
+      await screen.findByText(/Não foi possível carregar a fila/),
+    ).toBeInTheDocument();
 
     falharFila = false;
     await usuario.click(screen.getByRole("button", { name: "Tentar de novo" }));
     const primeira = await screen.findByText("1º");
-    // O botão sumiu; o foco vai para a lista que chegou.
-    expect(primeira.closest("ol")?.parentElement).toHaveFocus();
+    // O botão sumiu; o foco vai para a lista que chegou -- num efeito,
+    // depois de ela aparecer, e por isso a espera.
+    await waitFor(() => expect(primeira.closest("ol")?.parentElement).toHaveFocus());
   });
 
   it("depois de salvar, a fila é pedida de novo e muda", async () => {
@@ -1058,6 +1089,13 @@ describe("a sugestão de duplas", () => {
     expect(valor(1, "Principal")).toHaveDisplayValue(nomeDe("Irmã Gama"));
     expect(valor(2, "Principal")).toHaveDisplayValue(nomeDe("Irmã Delta"));
     expect(valor(2, "Ajudante")).toHaveDisplayValue(nomeDe("Irmã Beta"));
+    // O foco e o destaque vêm de efeitos, que o React roda numa tarefa
+    // depois de desenhar os valores: ver o valor não garante nenhum dos
+    // dois. Os efeitos de um mesmo desenho rodam juntos, então esperar o
+    // foco basta para o destaque também.
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { name: "Parte 1" })).toHaveFocus(),
+    );
 
     // Só o que a sugestão preencheu se acende; a Gama, escolhida à mão, não.
     const acesa = (campo: HTMLElement) => campo.className.includes("destacado");
@@ -1066,7 +1104,6 @@ describe("a sugestão de duplas", () => {
     expect(acesa(valor(2, "Principal"))).toBe(true);
 
     expect(screen.getByText("Sugestões para as partes 1 e 2.")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Parte 1" })).toHaveFocus();
     const [pedido] = pedidosDeSugestao();
     expect(pedido?.corpo).toMatchObject({
       data: "2026-09-23",
@@ -1466,8 +1503,13 @@ describe("as ausências", () => {
     ).toBeInTheDocument();
     expect(screen.getByText("Em andamento")).toBeInTheDocument();
     expect(screen.getByText(`Ausente até ${curta(daquiA(5))}`)).toBeInTheDocument();
-    // Marcar duas viagens seguidas custa um toque.
-    expect(screen.getByRole("button", { name: "Acrescentar ausência" })).toHaveFocus();
+    // Marcar duas viagens seguidas custa um toque. O foco vem de um efeito,
+    // depois do texto: é preciso esperá-lo.
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: "Acrescentar ausência" }),
+      ).toHaveFocus(),
+    );
     expect(pedidos.find((p) => p.metodo === "POST")?.corpo).toEqual({
       inicio: hoje,
       fim: daquiA(5),
@@ -1525,7 +1567,10 @@ describe("as ausências", () => {
     expect(
       await screen.findByText(`Ausência de ${periodo} removida.`),
     ).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Ausências" })).toHaveFocus();
+    // O foco vem de um efeito, depois do texto: é preciso esperá-lo.
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { name: "Ausências" })).toHaveFocus(),
+    );
     expect(screen.getByText("Nenhuma ausência marcada.")).toBeInTheDocument();
   });
 
