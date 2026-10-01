@@ -77,8 +77,9 @@ class DadosDaPessoa(BaseModel):
     @classmethod
     def _nome_legivel(cls, nome: str) -> str:
         # " Irmã Alfa" e "Irmã Alfa" seriam duas grafias da mesma pessoa,
-        # e a de espaço seria invisível na tela.
-        nome = nome.strip()
+        # e a de espaço seria invisível na tela. O mesmo para o acento
+        # escrito de outro jeito e o espaço dobrado no meio.
+        nome = pessoas.normalizar_nome(nome)
         # A regra mora em `pessoas.problema_no_nome`, para a carga do Notion
         # usar a mesma. O tamanho já foi conferido pelo `max_length`.
         problema = pessoas.problema_no_nome(nome)

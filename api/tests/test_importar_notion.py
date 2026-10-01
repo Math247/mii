@@ -275,11 +275,29 @@ def test_grava_pessoas_pares_e_contagens(
     assert "Irmã Gamma" not in pessoas
 
 
-def test_quem_pode_ser_principal_ganha_todos_os_tipos(
+def test_a_carga_grava_o_nome_na_forma_da_tela(
+    tmp_path: Path, transacao: psycopg.Connection[Any]
+) -> None:
+    """Um título com tabulação e espaço dobrado no meio: a tela aceitaria,
+    gravando com um espaço só, e a carga faz igual -- confere e grava o
+    nome já normalizado."""
+    export = _export(
+        tmp_path,
+        {"a": _pagina("Irmã\tTeste  Carga", [], ["Irmã Beta"], "| 1 |  |  |  |")},
+    )
+
+    imp.gravar(imp.planejar(imp.ler(export), {"A1": "ajudante"}), transacao)
+
+    nomes = [n for (n,) in _valores(transacao, "SELECT nome FROM pessoa")]
+    assert "Irmã Teste Carga" in nomes
+
+
+def test_quem_pode_ser_principal_ganha_todos_os_tipos_de_irmas(
     export: Path, transacao: psycopg.Connection[Any]
 ) -> None:
     """O Notion não diz quais partes cada uma faz; o dono decidiu marcar
-    todas e desmarcar depois o que não se aplica."""
+    todas e desmarcar depois o que não se aplica. Todas as **de irmãs**:
+    desde a Parte 20, a Leitura e o Discurso são ativos, e são de irmãos."""
     imp.gravar(imp.planejar(imp.ler(export), DECIDIDO), transacao)
 
     partes = dict(
@@ -293,7 +311,9 @@ def test_quem_pode_ser_principal_ganha_todos_os_tipos(
             """,
         )
     )
-    ativos = _valores(transacao, "SELECT count(*) FROM tipo_de_parte WHERE ativo")[0][0]
+    ativos = _valores(
+        transacao, "SELECT count(*) FROM tipo_de_parte WHERE ativo AND para_irmas"
+    )[0][0]
     assert partes == {"Irmã Alfa": ativos, "Irmã Delta": 0}
 
 
@@ -446,7 +466,11 @@ def test_decisao_com_codigo_ou_opcao_errados_vira_aviso(export: Path) -> None:
     assert any(t.startswith("a decisão A1=talvez tem opção inválida") for t in textos)
 
 
-@pytest.mark.parametrize("nome", ["Irmã​Alfa", "Irmã‮Alfa", "x" * 101])
+# O último é só um espaço não separável: não é vazio em bytes, mas é vazio
+# depois de normalizado, que é o que seria gravado.
+@pytest.mark.parametrize(
+    "nome", ["Irmã\u200bAlfa", "Irmã\u202eAlfa", "x" * 101, "\u00a0"]
+)
 def test_nome_que_a_tela_recusaria_a_carga_tambem_recusa(
     tmp_path: Path, nome: str
 ) -> None:

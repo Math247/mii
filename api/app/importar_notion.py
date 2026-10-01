@@ -42,7 +42,7 @@ from typing import Any, NamedTuple
 import psycopg
 
 from .config import config
-from .pessoas import problema_no_nome
+from .pessoas import normalizar_nome, problema_no_nome
 
 # O cabeçalho da tabela do Notion, normalizado, e o nome do tipo no Mii.
 # Os nomes não são iguais ("Cultivando Interesse", sem o "o"), e as colunas
@@ -376,8 +376,12 @@ def planejar(paginas: Sequence[Pagina], decisoes: dict[str, str]) -> Plano:
     # todos, e não só os que viram pessoa, porque os outros também saem no
     # relatório, e um escape de terminal num nome mexeria na tela de quem
     # roda. Sem isto, a carga gravaria o que a API recusaria.
+    #
+    # Conferido já normalizado, como a API faz: um título feito só de
+    # espaço não separável não é vazio para o `problema_no_nome`, mas vira
+    # vazio no INSERT, e cairia no CHECK do banco no meio da gravação.
     todos = set(titulos.values()) | set(grafia.values())
-    invalidos = sum(1 for nome in todos if problema_no_nome(nome))
+    invalidos = sum(1 for nome in todos if problema_no_nome(normalizar_nome(nome)))
     if invalidos:
         raise ValueError(
             f"{invalidos} nome(s) do export vazio(s), longo(s) demais ou com "
@@ -449,7 +453,10 @@ def gravar(
         if linha is not None and linha[0] > 0:
             raise ImportacaoRepetida("o histórico do Notion já foi importado")
 
-        cursor.execute("SELECT id, nome FROM tipo_de_parte WHERE ativo")
+        # Só as partes de irmãs: o Notion é das irmãs, e a importação dá a
+        # cada uma as partes que ela pode fazer. Desde a Parte 20, "ativa"
+        # inclui a Leitura e o Discurso, que são de irmãos.
+        cursor.execute("SELECT id, nome FROM tipo_de_parte WHERE ativo AND para_irmas")
         tipos = {nome: int(id_) for id_, nome in cursor.fetchall()}
         # Nome de tipo não é dado pessoal: aqui ele pode, e deve, aparecer.
         faltando = sorted(set(TIPOS_DO_NOTION.values()) - tipos.keys())
@@ -491,7 +498,7 @@ def gravar(
             cursor.execute(
                 "INSERT INTO pessoa (nome, so_ajudante, ativa)"
                 " VALUES (%s, %s, %s) RETURNING id",
-                (nome, so_ajudante, ativa),
+                (normalizar_nome(nome), so_ajudante, ativa),
             )
             criada = cursor.fetchone()
             if criada is None:  # não acontece com RETURNING, mas o tipo permite

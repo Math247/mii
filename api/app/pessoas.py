@@ -59,8 +59,26 @@ class Pessoa:
 TAMANHO_MAXIMO_DO_NOME = 100
 
 
+def normalizar_nome(nome: str) -> str:
+    """O nome numa forma só: NFC, sem espaço nas pontas, um espaço entre
+    as palavras.
+
+    "Igual na tela" e "igual em bytes" são coisas diferentes. O "í" pode
+    vir pronto (um caractere) ou como "i" mais o acento combinante (dois),
+    conforme o teclado ou a colagem; e um espaço não separável (U+00A0) ou
+    dois espaços seguidos se parecem com um. Sem isto, "Leitura da Bíblia"
+    passaria como outra parte, e o aviso de nome repetido não acharia a
+    irmã que já existe.
+
+    A NFC é a forma composta, a mais comum no que se digita: normalizar
+    para ela muda o mínimo. O `split()` sem argumento separa em qualquer
+    espaço do Unicode, e não só no da barra de espaço.
+    """
+    return " ".join(unicodedata.normalize("NFC", nome).split())
+
+
 def problema_no_nome(nome: str) -> str | None:
-    """O que há de errado com um nome já sem espaços nas pontas, ou `None`.
+    """O que há de errado com um nome já normalizado, ou `None`.
 
     Uma regra só, usada por quem grava pessoa: a rota de cadastro e a carga
     do Notion. Se cada uma tivesse a sua, a carga poderia gravar o nome que

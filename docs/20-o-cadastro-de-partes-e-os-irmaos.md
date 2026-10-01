@@ -1137,8 +1137,8 @@ caractere) ou com o "i" seguido do acento combinante (dois). Na tela, as
 duas são idênticas; para o `lower(btrim(nome))`, são textos diferentes, e
 passariam como duas partes. O mesmo vale para espaços repetidos no meio do
 nome. A correção é normalizar para NFC e colapsar os espaços, nos nomes de
-pessoa e de parte, e foi proposta como um ajuste separado, porque mexe nas
-duas tabelas e nos nomes já gravados.
+pessoa e de parte. O dono aprovou, e ela foi feita logo depois, num ajuste
+separado: está no adendo no fim deste capítulo.
 
 **`fila_dos_irmaos` não se protege contra cadeia.** Nada no banco impede
 que a parte A aponte para B e B aponte para C; o `COALESCE` leria a fila de
@@ -1183,6 +1183,97 @@ em vez de esperar a sorte —, e não esquecido.
   que vai anunciar**; `display: none` a cala.
 - **Uma tela para dois grupos pede os textos juntos**, e o que ainda não
   conhece o grupo novo precisa de um filtro que diga por quê.
+
+## Adendo: os nomes numa forma só
+
+*(Ajuste `ajuste/normalizar-nomes`, 01/10/2026, logo depois do merge desta
+parte.)*
+
+**O problema** é a borda de cima: "igual na tela" e "igual em bytes" são
+coisas diferentes. O "í" pode chegar pronto, como um caractere, ou como
+"i" seguido do acento combinante, conforme o teclado ou a colagem; um
+espaço não separável e dois espaços seguidos se parecem com um. O índice
+`lower(btrim(nome))` compara bytes, e o aviso de nome repetido também.
+
+**A regra** mora numa função só, `pessoas.normalizar_nome`:
+
+```python
+return " ".join(unicodedata.normalize("NFC", nome).split())
+```
+
+A NFC é a forma composta, a mais comum no que se digita, então normalizar
+para ela muda o mínimo. O `split()` sem argumento separa em qualquer espaço
+do Unicode, e não só no da barra de espaço. A função roda nos validadores
+de nome das duas rotas, no lugar do `strip()`, e no importador do Notion.
+**A ordem importa**: normalizar primeiro e conferir depois. Ao contrário,
+um nome feito só de espaço não separável passaria por "não vazio" e viraria
+vazio na gravação.
+
+Uma consequência que ficou decidida, e fixada em teste: o que o Python
+chama de espaço vira espaço, também no meio do nome -- tabulação, quebra de
+linha e até `\x1f`, que é de controle. Antes, um desses no meio era
+recusado; agora vira um nome limpo, sem o caractere. O que é invisível e
+**não** é espaço continua recusado: o espaço de largura zero, a inversão
+bidirecional, o BOM e o escape de terminal. O teste que fixa as duas metades
+é `test_normalizar_nomes.py`, que roda sem banco.
+
+**Os nomes já gravados** passam pela mesma regra numa migração
+(`20261001_1200_normalizar_nomes`), que usa uma **cópia congelada** da
+função, e não um import dela: uma migração precisa dar o mesmo resultado
+para sempre, e a função do app pode mudar. Ela para com mensagem em dois
+casos -- partes que colidem depois de normalizar, e nome que vira vazio --,
+e grava só o que muda. No banco de dev, nada mudou:
+
+```
+INFO  [alembic.runtime.migration] Running upgrade b0efb20d5766 -> a8987cccc9f5, normalizar nomes
+partes normalizadas: 0
+pessoas normalizadas: 0
+```
+
+Para ver a recusa de colisão, uma "Leitura da Bíblia" com o acento
+combinante foi gravada à mão no banco de dev, a migração refeita, e a
+parte apagada em seguida. A primeira versão da mensagem usava `repr`, e
+dizia `'Leitura da Bíblia' / 'Leitura da Bíblia'` -- dois nomes idênticos,
+que é justamente o problema que ela descreve. Com `ascii`, a diferença
+aparece:
+
+```
+RuntimeError: partes com o mesmo nome depois de normalizar; renomeie: 'Leitura da Bi\u0301blia' / 'Leitura da B\xedblia'
+```
+
+**Um defeito da Parte 20 apareceu aqui.** O importador dá a cada irmã
+"todas as partes ativas", e desde a Parte 20 isso inclui a Leitura e o
+Discurso, que são de irmãos. As marcas ficariam adormecidas, mas seriam
+dado errado gravado. O teste antigo não pegava porque contava "todas as
+ativas" -- confirmava o comportamento errado. Os dois passaram a dizer "as
+ativas de irmãs".
+
+**Duas armadilhas de teste.** A primeira: os caracteres invisíveis escritos
+nos testes chegaram ao arquivo como os próprios caracteres, e não como
+escapes -- e um teste cujo dado não se vê é um teste que ninguém consegue
+revisar. Ficaram como `\u00a0`, `\u0303`. A segunda: duas mutações do
+importador escaparam (conferir e gravar o nome cru), porque o teste usava um
+nome feito só de espaço não separável, e o `strip()` do importador já o
+esvaziava antes da regra nova. O que distingue a regra é um espaço **no
+meio**: uma tabulação, que normalizada vira espaço e sem normalizar é
+recusada. Com esse teste, a rodada final:
+
+```
+N0 CONTROLE: sem mutacao: ESCAPOU (0) | ============================= 269 passed in 25.86s =============================
+N1 sem NFC: PEGA (3) | ======================== 3 failed, 266 passed in 26.57s ========================
+N2 sem juntar espacos: PEGA (6) | ======================== 6 failed, 263 passed in 26.56s ========================
+N3 parte so com strip: PEGA (1) | ======================== 1 failed, 268 passed in 25.98s ========================
+N6 importador confere o nome cru: PEGA (1) | ======================== 1 failed, 268 passed in 25.97s ========================
+N7 importador grava o nome cru: PEGA (1) | ======================== 1 failed, 268 passed in 25.77s ========================
+N4 importador da partes de irmaos: PEGA (1) | ======================== 1 failed, 268 passed in 25.97s ========================
+```
+
+No front, o aviso de nome repetido (`mesmoNome`) passou a juntar os espaços
+do meio; o `Intl.Collator` já tratava o acento combinante como igual. A
+mutação que tira isso foi pega. Um segundo teste do front se mostrou
+intermitente sob carga ("remove sem pedir confirmação", das ausências):
+falhou uma vez e passou nas três rodadas seguintes. Com o de Registrar
+semana, são dois, e ficam para um ajuste próprio.
 
 ---
 
