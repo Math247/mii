@@ -163,8 +163,10 @@ export function FilaDoRodizio({
   if (larga) {
     return (
       <aside className={estilo.painel} aria-labelledby={idTitulo}>
+        {/* "das irmãs": com partes de irmão na mesma tela, "Fila do rodízio"
+            prometeria todo mundo, e o dono procuraria um irmão nela. */}
         <h2 id={idTitulo} className={estilo.titulo}>
-          Fila do rodízio
+          Fila das irmãs
         </h2>
         {apoio}
         {corpo}
@@ -177,7 +179,7 @@ export function FilaDoRodizio({
       {/* O texto não muda ao abrir: o leitor de tela já anuncia
           "recolhido" e "expandido" sozinho. */}
       <summary>
-        Ver a fila do rodízio{estado.nome === "erro" && " (não carregou)"}
+        Ver a fila das irmãs{estado.nome === "erro" && " (não carregou)"}
       </summary>
       {apoio}
       {corpo}

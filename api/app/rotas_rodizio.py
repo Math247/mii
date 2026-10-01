@@ -181,8 +181,8 @@ def sugestao(
 ) -> SemanaSugerida:
     # O que é barato vem primeiro: um tipo desconhecido é recusado antes
     # de o histórico inteiro ser lido.
-    # Só as partes de irmãs: a sugestão é de duplas. Parte de irmão
-    # sozinho entra em Registrar semana na Parte 21.
+    # Só as partes de irmãs: a sugestão é de duplas. As partes de irmão a
+    # tela nem manda, porque o Mii ainda não sugere irmãos (Parte 22).
     tipos = {t.id for t in partes.listar() if t.para_irmas}
     if any(
         p.tipo_de_parte_id is not None and p.tipo_de_parte_id not in tipos

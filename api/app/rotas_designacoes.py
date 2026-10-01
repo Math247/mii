@@ -5,8 +5,8 @@
   registrada" é o estado normal de toda semana futura, não um erro.
 - `PUT /api/semanas/{data}`: grava a semana inteira, no lugar do que
   houvesse. Lista vazia apaga o registro daquela data.
-- `GET /api/pessoas/{id}/historico`: o que a página da irmã mostra,
-  calculado das designações.
+- `GET /api/pessoas/{id}/historico`: o que a página da irmã (ou do
+  irmão) mostra, calculado das designações.
 
 As mesmas exigências das rotas de pessoas: ler com qualquer sessão,
 gravar só como administrador e com CSRF, e nada vai para cache.
@@ -43,7 +43,10 @@ registro = logging.getLogger("mii.semanas")
 class ParteDaSemana(BaseModel):
     tipo_de_parte_id: int = Field(gt=0)
     principal_id: int = Field(gt=0)
-    ajudante_id: int = Field(gt=0)
+    # Vazio na parte de irmão, que é de uma pessoa só. Se o vazio combina
+    # com quem está na parte, quem confere é `designacoes`, que conhece o
+    # grupo de cada um.
+    ajudante_id: int | None = Field(default=None, gt=0)
     # Opcionais, com falso por padrão: quem não manda a marca registra uma
     # parte comum, como sempre foi.
     principal_substituta: bool = False
@@ -56,6 +59,12 @@ class ParteDaSemana(BaseModel):
         if self.principal_id == self.ajudante_id:
             raise PydanticCustomError(
                 "ajudante_igual_a_principal", "a ajudante precisa ser outra pessoa"
+            )
+        # O banco também recusa (designacao_substituta_tem_ajudante), mas
+        # com um erro que viraria 500. Aqui ele volta como 422, com motivo.
+        if self.ajudante_id is None and self.ajudante_substituta:
+            raise PydanticCustomError(
+                "substituta_sem_ajudante", "não há ajudante para marcar"
             )
         return self
 
@@ -79,6 +88,8 @@ class Semana(BaseModel):
         vistas: set[int] = set()
         for parte in partes:
             for pessoa in (parte.principal_id, parte.ajudante_id):
+                if pessoa is None:
+                    continue
                 if pessoa in vistas:
                     raise PydanticCustomError(
                         "pessoa_em_duas_partes",
@@ -101,6 +112,8 @@ class ContagemResposta(BaseModel):
 class UltimaParteResposta(BaseModel):
     data: datetime.date
     papel: Literal["principal", "ajudante"]
+    # A parte que foi: a página do irmão diz "— Discurso".
+    tipo_de_parte_id: int | None
 
 
 class HistoricoResposta(BaseModel):
@@ -155,6 +168,8 @@ def substituir_semana(
         raise recusa("pessoa_inexistente") from erro
     except designacoes.TipoInexistente as erro:
         raise recusa("tipo_de_parte_invalido") from erro
+    except designacoes.ParteIncoerente as erro:
+        raise recusa(erro.codigo) from erro
 
     # O rastro de quem mudou o quê. Gravar uma semana apaga a versão
     # anterior, e CSRF e papel respondem "quem pode fazer" -- não "o que
@@ -186,7 +201,9 @@ def historico(pessoa_id: int, _: UsuarioAtual) -> HistoricoResposta:
             None
             if resultado.ultima is None
             else UltimaParteResposta(
-                data=resultado.ultima.data, papel=resultado.ultima.papel
+                data=resultado.ultima.data,
+                papel=resultado.ultima.papel,
+                tipo_de_parte_id=resultado.ultima.tipo_de_parte_id,
             )
         ),
         ajudantes=list(resultado.ajudantes),
@@ -196,6 +213,7 @@ def historico(pessoa_id: int, _: UsuarioAtual) -> HistoricoResposta:
             else UltimaParteResposta(
                 data=resultado.ultima_substituicao.data,
                 papel=resultado.ultima_substituicao.papel,
+                tipo_de_parte_id=resultado.ultima_substituicao.tipo_de_parte_id,
             )
         ),
         substituicoes_depois=resultado.substituicoes_depois,

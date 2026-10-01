@@ -485,19 +485,21 @@ describe("os irmãos", () => {
     await abrirEm("/irmaos/3");
 
     const partes = await screen.findByRole("region", { name: "Partes que pode fazer" });
-    expect(
-      within(partes)
-        .getAllByRole("listitem")
-        .map((li) => li.textContent),
-    ).toEqual([
-      "Leitura da Bíblia",
-      "Explicando suas crenças e DiscursoNão faz esta parte",
-    ]);
+    // Uma linha por fila; a de duas partes traz as sublinhas dentro dela.
+    const filas = [...(partes.querySelector("ul")?.children ?? [])];
+    expect(filas).toHaveLength(2);
+    expect(filas[0]).toHaveTextContent(/^Leitura da Bíblia/);
+    expect(filas[1]).toHaveTextContent(
+      /^Explicando suas crenças e DiscursoNão faz esta parte/,
+    );
     expect(screen.queryByRole("heading", { name: "Ajudantes" })).toBeNull();
-    expect(screen.queryByRole("heading", { name: "Última parte" })).toBeNull();
-    // A promessa de "o Mii não o sugere" só vale na Parte 22.
+    // A última parte diz a parte, e não o papel (Parte 21).
+    expect(screen.getByRole("heading", { name: "Última parte" })).toBeInTheDocument();
+    // "Não o sugere" só vale na Parte 22; até lá, o efeito que existe.
     expect(
-      await screen.findByText("Marque aqui os dias em que ele não pode fazer parte."),
+      await screen.findByText(
+        "Marque aqui os dias em que ele não pode fazer parte. Nesses dias, o Mii avisa se ele for escolhido.",
+      ),
     ).toBeInTheDocument();
   });
 
@@ -511,31 +513,5 @@ describe("os irmãos", () => {
       "aria-current",
       "page",
     );
-  });
-
-  it("Registrar semana não mostra irmãos nem as partes só deles", async () => {
-    pessoas.push({
-      id: 4,
-      nome: "Irmã Delta",
-      so_ajudante: false,
-      ativa: true,
-      partes: [INICIANDO],
-      grupo: "irma",
-    });
-    await abrirEm("/semana");
-
-    const tipo = await screen.findByLabelText("Qual parte");
-    const nomes = within(tipo)
-      .getAllByRole("option")
-      .map((o) => o.textContent);
-    expect(nomes).toContain("Explicando suas crenças");
-    expect(nomes).not.toContain("Leitura da Bíblia");
-    expect(nomes).not.toContain("Discurso");
-    const principal = screen.getByLabelText("Principal");
-    expect(
-      within(principal)
-        .getAllByRole("option")
-        .some((o) => o.textContent?.startsWith("Irmão")),
-    ).toBe(false);
   });
 });

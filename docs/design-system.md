@@ -3245,6 +3245,13 @@ cima continua dizendo o que ele faz; as de baixo, quantas vezes. Não
 desenhei mais do que isso, porque é a Parte 21 que vai saber o que a
 contagem precisa dizer.
 
+> **Completado em 01/10/2026, com a Parte 21.** "Última parte" entra no
+> alto, antes de "Partes que pode fazer", e as contagens entram como
+> previsto aqui, com um detalhe: na fila de uma parte só (a Leitura), o
+> número fica na própria linha, sem sublinha. O texto da substituição e o
+> apoio das ausências mudam. Ver "A página do irmão: última parte e
+> contagens", em "Parte de irmão", dentro de "Registrar semana".
+
 **Não há linha de apoio abaixo do nome.** Na irmã, ela diz "Principal e
 ajudante" ou "Só ajudante"; no irmão, o equivalente seria a lista de
 partes, que está logo abaixo, inteira.
@@ -3258,6 +3265,11 @@ apoio é "Os dois dias contam. Não é preciso dizer o motivo." e o vazio é
 "Nenhuma ausência marcada." / "Marque aqui os dias em que ele não pode
 fazer parte.". A Parte 22 devolve a frase do efeito. Prometer um efeito
 que não acontece ensinaria a desconfiar das outras frases.
+
+> **Atualizado em 01/10/2026, com a Parte 21.** A ausência do irmão passa a
+> ter um efeito, o aviso em Registrar semana, e a frase volta com ele:
+> "Nesse período, o Mii avisa se ele for escolhido." Ver "Substituição e
+> ausência no cartão do irmão".
 
 #### O que a Parte 20 deixa pronto para as Partes 21 e 22
 
@@ -3273,6 +3285,12 @@ elas não terem de desfazer nada.
   recém-cadastrados entrariam no grupo "Fora do cadastro" de toda parte de
   irmã, com "não faz esta parte" — e a fila das irmãs ganharia oito irmãos
   que "nunca fizeram".
+
+  > **Na Parte 21 (01/10/2026)**, "Qual parte" passa a mostrar todas as
+  > partes ativas, e o cartão muda de forma pela parte escolhida. O cuidado
+  > continua valendo nas duas direções: irmãos não entram nas seleções das
+  > irmãs, irmãs não entram no campo do irmão, e a fila continua só das
+  > irmãs. Ver "Parte de irmão", em "Registrar semana".
 - **"Quem pode fazer" diz também o formato**, e é dele que a Parte 21 vai
   tirar se o cartão da parte tem um campo ou dois. Numa parte "Irmãs e
   irmãos", a escolha de qual dos dois, semana a semana, é da Parte 21.
@@ -3426,6 +3444,12 @@ tem três efeitos invisíveis (marca, contagem, última parte), e dizer que eles
 aconteceram poupa a pessoa de ir conferir. Salvar também muda a fila do
 rodízio, e ela é recarregada — ver "A fila depois de salvar".
 
+> **Atualizado em 01/10/2026, com a Parte 21.** O estado inicial passa a
+> ser a Parte 1 com "Leitura da Bíblia" escolhida e a Parte 2 em branco, e
+> o aviso diz "das irmãs", "dos irmãos" ou os dois, conforme o que foi
+> gravado. Ver "A Leitura da Bíblia vem primeiro" e "O aviso de sucesso e o
+> Apagar", em "Parte de irmão".
+
 **Estado vazio:** com menos de duas irmãs ativas, o formulário não aparece.
 No lugar: "Para registrar uma semana, cadastre as irmãs primeiro." e o botão
 **Cadastrar irmã**.
@@ -3433,6 +3457,12 @@ No lugar: "Para registrar uma semana, cadastre as irmãs primeiro." e o botão
 #### A fila do rodízio
 
 *(Acrescentado em 30/09/2026, com a parte 15.)*
+
+> **Atualizado em 01/10/2026, com a Parte 21.** Com partes de irmão na
+> mesma tela, o painel passa a se chamar **"Fila das irmãs"**, e o
+> `<summary>`, "Ver a fila das irmãs". O conteúdo não muda: a fila sempre
+> foi só das irmãs. Ver "Preencher, Outra sugestão e a fila, enquanto o Mii
+> não sugere irmãos".
 
 **O problema.** O backend já sabe calcular a fila — `GET /api/fila` devolve
 as ativas na ordem do rodízio, cada uma com a posição e a última parte. A
@@ -3717,6 +3747,11 @@ decisão**, todos separados por " · ", cada um só quando se aplica:
 > **Com a substituição (30/09/2026),** "foi principal" e "foi ajudante"
 > seguem a fila: a parte em que a irmã foi substituta não conta, e nenhum
 > fato novo entra na opção. Ver "A substituição".
+>
+> **Com a Parte 21 (01/10/2026),** o campo do irmão usa a mesma ordem de
+> fatos, só com os que se aplicam (nome · impedimento · ausência ·
+> cadastro), em ordem alfabética, porque os irmãos ainda não têm fila. Ver
+> "As opções do campo do irmão", em "Parte de irmão".
 
 Exemplos, do mais curto ao mais longo:
 
@@ -4508,6 +4543,11 @@ do Hourglass as partes desta reunião. Preencher sugere as duplas."** Ela
 conta o fluxo inteiro em duas frases, e é a única coisa que alguém que não
 abre a tela há um mês precisa relembrar.
 
+> **Atualizado em 01/10/2026, com a Parte 21.** A semana nova não é mais
+> "uma parte em branco": é a Leitura da Bíblia na Parte 1 e uma parte em
+> branco na Parte 2. Preencher continua no mesmo lugar e sem tratamento
+> especial. Ver "A Leitura da Bíblia vem primeiro".
+
 #### Leitor de tela na sugestão
 
 **O problema.** Hoje a etiqueta de par repetido mora dentro de uma região
@@ -4890,6 +4930,589 @@ Nada aqui usa cor nova: botão de texto, caixa de seleção, apoio, linha
 neutra e anel de foco reusam papéis já medidos. As linhas estão em "Contraste
 dos elementos novos", com os números repetidos para a tabela ficar completa.
 
+#### Parte de irmão
+
+*(Acrescentado em 01/10/2026, para a Parte 21.)*
+
+**O problema.** Até a Parte 20, Registrar semana só conhece irmãs: toda
+parte é uma dupla, e a tela esconde, de propósito, as partes e as pessoas
+dos irmãos. Mas toda reunião tem a Leitura da Bíblia, e muitas têm Discurso
+ou Explicando suas crenças, feitos por um irmão, sozinho. Enquanto a tela
+não os aceita, o dono registra cada semana pela metade. O que o dono
+decidiu, e que esta seção não reabre:
+
+- quando a parte é de irmão, o cartão tem **um campo só**, sem ajudante, e
+  a designação passa a aceitar ajudante vazio;
+- Explicando suas crenças é dos dois grupos, e o dono escolhe, **parte por
+  parte**, se aquela é de irmãs, em dupla, ou de irmão, sozinho;
+- a Leitura da Bíblia vem **sempre primeiro** na semana;
+- a página do irmão ganha "Última parte", dizendo a parte, e as contagens
+  por parte;
+- substituição e ausências valem para irmão também;
+- ninguém faz duas partes na mesma reunião, irmã ou irmão.
+
+E uma fronteira: **o rodízio dos irmãos é a Parte 22.** Nesta, o Mii
+**registra** partes de irmão, mas não as **sugere**. Boa parte do desenho
+abaixo é decidir o que a tela faz nesse meio-tempo, de um jeito que a Parte
+22 só precise acrescentar, e não refazer.
+
+A ideia que organiza tudo: **o cartão da parte deixa de ter uma forma fixa.
+Ele pede o que a parte pede.**
+
+##### O cartão pede o que a parte pede
+
+Quem decide a forma do cartão é a parte escolhida em "Qual parte", pelo
+"Quem pode fazer" do Cadastro de partes:
+
+| A parte escolhida é | O cartão mostra |
+| ------------------- | --------------- |
+| de irmãs | Principal e Ajudante, como hoje |
+| de irmãos | um campo só, **Irmão** |
+| dos dois | o grupo **"Quem faz esta parte"** e, depois de escolhido, os campos daquele grupo |
+| nenhuma ainda | nenhum campo de pessoa, e uma frase dizendo por quê |
+
+O cartão de uma parte de irmão, no celular:
+
+```
+┌─────────────────────────────┐
+│ Parte 1                     │  h2
+│ Qual parte                  │
+│ [ Leitura da Bíblia      ▾] │
+│ Irmão                       │
+│ [ Irmão Alfa             ▾] │  ordem alfabética, sem posição na fila
+│                             │  ← --esp-2
+│ (!) Irmão Alfa está         │  etiquetas: na Parte 21, só a de
+│     ausente nesta data      │  ausência pode aparecer aqui
+│                             │  ← --esp-3
+│ Marcar substituição         │  botão de texto, com o irmão escolhido
+│ Remover a Parte 1           │  botão de texto, só se houver 2+
+└─────────────────────────────┘
+```
+
+**Sem parte escolhida, nenhum campo de pessoa.** Hoje o cartão em branco já
+mostra Principal e Ajudante, e pesei manter: quatro das seis partes são de
+irmãs, e na maior parte das vezes os dois campos estariam certos. Recusei
+por dois motivos. O primeiro é que, nas outras vezes, eles mentem: a pessoa
+escolhe duas irmãs, depois escolhe "Leitura da Bíblia", e os campos trocam
+de forma debaixo dela. O segundo é que o cartão **já** funciona assim por
+dentro — "Qual parte" vem em cima porque restringe o que vem embaixo —, e a
+forma nova só torna isso visível. No lugar dos campos, em `--fs-100` e
+`--cor-texto-suave`:
+
+**"Escolha a parte primeiro: ela diz se é uma dupla de irmãs ou um irmão
+sozinho."**
+
+A frase ensina, na primeira visita, a regra que muda a tela; um cartão sem
+campos e sem ela pareceria quebrado. Escolhida a parte, a frase sai e os
+campos entram esmaecendo em `--duracao-curta`, como o formulário de
+ausências. O foco fica em "Qual parte", e o próximo Tab já chega ao campo
+novo. Salvar com uma parte sem tipo dá o erro de sempre, "Escolha qual é a
+parte.", e só ele: não há campo de pessoa a acusar.
+
+**O campo do irmão se chama "Irmão"**, com a opção vazia "Escolha o irmão",
+e é a mesma seleção nativa das irmãs. Não é "Principal", pelo motivo que já
+tirou o "como principal" do formulário do irmão: não existe principal sem
+ajudante. A validação ao salvar tem duas mensagens, as mesmas das irmãs com
+o sujeito trocado: **"Escolha o irmão."** e **"Irmão Alfa já está na Parte
+1. Ninguém faz duas partes na mesma reunião."**, marcada, como hoje, na
+parte que vem depois. Como irmãs e irmãos nunca aparecem no campo um do
+outro, a colisão só pode acontecer dentro de cada grupo — o caso real é o
+mesmo irmão na Leitura e no Discurso.
+
+##### As opções do campo do irmão
+
+**Só irmãos ativos.** É a regra da Parte 20 lida ao contrário: irmãos não
+entram nas seleções das irmãs, e irmãs não entram no campo do irmão. Isso
+precisa se justificar contra o princípio do Mii, porque a seleção das irmãs
+mostra todas, com "Fora do cadastro" à parte, justamente para não esconder
+opção. A diferença é o que cada coisa é. O grupo "Fora do cadastro" existe
+porque **o cadastro pode estar desatualizado**, e o dono precisa conseguir
+registrar a exceção. O grupo de uma pessoa não é cadastro que envelhece: é
+um fato fixado quando ela foi cadastrada, como "desativada" é um gesto do
+dono — e as desativadas já ficam fora das seleções. E, na única parte em
+que os dois grupos podem fazer, a escolha existe e está à vista: é o grupo
+"Quem faz esta parte". Pôr as irmãs no campo do irmão, por fim, afogaria
+oito irmãos debaixo de quarenta nomes que nunca serão escolhidos ali.
+
+**Dois grupos, como a principal:**
+
+- **Pelo cadastro:** quem tem a parte marcada (pela caixa da fila, no
+  formulário do irmão);
+- **Fora do cadastro:** quem não tem, com "não faz esta parte" no nome.
+
+Um irmão desativado depois daquela reunião, numa semana antiga reaberta,
+continua escolhido e aparece num grupo **"Desativado"**, como a irmã.
+
+**Ordem alfabética** (`Intl.Collator('pt-BR')`), dentro de cada grupo. É a
+regra que este documento já tem para quando não há fila — "uma ordem que
+não fosse nenhuma das duas não significaria nada" —, e na Parte 21 os
+irmãos não têm fila. Pesei duas outras: a ordem do cadastro, que não quer
+dizer nada para quem procura um nome; e "quem fez há mais tempo", calculada
+na tela, que seria **inventar a fila da Parte 22 sem as regras dela**. Esta
+última é a mais perigosa justamente por parecer útil: nas seleções das
+irmãs, o topo da lista **é** a recomendação, e o dono aprendeu a ler assim.
+Uma ordem que se parecesse com fila sem ser a fila seria lida como
+recomendação. A alfabética diz, sem frase nenhuma, que aqui não há
+recomendação ainda.
+
+**Os fatos da opção** seguem a tabela de "A posição nas seleções", com os
+que se aplicam: nome · impedimento · ausência · cadastro. **Posição e
+última vez não entram**, porque não há fila.
+
+- "Irmão Alfa"
+- "Irmão Bravo · já na Parte 1"
+- "Irmão Charlie · ausente até 12/10"
+- "Irmão Delta · não faz esta parte" *(grupo Fora do cadastro)*
+
+**Sem nenhum irmão ativo**, o campo tem só "Escolha o irmão", e abaixo dele
+entra a linha neutra "Nenhum irmão ativo. Os irmãos se cadastram em
+Irmãos." Texto, e não link, pelo motivo de sempre: o link perderia a semana
+que está sendo montada. Salvar dá o erro do campo, e o dono decide entre
+remover a parte e cadastrar os irmãos.
+
+##### Explicando suas crenças: de irmãs ou de irmão
+
+```
+│ │ Qual parte              │ │
+│ │ [ Explicando suas cre ▾]│ │
+│ │                         │ │
+│ │ Quem faz esta parte     │ │  <fieldset> + <legend>, --fs-200, --peso-medio
+│ │ ( ) Irmãs, em dupla     │ │  rádio de 24px na linha de 48px
+│ │ ( ) Irmão, sozinho      │ │
+│ │ Escolha como está no    │ │  apoio, --fs-100, --cor-texto-suave
+│ │ Hourglass.              │ │
+│ │                         │ │  (os campos de pessoa só depois da escolha)
+```
+
+**O controle: dois botões de opção**, os mesmos do Cadastro de partes, logo
+abaixo de "Qual parte", e só quando a parte escolhida é dos dois grupos. Ele
+fica entre a parte e as pessoas porque é ele que decide quais campos de
+pessoa existem. Por que rádios: com duas opções, as duas ficam à vista e a
+marcada se lê sem tocar em nada. Uma seleção esconderia a alternativa atrás
+de um toque, e um interruptor diz "ligado" ou "desligado", quando aqui são
+dois estados com nome, e nenhum deles é "desligado". Abaixo de `40rem`, as
+duas opções empilhadas, cada uma na sua linha de 48px; a partir de `40rem`,
+lado a lado. O rótulo inteiro de cada opção é alvo do toque.
+
+**Os rótulos repetem as palavras do Cadastro de partes**, "Irmãs, em dupla"
+e "Irmão, sozinho". O dono aprendeu esse vocabulário lá, e ele diz a
+consequência da escolha (dois campos ou um) na própria opção. O apoio,
+"Escolha como está no Hourglass.", é o mesmo gesto do apoio do nome da
+parte: a resposta não está no Mii, está na fonte que o dono já copia.
+
+**Valor inicial: nenhuma opção marcada.** Pesei duas alternativas. "Irmãs"
+marcada, que é como a Parte 20 tratava Explicando e como estão todas as
+semanas já gravadas. E "a mesma da última vez que a parte foi registrada".
+Recomendo nenhuma, e o motivo é Preencher. Com uma opção marcada de início,
+o dia em que o dono esquecer de trocá-la é o dia em que Preencher sugere
+duas irmãs para uma parte que era de irmão, sem sinal nenhum: um palpite
+errado com cara de resposta. É o mesmo raciocínio da data, que começa vazia
+porque "nenhuma data provável é provável o bastante". "A mesma da última
+vez" tem um defeito a mais: é uma regra invisível, que a pessoa não tem
+como prever. O custo de não marcar nada, declarado: um toque a mais, só nas
+semanas que têm Explicando.
+
+Enquanto nada está marcado, o cartão não mostra campo de pessoa, pela regra
+de cima — e não precisa de frase própria, porque a legenda e o apoio do
+grupo já dizem o que falta.
+
+**A validação.** Ao salvar, sem opção marcada: **"Escolha se esta parte é
+de irmãs ou de irmão."**, no `<fieldset>`, como o erro de "Quem pode fazer"
+no cadastro (mensagem abaixo da legenda, ícone, `--cor-erro`, ligada ao
+grupo por `aria-describedby`), e o foco no primeiro rádio. Em Preencher e
+Outra sugestão, com a segunda frase de sempre: "Escolha se esta parte é de
+irmãs ou de irmão. A sugestão depende disso." A ordem dos campos para o
+foco passa a ser: data e, em cada parte, Qual parte, Quem faz esta parte,
+e os campos de pessoa.
+
+**Na semana reaberta**, o grupo chega marcado pelo que foi gravado: uma
+parte de Explicando feita por um irmão, sem ajudante, chega em "Irmão,
+sozinho". Como o backend diz isso é contrato (ver "Lacunas").
+
+##### Trocar de grupo guarda os nomes
+
+**O caso.** Explicando está com Irmã Alfa e Irmã Beta, e o dono toca em
+"Irmão, sozinho". As duas não podem continuar no cartão, porque o campo do
+irmão não tem irmãs. Ou elas somem, ou ficam guardadas.
+
+**Recomendo guardar: o cartão lembra a última escolha de cada grupo
+enquanto a parte estiver na tela, e voltar ao grupo devolve.** Três motivos,
+e o primeiro, sozinho, já decidiria:
+
+- **O teclado troca de opção ao navegar.** Num grupo de rádios, as setas
+  não só movem o foco: elas **marcam** a opção para onde vão. É o
+  comportamento nativo, e não se refaz à mão. Quem usa teclado ou leitor de
+  tela e passa de uma opção à outra para ouvir as duas troca de grupo duas
+  vezes. Se trocar esvaziasse, ouvir as opções apagaria a dupla.
+- **É a regra que o Mii já tem para o reversível.** Tirar um grupo de uma
+  parte, na Parte 20, guarda as marcas, e elas voltam sozinhas; voltar à
+  dupla sugerida devolve as etiquetas dela. Experimentar e desistir não
+  custa nada, e a pessoa aprende uma regra só.
+- **O que fica guardado não fica escondido.** Uma regra que depende de uma
+  informação invisível é o que este documento mais recusa. Por isso a
+  troca diz, na hora, o que saiu e como trazer de volta (abaixo).
+
+**A mesma regra vale quando é "Qual parte" que muda de grupo** — Iniciando
+conversas trocada por Leitura da Bíblia, por exemplo. Dentro do mesmo grupo
+nada muda: trocar Iniciando conversas por Cultivando o interesse mantém a
+dupla, como hoje.
+
+**O que a tela diz.** Logo abaixo do controle que mudou o grupo (o grupo de
+rádios, quando existe; senão, "Qual parte"), a linha neutra, em `--fs-100`
+e `--cor-texto-suave`:
+
+- **"Irmã Alfa e Irmã Beta saíram desta parte. Se ela voltar a ser de
+  irmãs, as duas voltam."**
+- com um nome só: "Irmã Alfa saiu desta parte. Se ela voltar a ser de
+  irmãs, ela volta.";
+- no outro sentido: "Irmão Alfa saiu desta parte. Se ela voltar a ser de
+  irmão, ele volta."
+
+A linha fica ligada ao controle por `aria-describedby` e sai na próxima
+mudança naquela parte. Quando os nomes voltam, não há linha: eles estão à
+vista, que é a confirmação. Sem nome escolhido, trocar de grupo não guarda
+nada e não diz nada.
+
+**O que vai junto, e o que o guardado não faz.** As marcas de substituta
+ficam guardadas com os nomes, porque são afirmações sobre aquelas pessoas.
+As etiquetas da sugestão seguem a regra que já existe: valem para a
+combinação exata de parte, principal e ajudante, e voltam se a combinação
+voltar. O que está guardado **não conta em lugar nenhum**: não ocupa
+ninguém ("· já na Parte 2" olha só o que está à vista), não vai para
+Preencher, e não é gravado — Salvar grava só o grupo à vista. É esquecido
+quando a parte é removida, quando a semana é salva ou apagada, e quando a
+data muda e as partes de uma semana reaberta saem. Se voltar traz alguém
+que, nesse meio-tempo, foi posto em outra parte, vale a regra de sempre: a
+opção diz "· já na Parte 3", e Salvar acusa. A tela nunca tira ninguém de
+uma parte por conta própria.
+
+##### A Leitura da Bíblia vem primeiro
+
+"Sempre primeiro" pede três respostas: como a semana começa, o que acontece
+quando a ordem sai do lugar, e se dá para não tê-la.
+
+**A semana nova já começa com ela.** O estado inicial do formulário passa a
+ser **a Parte 1 com "Leitura da Bíblia" escolhida e o campo Irmão vazio, e
+a Parte 2 em branco.** É a única parte que existe em toda reunião, no mesmo
+lugar — a proposta mais segura que o Mii pode fazer, e propor é o papel
+dele. A Parte 2 em branco continua lá porque o passo seguinte do trabalho
+(copiar a próxima parte do Hourglass) precisa de um cartão onde acontecer,
+como hoje. O cartão da Leitura é um cartão comum: a parte pode ser trocada,
+e ele pode ser removido. Ele não ganha destaque nem etiqueta: é o ponto de
+partida, e não a resposta a um gesto.
+
+O estado inicial aparece na chegada, depois de salvar, depois de apagar, e
+quando a data de uma semana reaberta é trocada por uma data sem registro
+(as partes da semana reaberta saem, e o formulário recomeça). Se a Leitura
+estiver desativada, ou não for mais de irmãos, a semana começa como hoje,
+com uma parte em branco.
+
+**A tela não move cartões; o registro põe a Leitura primeiro.** A Leitura
+pode acabar fora do lugar: removida e acrescentada de novo no fim, ou
+escolhida na Parte 3 depois de a Parte 1 mudar de tipo. Pesei três
+respostas. **Mover o cartão para o topo na hora:** o cartão pularia debaixo
+do dedo, a rolagem mudaria, e os números das partes mudariam no meio do
+trabalho — "Parte 3" viraria "Parte 1" entre um toque e outro. Recusada.
+**Recusar, com erro:** a ordem não é escolha do dono que o sistema estaria
+corrigindo, é um fato que o próprio dono declarou ("é a única fixa"); não
+há o que ele precise decidir. Recusada. **Reordenar ao salvar, e dizer
+antes.** É a que recomendo. No cartão em que a Leitura está e que não é o
+primeiro, logo abaixo de "Qual parte", a linha neutra:
+
+**"A Leitura da Bíblia é sempre a primeira parte da semana. Ao salvar, ela
+vai para o começo."**
+
+A linha fica ligada a "Qual parte" por `aria-describedby`. Ao salvar, a
+Leitura vai para o começo e as outras seguem na ordem da tela. A validação
+acontece **antes** e fala dos números que estão na tela ("já está na Parte
+3"), porque são os que a pessoa vê. Ao reabrir uma semana, a Leitura vem
+primeiro e as outras na ordem em que foram gravadas. Com duas Leituras na
+mesma semana (não deveria acontecer, mas não há o que bloquear), as duas
+vão para o começo, na ordem da tela.
+
+**Dá para tirar a Leitura.** "Remover a Parte 1" funciona como em qualquer
+cartão, quando há dois ou mais. **Uma semana sem Leitura não recebe
+aviso.** Pesei uma linha neutra ("Esta semana não tem Leitura da Bíblia") e
+recusei por dois motivos. Remover é um gesto deliberado, feito no próprio
+cartão da Leitura, e nada foi gravado ainda. E todas as semanas gravadas
+antes da Parte 21 não têm Leitura: o aviso apareceria em cada uma delas ao
+reabrir, e um aviso que aparece em tudo é um aviso que a pessoa aprende a
+ignorar.
+
+**Pelo mesmo motivo, a semana reaberta não ganha cartão de Leitura.** O
+registro é o que aconteceu. Acrescentar um cartão de Leitura vazio a uma
+semana antiga obrigaria o dono a preenchê-lo ou removê-lo só para corrigir
+um nome.
+
+##### Preencher, Outra sugestão e a fila, enquanto o Mii não sugere irmãos
+
+**Preencher sugere só as partes de irmãs.** Uma parte de irmão em branco
+fica em branco, e o cartão dela ganha a linha neutra **"O Mii ainda não
+sugere irmãos. Escolha o irmão à mão."** — só depois de um Preencher, e não
+para sempre: o cartão da Leitura existe em toda semana nova, e uma linha
+fixa nele seria ruído em todas. Ela sai na próxima mudança naquela parte.
+O resumo da região ao lado do botão conta as duas coisas: "Sugestões para
+as partes 2 e 3. A Parte 1 é de irmão: o Mii ainda não sugere irmãos."
+
+Pesei usar a linha que já existe, "O Mii não encontrou dupla para esta
+parte.", e recusei: ela diz que o Mii tentou e não conseguiu, e ele nem
+tentou. O "ainda" é honesto — o rodízio dos irmãos está no roteiro — e
+explica por que o campo ficou vazio sem prometer data.
+
+- **Tudo ou nada continua valendo**, com uma consequência: uma parte de
+  irmão vazia **não impede** Preencher, porque Preencher não precisa de
+  nada dela. Explicando sem "Quem faz esta parte" impede, porque sem a
+  escolha não se sabe se há dupla a sugerir.
+- **Quando só há partes de irmão por preencher:** "Nada a preencher: as
+  partes de irmãs já estão completas, e o Mii ainda não sugere irmãos." O
+  foco fica no botão.
+- **A frase de apoio** passa a "Sugere duplas **de irmãs** para o que
+  estiver em branco. O que você já escolheu fica." Três palavras a mais,
+  que a Parte 22 tira.
+- **O foco depois de Preencher** continua indo para a primeira parte que
+  recebeu sugestão; uma parte de irmão nunca é ela.
+
+**Outra sugestão não aparece no cartão de irmão.** A regra de hoje já
+resolve — o botão só existe com uma dupla completa —, mas fica escrito para
+não parecer esquecimento: não há o que sugerir. Na Parte 22 ele entra no
+mesmo lugar, no pé do cartão e antes de Remover, assim que houver irmão
+escolhido.
+
+**As etiquetas do cartão de irmão.** Sem ajudante não há par, então não há
+"Este par já aconteceu antes" nem a linha "Não foi possível conferir se
+este par já aconteceu". Sem sugestão, não há etiquetas de preferência nem
+"Trocado por você". Fica a de ausência (abaixo). A lista é a mesma, no
+mesmo lugar — logo abaixo do último campo de pessoa, a `--esp-2` dele —, e
+é nela que as etiquetas da Parte 22 vão entrar.
+
+**A fila continua sendo só das irmãs, e passa a dizer isso.** O backend
+calcula a fila só com irmãs, e é isso que o painel mostra. Com partes de
+irmão na mesma tela, o título "Fila do rodízio" promete todo mundo, e o
+dono procuraria o Irmão Alfa nela. Por isso o título muda: o `<h2>` do
+painel e o nome do `<aside>` passam a **"Fila das irmãs"**, e o `<summary>`
+do celular a **"Ver a fila das irmãs"** ("(não carregou)" continua, quando
+for o caso). A frase de apoio não muda, e a de empate ("todas estão
+empatadas") já estava no feminino certo. A Parte 22 acrescenta as filas dos
+irmãos ao lado desta, sem precisar renomeá-la.
+
+##### Substituição e ausência no cartão do irmão
+
+**A substituição usa o mesmo controle, com uma caixa só.** "Marcar
+substituição" aparece quando há irmão escolhido, que é o equivalente da
+dupla completa, e abre o mesmo grupo:
+
+```
+│ │ Quem fez a parte no     │ │  <legend>
+│ │ lugar de outro irmão?   │ │
+│ │ [ ] Irmão Alfa          │ │  linha de 48px, caixa de 24px
+│ │ Marcado, ele não fica   │ │  apoio, --fs-100, --cor-texto-suave
+│ │ com esta como a última  │ │
+│ │ parte. A contagem conta │ │
+│ │ normalmente.            │ │
+```
+
+Uma caixa só ainda dentro de um `<fieldset>` com legenda, e não uma caixa
+solta: é a mesma estrutura, no mesmo lugar, e a pergunta da legenda é o que
+faz o rótulo "Irmão Alfa" ser entendido. O rótulo é só o nome, porque não
+há papel a distinguir. **O apoio é diferente do das irmãs, por
+honestidade**: "continua no mesmo lugar da fila" não seria verdade, porque
+os irmãos ainda não têm fila. O efeito que existe hoje é na página dele, e
+é esse que o apoio diz. A Parte 22 devolve a frase da fila. Trocar o
+irmão tira a marca, como nas irmãs, com a linha "A marca saiu, porque o
+nome mudou." e o anúncio "Parte 1: A marca saiu, porque o nome mudou."
+
+**A ausência funciona como nas irmãs:** o fato "ausente até 12/10" na
+opção, a etiqueta "Irmão Alfa está ausente nesta data" na severidade "Regra
+forte cedeu", a mesma referência (a data da reunião; sem data, nenhuma
+marca) e os mesmos estados. Se as ausências da data não carregarem, o
+cartão com irmão escolhido ganha a linha "Não foi possível conferir se o
+irmão escolhido está ausente nesta data." Há um ponto de contrato que muda
+a implementação e não a tela: hoje as ausências chegam **dentro da fila**,
+e a fila é só das irmãs. Os irmãos precisam de outra fonte na Parte 21 (ver
+"Lacunas").
+
+**Na página do irmão, a frase do efeito volta, com o efeito que existe.** A
+Parte 20 tirou "Nesse período, o Mii não o sugere." porque não havia efeito
+nenhum. Agora há um: o aviso em Registrar semana. O apoio do formulário de
+ausência passa a "Os dois dias contam. Nesse período, o Mii avisa se ele
+for escolhido. Não é preciso dizer o motivo.", e o estado vazio a "Marque
+aqui os dias em que ele não pode fazer parte. Nesses dias, o Mii avisa se
+ele for escolhido." A Parte 22 troca "avisa se ele for escolhido" por "não
+o sugere".
+
+##### O aviso de sucesso e o Apagar
+
+O aviso de sucesso diz quem teve a página atualizada, pelo que foi gravado:
+"As páginas **das irmãs** já foram atualizadas.", "...**dos irmãos**..." ou
+"...**das irmãs e dos irmãos**...". A frase de substituta continua contando
+só as irmãs ("A substituta continua no mesmo lugar da fila."), pelo mesmo
+motivo do apoio: a fila dos irmãos ainda não existe. O apoio de "Apagar o
+registro" passa a "As páginas de quem fez parte nela voltam a ficar como
+antes dela." — um texto fixo, verdadeiro para os dois grupos, porque ele
+aparece antes de a pessoa decidir.
+
+##### A página do irmão: última parte e contagens
+
+A Parte 20 deixou o lugar decidido: "Última parte" no alto, dizendo a parte
+em vez do papel, e a contagem à direita de cada linha de "Partes que pode
+fazer", com uma sublinha por parte na fila de duas partes. Esta parte
+completa o desenho sem mexer nisso.
+
+```
+┌─────────────────────────────┐
+│ ‹ Irmãos                    │
+│ Irmão Bravo                 │  h1
+│ [Ausente até 12/10]         │  etiqueta neutra, só se ausente hoje
+│ [         Editar          ] │  secundário
+│                             │
+│ Última parte                │  h2, --fs-400
+│ quarta-feira, 21/10/2026 —  │
+│ Discurso                    │
+│                             │
+│ Partes que pode fazer       │  h2
+│ Leitura da Bíblia         0 │  fila de uma parte: o número na linha
+│   Não faz esta parte        │  etiqueta neutra
+│ Explicando suas crenças e   │  fila de duas partes: o nome da fila,
+│ Discurso                    │  sem número
+│   Explicando suas crenças 2 │  uma sublinha por parte, --fs-200,
+│   Discurso                5 │  número à direita, tabular-nums
+│                             │
+│ ┌─────────────────────────┐ │
+│ │ Ausências               │ │
+│ │ ...                     │ │
+│ └─────────────────────────┘ │
+└─────────────────────────────┘
+```
+
+**A ordem das seções é a da Parte 20, com "Última parte" acrescentada no
+alto.** Na irmã, as ausências ficam antes das partes porque a lista dela é
+longa e a de ajudantes tem quarenta nomes; a do irmão tem duas ou três
+linhas, e as ausências continuam à vista sem rolar.
+
+**"Última parte"** diz a data, com o dia da semana tirado dela, e a parte:
+"quarta-feira, 21/10/2026 — Discurso". O nome é o atual da parte (as
+semanas apontam para a parte, e não para o nome), mesmo que ela tenha sido
+desativada depois. O vazio é o mesmo da irmã: "Nenhuma parte com data
+ainda. Ela aparece aqui quando você registrar uma semana." A substituição
+segue a regra da irmã — a última parte ignora a parte em que ele só cobriu
+—, com o texto ajustado para dizer a parte e para não falar da fila que
+ainda não existe:
+
+- "Depois, cobriu a Leitura da Bíblia em 28/10/2026. Substituição não conta
+  como última parte.";
+- com mais de uma: "Depois, cobriu 2 partes, a mais recente a Leitura da
+  Bíblia, em 28/10/2026. Substituição não conta como última parte.";
+- se a única parte com data dele foi uma substituição: "Nenhuma parte que
+  conte como última ainda.", seguido de "Cobriu a Leitura da Bíblia em
+  28/10/2026. Substituição não conta como última parte."
+
+A Parte 22 troca a segunda frase por "Substituição não mexe no lugar dele
+na fila."
+
+**As contagens são por parte, e sempre aparecem**, inclusive o zero, pelo
+motivo da página da irmã: uma parte omitida faz perguntar se o sistema
+esqueceu. Contam todas as partes dele com data, **inclusive as de
+substituto**, como na irmã. A forma depende da fila:
+
+- **Fila de uma parte** (a Leitura): o número fica na própria linha, à
+  direita. Uma sublinha "Leitura da Bíblia 0" abaixo de "Leitura da Bíblia"
+  repetiria o nome por nada.
+- **Fila de duas partes ou mais** (Explicando e Discurso): a linha de cima
+  continua dizendo o que ele faz, sem número, e cada parte ganha uma
+  sublinha recuada com o número. Não mostro a soma das duas: ela não
+  responde a nenhuma pergunta que o dono faça hoje.
+
+A etiqueta "Não faz esta parte" fica na linha da fila, abaixo do nome, e os
+números continuam: ele pode ter feito antes de a marca ser tirada. As partes
+em que ele tem histórico e que deixaram de ser de irmãos seguem a regra da
+Parte 20 — à parte, uma por linha, com "Agora só de irmãs" —, com o número
+à direita. Explicando feita por irmã conta na página da irmã; feita por
+irmão, aqui. Nunca nas duas.
+
+**O número é texto, e o leitor de tela ouve a unidade.** Visualmente, o
+número sozinho à direita, como na irmã; para o leitor, " vezes" (ou " vez",
+ou "nenhuma vez" no lugar do zero) como texto só para leitor de tela:
+"Discurso, 5 vezes". As sublinhas são uma lista dentro da linha da fila,
+para o leitor dizer que são duas.
+
+**Os estados** são os da página da irmã, e "Última parte" e as contagens
+chegam com o resto da página.
+
+##### Ordem de foco e leitor de tela
+
+- **Ordem de foco no cartão:** Qual parte; Quem faz esta parte (o Tab entra
+  na opção marcada, ou na primeira; as setas trocam); os campos de pessoa
+  (Principal e Ajudante, ou Irmão); Marcar substituição, ou as caixas;
+  Outra sugestão, quando houver; Remover. A linha "Escolha a parte
+  primeiro" e as linhas neutras não recebem foco.
+- **O grupo de rádios** é um `<fieldset>` com `<legend>` "Quem faz esta
+  parte", o apoio ligado por `aria-describedby`: o leitor diz "Quem faz
+  esta parte, grupo. Irmão, sozinho, botão de opção, 2 de 2."
+- **Trocar de grupo com nomes escolhidos gera anúncio**, na região só para
+  leitor de tela do cartão, porque é uma consequência que acontece fora do
+  controle que a pessoa está ouvindo: "Parte 2: Irmã Alfa e Irmã Beta
+  saíram desta parte. Se ela voltar a ser de irmãs, as duas voltam." Ao
+  voltar: "Parte 2: Irmã Alfa e Irmã Beta voltaram." A região é educada
+  (`status`), então o leitor diz primeiro a opção marcada e depois o
+  anúncio. Se, no TalkBack e no VoiceOver, um atropelar o outro ao navegar
+  pelas setas, fica **a confirmar** com o `revisor-front`.
+- **Os campos que aparecem ao escolher a parte não geram anúncio.** O
+  próximo Tab os encontra; anunciar cada escolha de parte seria ruído.
+- **A linha da Leitura fora do lugar** fica ligada a "Qual parte" e é
+  ouvida ao voltar a ele.
+- **Na leitura corrida**, o cartão soa na ordem do DOM: "Parte 1, título
+  nível 2. Qual parte, Leitura da Bíblia. Irmão, Irmão Alfa. Lista, 1 item:
+  Irmão Alfa está ausente nesta data. Marcar substituição na Parte 1." Numa
+  semana reaberta, a opção de "Quem faz esta parte" chega marcada, e é
+  assim que quem não vê sabe de que grupo é a parte.
+- **Quem só consulta** continua sem o formulário de Registrar semana, como
+  hoje; nada muda para essa conta.
+
+##### Estados
+
+- **Repouso, foco e desabilitado** do grupo de rádios seguem o botão de
+  opção do Cadastro de partes: borda `--cor-borda-campo`, anel e ponto em
+  `--cor-primaria` quando marcado, o anel de foco padrão. Desabilitado,
+  nunca.
+- **Erro:** a mensagem no `<fieldset>`, como descrito acima.
+- **Carregando:** enquanto a semana é salva, o grupo segue o resto do
+  formulário. As partes e as pessoas continuam chegando num pedido só, e
+  agora trazem os irmãos; o estado de carregamento da tela não muda. O
+  estado vazio da tela também não ("cadastre as irmãs primeiro", com menos
+  de duas irmãs ativas): os irmãos não contam para ele.
+- **Nenhuma parte ativa de irmãos:** "Qual parte" mostra só as de irmãs, e
+  a semana nova começa com uma parte em branco, como na Parte 20.
+- **Semana reaberta com uma parte desativada:** "Qual parte" mostra o nome
+  dela, com o fato no texto e num grupo próprio — `<optgroup label=
+  "Desativadas">` com "Discurso · desativada" —, em vez de "Tipo
+  desativado". É a lacuna que a Parte 20 deixou para cá.
+
+##### O que a Parte 21 deixa pronto para a Parte 22
+
+Nada disto é desenho da Parte 22; é o que ela vai encontrar no lugar.
+
+- **As opções do campo do irmão** ganham os fatos 5 e 6 (posição e última
+  vez), e a ordem passa de alfabética à da fila, pela mesma regra das
+  irmãs — inclusive "sem fila, alfabética".
+- **Preencher** perde o "de irmãs" do apoio e passa a sugerir as partes de
+  irmão; a linha "O Mii ainda não sugere irmãos" deixa de existir.
+- **Outra sugestão** entra no cartão do irmão, no lugar onde ela já fica
+  nos cartões de irmãs.
+- **A lista de etiquetas do cartão do irmão** já existe e recebe os códigos
+  novos; o aviso da regra do mês, para irmãs e irmãos, entra nela.
+- **O painel "Fila das irmãs"** ganha as filas dos irmãos ao lado.
+- **Os textos honestos voltam ao efeito completo:** "não o sugere" nas
+  ausências do irmão, "continua no mesmo lugar da fila" no apoio da
+  substituição dele, "não mexe no lugar dele na fila" na página.
+
+##### Contraste
+
+Nada aqui usa cor nova. O grupo "Quem faz esta parte" usa o botão de opção
+do Cadastro de partes; as linhas novas usam o papel das linhas neutras; a
+etiqueta de ausência do irmão é a das irmãs; a página do irmão reusa texto
+comum e texto suave. As linhas estão em "Contraste dos elementos novos",
+com os números repetidos para a tabela ficar completa.
+
 ### O aviso de sucesso
 
 Um padrão para as quatro telas acima:
@@ -5227,6 +5850,11 @@ medido lá, o número foi repetido para a tabela ficar completa.
 | Início: linha "Cadastro de partes", nome / apoio | `#2D1F3D` / `#4D4D6E` | `#FFFFFF` | **15.27:1** / **8.07:1** | 4.5 | passa AA |
 | Início: título "Cadastros", sobre o fundo | `#2D1F3D` | `--cor-fundo` `#F5EDFD` | **13.40:1** | 4.5 | passa AA |
 | Irmãos: cartão "Ainda não há partes para irmãos", título / apoio | `#2D1F3D` / `#4D4D6E` | `#FFFFFF` | **15.27:1** / **8.07:1** | 4.5 | passa AA |
+| Parte 21: "Quem faz esta parte", rádio desmarcado / marcado / anel de foco | `#8080A8` / `#802DD1` / `#6E1FBD` | `#FFFFFF` | **3.77:1** / **6.53:1** / **8.10:1** | 3.0 | passa AA |
+| Parte 21: legenda e rótulos das opções; rótulo "Irmão" | `--cor-texto` `#2D1F3D` | `#FFFFFF` | **15.27:1** | 4.5 | passa AA |
+| Parte 21: "Escolha a parte primeiro…", apoio do grupo e linhas neutras ("…saíram desta parte", "Ao salvar, ela vai para o começo", "O Mii ainda não sugere irmãos") | `--cor-texto-suave` `#4D4D6E` | `#FFFFFF` | **8.07:1** | 4.5 | passa AA |
+| Parte 21: "Irmão Alfa está ausente nesta data", texto e ícone / borda contra o cartão | `#BD1F26` | `#FDE5E5` / `#FFFFFF` | **5.17:1** / **6.20:1** | 4.5 / 3.0 | passa AA |
+| Página do irmão: "Última parte", nomes das partes e números, no cartão / sobre o fundo | `#2D1F3D` | `#FFFFFF` / `#F5EDFD` | **15.27:1** / **13.40:1** | 4.5 | passa AA |
 
 ### Tema escuro
 
@@ -5299,6 +5927,20 @@ medido lá, o número foi repetido para a tabela ficar completa.
 | Início: linha "Cadastro de partes", nome / apoio | `#F5F5FA` / `#D1D1E5` | `#2D1F3D` | **14.05:1** / **10.16:1** | 4.5 | passa AA |
 | Início: título "Cadastros", sobre o fundo | `#F5F5FA` | `--cor-fundo` `#1A141F` | **16.6:1** | 4.5 | passa AA |
 | Irmãos: cartão "Ainda não há partes para irmãos", título / apoio | `#F5F5FA` / `#D1D1E5` | `#2D1F3D` | **14.05:1** / **10.16:1** | 4.5 | passa AA |
+| Parte 21: "Quem faz esta parte", rádio desmarcado / marcado / anel de foco | `#8080A8` / `#BDA8F5` / `#BDA8F5` | `#2D1F3D` | **4.05:1** / **7.33:1** / **7.33:1** | 3.0 | passa AA |
+| Parte 21: legenda e rótulos das opções; rótulo "Irmão" | `--cor-texto` `#F5F5FA` | `#2D1F3D` | **14.05:1** | 4.5 | passa AA |
+| Parte 21: "Escolha a parte primeiro…", apoio do grupo e linhas neutras | `--cor-texto-suave` `#D1D1E5` | `#2D1F3D` | **10.16:1** | 4.5 | passa AA |
+| Parte 21: "Irmão Alfa está ausente nesta data", texto e ícone / borda contra o cartão | `#FDA8A8` | `#4D1F1F` / `#2D1F3D` | **7.41:1** / **8.25:1** | 4.5 / 3.0 | passa AA |
+| Página do irmão: "Última parte", nomes das partes e números, no cartão / sobre o fundo | `#F5F5FA` | `#2D1F3D` / `#1A141F` | **14.05:1** / **16.60:1** | 4.5 | passa AA |
+
+**Os pares da Parte 21 (01/10/2026) não trazem cor nova.** Todos reusam
+papéis já medidos: o botão de opção do Cadastro de partes, as linhas
+neutras, a etiqueta vermelha de ausência e o texto comum da página. Os
+números foram repetidos para a tabela ficar completa; nenhum par reprovado,
+nenhum "a confirmar" de cor. Fica **a confirmar** um ponto que não é de
+cor: se o anúncio da troca de grupo atropela o da opção marcada no
+TalkBack e no VoiceOver (ver "Ordem de foco e leitor de tela", em "Parte de
+irmão").
 
 **Os pares do cadastro de partes e irmãos (01/10/2026) não trazem cor
 nova.** O botão de opção usa exatamente as cores da caixa de seleção. Dois
@@ -5711,6 +6353,46 @@ igual à da irmã sem nada de dupla.
 - **Quantos podem fazer cada parte**, na lista do Cadastro de partes.
   Diria de cara que uma parte recém-criada ainda não tem ninguém.
 
+### 12. Parte de irmão em Registrar semana (01/10/2026)
+
+O dono decidiu o quê: um campo só na parte de irmão, a designação sem
+ajudante, Explicando escolhida parte por parte, a Leitura sempre primeiro,
+"Última parte" e contagens na página do irmão, e substituição e ausências
+valendo para ele. As escolhas abaixo são de **como**, e foram minhas. **As
+seis primeiras mudam o que ele vai sentir ao usar, e valem a conversa**;
+todas são reversíveis sem redesenho.
+
+**Confirmado com o dono em 01/10/2026:** as quatro que mais pesam
+(nenhuma opção marcada de início, guardar os nomes ao trocar de grupo, a
+semana nova com a Leitura e uma parte em branco, e semana sem Leitura sem
+aviso) foram aceitas como estão. As outras seguem a escolha da tabela.
+
+| Decisão | Escolha | Alternativa |
+| ------- | ------- | ----------- |
+| **Valor inicial de "Quem faz esta parte"** | **Nenhuma opção marcada**: um toque a mais nas semanas com Explicando | "Irmãs" marcada, como a Parte 20 tratava — recusada: esquecer de trocar faz Preencher sugerir duas irmãs para uma parte de irmão, sem sinal. "A mesma da última vez" — uma regra invisível |
+| **Trocar de grupo com nomes escolhidos** | **Guarda os nomes** enquanto a parte estiver na tela, diz o que saiu, e voltar devolve | Esvaziar os campos — mais simples, mas navegar pelas opções com as setas do teclado apagaria a dupla |
+| **Cartão sem parte escolhida** | **Nenhum campo de pessoa**, com "Escolha a parte primeiro: ela diz se é uma dupla de irmãs ou um irmão sozinho." | Principal e Ajudante, como hoje — certo quatro vezes em seis, mas os campos trocam de forma debaixo da pessoa nas outras |
+| **Como a semana nova começa** | **Leitura da Bíblia na Parte 1 e uma parte em branco na Parte 2** | Só a Leitura; ou uma parte em branco, como hoje |
+| **A Leitura fora do primeiro lugar** | **Linha neutra no cartão, e vai para o começo ao salvar**; a tela não move cartões | Mover o cartão para o topo na hora — pula debaixo do dedo e renumera as partes; recusar com erro — não há escolha do dono a recusar |
+| **Semana sem Leitura** | **Sem aviso**, e a semana reaberta não ganha cartão de Leitura | Linha neutra "Esta semana não tem Leitura" — apareceria em todas as semanas gravadas antes da Parte 21 |
+| Irmãs no campo do irmão | **Não aparecem**, como irmãos não aparecem nos campos das irmãs | Num grupo "Fora do cadastro" — quarenta nomes que nunca serão escolhidos ali, por cima de oito |
+| Ordem das opções do irmão | **Alfabética**, sem posição nem última vez | "Quem fez há mais tempo", calculado na tela — seria uma fila sem as regras da Parte 22, lida como recomendação |
+| Controle do grupo | **Dois botões de opção**, "Irmãs, em dupla" e "Irmão, sozinho" | Uma seleção, que esconde a alternativa; um interruptor, que diz ligado e desligado |
+| Preencher com parte de irmão | **Pula a parte e diz por quê**: "O Mii ainda não sugere irmãos. Escolha o irmão à mão." | A linha "O Mii não encontrou dupla…" — diria que ele tentou |
+| Nome do painel da fila | **"Fila das irmãs"** | Manter "Fila do rodízio", que promete todo mundo numa tela que agora tem irmãos |
+| Substituição do irmão | **O mesmo controle, com uma caixa**, legenda "Quem fez a parte no lugar de outro irmão?" e apoio sem falar de fila | Uma caixa solta, sem legenda |
+| Contagem na página do irmão | **Número na linha** na fila de uma parte; **sublinhas** na de duas | Sublinhas sempre, repetindo "Leitura da Bíblia" |
+| Frase das ausências do irmão | **"o Mii avisa se ele for escolhido"**, o efeito que existe na Parte 21 | Nenhuma frase de efeito, como na Parte 20 |
+
+**Duas observações que não desenhei**, por serem funcionalidade nova:
+
+- **Um botão "Levar para o começo"** na linha da Leitura fora do lugar.
+  Pouparia a dúvida sobre a ordem antes de salvar, mas é um controle novo
+  para um caso raro que o salvamento já resolve.
+- **A última parte do irmão nas opções**, antes da Parte 22 ("fez Discurso
+  em 07/10"). Ajudaria a escolher sem fila, mas é exatamente o que a fila
+  da Parte 22 vai fazer, com as regras dela.
+
 ---
 
 ## Lacunas
@@ -5942,7 +6624,42 @@ desativação de partes na tela, passa a ser possível reabrir em Registrar
 semana uma semana cuja parte foi desativada depois. O seletor "Qual parte"
 precisa mostrar o nome dela (por exemplo, no grupo "Desativadas"), em vez de
 aparecer vazio. Não redesenhei Registrar semana nesta parte; fica para o
-front conferir, e para a Parte 21.
+front conferir, e para a Parte 21. *Desenhado na Parte 21:* um grupo
+"Desativadas" com "Discurso · desativada" (ver "Estados", em "Parte de
+irmão").
+
+**O contrato da Parte 21.** *(01/10/2026.)* A spec supõe, sem que exista
+ainda:
+
+- **A designação aceita ajudante vazio**, e o banco confere a coerência
+  (parte de irmão sem ajudante; parte de irmãs com ajudante). Os pares e a
+  fila das irmãs ignoram as partes sem ajudante, que não formam par.
+- **O grupo de Explicando numa semana gravada.** A tela precisa saber, ao
+  reabrir, se aquela Explicando foi de irmãs ou de irmão. Recomendo que
+  isso seja **derivado** (o grupo de quem fez, ou a falta de ajudante), e
+  não uma coluna nova: um dado derivado não tem como discordar do registro.
+  É decisão do backend.
+- **A ordem das partes na semana é guardada.** A tela grava a Leitura
+  primeiro e as outras na ordem da tela, e ao reabrir espera recebê-las na
+  mesma ordem. Hoje `Parte` não tem campo de ordem; se o backend garante a
+  ordem de outro jeito, basta que garanta.
+- **As ausências dos irmãos numa data.** Hoje elas chegam dentro da fila,
+  que é só das irmãs. Para o aviso no cartão do irmão, Registrar semana
+  precisa saber, para a data da reunião, quais irmãos estão ausentes e até
+  quando. Pode ser um pedido próprio, ou a resposta da fila trazendo os
+  irmãos sem posição; a tela cobre os dois casos.
+- **O histórico do irmão.** `UltimaParte` tem data e papel, e a página do
+  irmão precisa da **parte** ("— Discurso"); o mesmo vale para a
+  substituição mais recente. A contagem por parte já existe.
+- **A sugestão com partes de irmão no rascunho.** O pedido de Preencher
+  manda a semana inteira; o backend precisa ignorar (ou nem receber) as
+  partes de irmão, e a resposta precisa continuar casando com as partes de
+  irmãs pela posição.
+
+**Os requisitos e o `CLAUDE.md` depois da Parte 21.** *(01/10/2026.)* O
+roteiro do `CLAUDE.md` descreve a Parte 21 em uma linha, e
+`requisitos-do-piloto.md` não fala de parte de irmão. Não são arquivos que
+esta spec edite.
 
 **"Quem faz Discurso faz Explicando" é regra ou fato?** *(01/10/2026.)*
 *Resolvido no mesmo dia, com o dono: é regra, e o sistema garante*, pela

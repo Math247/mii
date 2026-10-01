@@ -229,6 +229,7 @@ function Conteudo({
     return (
       <>
         {editar}
+        <UltimaParteDoIrmao historico={historico} tipos={tipos} cobertas={cobertas} />
         <PartesDoIrmao pessoa={pessoa} tipos={tipos} quantas={quantas} />
         {ausencias}
       </>
@@ -411,9 +412,105 @@ function foraDoGrupo(tipo: TipoDeParte, grupo: GrupoDaPessoa): string {
 }
 
 /**
+ * A "Última parte" do irmão diz **a parte**, e não o papel: sem ajudante,
+ * "como principal" não quer dizer nada. O nome é o atual da parte, mesmo
+ * desativada -- as semanas apontam para ela, e não para o nome.
+ *
+ * A substituição segue a regra da irmã (a parte em que ele só cobriu não
+ * é a última), com o texto sem a fila, que os irmãos ainda não têm.
+ */
+function UltimaParteDoIrmao({
+  historico,
+  tipos,
+  cobertas,
+}: {
+  historico: Historico;
+  tipos: TipoDeParte[];
+  cobertas: { quantas: number; data: string; tipo_de_parte_id?: number | null } | null;
+}) {
+  const nomeDa = (id: number | null | undefined) =>
+    tipos.find((t) => t.id === id)?.nome ?? "uma parte";
+  return (
+    <section className={estilo.secao} aria-labelledby="ultima-parte">
+      <h2 id="ultima-parte" className={estilo.titulo}>
+        Última parte
+      </h2>
+      {historico.ultima ? (
+        <p className={estilo.texto}>
+          {dataLonga(historico.ultima.data)} —{" "}
+          {nomeDa(historico.ultima.tipo_de_parte_id)}
+        </p>
+      ) : cobertas ? (
+        <p className={telas.apoio}>Nenhuma parte que conte como última ainda.</p>
+      ) : (
+        <p className={telas.apoio}>
+          Nenhuma parte com data ainda. Ela aparece aqui quando você registrar uma
+          semana.
+        </p>
+      )}
+      {cobertas && (
+        <p className={telas.apoio}>
+          {fraseDaCobertura(
+            cobertas.quantas,
+            nomeDa(cobertas.tipo_de_parte_id),
+            cobertas.data,
+            historico.ultima !== null,
+          )}
+        </p>
+      )}
+    </section>
+  );
+}
+
+/** "Depois, cobriu a Leitura da Bíblia em 28/10/2026. ...", para o irmão. */
+function fraseDaCobertura(
+  quantas: number,
+  parte: string,
+  data: string,
+  depoisDeOutra: boolean,
+): string {
+  const quando =
+    quantas === 1
+      ? `cobriu ${comArtigo(parte)} em ${dataCurta(data)}.`
+      : `cobriu ${quantas} partes, a mais recente ${comArtigo(parte)}, em ${dataCurta(data)}.`;
+  const inicio = depoisDeOutra
+    ? `Depois, ${quando}`
+    : quando.charAt(0).toUpperCase() + quando.slice(1);
+  return `${inicio} Substituição não conta como última parte.`;
+}
+
+/**
+ * O nome da parte com o artigo: "a Leitura da Bíblia", "o Discurso". O
+ * gênero sai da primeira palavra, pelas terminações do português; o que
+ * não se encaixa vai sem artigo, o que ainda se lê bem.
+ */
+function comArtigo(nome: string): string {
+  const primeira = nome.split(" ")[0]?.toLowerCase() ?? "";
+  if (/(a|ão|gem|dade)$/.test(primeira)) return `a ${nome}`;
+  if (/(o|or|e)$/.test(primeira)) return `o ${nome}`;
+  return nome;
+}
+
+/** O número à vista, e a unidade dita ao leitor de tela: "5 vezes". */
+function Vezes({ n }: { n: number }) {
+  return (
+    <span className={estilo.numero}>
+      <span aria-hidden="true">{n}</span>
+      <span className={estilo.paraLeitor}>
+        {n === 0 ? "nenhuma vez" : n === 1 ? "1 vez" : `${n} vezes`}
+      </span>
+    </span>
+  );
+}
+
+/**
  * "Partes que pode fazer", do irmão: uma linha por fila, como a caixa do
  * formulário. Duas linhas, "Explicando suas crenças" e "Discurso", cada uma
  * com ou sem a etiqueta, sugeririam que elas se marcam separadas.
+ *
+ * A contagem aparece sempre, com o zero. Na fila de uma parte (a Leitura),
+ * o número fica na própria linha; na de duas, cada parte ganha uma
+ * sublinha com o seu, porque a soma não responde a nenhuma pergunta.
  */
 function PartesDoIrmao({
   pessoa,
@@ -437,22 +534,41 @@ function PartesDoIrmao({
         <p className={telas.apoio}>Nenhuma parte está aberta a irmãos agora.</p>
       )}
       <ul className={estilo.contagens}>
-        {filas.map((fila) => (
-          <li key={fila.fila} className={estilo.contagem}>
-            <span className={estilo.nomeDaParte}>
-              {juntarNomes(fila.partes.map((t) => t.nome))}
-              {!fila.partes.some((t) => pessoa.partes.includes(t.id)) && (
-                <span className={estilo.etiqueta}>Não faz esta parte</span>
+        {filas.map((fila) => {
+          const sozinha = fila.partes.length === 1 ? fila.partes[0] : undefined;
+          return (
+            <li
+              key={fila.fila}
+              className={sozinha ? estilo.contagem : estilo.contagemDaFila}
+            >
+              <span className={estilo.nomeDaParte}>
+                {juntarNomes(fila.partes.map((t) => t.nome))}
+                {!fila.partes.some((t) => pessoa.partes.includes(t.id)) && (
+                  <span className={estilo.etiqueta}>Não faz esta parte</span>
+                )}
+              </span>
+              {sozinha ? (
+                <Vezes n={quantas.get(sozinha.id) ?? 0} />
+              ) : (
+                <ul className={estilo.sublinhas}>
+                  {fila.partes.map((tipo) => (
+                    <li key={tipo.id} className={estilo.sublinha}>
+                      <span>{tipo.nome}</span>
+                      <Vezes n={quantas.get(tipo.id) ?? 0} />
+                    </li>
+                  ))}
+                </ul>
               )}
-            </span>
-          </li>
-        ))}
+            </li>
+          );
+        })}
         {antigas.map((tipo) => (
           <li key={tipo.id} className={estilo.contagem}>
             <span className={estilo.nomeDaParte}>
               {tipo.nome}
               <span className={estilo.etiqueta}>{foraDoGrupo(tipo, "irmao")}</span>
             </span>
+            <Vezes n={quantas.get(tipo.id) ?? 0} />
           </li>
         ))}
       </ul>

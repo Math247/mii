@@ -1,6 +1,7 @@
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router";
 import {
+  buscarAusentes,
   buscarFila,
   buscarPares,
   buscarSemana,
@@ -24,11 +25,14 @@ import { Cabecalho } from "../componentes/Cabecalho";
 import { Caixa } from "../componentes/Caixa";
 import { IconeDeAlerta } from "../componentes/IconeDeAlerta";
 import { IconeDeAtencao, IconeDeLapis } from "../componentes/IconesDaEtiqueta";
+import { Opcao } from "../componentes/Opcao";
 import { dataCurta, dataDaFila } from "../datas";
 import botoes from "../estilos/botoes.module.css";
 import campos from "../estilos/formulario.module.css";
 import { chaveDoPar, conjuntoDePares, ordenarPelaFila } from "../fila";
+import { juntarNomes } from "../grupos";
 import { useTelaLarga } from "../largura";
+import { ordenarPorNome } from "../ordenar";
 import {
   anuncioDaOutra,
   ETIQUETAS,
@@ -77,7 +81,9 @@ type LinhaNeutra =
   | "consulta_falhou"
   | "marca_principal_saiu"
   | "marca_ajudante_saiu"
-  | "marcas_sairam";
+  | "marcas_sairam"
+  | "marca_irmao_saiu"
+  | "irmao_sem_sugestao";
 
 const TEXTO_DA_LINHA: Record<LinhaNeutra, string> = {
   sem_sugestao: "O Mii não encontrou dupla para esta parte. Escolha as irmãs à mão.",
@@ -92,6 +98,10 @@ const TEXTO_DA_LINHA: Record<LinhaNeutra, string> = {
   marca_principal_saiu: "A marca da principal saiu, porque o nome mudou.",
   marca_ajudante_saiu: "A marca da ajudante saiu, porque o nome mudou.",
   marcas_sairam: "As marcas saíram, porque a dupla mudou.",
+  marca_irmao_saiu: "A marca saiu, porque o nome mudou.",
+  // "Ainda", e não "não encontrou": o Mii nem tentou, e o rodízio dos
+  // irmãos está no roteiro (Parte 22).
+  irmao_sem_sugestao: "O Mii ainda não sugere irmãos. Escolha o irmão à mão.",
 };
 
 /** As linhas que falam das marcas moram no grupo delas, e não embaixo da ajudante. */
@@ -99,10 +109,30 @@ const LINHAS_DA_MARCA: ReadonlySet<LinhaNeutra> = new Set([
   "marca_principal_saiu",
   "marca_ajudante_saiu",
   "marcas_sairam",
+  "marca_irmao_saiu",
 ]);
 
 const FALTA_DATA = "Informe a data da reunião. A sugestão depende dela.";
 const FALTA_TIPO = "Escolha qual é a parte. A sugestão depende dela.";
+const FALTA_GRUPO = "Escolha se esta parte é de irmãs ou de irmão.";
+
+/** De quem é a parte: uma dupla de irmãs, ou um irmão sozinho. */
+type GrupoDaParte = "irmas" | "irmao";
+
+/**
+ * A forma do cartão, que a parte escolhida decide: os campos de uma dupla,
+ * o campo de um irmão, o grupo a escolher (a parte é dos dois), ou nenhum
+ * campo de pessoa (nenhuma parte escolhida ainda).
+ */
+type Forma = GrupoDaParte | "escolher" | "sem_tipo";
+
+/** Os nomes de um grupo que saíram da parte quando ela mudou de grupo. */
+type Guardado = {
+  principal: string;
+  ajudante: string;
+  principalSubstituta: boolean;
+  ajudanteSubstituta: boolean;
+};
 
 type Rascunho = {
   /**
@@ -112,8 +142,23 @@ type Rascunho = {
    */
   chave: number;
   tipo: string;
+  /**
+   * De que grupo a parte é agora: o da parte escolhida, ou, na parte dos
+   * dois, o que o dono marcou. Vazio enquanto não se sabe. Na semana
+   * reaberta, vem do registro (sem ajudante, de irmão).
+   */
+  grupo: GrupoDaParte | "";
+  /** Na parte de irmão, `principal` é o irmão, e `ajudante` fica vazio. */
   principal: string;
   ajudante: string;
+  /**
+   * O último nome (ou dupla) de cada grupo, guardado quando a parte mudou
+   * de grupo, para voltar se ela voltar. Não ocupa ninguém, não vai para a
+   * sugestão e não é gravado: só o que está à vista conta.
+   */
+  guardados: Partial<Record<GrupoDaParte, Guardado>>;
+  /** A linha "saíram desta parte", ligada ao controle que mudou o grupo. */
+  saida: { texto: string; controle: "tipo" | "grupo" } | null;
   /** Se a principal ou a ajudante só cobriram a parte de outra irmã. */
   principalSubstituta: boolean;
   ajudanteSubstituta: boolean;
@@ -160,7 +205,7 @@ type EtiquetasDaParte = {
   ausentes: { id: number; nome: string }[];
   ausenciaNaoConferida: boolean;
 };
-type Campo = "tipo" | "principal" | "ajudante";
+type Campo = "tipo" | "grupo" | "principal" | "ajudante";
 type Erros = Record<string, string>;
 
 /** O que a região ao lado de Preencher diz: um texto, ou um erro. */
@@ -171,8 +216,11 @@ let proximaChave = 1;
 const vazia = (): Rascunho => ({
   chave: proximaChave++,
   tipo: "",
+  grupo: "",
   principal: "",
   ajudante: "",
+  guardados: {},
+  saida: null,
   principalSubstituta: false,
   ajudanteSubstituta: false,
   substituicaoAberta: false,
@@ -190,6 +238,100 @@ const vazia = (): Rascunho => ({
  */
 const ESPERA_MINIMA = 300;
 
+/**
+ * A semana nova: a Leitura da Bíblia na Parte 1, com o irmão em branco, e
+ * uma parte em branco na Parte 2, onde o próximo passo (copiar a parte
+ * seguinte do Hourglass) acontece. É a única parte que existe em toda
+ * reunião, no mesmo lugar -- a proposta mais segura que o Mii pode fazer.
+ * Sem a Leitura ativa e de irmãos, uma parte em branco, como antes.
+ */
+function inicial(tipos: TipoDeParte[]): Rascunho[] {
+  const leitura = tipos.find((t) => t.ativo && t.primeira && t.para_irmaos);
+  if (!leitura) return [vazia()];
+  return [{ ...vazia(), tipo: String(leitura.id), grupo: "irmao" }, vazia()];
+}
+
+/** O grupo que uma parte impõe, ou vazio se ela é dos dois (ou nenhuma). */
+function grupoDoTipo(tipo: TipoDeParte | undefined): GrupoDaParte | "" {
+  if (!tipo || tipo.para_irmas === tipo.para_irmaos) return "";
+  return tipo.para_irmaos ? "irmao" : "irmas";
+}
+
+function formaDa(parte: Rascunho): Forma {
+  if (!parte.tipo) return "sem_tipo";
+  return parte.grupo || "escolher";
+}
+
+/**
+ * A parte depois de mudar de grupo: os nomes do grupo que sai ficam
+ * guardados, e os do grupo que entra, se havia, voltam. As marcas de
+ * substituta vão junto, porque são afirmações sobre aquelas pessoas.
+ *
+ * Devolve também o que a tela diz: a linha de quem saiu (com o controle
+ * que a causou) e o anúncio, que conta quem saiu e quem voltou.
+ */
+function mudarDeGrupo(
+  p: Rascunho,
+  novo: GrupoDaParte | "",
+  controle: "tipo" | "grupo",
+  numero: number,
+  nomeDe: (id: string) => string,
+  vez: number,
+): Rascunho {
+  if (novo === p.grupo) return p;
+  const guardados = { ...p.guardados };
+  const nomes = [p.principal, p.ajudante].filter(Boolean).map(nomeDe);
+  const sai = p.grupo;
+  if (sai && nomes.length > 0) {
+    guardados[sai] = {
+      principal: p.principal,
+      ajudante: p.ajudante,
+      principalSubstituta: p.principalSubstituta,
+      ajudanteSubstituta: p.ajudanteSubstituta,
+    };
+  }
+  const volta = novo ? guardados[novo] : undefined;
+  if (novo) delete guardados[novo];
+
+  const frases: string[] = [];
+  let saida: Rascunho["saida"] = null;
+  if (sai && nomes.length > 0) {
+    const de = sai === "irmas" ? "irmãs" : "irmão";
+    const texto =
+      nomes.length > 1
+        ? `${juntarNomes(nomes)} saíram desta parte. Se ela voltar a ser de ${de}, as duas voltam.`
+        : `${nomes[0]} saiu desta parte. Se ela voltar a ser de ${de}, ${sai === "irmas" ? "ela volta" : "ele volta"}.`;
+    saida = { texto, controle };
+    frases.push(texto);
+  }
+  if (volta) {
+    const voltaram = [volta.principal, volta.ajudante].filter(Boolean).map(nomeDe);
+    frases.push(
+      voltaram.length > 1
+        ? `${juntarNomes(voltaram)} voltaram.`
+        : `${voltaram[0]} voltou.`,
+    );
+  }
+  return {
+    ...p,
+    grupo: novo,
+    principal: volta?.principal ?? "",
+    ajudante: volta?.ajudante ?? "",
+    principalSubstituta: volta?.principalSubstituta ?? false,
+    ajudanteSubstituta: volta?.ajudanteSubstituta ?? false,
+    substituicaoAberta: Boolean(
+      volta && (volta.principalSubstituta || volta.ajudanteSubstituta),
+    ),
+    guardados,
+    saida,
+    // As recusas eram para a dupla de outro grupo.
+    recusadas: [],
+    ...(frases.length > 0 && {
+      anuncio: { texto: `Parte ${numero}: ${frases.join(" ")}`, vez },
+    }),
+  };
+}
+
 const esperar = (ms: number) => new Promise((resolver) => setTimeout(resolver, ms));
 
 export function RegistrarSemana({ podeAlterar }: { podeAlterar: boolean }) {
@@ -201,19 +343,11 @@ export function RegistrarSemana({ podeAlterar }: { podeAlterar: boolean }) {
 
   useEffect(() => {
     let vale = true;
-    // Só irmãs, e só as partes delas, até a Parte 21. Sem este filtro, cada
-    // irmão entraria no grupo "Fora do cadastro" de toda parte, e as partes
-    // de irmão sozinho apareceriam com dois campos.
-    Promise.all([listarTiposDeParte(), listarPessoas()])
-      .then(
-        ([tipos, pessoas]) =>
-          vale &&
-          setBase({
-            nome: "pronta",
-            tipos: tipos.filter((t) => t.para_irmas),
-            pessoas: pessoas.filter((p) => p.grupo === "irma"),
-          }),
-      )
+    // Todas as partes, também as desativadas: uma semana antiga reaberta
+    // precisa dizer o nome da parte que ela teve. "Qual parte" oferece só
+    // as ativas.
+    Promise.all([listarTiposDeParte(true), listarPessoas()])
+      .then(([tipos, pessoas]) => vale && setBase({ nome: "pronta", tipos, pessoas }))
       .catch(() => vale && setBase({ nome: "erro" }));
     return () => {
       vale = false;
@@ -255,7 +389,8 @@ export function RegistrarSemana({ podeAlterar }: { podeAlterar: boolean }) {
 
       {podeAlterar &&
         base.nome === "pronta" &&
-        (base.pessoas.filter((p) => p.ativa).length < 2 ? (
+        // Os irmãos não contam: a dupla é que pede duas irmãs.
+        (base.pessoas.filter((p) => p.ativa && p.grupo === "irma").length < 2 ? (
           <section className={telas.cartao}>
             <h2 className={telas.tituloDoCartao}>
               Para registrar uma semana, cadastre as irmãs primeiro.
@@ -282,10 +417,18 @@ type Consulta =
   | { estado: "falhou" }
   | { estado: "pronta"; registradas: number };
 
-function Formulario({ tipos, pessoas }: { tipos: TipoDeParte[]; pessoas: Pessoa[] }) {
+function Formulario({
+  tipos: todosOsTipos,
+  pessoas,
+}: {
+  tipos: TipoDeParte[];
+  pessoas: Pessoa[];
+}) {
+  const tipos = todosOsTipos.filter((t) => t.ativo);
+  const tipoPorId = new Map(todosOsTipos.map((t) => [t.id, t]));
   const [data, setData] = useState("");
-  // Função, e não valor: `vazia()` numa expressão rodaria a cada desenho.
-  const [partes, setPartes] = useState<Rascunho[]>(() => [vazia()]);
+  // Função, e não valor: `inicial()` numa expressão rodaria a cada desenho.
+  const [partes, setPartes] = useState<Rascunho[]>(() => inicial(todosOsTipos));
   // O que se sabe sobre a data escolhida: se ainda está sendo conferida,
   // se a conferência falhou, ou quantas partes ela já tinha gravadas.
   const [consulta, setConsulta] = useState<Consulta>({ estado: "sem_data" });
@@ -344,10 +487,18 @@ function Formulario({ tipos, pessoas }: { tipos: TipoDeParte[]; pessoas: Pessoa[
     fila.nome === "pronta"
       ? new Map(fila.fila.map((posicao) => [posicao.pessoa_id, posicao]))
       : null;
+  // As irmãs, pela fila. Os irmãos não entram na fila nem nos campos das
+  // irmãs, e as irmãs não entram no campo do irmão: o grupo é um fato do
+  // cadastro, e não algo que envelhece, como as partes marcadas.
   const ativas = ordenarPelaFila(
-    pessoas.filter((p) => p.ativa),
+    pessoas.filter((p) => p.ativa && p.grupo === "irma"),
     naFila,
   );
+  // Em ordem alfabética: os irmãos ainda não têm fila (Parte 22), e uma
+  // ordem que parecesse fila sem ser seria lida como recomendação.
+  const irmaos = ordenarPorNome(pessoas.filter((p) => p.ativa && p.grupo === "irmao"));
+  const haIrmaos = pessoas.some((p) => p.grupo === "irmao");
+  const formas = partes.map(formaDa);
   const registradas = consulta.estado === "pronta" ? consulta.registradas : 0;
 
   // A data da semana em edição vai como `sem`: o que já está gravado nela
@@ -405,6 +556,48 @@ function Formulario({ tipos, pessoas }: { tipos: TipoDeParte[]; pessoas: Pessoa[
     };
   }, [sem, versaoDosPares]);
 
+  // As ausências dos irmãos na data. As das irmãs chegam dentro da fila,
+  // que é só delas; as deles vêm de um pedido próprio, que só existe
+  // quando há irmão cadastrado.
+  const [ausentesDosIrmaos, setAusentesDosIrmaos] = useState<
+    | { nome: "carregando" }
+    | { nome: "erro" }
+    | { nome: "pronta"; ate: Map<number, string> }
+  >({ nome: "carregando" });
+  const [versaoDosAusentes, setVersaoDosAusentes] = useState(0);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `versaoDosAusentes` não é lida aqui de propósito -- mudar o valor dela é o que pede de novo.
+  useEffect(() => {
+    if (!sem || !haIrmaos) {
+      setAusentesDosIrmaos({ nome: "pronta", ate: new Map() });
+      return;
+    }
+    let vale = true;
+    setAusentesDosIrmaos({ nome: "carregando" });
+    buscarAusentes(sem)
+      .then(
+        (lista) =>
+          vale &&
+          setAusentesDosIrmaos({
+            nome: "pronta",
+            ate: new Map(lista.map((a) => [a.pessoa_id, a.ate])),
+          }),
+      )
+      .catch(() => vale && setAusentesDosIrmaos({ nome: "erro" }));
+    return () => {
+      vale = false;
+    };
+  }, [sem, haIrmaos, versaoDosAusentes]);
+
+  /** Até quando a pessoa está ausente na data, pela fonte do grupo dela. */
+  function ausenteAte(pessoa: Pessoa): string | null {
+    if (pessoa.grupo === "irmao") {
+      return ausentesDosIrmaos.nome === "pronta"
+        ? (ausentesDosIrmaos.ate.get(pessoa.id) ?? null)
+        : null;
+    }
+    return naFila?.get(pessoa.id)?.ausente_ate ?? null;
+  }
+
   function situacaoDoPar(parte: Rascunho): SituacaoDoPar {
     // Principal e ajudante iguais não é par: é o erro que aparece ao
     // salvar.
@@ -431,7 +624,7 @@ function Formulario({ tipos, pessoas }: { tipos: TipoDeParte[]; pessoas: Pessoa[
     // do zero, numa data sem registro, fica.
     if (origem.current !== null && origem.current !== data) {
       origem.current = null;
-      setPartes([vazia()]);
+      setPartes(inicial(todosOsTipos));
       setErros({});
     }
 
@@ -516,31 +709,59 @@ function Formulario({ tipos, pessoas }: { tipos: TipoDeParte[]; pessoas: Pessoa[
     // vezes. Gasta um número à toa quando nenhuma marca sai; só importa
     // que ele seja único.
     const vez = ++sugestoes.current;
+    const nomeDe = (id: string) => porId.get(Number(id))?.nome ?? "";
     setPartes((antes) =>
       antes.map((p, i) => {
         if (i !== indice) return p;
+        // A parte ou o grupo escolhido decidem de que grupo a parte é. A
+        // parte dos dois começa sem grupo: um palpite errado com cara de
+        // resposta seria pior que um toque a mais.
+        if (campo === "tipo" || campo === "grupo") {
+          const grupo =
+            campo === "grupo"
+              ? (valor as GrupoDaParte)
+              : grupoDoTipo(tipoPorId.get(Number(valor)));
+          // A linha de quem saiu vale só para a mudança que a causou: sai
+          // antes, e volta só se esta mudança tirar alguém.
+          const mudada = mudarDeGrupo(
+            { ...p, tipo: campo === "tipo" ? valor : p.tipo, saida: null },
+            grupo,
+            campo,
+            indice + 1,
+            nomeDe,
+            vez,
+          );
+          return {
+            ...mudada,
+            linha: null,
+            erroDaSugestao: null,
+            // Recusas eram para aquela parte; com outro tipo, é outra.
+            recusadas: campo === "tipo" ? [] : mudada.recusadas,
+          };
+        }
         const nova: Rascunho = {
           ...p,
           [campo]: valor,
           // As linhas neutras e o erro falam de um momento que passou.
           linha: null,
+          saida: null,
           erroDaSugestao: null,
-          // Recusas eram para aquela parte; com outro tipo, é outra.
-          recusadas: campo === "tipo" ? [] : p.recusadas,
         };
         // A marca de substituta é sobre uma pessoa, e não sobre o papel:
         // trocar o nome a tira. O caso mais comum é corrigir um nome
         // copiado errado, e a marca não pode passar, calada, para outra.
         const saiu =
           campo === "principal" && p.principalSubstituta
-            ? "marca_principal_saiu"
+            ? p.grupo === "irmao"
+              ? "marca_irmao_saiu"
+              : "marca_principal_saiu"
             : campo === "ajudante" && p.ajudanteSubstituta
               ? "marca_ajudante_saiu"
               : null;
         if (saiu) {
           nova.linha = saiu;
-          if (saiu === "marca_principal_saiu") nova.principalSubstituta = false;
-          else nova.ajudanteSubstituta = false;
+          if (saiu === "marca_ajudante_saiu") nova.ajudanteSubstituta = false;
+          else nova.principalSubstituta = false;
           // A região viva tira a pessoa do cartão: o anúncio diz de qual
           // parte fala, como o de Outra sugestão.
           nova.anuncio = { texto: `Parte ${indice + 1}: ${TEXTO_DA_LINHA[saiu]}`, vez };
@@ -554,6 +775,10 @@ function Formulario({ tipos, pessoas }: { tipos: TipoDeParte[]; pessoas: Pessoa[
     // "não foi possível conferir" ficaria até a data mudar.
     if ((campo === "principal" || campo === "ajudante") && pares.nome === "erro") {
       setVersaoDosPares((v) => v + 1);
+    }
+    // O mesmo para as ausências dos irmãos.
+    if (campo === "principal" && ausentesDosIrmaos.nome === "erro") {
+      setVersaoDosAusentes((v) => v + 1);
     }
   }
 
@@ -623,7 +848,11 @@ function Formulario({ tipos, pessoas }: { tipos: TipoDeParte[]; pessoas: Pessoa[
     const novos: Erros = {};
     if (!data) novos.data = FALTA_DATA;
     for (const i of indices) {
-      if (!partes[i]?.tipo) novos[`tipo-${i}`] = FALTA_TIPO;
+      const forma = formas[i];
+      if (forma === "sem_tipo") novos[`tipo-${i}`] = FALTA_TIPO;
+      // Sem o grupo, não se sabe se há dupla a sugerir.
+      if (forma === "escolher")
+        novos[`grupo-${i}`] = `${FALTA_GRUPO} A sugestão depende disso.`;
     }
     return novos;
   }
@@ -638,7 +867,15 @@ function Formulario({ tipos, pessoas }: { tipos: TipoDeParte[]; pessoas: Pessoa[
   async function preencher() {
     setRegiao(null);
 
-    const aPreencher = partes.flatMap((p, i) => (completa(p) ? [] : [i]));
+    // As partes de irmão ficam como estão: o Mii ainda não sugere irmãos
+    // (Parte 22). Uma parte de irmão vazia não impede Preencher, porque ele
+    // não precisa de nada dela.
+    const aPreencher = partes.flatMap((p, i) =>
+      formas[i] === "irmao" || completa(p) ? [] : [i],
+    );
+    const deIrmao = partes.flatMap((p, i) =>
+      formas[i] === "irmao" && !p.principal ? [i] : [],
+    );
     const novos = faltaParaSugerir(aPreencher);
     setErros(novos);
     const primeiro = ordemDosCampos(partes.length).find((chave) => novos[chave]);
@@ -661,18 +898,38 @@ function Formulario({ tipos, pessoas }: { tipos: TipoDeParte[]; pessoas: Pessoa[
       });
       return;
     }
+    // A linha que diz por que a parte de irmão ficou vazia: só depois de um
+    // Preencher, e não para sempre -- o cartão da Leitura existe em toda
+    // semana nova, e uma linha fixa nele seria ruído.
+    const chavesDeIrmao = new Set(deIrmao.map((i) => partes[i]?.chave));
+    const marcarAsDeIrmao = () =>
+      setPartes((atuais) =>
+        atuais.map((p) =>
+          chavesDeIrmao.has(p.chave) && !p.principal
+            ? { ...p, linha: "irmao_sem_sugestao" }
+            : p,
+        ),
+      );
     if (aPreencher.length === 0) {
+      marcarAsDeIrmao();
       setRegiao({
         erro: false,
         texto:
-          "Nada a preencher: todas as partes já têm principal e ajudante. Para trocar uma dupla, use Outra sugestão nela.",
+          deIrmao.length === 0
+            ? "Nada a preencher: todas as partes já têm principal e ajudante. Para trocar uma dupla, use Outra sugestão nela."
+            : formas.some((f) => f === "irmas")
+              ? "Nada a preencher: as partes de irmãs já estão completas, e o Mii ainda não sugere irmãos."
+              : "Nada a preencher: o Mii ainda não sugere irmãos.",
       });
       return;
     }
 
     const vez = edicoes.current;
     const recomeco = recomecos.current;
-    const pedidas = partes;
+    // Só as partes de irmãs vão para o pedido -- as completas também, para
+    // as irmãs delas contarem como ocupadas e os pares, como do rascunho.
+    // A resposta casa com elas pela posição.
+    const pedidas = partes.filter((_, i) => formas[i] === "irmas");
     const recusas = recusasNoTeto(
       pedidas.map((p) => (completa(p) ? [] : p.recusadas)),
       MAXIMO_DE_RECUSAS,
@@ -698,18 +955,21 @@ function Formulario({ tipos, pessoas }: { tipos: TipoDeParte[]; pessoas: Pessoa[
       const numero = ++sugestoes.current;
       const resultados: { numero: number; etiquetas: string[] | null }[] = [];
       let primeiraSugerida = -1;
-      const novas = pedidas.map((p, i): Rascunho => {
-        if (completa(p)) return p;
-        const dupla = resposta[i];
+      const porChave = new Map<number, Rascunho>();
+      pedidas.forEach((p, k) => {
+        if (completa(p)) return;
+        const i = partes.indexOf(p);
+        const dupla = resposta[k];
         if (!dupla) {
           resultados.push({ numero: i + 1, etiquetas: null });
-          return { ...p, linha: "sem_sugestao" };
+          porChave.set(p.chave, { ...p, linha: "sem_sugestao" });
+          return;
         }
         resultados.push({ numero: i + 1, etiquetas: dupla.etiquetas });
         if (primeiraSugerida < 0) primeiraSugerida = i;
         const principal = String(dupla.principal_id);
         const ajudante = String(dupla.ajudante_id);
-        return {
+        porChave.set(p.chave, {
           ...p,
           principal,
           ajudante,
@@ -722,29 +982,37 @@ function Formulario({ tipos, pessoas }: { tipos: TipoDeParte[]; pessoas: Pessoa[
             principal: p.principal ? p.destaque.principal : numero,
             ajudante: p.ajudante ? p.destaque.ajudante : numero,
           },
-        };
+        });
       });
       // Aplicada sobre o estado de agora, e não sobre a foto do pedido: a
       // marca de substituta e a abertura do grupo não contam como edição
       // (não descartam a sugestão no ar), então podem ter mudado durante a
       // espera -- e gravar a foto por cima as desfaria em silêncio.
-      const porChave = new Map(novas.map((p) => [p.chave, p]));
       setPartes((atuais) =>
         atuais.map((p) => {
           const nova = porChave.get(p.chave);
-          return nova
-            ? {
-                ...nova,
-                principalSubstituta: p.principalSubstituta,
-                ajudanteSubstituta: p.ajudanteSubstituta,
-                substituicaoAberta: p.substituicaoAberta,
-              }
+          if (nova) {
+            return {
+              ...nova,
+              principalSubstituta: p.principalSubstituta,
+              ajudanteSubstituta: p.ajudanteSubstituta,
+              substituicaoAberta: p.substituicaoAberta,
+            };
+          }
+          return chavesDeIrmao.has(p.chave) && !p.principal
+            ? { ...p, linha: "irmao_sem_sugestao" }
             : p;
         }),
       );
-      setRegiao({ erro: false, texto: resumoDoPreencher(resultados) });
+      setRegiao({
+        erro: false,
+        texto: resumoDoPreencher(
+          resultados.sort((a, b) => a.numero - b.numero),
+          deIrmao.map((i) => i + 1),
+        ),
+      });
       // Preencher fica embaixo, e o resultado está em cima: a revisão
-      // começa pela primeira parte sugerida.
+      // começa pela primeira parte sugerida. Uma parte de irmão nunca é ela.
       if (primeiraSugerida >= 0) focar(`titulo-parte-${primeiraSugerida}`);
     } catch (erro) {
       setRegiao({ erro: true, texto: mensagemDaSugestao(erro) });
@@ -787,9 +1055,12 @@ function Formulario({ tipos, pessoas }: { tipos: TipoDeParte[]; pessoas: Pessoa[
       jaRecusada ? parte.recusadas : [...parte.recusadas, atual]
     ).slice(-MAXIMO_DE_RECUSAS);
     // As irmãs das outras partes continuam ocupadas, mesmo as de uma
-    // parte pela metade.
+    // parte pela metade. Os irmãos, não: a sugestão é das irmãs, e o
+    // servidor nem os conhece nessa conta.
     const ocupadas = partes
-      .flatMap((p, i) => (i === indice ? [] : [p.principal, p.ajudante]))
+      .flatMap((p, i) =>
+        i === indice || formas[i] !== "irmas" ? [] : [p.principal, p.ajudante],
+      )
       .filter(Boolean)
       .map(Number);
 
@@ -898,7 +1169,13 @@ function Formulario({ tipos, pessoas }: { tipos: TipoDeParte[]; pessoas: Pessoa[
    */
   function etiquetasDaParte(parte: Rascunho): EtiquetasDaParte {
     const ausencia = ausenciaDaParte(parte);
-    if (!completa(parte) || parte.principal === parte.ajudante) {
+    // Sem ajudante não há par, e sem sugestão não há preferência: a parte
+    // de irmão só pode ter a etiqueta de ausência.
+    if (
+      formaDa(parte) !== "irmas" ||
+      !completa(parte) ||
+      parte.principal === parte.ajudante
+    ) {
       return { lista: [], daSugestao: false, naoConferido: false, ...ausencia };
     }
     const s = parte.sugerida;
@@ -944,6 +1221,24 @@ function Formulario({ tipos, pessoas }: { tipos: TipoDeParte[]; pessoas: Pessoa[
     ausentes: { id: number; nome: string }[];
     ausenciaNaoConferida: boolean;
   } {
+    // O irmão: pela fonte própria, que segue a data como a fila segue.
+    if (formaDa(parte) === "irmao") {
+      if (!sem || !parte.principal)
+        return { ausentes: [], ausenciaNaoConferida: false };
+      if (ausentesDosIrmaos.nome === "erro") {
+        return { ausentes: [], ausenciaNaoConferida: true };
+      }
+      if (ausentesDosIrmaos.nome !== "pronta") {
+        return { ausentes: [], ausenciaNaoConferida: false };
+      }
+      const id = Number(parte.principal);
+      return {
+        ausentes: ausentesDosIrmaos.ate.has(id)
+          ? [{ id, nome: porId.get(id)?.nome ?? "Este irmão" }]
+          : [],
+        ausenciaNaoConferida: false,
+      };
+    }
     // Cada irmã uma vez: a mesma nos dois campos é erro que só aparece ao
     // salvar, e até lá ela não pode virar duas etiquetas iguais.
     const escolhidas = [
@@ -966,11 +1261,25 @@ function Formulario({ tipos, pessoas }: { tipos: TipoDeParte[]; pessoas: Pessoa[
     const novos: Erros = {};
     if (!data) novos.data = "Informe a data da reunião.";
     partes.forEach((p, i) => {
-      if (!p.tipo) novos[`tipo-${i}`] = "Escolha qual é a parte.";
-      if (!p.principal) novos[`principal-${i}`] = "Escolha quem foi a principal.";
-      if (!p.ajudante) novos[`ajudante-${i}`] = "Escolha quem foi a ajudante.";
-      else if (p.ajudante === p.principal) {
-        novos[`ajudante-${i}`] = "A ajudante precisa ser outra pessoa.";
+      const forma = formas[i];
+      // Sem a parte, ou sem o grupo, não há campo de pessoa a acusar: o
+      // erro é só o que falta.
+      if (forma === "sem_tipo") {
+        novos[`tipo-${i}`] = "Escolha qual é a parte.";
+        return;
+      }
+      if (forma === "escolher") {
+        novos[`grupo-${i}`] = FALTA_GRUPO;
+        return;
+      }
+      if (forma === "irmao") {
+        if (!p.principal) novos[`principal-${i}`] = "Escolha o irmão.";
+      } else {
+        if (!p.principal) novos[`principal-${i}`] = "Escolha quem foi a principal.";
+        if (!p.ajudante) novos[`ajudante-${i}`] = "Escolha quem foi a ajudante.";
+        else if (p.ajudante === p.principal) {
+          novos[`ajudante-${i}`] = "A ajudante precisa ser outra pessoa.";
+        }
       }
       for (const campo of ["principal", "ajudante"] as const) {
         const chave = `${campo}-${i}`;
@@ -1019,17 +1328,31 @@ function Formulario({ tipos, pessoas }: { tipos: TipoDeParte[]; pessoas: Pessoa[
 
     setEnviando(true);
     try {
+      // A Leitura vai para o começo no próprio registro: o servidor a grava
+      // primeiro. A tela manda na ordem em que está.
       const gravadas = await gravarSemana(data, partes.map(comoParte));
       // O aviso já existe para contar os efeitos invisíveis do salvamento;
-      // a substituta é mais um: ela não sai do lugar na fila.
+      // a substituta é mais um: ela não sai do lugar na fila. Só as irmãs:
+      // os irmãos ainda não têm fila.
       const substitutas = partes.reduce(
-        (n, p) => n + Number(p.principalSubstituta) + Number(p.ajudanteSubstituta),
+        (n, p, i) =>
+          formas[i] === "irmas"
+            ? n + Number(p.principalSubstituta) + Number(p.ajudanteSubstituta)
+            : n,
         0,
       );
+      const deIrmas = formas.includes("irmas");
+      const deIrmao = formas.includes("irmao");
+      const paginas =
+        deIrmas && deIrmao
+          ? "das irmãs e dos irmãos"
+          : deIrmao
+            ? "dos irmãos"
+            : "das irmãs";
       setAviso(
         `Semana de ${dataCurta(data)} ${registradas > 0 ? "corrigida" : "registrada"}, ` +
           `com ${gravadas.length} ${gravadas.length === 1 ? "parte" : "partes"}. ` +
-          "As páginas das irmãs já foram atualizadas." +
+          `As páginas ${paginas} já foram atualizadas.` +
           (substitutas === 1
             ? " A substituta continua no mesmo lugar da fila."
             : substitutas > 1
@@ -1079,7 +1402,7 @@ function Formulario({ tipos, pessoas }: { tipos: TipoDeParte[]; pessoas: Pessoa[
     // teste conseguiria distinguir do primeiro.
     origem.current = null;
     setData("");
-    setPartes([vazia()]);
+    setPartes(inicial(todosOsTipos));
     setErros({});
     setNova(null);
   }
@@ -1181,10 +1504,20 @@ function Formulario({ tipos, pessoas }: { tipos: TipoDeParte[]; pessoas: Pessoa[
               key={parte.chave}
               indice={i}
               parte={parte}
+              forma={formas[i] ?? "sem_tipo"}
               tipos={tipos}
+              tipoPorId={tipoPorId}
               ativas={ativas}
+              irmaos={irmaos}
               porId={porId}
               naFila={naFila}
+              ausenteAte={ausenteAte}
+              leituraForaDoLugar={
+                Boolean(tipoPorId.get(Number(parte.tipo))?.primeira) &&
+                partes
+                  .slice(0, i)
+                  .some((antes) => !tipoPorId.get(Number(antes.tipo))?.primeira)
+              }
               comData={sem !== null}
               etiquetas={etiquetasDaParte(parte)}
               ocupada={sugerindo === parte.chave}
@@ -1224,7 +1557,8 @@ function Formulario({ tipos, pessoas }: { tipos: TipoDeParte[]; pessoas: Pessoa[
           {/* Sem esta frase, a primeira reação ao botão seria o medo de
               apagar o que já foi escolhido. */}
           <p className={campos.apoio} id={`${idPreencher}-apoio`}>
-            Sugere duplas para o que estiver em branco. O que você já escolheu fica.
+            Sugere duplas de irmãs para o que estiver em branco. O que você já escolheu
+            fica.
           </p>
           {/* O único anúncio de um Preencher: o resumo. Quatro cartões
               anunciando juntos seriam uma avalanche. */}
@@ -1258,8 +1592,8 @@ function Formulario({ tipos, pessoas }: { tipos: TipoDeParte[]; pessoas: Pessoa[
             Apagar o registro
           </h2>
           <p className={telas.apoio}>
-            Para quando a semana foi registrada na data errada. As páginas das irmãs
-            voltam a ficar como antes dela.
+            Para quando a semana foi registrada na data errada. As páginas de quem fez
+            parte nela voltam a ficar como antes dela.
           </p>
           <button
             type="button"
@@ -1296,10 +1630,15 @@ function Formulario({ tipos, pessoas }: { tipos: TipoDeParte[]; pessoas: Pessoa[
 function CartaoDaParte({
   indice,
   parte,
+  forma,
   tipos,
+  tipoPorId,
   ativas,
+  irmaos,
   porId,
   naFila,
+  ausenteAte,
+  leituraForaDoLugar,
   comData,
   etiquetas,
   ocupada,
@@ -1316,10 +1655,20 @@ function CartaoDaParte({
 }: {
   indice: number;
   parte: Rascunho;
+  forma: Forma;
+  /** As partes ativas, que "Qual parte" oferece. */
   tipos: TipoDeParte[];
+  /** Todas, também as desativadas, para dar nome às de semanas antigas. */
+  tipoPorId: Map<number, TipoDeParte>;
+  /** As irmãs ativas, pela fila. */
   ativas: Pessoa[];
+  /** Os irmãos ativos, em ordem alfabética. */
+  irmaos: Pessoa[];
   porId: Map<number, Pessoa>;
   naFila: Map<number, PosicaoNaFila> | null;
+  ausenteAte: (pessoa: Pessoa) => string | null;
+  /** A Leitura está aqui, e há outra parte antes dela. */
+  leituraForaDoLugar: boolean;
   /** Se há data da reunião: sem ela, nenhuma opção diz "ausente". */
   comData: boolean;
   etiquetas: EtiquetasDaParte;
@@ -1351,6 +1700,11 @@ function CartaoDaParte({
     linha: `linha-${indice}`,
     erro: `erro-da-sugestao-${indice}`,
     apoioDaMarca: `apoio-da-marca-${indice}`,
+    leitura: `leitura-fora-${indice}`,
+    saida: `saida-${indice}`,
+    apoioDoGrupo: `apoio-do-grupo-${indice}`,
+    erroDoGrupo: `grupo-${indice}-erro`,
+    semIrmaos: `sem-irmaos-${indice}`,
   };
   const linhaDaMarca = parte.linha !== null && LINHAS_DA_MARCA.has(parte.linha);
   // O que descreve as duas seleções: as etiquetas e as linhas neutras,
@@ -1370,7 +1724,7 @@ function CartaoDaParte({
     !etiquetas.daSugestao && etiquetas.lista.includes("par_repetido");
   const fala = useFala(
     parte.anuncio,
-    `${parte.tipo}|${parte.principal}|${parte.ajudante}`,
+    `${parte.tipo}|${parte.grupo}|${parte.principal}|${parte.ajudante}`,
     trocado,
     repetidoConferido,
     etiquetas.ausentes.map((a) => a.nome),
@@ -1401,8 +1755,8 @@ function CartaoDaParte({
     // seleção, como o cadastro tem no título do grupo.
     // Sem data, nenhuma: ao apagar a data, a fila da data anterior fica na
     // tela até a nova chegar, e as marcas dela seriam de outra reunião.
-    const ausenteAte = comData ? naFila?.get(pessoa.id)?.ausente_ate : null;
-    if (ausenteAte) fatos.push(`ausente até ${dataDaFila(ausenteAte, anoAtual)}`);
+    const ate = comData ? ausenteAte(pessoa) : null;
+    if (ate) fatos.push(`ausente até ${dataDaFila(ate, anoAtual)}`);
     if (cadastro) fatos.push(cadastro);
     const posicao = naFila?.get(pessoa.id);
     if (posicao) {
@@ -1429,14 +1783,24 @@ function CartaoDaParte({
       : tipoEscolhido !== null && !p.partes.includes(tipoEscolhido)
         ? "não faz esta parte"
         : null;
-  const pelo = ativas.filter((p) => !foraDoCadastro(p));
-  const fora = ativas.filter((p) => foraDoCadastro(p));
+  // Para o irmão, a mesma divisão, pela caixa da fila no cadastro dele.
+  // "Só ajudante" não existe para irmão.
+  const grupoDasOpcoes = forma === "irmao" ? irmaos : ativas;
+  const pelo = grupoDasOpcoes.filter((p) => !foraDoCadastro(p));
+  const fora = grupoDasOpcoes.filter((p) => foraDoCadastro(p));
   const principalExtra = extra(parte.principal);
   const ajudanteExtra = extra(parte.ajudante);
 
   const tipoForaDaLista =
     tipoEscolhido !== null && !tipos.some((t) => t.id === tipoEscolhido);
-  const completa = Boolean(parte.principal && parte.ajudante);
+  const tipoDaParte = tipoEscolhido !== null ? tipoPorId.get(tipoEscolhido) : undefined;
+  const dosDois = Boolean(tipoDaParte?.para_irmas && tipoDaParte.para_irmaos);
+  const completa =
+    forma === "irmao"
+      ? Boolean(parte.principal)
+      : forma === "irmas" && Boolean(parte.principal && parte.ajudante);
+  // Outra sugestão é só para duplas: o Mii ainda não sugere irmãos.
+  const podeOutra = forma === "irmas" && completa;
 
   // Ao tocar "Marcar substituição", o botão deixa de existir: o foco vai
   // para a primeira caixa, e não cai no topo do documento.
@@ -1449,6 +1813,62 @@ function CartaoDaParte({
     }
   }, [parte.substituicaoAberta]);
   const nomeDe = (id: string) => porId.get(Number(id))?.nome ?? "";
+
+  // O que vem logo abaixo do último campo de pessoa, nos dois cartões: a
+  // mesma lista, no mesmo lugar -- é nela que as etiquetas dos irmãos vão
+  // entrar na Parte 22.
+  //
+  // O par é dos dois campos juntos, e não erro de nenhum deles: as
+  // etiquetas moram logo abaixo da ajudante, onde o olho está quando o par
+  // se completa, e nenhum campo ganha `aria-invalid`. São conteúdo comum, e
+  // não região viva: num Preencher, quatro cartões anunciando juntos
+  // atropelariam a leitura. Quem anuncia é a região do fim do cartão.
+  const blocoDasEtiquetas = (
+    <>
+      {(etiquetas.lista.length > 0 || etiquetas.ausentes.length > 0) && (
+        // biome-ignore lint/a11y/noRedundantRoles: o Safari tira a semântica de lista de quem tem list-style: none
+        <ul role="list" id={ids.etiquetas} className={estilo.etiquetas}>
+          {/* Primeiro, antes até do par repetido: é a que tem consequência
+              na própria quarta-feira. Uma por pessoa, com o nome, porque o
+              cartão da dupla tem duas. A chave é o id, e não o nome: o
+              cadastro aceita nomes repetidos. */}
+          {etiquetas.ausentes.map(({ id, nome }) => (
+            <li key={`ausente-${id}`}>
+              <span className={`${estilo.etiqueta} ${estilo.forte}`}>
+                <IconeDeAlerta />
+                {nome} está ausente nesta data
+              </span>
+            </li>
+          ))}
+          {etiquetas.lista.map((codigo) => (
+            <li key={codigo}>
+              <EtiquetaDaRegra codigo={codigo} />
+            </li>
+          ))}
+        </ul>
+      )}
+      {etiquetas.naoConferido && (
+        <p id={ids.naoConferido} className={`${campos.apoio} ${estilo.linhaNeutra}`}>
+          Não foi possível conferir se este par já aconteceu.
+        </p>
+      )}
+      {etiquetas.ausenciaNaoConferida && (
+        <p
+          id={ids.ausenciaNaoConferida}
+          className={`${campos.apoio} ${estilo.linhaNeutra}`}
+        >
+          {forma === "irmao"
+            ? "Não foi possível conferir se o irmão escolhido está ausente nesta data."
+            : "Não foi possível conferir se as irmãs escolhidas estão ausentes nesta data."}
+        </p>
+      )}
+      {parte.linha && !linhaDaMarca && (
+        <p id={ids.linha} className={`${campos.apoio} ${estilo.linhaNeutra}`}>
+          {TEXTO_DA_LINHA[parte.linha]}
+        </p>
+      )}
+    </>
+  );
 
   return (
     <section
@@ -1465,6 +1885,14 @@ function CartaoDaParte({
         id={`tipo-${indice}`}
         rotulo="Qual parte"
         erro={erros[`tipo-${indice}`]}
+        descricao={
+          [
+            leituraForaDoLugar && ids.leitura,
+            parte.saida?.controle === "tipo" && ids.saida,
+          ]
+            .filter(Boolean)
+            .join(" ") || undefined
+        }
         valor={parte.tipo}
         aoMudar={(v) => aoMudar(indice, "tipo", v)}
       >
@@ -1474,121 +1902,222 @@ function CartaoDaParte({
             {t.nome}
           </option>
         ))}
-        {tipoForaDaLista && <option value={parte.tipo}>Tipo desativado</option>}
-      </Selecao>
-
-      <Selecao
-        id={`principal-${indice}`}
-        rotulo="Principal"
-        erro={erros[`principal-${indice}`]}
-        descricao={descricao}
-        destaque={parte.destaque.principal}
-        valor={parte.principal}
-        aoMudar={(v) => aoMudar(indice, "principal", v)}
-      >
-        <option value="">Escolha a principal</option>
-        {pelo.length > 0 && (
-          <optgroup label="Pelo cadastro">
-            {pelo.map((p) => (
-              <option key={p.id} value={p.id}>
-                {rotulo(p, null)}
-              </option>
-            ))}
-          </optgroup>
-        )}
-        {fora.length > 0 && (
-          <optgroup label="Fora do cadastro">
-            {fora.map((p) => (
-              <option key={p.id} value={p.id}>
-                {rotulo(p, foraDoCadastro(p))}
-              </option>
-            ))}
-          </optgroup>
-        )}
-        {principalExtra && (
-          <optgroup label="Desativada">
-            <option value={principalExtra.id}>{rotulo(principalExtra, null)}</option>
+        {/* A parte de uma semana antiga, desativada depois: o nome, com o
+            fato, num grupo próprio. */}
+        {tipoForaDaLista && (
+          <optgroup label="Desativadas">
+            <option value={parte.tipo}>
+              {tipoDaParte ? `${tipoDaParte.nome} · desativada` : "Tipo desativado"}
+            </option>
           </optgroup>
         )}
       </Selecao>
+      {/* A tela não move o cartão: ele pularia debaixo do dedo, e os números
+          das partes mudariam no meio do trabalho. Quem a põe no começo é o
+          registro, ao salvar; a linha diz isso antes. */}
+      {leituraForaDoLugar && (
+        <p id={ids.leitura} className={`${campos.apoio} ${estilo.linhaNeutra}`}>
+          A Leitura da Bíblia é sempre a primeira parte da semana. Ao salvar, ela vai
+          para o começo.
+        </p>
+      )}
+      {parte.saida?.controle === "tipo" && (
+        <p id={ids.saida} className={`${campos.apoio} ${estilo.linhaNeutra}`}>
+          {parte.saida.texto}
+        </p>
+      )}
 
-      <div>
-        <Selecao
-          id={`ajudante-${indice}`}
-          rotulo="Ajudante"
-          erro={erros[`ajudante-${indice}`]}
-          descricao={descricao}
-          destaque={parte.destaque.ajudante}
-          valor={parte.ajudante}
-          aoMudar={(v) => aoMudar(indice, "ajudante", v)}
+      {/* Só na parte dos dois grupos: é ele que decide quais campos de
+          pessoa existem, e por isso fica entre a parte e as pessoas. */}
+      {dosDois && (
+        <fieldset
+          className={`${campos.conjunto} ${erros[`grupo-${indice}`] ? campos.conjuntoComErro : ""}`}
+          aria-describedby={
+            [
+              erros[`grupo-${indice}`] && ids.erroDoGrupo,
+              ids.apoioDoGrupo,
+              parte.saida?.controle === "grupo" && ids.saida,
+            ]
+              .filter(Boolean)
+              .join(" ") || undefined
+          }
         >
-          <option value="">Escolha a ajudante</option>
-          {/* A principal desta mesma parte aparece com o aviso: escolhê-la
-            também como ajudante é erro, e dá para evitá-lo antes de salvar. */}
-          {ativas.map((p) => (
-            <option key={p.id} value={p.id}>
-              {rotulo(
-                p,
-                null,
-                String(p.id) === parte.principal ? "principal desta parte" : null,
-              )}
-            </option>
-          ))}
-          {ajudanteExtra && (
-            <option value={ajudanteExtra.id}>
-              {rotulo(ajudanteExtra, "desativada")}
-            </option>
+          <legend className={`${campos.rotulo} ${estilo.legendaDoGrupo}`}>
+            Quem faz esta parte
+          </legend>
+          {erros[`grupo-${indice}`] && (
+            <p className={campos.erro} id={ids.erroDoGrupo}>
+              {erros[`grupo-${indice}`]}
+            </p>
           )}
-        </Selecao>
+          <div className={estilo.opcoesDoGrupo}>
+            {/* O `name` pela chave, e não pelo número: o número muda quando
+                uma parte acima é removida, e dois grupos com o mesmo nome
+                virariam um só. */}
+            <Opcao
+              id={`grupo-${indice}`}
+              nome={`grupo-${parte.chave}`}
+              marcada={parte.grupo === "irmas"}
+              aoMarcar={() => aoMudar(indice, "grupo", "irmas")}
+            >
+              Irmãs, em dupla
+            </Opcao>
+            <Opcao
+              nome={`grupo-${parte.chave}`}
+              marcada={parte.grupo === "irmao"}
+              aoMarcar={() => aoMudar(indice, "grupo", "irmao")}
+            >
+              Irmão, sozinho
+            </Opcao>
+          </div>
+          <p id={ids.apoioDoGrupo} className={campos.apoio}>
+            Escolha como está no Hourglass.
+          </p>
+          {parte.saida?.controle === "grupo" && (
+            <p id={ids.saida} className={`${campos.apoio} ${estilo.linhaNeutra}`}>
+              {parte.saida.texto}
+            </p>
+          )}
+        </fieldset>
+      )}
 
-        {/* O par é dos dois campos juntos, e não erro de nenhum deles: as
-            etiquetas moram logo abaixo da ajudante, onde o olho está
-            quando o par se completa, e nenhum campo ganha `aria-invalid`.
-            São conteúdo comum, e não região viva: num Preencher, quatro
-            cartões anunciando juntos atropelariam a leitura. Quem anuncia
-            é a região do fim do cartão. */}
-        {(etiquetas.lista.length > 0 || etiquetas.ausentes.length > 0) && (
-          // biome-ignore lint/a11y/noRedundantRoles: o Safari tira a semântica de lista de quem tem list-style: none
-          <ul role="list" id={ids.etiquetas} className={estilo.etiquetas}>
-            {/* Primeiro, antes até do par repetido: é a que tem consequência
-                na própria quarta-feira. Uma por irmã, com o nome, porque o
-                cartão tem duas pessoas. */}
-            {/* A chave é o id, e não o nome: o cadastro aceita nomes
-                repetidos. */}
-            {etiquetas.ausentes.map(({ id, nome }) => (
-              <li key={`ausente-${id}`}>
-                <span className={`${estilo.etiqueta} ${estilo.forte}`}>
-                  <IconeDeAlerta />
-                  {nome} está ausente nesta data
-                </span>
-              </li>
-            ))}
-            {etiquetas.lista.map((codigo) => (
-              <li key={codigo}>
-                <EtiquetaDaRegra codigo={codigo} />
-              </li>
-            ))}
-          </ul>
-        )}
-        {etiquetas.naoConferido && (
-          <p id={ids.naoConferido} className={`${campos.apoio} ${estilo.linhaNeutra}`}>
-            Não foi possível conferir se este par já aconteceu.
-          </p>
-        )}
-        {etiquetas.ausenciaNaoConferida && (
-          <p
-            id={ids.ausenciaNaoConferida}
-            className={`${campos.apoio} ${estilo.linhaNeutra}`}
+      {/* Sem a parte, os campos de pessoa mentiriam: trocariam de forma
+          debaixo de quem escolheu duas irmãs e depois a Leitura. A frase
+          ensina a regra; um cartão sem campos e sem ela pareceria quebrado. */}
+      {forma === "sem_tipo" && (
+        <p className={`${campos.apoio} ${estilo.linhaNeutra}`}>
+          Escolha a parte primeiro: ela diz se é uma dupla de irmãs ou um irmão sozinho.
+        </p>
+      )}
+
+      {forma === "irmas" && (
+        <div className={`${estilo.pessoas} ${campos.aparece}`}>
+          <Selecao
+            id={`principal-${indice}`}
+            rotulo="Principal"
+            erro={erros[`principal-${indice}`]}
+            descricao={descricao}
+            destaque={parte.destaque.principal}
+            valor={parte.principal}
+            aoMudar={(v) => aoMudar(indice, "principal", v)}
           >
-            Não foi possível conferir se as irmãs escolhidas estão ausentes nesta data.
-          </p>
-        )}
-        {parte.linha && !linhaDaMarca && (
-          <p id={ids.linha} className={`${campos.apoio} ${estilo.linhaNeutra}`}>
-            {TEXTO_DA_LINHA[parte.linha]}
-          </p>
-        )}
-      </div>
+            <option value="">Escolha a principal</option>
+            {pelo.length > 0 && (
+              <optgroup label="Pelo cadastro">
+                {pelo.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {rotulo(p, null)}
+                  </option>
+                ))}
+              </optgroup>
+            )}
+            {fora.length > 0 && (
+              <optgroup label="Fora do cadastro">
+                {fora.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {rotulo(p, foraDoCadastro(p))}
+                  </option>
+                ))}
+              </optgroup>
+            )}
+            {principalExtra && (
+              <optgroup label="Desativada">
+                <option value={principalExtra.id}>
+                  {rotulo(principalExtra, null)}
+                </option>
+              </optgroup>
+            )}
+          </Selecao>
+
+          <div>
+            <Selecao
+              id={`ajudante-${indice}`}
+              rotulo="Ajudante"
+              erro={erros[`ajudante-${indice}`]}
+              descricao={descricao}
+              destaque={parte.destaque.ajudante}
+              valor={parte.ajudante}
+              aoMudar={(v) => aoMudar(indice, "ajudante", v)}
+            >
+              <option value="">Escolha a ajudante</option>
+              {/* A principal desta mesma parte aparece com o aviso: escolhê-la
+                também como ajudante é erro, e dá para evitá-lo antes de salvar. */}
+              {ativas.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {rotulo(
+                    p,
+                    null,
+                    String(p.id) === parte.principal ? "principal desta parte" : null,
+                  )}
+                </option>
+              ))}
+              {ajudanteExtra && (
+                <option value={ajudanteExtra.id}>
+                  {rotulo(ajudanteExtra, "desativada")}
+                </option>
+              )}
+            </Selecao>
+            {blocoDasEtiquetas}
+          </div>
+        </div>
+      )}
+
+      {forma === "irmao" && (
+        <div className={`${estilo.pessoas} ${campos.aparece}`}>
+          <div>
+            {/* "Irmão", e não "Principal": não existe principal sem ajudante.
+                As opções vêm em ordem alfabética, sem posição nem última
+                vez -- não há fila, e uma ordem que parecesse fila seria
+                lida como recomendação. */}
+            <Selecao
+              id={`principal-${indice}`}
+              rotulo="Irmão"
+              erro={erros[`principal-${indice}`]}
+              descricao={
+                [descricao, irmaos.length === 0 && ids.semIrmaos]
+                  .filter(Boolean)
+                  .join(" ") || undefined
+              }
+              valor={parte.principal}
+              aoMudar={(v) => aoMudar(indice, "principal", v)}
+            >
+              <option value="">Escolha o irmão</option>
+              {pelo.length > 0 && (
+                <optgroup label="Pelo cadastro">
+                  {pelo.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {rotulo(p, null)}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+              {fora.length > 0 && (
+                <optgroup label="Fora do cadastro">
+                  {fora.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {rotulo(p, foraDoCadastro(p))}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+              {principalExtra && (
+                <optgroup label="Desativado">
+                  <option value={principalExtra.id}>
+                    {rotulo(principalExtra, null)}
+                  </option>
+                </optgroup>
+              )}
+            </Selecao>
+            {/* Texto, e não link: o link perderia a semana em montagem. */}
+            {irmaos.length === 0 && (
+              <p id={ids.semIrmaos} className={`${campos.apoio} ${estilo.linhaNeutra}`}>
+                Nenhum irmão ativo. Os irmãos se cadastram em Irmãos.
+              </p>
+            )}
+            {blocoDasEtiquetas}
+          </div>
+        </div>
+      )}
 
       {/* A substituição é exceção rara: fechada, custa uma linha de texto
           por cartão. Só com a dupla completa, como Outra sugestão, porque
@@ -1601,17 +2130,23 @@ function CartaoDaParte({
           aria-describedby={ids.apoioDaMarca}
         >
           <legend className={`${campos.rotulo} ${estilo.legendaDaMarca}`}>
-            Quem fez a parte no lugar de outra irmã?
+            {forma === "irmao"
+              ? "Quem fez a parte no lugar de outro irmão?"
+              : "Quem fez a parte no lugar de outra irmã?"}
           </legend>
+          {/* Uma caixa só, ainda dentro do grupo com legenda: é a pergunta
+              da legenda que faz o nome sozinho ser entendido. */}
           {parte.principal && (
             <Caixa
               marcada={parte.principalSubstituta}
               aoMudar={(marcada) => aoMarcarSubstituta(indice, "principal", marcada)}
             >
-              {nomeDe(parte.principal)}, como principal
+              {forma === "irmao"
+                ? nomeDe(parte.principal)
+                : `${nomeDe(parte.principal)}, como principal`}
             </Caixa>
           )}
-          {parte.ajudante && (
+          {forma !== "irmao" && parte.ajudante && (
             <Caixa
               marcada={parte.ajudanteSubstituta}
               aoMudar={(marcada) => aoMarcarSubstituta(indice, "ajudante", marcada)}
@@ -1619,9 +2154,12 @@ function CartaoDaParte({
               {nomeDe(parte.ajudante)}, como ajudante
             </Caixa>
           )}
+          {/* Para o irmão, o efeito que existe hoje, na página dele: "o
+              mesmo lugar da fila" não seria verdade sem fila. */}
           <p id={ids.apoioDaMarca} className={campos.apoio}>
-            Quem for marcada continua no mesmo lugar da fila. O par e a contagem de
-            partes contam normalmente.
+            {forma === "irmao"
+              ? "Marcado, ele não fica com esta como a última parte. A contagem conta normalmente."
+              : "Quem for marcada continua no mesmo lugar da fila. O par e a contagem de partes contam normalmente."}
           </p>
           {parte.linha && linhaDaMarca && (
             <p id={ids.linha} className={`${campos.apoio} ${estilo.linhaNeutra}`}>
@@ -1659,11 +2197,12 @@ function CartaoDaParte({
         {fala && <span key={fala.vez}>{fala.texto}</span>}
       </p>
 
-      {(completa || podeRemover) && (
+      {(podeOutra || podeRemover) && (
         <div className={estilo.pe}>
           {/* Só com a dupla completa: "outra" pressupõe uma dupla na tela.
-              Pela metade, quem completa é Preencher. */}
-          {completa && (
+              Pela metade, quem completa é Preencher. No cartão do irmão, não
+              há o que sugerir ainda; a Parte 22 o põe aqui. */}
+          {podeOutra && (
             <BotaoOcupavel
               rotulo="Outra sugestão"
               paraLeitor={`para a Parte ${numero}`}
@@ -1837,7 +2376,7 @@ function EtiquetaDaRegra({ codigo }: { codigo: Etiqueta | "trocado" }) {
 function ordemDosCampos(quantas: number): string[] {
   const ordem = ["data"];
   for (let i = 0; i < quantas; i++) {
-    ordem.push(`tipo-${i}`, `principal-${i}`, `ajudante-${i}`);
+    ordem.push(`tipo-${i}`, `grupo-${i}`, `principal-${i}`, `ajudante-${i}`);
   }
   return ordem;
 }
@@ -1846,8 +2385,12 @@ function comoRascunho(parte: Parte): Rascunho {
   return {
     ...vazia(),
     tipo: String(parte.tipo_de_parte_id),
+    // O grupo vem do registro, e não da parte: sem ajudante, foi de irmão.
+    // A parte pode ter mudado de grupo depois, e a semana antiga continua
+    // sendo o que aconteceu.
+    grupo: parte.ajudante_id === null ? "irmao" : "irmas",
     principal: String(parte.principal_id),
-    ajudante: String(parte.ajudante_id),
+    ajudante: parte.ajudante_id === null ? "" : String(parte.ajudante_id),
     principalSubstituta: parte.principal_substituta ?? false,
     ajudanteSubstituta: parte.ajudante_substituta ?? false,
     // A semana reaberta com substituta já chega com o grupo aberto: a
@@ -1864,10 +2407,12 @@ function comoRascunho(parte: Parte): Rascunho {
  * ninguém perceber.
  */
 function comoParte(rascunho: Rascunho): Parte {
+  // Só o grupo à vista é gravado; o que ficou guardado, não.
+  const deIrmao = rascunho.grupo === "irmao";
   return {
     tipo_de_parte_id: Number(rascunho.tipo),
     principal_id: Number(rascunho.principal),
-    ajudante_id: Number(rascunho.ajudante),
+    ajudante_id: deIrmao ? null : Number(rascunho.ajudante),
     principal_substituta: rascunho.principalSubstituta,
     ajudante_substituta: rascunho.ajudanteSubstituta,
   };
