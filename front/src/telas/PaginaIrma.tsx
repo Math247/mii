@@ -463,7 +463,7 @@ function UltimaParteDoIrmao({
   );
 }
 
-/** "Depois, cobriu a Leitura da Bíblia em 28/10/2026. ...", para o irmão. */
+/** "Depois, cobriu a parte Leitura da Bíblia em 28/10/2026. ...", para o irmão. */
 function fraseDaCobertura(
   quantas: number,
   parte: string,
@@ -472,24 +472,12 @@ function fraseDaCobertura(
 ): string {
   const quando =
     quantas === 1
-      ? `cobriu ${comArtigo(parte)} em ${dataCurta(data)}.`
-      : `cobriu ${quantas} partes, a mais recente ${comArtigo(parte)}, em ${dataCurta(data)}.`;
+      ? `cobriu a parte ${parte} em ${dataCurta(data)}.`
+      : `cobriu ${quantas} partes, a mais recente foi a parte ${parte}, em ${dataCurta(data)}.`;
   const inicio = depoisDeOutra
     ? `Depois, ${quando}`
     : quando.charAt(0).toUpperCase() + quando.slice(1);
   return `${inicio} Substituição não conta como última parte.`;
-}
-
-/**
- * O nome da parte com o artigo: "a Leitura da Bíblia", "o Discurso". O
- * gênero sai da primeira palavra, pelas terminações do português; o que
- * não se encaixa vai sem artigo, o que ainda se lê bem.
- */
-function comArtigo(nome: string): string {
-  const primeira = nome.split(" ")[0]?.toLowerCase() ?? "";
-  if (/(a|ão|gem|dade)$/.test(primeira)) return `a ${nome}`;
-  if (/(o|or|e)$/.test(primeira)) return `o ${nome}`;
-  return nome;
 }
 
 /** O número à vista, e a unidade dita ao leitor de tela: "5 vezes". */

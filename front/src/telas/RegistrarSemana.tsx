@@ -777,7 +777,11 @@ function Formulario({
       setVersaoDosPares((v) => v + 1);
     }
     // O mesmo para as ausências dos irmãos.
-    if (campo === "principal" && ausentesDosIrmaos.nome === "erro") {
+    if (
+      campo === "principal" &&
+      formas[indice] === "irmao" &&
+      ausentesDosIrmaos.nome === "erro"
+    ) {
       setVersaoDosAusentes((v) => v + 1);
     }
   }
