@@ -2687,7 +2687,7 @@ describe("a parte de irmão", () => {
     ).toBeInTheDocument();
     expect(
       within(ultima).getByText(
-        "Depois, cobriu a Leitura da Bíblia em 28/10/2026. Substituição não conta como última parte.",
+        "Depois, cobriu a parte Leitura da Bíblia em 28/10/2026. Substituição não conta como última parte.",
       ),
     ).toBeInTheDocument();
 

@@ -5398,13 +5398,13 @@ segue a regra da irmã — a última parte ignora a parte em que ele só cobriu
 —, com o texto ajustado para dizer a parte e para não falar da fila que
 ainda não existe:
 
-- "Depois, cobriu a Leitura da Bíblia em 28/10/2026. Substituição não conta
+- "Depois, cobriu a parte Leitura da Bíblia em 28/10/2026. Substituição não conta
   como última parte.";
-- com mais de uma: "Depois, cobriu 2 partes, a mais recente a Leitura da
-  Bíblia, em 28/10/2026. Substituição não conta como última parte.";
+- com mais de uma: "Depois, cobriu 2 partes, a mais recente foi a parte
+  Leitura da Bíblia, em 28/10/2026. Substituição não conta como última parte.";
 - se a única parte com data dele foi uma substituição: "Nenhuma parte que
-  conte como última ainda.", seguido de "Cobriu a Leitura da Bíblia em
-  28/10/2026. Substituição não conta como última parte."
+  conte como última ainda.", seguido de "Cobriu a parte Leitura da
+  Bíblia em 28/10/2026. Substituição não conta como última parte."
 
 A Parte 22 troca a segunda frase por "Substituição não mexe no lugar dele
 na fila."
