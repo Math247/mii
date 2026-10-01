@@ -145,6 +145,8 @@ function Preenchimento({
   const idErroNome = useId();
   const idErroQuem = useId();
   const idJunto = useId();
+  const idPrimeira = useId();
+  const primeira = parte?.primeira ?? false;
   const idEfeito = useId();
   const idOpcao = useId();
   const nomeDoGrupo = useId();
@@ -276,35 +278,48 @@ function Preenchimento({
           className={`${campos.conjunto} ${erroQuem ? campos.conjuntoComErro : ""}`}
           // O aviso de efeito não entra aqui: ele é região viva, e
           // anunciado duas vezes seria repetido a quem troca de rádio.
-          aria-describedby={juntas.length > 0 ? idJunto : undefined}
+          aria-describedby={
+            [primeira && idPrimeira, juntas.length > 0 && idJunto]
+              .filter(Boolean)
+              .join(" ") || undefined
+          }
         >
           <legend className={campos.rotulo}>Quem pode fazer</legend>
-          {OPCOES.map((opcao, i) => (
-            <div key={opcao.valor}>
-              <Opcao
-                nome={nomeDoGrupo}
-                marcada={quem === opcao.valor}
-                aoMarcar={() => {
-                  setQuem(opcao.valor);
-                  setErroQuem(null);
-                }}
-                descritaPor={[
-                  `${idOpcao}-${opcao.valor}`,
-                  i === 0 && erroQuem && idErroQuem,
-                ]
-                  .filter(Boolean)
-                  .join(" ")}
-              >
-                {opcao.rotulo}
-              </Opcao>
-              <p className={campos.apoioDaOpcao} id={`${idOpcao}-${opcao.valor}`}>
-                {opcao.apoio}
-              </p>
-            </div>
-          ))}
+          {/* A Leitura é sempre de irmãos: a opção que a tiraria deles não
+              aparece, em vez de aparecer apagada. */}
+          {OPCOES.filter((opcao) => !primeira || paraIrmaos(opcao.valor)).map(
+            (opcao, i) => (
+              <div key={opcao.valor}>
+                <Opcao
+                  nome={nomeDoGrupo}
+                  marcada={quem === opcao.valor}
+                  aoMarcar={() => {
+                    setQuem(opcao.valor);
+                    setErroQuem(null);
+                  }}
+                  descritaPor={[
+                    `${idOpcao}-${opcao.valor}`,
+                    i === 0 && erroQuem && idErroQuem,
+                  ]
+                    .filter(Boolean)
+                    .join(" ")}
+                >
+                  {opcao.rotulo}
+                </Opcao>
+                <p className={campos.apoioDaOpcao} id={`${idOpcao}-${opcao.valor}`}>
+                  {opcao.apoio}
+                </p>
+              </div>
+            ),
+          )}
           {erroQuem && (
             <p className={campos.erro} id={idErroQuem}>
               {erroQuem}
+            </p>
+          )}
+          {primeira && (
+            <p className={campos.apoio} id={idPrimeira}>
+              É a primeira parte de toda semana, e é sempre de irmãos.
             </p>
           )}
           {juntas.length > 0 && (
@@ -335,7 +350,10 @@ function Preenchimento({
         </div>
       </form>
 
-      {editando && (
+      {/* "O sistema sempre tem de ter Leitura da Bíblia" (decisão do dono):
+          ela não se desativa, e o bloco não aparece. O banco e a API recusam
+          do mesmo jeito. */}
+      {editando && !primeira && (
         <section className={estilo.ativacao} aria-labelledby="titulo-ativacao">
           {parte.ativo ? (
             <>

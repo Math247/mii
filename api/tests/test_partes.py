@@ -272,6 +272,43 @@ def test_quem_so_consulta_le_as_partes_mas_nao_grava(
     assert resposta.status_code == 403
 
 
+def test_a_leitura_nao_se_desativa_nem_sai_dos_irmaos(
+    cliente: TestClient, administrador: None
+) -> None:
+    # A única exceção à regra de não mexer nas partes da migração: o teste
+    # tenta mudar a Leitura de verdade, porque é ela que a regra protege. O
+    # `finally` a devolve como estava, mesmo se a regra falhar e a mudança
+    # passar -- o banco de dev é o do dono.
+    leitura = _da_migracao(cliente)["leitura"]
+    try:
+        desativar = _editar_parte(cliente, leitura, ativo=False)
+        sem_irmaos = _editar_parte(cliente, leitura, para_irmas=True, para_irmaos=False)
+        renomear = _editar_parte(cliente, leitura, nome=f"{leitura['nome']} (teste)")
+
+        assert desativar.status_code == 409
+        assert desativar.json()["detail"] == "primeira_fixa"
+        assert sem_irmaos.status_code == 409
+        # Renomear pode: o sistema a reconhece pelo registro, e não pelo nome.
+        assert renomear.status_code == 200
+        assert renomear.json()["primeira"]
+    finally:
+        with conexao() as conn, conn.cursor() as cursor:
+            cursor.execute(
+                """
+                UPDATE tipo_de_parte
+                   SET nome = %s, ativo = %s, para_irmas = %s, para_irmaos = %s
+                 WHERE id = %s
+                """,
+                (
+                    leitura["nome"],
+                    leitura["ativo"],
+                    leitura["para_irmas"],
+                    leitura["para_irmaos"],
+                    leitura["id"],
+                ),
+            )
+
+
 def test_parte_que_nao_existe_e_404(cliente: TestClient, administrador: None) -> None:
     assert cliente.get("/api/tipos-de-parte/999999999").status_code == 404
     resposta = cliente.put(

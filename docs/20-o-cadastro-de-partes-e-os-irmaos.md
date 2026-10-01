@@ -278,11 +278,25 @@ A lista ordena por `ORDER BY primeira DESC, ordem, id`, e o comentário em
 e a ordem só desempata as outras." Parte nova vai para o fim, com
 `COALESCE(max(ordem), 0) + 1`.
 
-O que o índice **não** garante ficou anotado: ele impede duas primeiras,
-mas não impede nenhuma ativa. A Leitura pode ser desativada como qualquer
-parte, e o "para quem" dela pode mudar. Se ela for desativada, a semana
-fica sem primeira. É uma decisão do dono, e não do código, e está nas
-bordas do fim do capítulo.
+O que o índice **não** garante, a revisão do backend apontou: ele impede
+duas primeiras, mas não impede nenhuma ativa. Pela primeira versão da spec,
+a Leitura se editava como qualquer parte, e desativá-la deixaria a semana
+sem primeira. A pergunta foi ao dono, e a resposta não deixou dúvida: **"o
+sistema sempre tem que ter Leitura da Bíblia."** A regra entrou nas três
+camadas de sempre:
+
+- no banco, um `CHECK (NOT primeira OR (ativo AND para_irmaos))`: a linha
+  que é a primeira não pode estar desativada nem fechada aos irmãos;
+- na API, `partes.atualizar` recusa com 409 `primeira_fixa` antes de
+  gravar, para a tela receber um código, e não um erro de banco;
+- na tela, a edição da Leitura não mostra o bloco Desativar nem a opção
+  "Irmãs", e o grupo diz por quê: "É a primeira parte de toda semana, e é
+  sempre de irmãos." A opção some, em vez de aparecer apagada, pela regra de
+  sempre do Mii.
+
+**Renomear continua podendo.** É exatamente o motivo de a Leitura ser
+reconhecida pela coluna, e não pelo nome: se a apostila mudar o nome, o
+dono muda aqui, e a regra continua valendo.
 
 ### O nome é único sem olhar maiúsculas, e a resposta sabe dizer "desativada"
 
@@ -865,22 +879,37 @@ backend para pegar. F9 e F10 são os dois vazamentos de Registrar semana.
 F16 é a frase que prometia o que não é verdade. F17 é o `falhaDe` que não
 lê o `detail`, e com ele a desativada viraria "escolha outro nome".
 
+A trava da Leitura, que entrou depois da resposta do dono, teve a própria
+rodada, com controle nos dois lados:
+
+```
+P0 CONTROLE: sem mutacao: ESCAPOU (0) | ============================= 254 passed in 25.91s =============================
+P13 leitura desativavel na api: PEGA (1) | ======================== 1 failed, 253 passed in 26.13s ========================
+F0 CONTROLE: sem mutacao: ESCAPOU (0)
+F20 leitura mostra desativar: PEGA (1)
+F21 leitura mostra so irmas: PEGA (1)
+```
+
+A P13 tira a recusa da API. O teste a pega mesmo com o `CHECK` do banco no
+lugar, porque espera o 409 com o código, e o banco sozinho daria um erro
+sem código.
+
 ### 8. As suítes inteiras
 
-Rodadas durante a implementação, no fim: o backend terminou em `253 passed
-in 27.56s`, com o ruff em "All checks passed!" e o mypy em "Success: no
+Rodadas durante a implementação, no fim: o backend terminou em `254 passed
+in 25.54s`, com o ruff em "All checks passed!" e o mypy em "Success: no
 issues found in 39 source files". O front terminou em:
 
 ```
  Test Files  11 passed (11)
-      Tests  177 passed (177)
+      Tests  178 passed (178)
 ```
 
 Eram 235 e 159 no fim da Parte 19.
 
 ## Armadilhas desta parte
 
-Esta parte teve revisão de backend, revisão de front e 31 mutações, com
+Esta parte teve revisão de backend, revisão de front e 34 mutações, com
 três rodadas de controle no backend. As duas primeiras armadilhas são da
 migração, e as duas seriam silenciosas.
 
@@ -1040,15 +1069,67 @@ irmão — mostrava a página certa com a aba errada acesa, e passou a
 redirecionar. Nenhuma era falha de lógica; todas seriam o dono lendo o Mii
 e achando que ele foi feito às pressas.
 
-## As bordas que ficaram, e por que ficaram
+### O `tail` que escondeu um downgrade falhado, e a Leitura desativada de verdade
 
-**A primeira pode ficar desativada.** O índice parcial impede duas partes
-com `primeira`, mas nada impede que a única seja desativada, ou que o "para
-quem" dela mude. Pela spec, a Leitura se edita como qualquer parte. A
-revisão do backend apontou que, assim, a semana pode ficar sem primeira
-ativa. Se isso deve ser recusado, avisado ou aceito é uma decisão do dono,
-e ela precisa vir **antes da Parte 21**, que é a que vai pôr a primeira no
-topo da semana.
+A trava da Leitura entrou depois de a migração já estar aplicada no banco
+de dev. Como a migração ainda não tinha ido para a `main`, o caminho era o
+da Parte 18: backup, `downgrade`, `upgrade`. Os comandos foram encadeados
+assim, com a saída cortada para caber na tela:
+
+```
+docker compose run --rm migracao alembic downgrade -1 2>&1 | tail -1 && \
+docker compose run --rm migracao alembic upgrade head 2>&1 | tail -1
+```
+
+E a saída pareceu normal:
+
+```
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+```
+
+Não era. O `downgrade` da versão nova apaga o `CHECK` novo, e o banco, que
+estava com a versão anterior desta mesma migração, não o tinha: o
+`downgrade` falhou e foi desfeito inteiro. O `tail -1` mostrou só a última
+linha, que era uma linha em branco do erro. E o `&&` não parou nada,
+porque o código de saída de um *pipe* é o do último comando -- o do `tail`,
+que deu certo. O `upgrade` rodou, achou o banco já no topo e não fez nada.
+Os testes passaram, porque a API recusa sozinha.
+
+O erro só apareceu na conferência seguinte, que foi pior do que precisava:
+um `UPDATE` direto no banco, para ver o `CHECK` recusar.
+
+```
+$ psql ... -c "UPDATE tipo_de_parte SET ativo = false WHERE primeira"
+UPDATE 1
+```
+
+Sem o `CHECK`, o banco aceitou, e a Leitura do banco de dev ficou
+desativada. Foi reativada na hora, e o estado conferido igual ao de antes.
+Depois, o `CHECK` foi criado à mão no banco de dev, para ele ficar igual à
+versão nova, e o ciclo foi refeito com a saída inteira filtrada pelo que
+importa:
+
+```
+INFO  [alembic.runtime.migration] Running downgrade b0efb20d5766 -> 669e7ac7f0e0, irmaos e cadastro de partes
+INFO  [alembic.runtime.migration] Running upgrade 669e7ac7f0e0 -> b0efb20d5766, irmaos e cadastro de partes
+ERROR:  new row for relation "tipo_de_parte" violates check constraint "tipo_de_parte_primeira_sempre_de_irmaos"
+```
+
+A última linha é a mesma conferência, agora recusada, como devia.
+
+Duas lições, as duas de DevOps e não de Python. A primeira: **cortar a
+saída de um comando que muda estado é apostar que ele deu certo.** O
+`tail -1` existe para ler menos, e é justamente quando algo falha que a
+linha importante não é a última. Num comando de migração, ou se lê a saída
+inteira, ou se filtra pelo que prova o sucesso ("Running downgrade",
+"Running upgrade"), ou se liga `set -o pipefail`, que faz o *pipe* devolver
+a falha de qualquer comando dele. A segunda: **uma conferência que escreve
+no banco de verdade precisa estar dentro de uma transação desfeita**
+(`BEGIN; ... ; ROLLBACK;`). Se a regra estiver lá, nada muda; se não
+estiver, também nada muda. Foi o que o experimento 2 deste capítulo fez, e
+o que esta conferência devia ter feito.
+
+## As bordas que ficaram, e por que ficaram
 
 **Nomes com acento combinante.** A auditoria de segurança da parte deixou
 registrado, como risco baixo, que "Leitura da Bíblia" pode ser escrita com o "í" pronto (um
