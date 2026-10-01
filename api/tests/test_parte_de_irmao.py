@@ -12,10 +12,12 @@ fim (fixture `criadas`), e as datas são de 2999. Os nomes são inventados.
 
 from typing import Any
 
+import psycopg
 import pytest
 from fastapi.testclient import TestClient
 
 from app import pessoas
+from app.banco import conexao
 from app.csrf import CABECALHO
 from app.sessoes import COOKIE_CSRF
 
@@ -288,3 +290,16 @@ def test_historico_do_irmao_diz_a_parte_e_nao_tem_ajudantes(
         key=lambda c: c["tipo_de_parte_id"],
     )
     assert historico["ajudantes"] == []
+
+
+def test_o_banco_recusa_marca_de_ajudante_sem_ajudante(
+    partes: dict[str, int], gente: dict[str, int]
+) -> None:
+    """O CHECK da migração vale mesmo para quem escreve sem passar pela API."""
+    with pytest.raises(psycopg.errors.CheckViolation), conexao() as conn:
+        conn.execute(
+            "INSERT INTO designacao"
+            " (data, tipo_de_parte_id, principal_id, ajudante_id, ajudante_substituta)"
+            " VALUES ('2999-03-03', %s, %s, NULL, true)",
+            (partes["discurso"], gente["irmao_a"]),
+        )
