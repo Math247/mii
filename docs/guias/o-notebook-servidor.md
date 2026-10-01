@@ -10,12 +10,58 @@ Cloudflare Tunnel, e com uma condição que o ADR deixou clara: **os dados
 reais só vão para o notebook depois que houver backup fora de casa, com a
 restauração testada.**
 
-> **Sobre os comandos daqui.** Eles foram escritos a partir da documentação
-> oficial, mas não foram rodados no seu notebook — e versões mudam. Por
-> isso cada passo termina com o comando que **confirma** o resultado, e as
-> partes que dependem da versão mandam à fonte. É a regra do projeto: não
-> copiar configuração de tutorial, perguntar à própria ferramenta. Quando
-> um comando daqui divergir do que a ferramenta disser, vale a ferramenta.
+> **Sobre os comandos daqui.** Eles foram conferidos em 01/10/2026 na
+> documentação oficial (a do Docker e a do Ubuntu) e nos manuais do
+> Ubuntu 26.04.1 LTS, a mesma versão que vai para o notebook. Mas não foram
+> rodados no notebook, e versões mudam. Por isso cada passo termina com o
+> comando que **confirma** o resultado. Quando um comando daqui divergir do
+> que a ferramenta disser, vale a ferramenta.
+
+## Como ler este guia
+
+Há **dois computadores** nesta história, e cada bloco de comandos diz em
+qual deles roda:
+
+- **No seu computador** — o de sempre, de onde você programa.
+- **No notebook** — o que vai virar servidor. Até o passo 4, você digita
+  no teclado dele; do passo 4 em diante, por SSH, a partir do seu
+  computador.
+
+Os comandos usam dois valores que são **seus**, e você troca ao copiar:
+
+- `voce` — o nome de usuário que você criar no passo 2;
+- `192.168.0.25` — o endereço do notebook na rede de casa, que você
+  descobre no passo 3.
+
+Rode **um bloco de cada vez** e leia a saída antes de seguir. Se algum
+comando reclamar, pare ali: o próximo passo quase sempre depende do
+anterior.
+
+## O notebook continua seu?
+
+Continua. Ele não fica preso ao Mii, e nada aqui é irreversível. O que
+muda é **o que ele é**:
+
+- **O Windows, ou o que houver no disco, vai embora.** A instalação apaga
+  tudo. Isso é a única coisa que não volta, e por isso o primeiro item da
+  lista abaixo é salvar o que importar.
+- **Ele deixa de ser um computador de usar na frente.** O Ubuntu Server
+  não tem tela gráfica: liga direto num terminal preto. Navegador, vídeo,
+  editor de texto com janela, nada disso existe ali.
+- **Ele continua sendo um computador Linux completo**, só que se usa pela
+  rede. Do seu computador, por SSH, você pode rodar nele qualquer coisa que
+  rode em terminal ou em container: outro projeto, um banco para estudar,
+  um serviço de casa. Para quem está indo para DevOps, ter um servidor de
+  verdade à disposição é um laboratório, e não uma perda. A única regra é
+  não atrapalhar o Mii: não desligar, não lotar o disco, não abrir portas.
+- **Se um dia você quiser o notebook de volta** como computador pessoal,
+  basta reinstalar outro sistema pelo mesmo pendrive (ou um com o Ubuntu
+  comum). Antes, um backup, e o Mii vai para outro lugar: o ADR 0009 tem o
+  Render e o Neon como plano B.
+
+O que **não** vale a pena é *dual boot* — o Windows de um lado, o Ubuntu do
+outro, escolhendo na hora de ligar. Toda vez que ele estivesse no Windows,
+o Mii estaria fora do ar.
 
 ## Por que um servidor é diferente de um computador
 
@@ -46,132 +92,310 @@ por SSH. A diferença é que este está na sua casa.
   uma opção de **limitar a carga** (muitas vezes a 80%). Se não houver,
   vale olhar a bateria de tempos em tempos. Ela tem um lado bom: é o que
   segura o Mii no ar nas quedas curtas de energia.
+- **Duas senhas novas, no gerenciador de senhas, antes de começar:** a do
+  disco (passo 2) e a do usuário (passo 2). Perder a do disco é perder o
+  notebook inteiro: não há como recuperar.
 
 ## 1. Baixar o Ubuntu Server e gravar o pendrive
 
-Baixe o **Ubuntu Server** na versão **LTS mais recente**, em
-<https://ubuntu.com/download/server>. LTS quer dizer suporte longo, de
-cinco anos de atualizações de segurança: para um servidor, é o que
-importa. A versão de todo mês não serve, porque o suporte dela acaba
-depressa.
+**No seu computador.** A versão é a **26.04.1 LTS**. LTS quer dizer suporte
+longo, de cinco anos de atualizações de segurança, que é o que importa num
+servidor. Se, quando você ler isto, houver uma versão `26.04.2`, use-a e
+troque o número nos comandos.
 
-Grave a imagem no pendrive com um programa como o balenaEtcher ou o Rufus,
-seguindo o site do próprio programa.
+Baixe a imagem e a lista oficial de somas de verificação:
 
-**Por que Server, e não o Ubuntu comum:** o Server vem sem interface
-gráfica. Tudo o que roda no notebook passa a ser o que o Mii precisa, e
-menos coisa rodando é menos coisa para atualizar e menos coisa para dar
-errado.
+```
+cd ~/Downloads
+wget https://releases.ubuntu.com/26.04.1/ubuntu-26.04.1-live-server-amd64.iso
+wget https://releases.ubuntu.com/26.04.1/SHA256SUMS
+```
+
+Confira que o arquivo chegou inteiro, sem um byte trocado:
+
+```
+sha256sum -c SHA256SUMS --ignore-missing
+```
+
+Tem de responder `ubuntu-26.04.1-live-server-amd64.iso: OK`. Qualquer
+outra coisa, baixe de novo. **Por que conferir:** uma imagem corrompida no
+download dá erros estranhos no meio da instalação, que parecem defeito do
+notebook.
+
+**Agora, o pendrive.** Este é o comando mais perigoso do guia, porque
+grava por cima de um disco inteiro, e se o disco for o errado, apaga o seu
+computador. Por isso, primeiro descubra qual é o pendrive. **Sem o pendrive
+conectado**, rode:
+
+```
+lsblk -o NAME,SIZE,TRAN,MODEL
+```
+
+**Conecte o pendrive** e rode de novo. O que apareceu de novo, com `usb` na
+coluna `TRAN` e o tamanho do pendrive, é ele: algo como `sda`. No seu
+computador o disco do sistema é o `nvme0n1`, e **esse nunca é o alvo**.
+
+Se o Ubuntu montou o pendrive sozinho, desmonte (troque `sdX` pelo nome
+que você achou, nos dois comandos):
+
+```
+sudo umount /dev/sdX*
+```
+
+(Se responder que não estava montado, tudo bem.) E grave:
+
+```
+sudo dd if=ubuntu-26.04.1-live-server-amd64.iso of=/dev/sdX bs=4M status=progress oflag=sync
+```
+
+Note que é `/dev/sda`, o disco inteiro, e não `/dev/sda1`, uma partição.
+O comando demora uns minutos e termina sozinho. Quando o terminal voltar,
+o pendrive está pronto.
+
+> **Se preferir sem terminal:** o aplicativo **Discos** do Ubuntu faz o
+> mesmo. Escolha o pendrive na coluna da esquerda, abra o menu dos três
+> pontos, **Restaurar imagem de disco**, e aponte para o `.iso`. A
+> armadilha é a mesma: conferir que o disco escolhido é o pendrive.
 
 ## 2. Instalar
 
-Dê partida pelo pendrive (a tecla varia com o fabricante: F12, F2, Esc) e
-siga o instalador. Os pontos que importam:
+**No notebook.** Com o pendrive espetado, ligue o notebook segurando a
+tecla do **menu de boot**, que varia com o fabricante (F12 é a mais comum;
+F9, F10, F11 e Esc também existem). Escolha o pendrive, e depois **Try or
+Install Ubuntu Server**.
 
-- **Rede:** deixe o instalador configurar pelo cabo, por DHCP.
-- **Disco:** use o disco inteiro. Aqui mora a **decisão da criptografia**,
-  logo abaixo.
-- **Usuário:** escolha um nome e uma senha forte. Esta senha é a do
-  `sudo`; guarde-a no seu gerenciador de senhas.
-- **SSH:** marque **Install OpenSSH server**. É por ele que você vai
-  administrar o notebook do seu computador.
-- **Pacotes extras** (os *snaps* oferecidos no fim): não marque nenhum. O
-  Docker vai ser instalado do jeito oficial, no passo 6, e a versão
-  oferecida pelo instalador não é a recomendada.
+> **Se o notebook ignorar o pendrive** e ligar o sistema antigo: entre na
+> BIOS (F2 ou Del, em geral) e procure **Secure Boot** e a ordem de boot.
+> O Ubuntu funciona com o Secure Boot ligado; mude só a ordem.
+
+O instalador é de texto: as setas andam, o Enter escolhe, o Tab pula de
+campo. Tela por tela:
+
+1. **Idioma.** Português serve. Inglês tem uma vantagem: as mensagens de
+   erro saem em inglês, e é assim que se acha a resposta na internet.
+2. **Teclado.** *Portuguese (Brazil)*. Teste no campo da tela: a senha
+   do disco vai ser digitada neste teclado, e um `ç` no lugar errado
+   tranca você para fora.
+3. **Tipo de instalação.** *Ubuntu Server*, e não a versão *minimized*.
+4. **Rede.** Com o cabo, ele já mostra um endereço; siga. Sem cabo, é aqui
+   que se escolhe o Wi-Fi e se digita a senha da rede.
+5. **Proxy.** Em branco.
+6. **Espelho (mirror).** Deixe o que ele sugerir e espere o teste passar.
+7. **Disco.** *Use an entire disk*, com o disco interno do notebook
+   selecionado, **e marque** *Set up this disk as an LVM group* e *Encrypt
+   the LVM group with LUKS*. Ele pede a **senha do disco** duas vezes: é a
+   do gerenciador de senhas. Na tela seguinte, ele mostra o resumo e avisa
+   que vai apagar tudo; confirme com **Continue**. (Por que criptografar:
+   veja logo abaixo.)
+8. **Perfil.** *Your name*: o seu. *Your server's name*: `mii-servidor`.
+   *Pick a username*: um nome curto, sem acento (é o `voce` dos comandos
+   deste guia). *Password*: a senha do usuário, que é também a do `sudo`.
+9. **Ubuntu Pro.** *Skip for now*.
+10. **SSH.** **Marque** *Install OpenSSH server*. Deixe a autenticação por
+    senha ligada **por enquanto**: ela é desligada no passo 4, depois que a
+    chave estiver funcionando. Não importe identidade nenhuma.
+11. **Snaps em destaque** (Docker, Nextcloud e outros): **não marque
+    nenhum**. O Docker do *snap* não é o recomendado, e entra no passo 6
+    pelo jeito oficial.
+
+Ele instala. Quando aparecer **Reboot Now**, escolha, e **tire o pendrive**
+quando ele pedir. Na volta, ele pede a senha do disco, e depois o login:
+o usuário e a senha do item 8.
 
 ### A decisão da criptografia do disco
 
-O instalador oferece criptografar o disco (LUKS). Com o disco
-criptografado, quem levar o notebook embora não lê nada: nem o banco, nem
-o `.env` com as senhas. Como os nomes das irmãs são dados de terceiros,
-isso tem peso.
+Com o disco criptografado, quem levar o notebook embora não lê nada: nem o
+banco, nem o `.env` com as senhas. Como os nomes das irmãs são dados de
+terceiros, isso tem peso.
 
 **O custo:** a senha do disco é pedida **a cada vez que o notebook liga**,
 na tela do próprio notebook. Depois de uma queda de energia que esgote a
 bateria, ou de uma atualização que exija reiniciar, o Mii só volta quando
 alguém digitar a senha ali.
 
-As duas escolhas razoáveis:
+> **Decidido pelo dono em 30/09/2026: criptografar.** Se a escolha for
+> revista, no item 7 deixe *Encrypt the LVM group with LUKS* desmarcado, e
+> leia a nota do passo 7.
 
-- **Criptografar (recomendado).** Os dados ficam protegidos se o notebook
-  sumir, e o preço é digitar a senha nas raras vezes em que ele desligar
-  de verdade. Com a bateria segurando as quedas curtas e uso semanal, isso
-  deve acontecer poucas vezes por ano.
-- **Não criptografar.** O notebook volta sozinho de qualquer queda, e quem
-  levar o notebook leva os dados junto.
+### Logo depois de instalar
 
-> **Decidido pelo dono em 30/09/2026: criptografar.** O guia segue as
-> duas opções mesmo assim, para o caso de a escolha ser revista: onde ela
-> muda um passo, o passo diz.
+**No notebook**, confira a criptografia:
 
-**Para conferir depois de instalar:** `lsblk -f` mostra os discos; com a
-criptografia ligada, aparece uma partição do tipo `crypto_LUKS`.
+```
+lsblk -f
+```
+
+Tem de aparecer uma linha com `crypto_LUKS`.
+
+Confira se o sistema ficou com o disco todo. O instalador, em algumas
+versões, deixa parte do espaço reservada e sem uso:
+
+```
+df -h /
+sudo vgs
+```
+
+Se o `df` mostrar um `/` bem menor que o disco, e o `vgs` mostrar espaço
+na coluna `VFree`, estenda o sistema para o espaço livre:
+
+```
+sudo lvextend -r -l +100%FREE /dev/ubuntu-vg/ubuntu-lv
+```
+
+(Os nomes `ubuntu-vg` e `ubuntu-lv` são os que o instalador costuma dar;
+`sudo lvs` mostra os de verdade.) Se `VFree` já estiver perto de zero,
+pule este comando.
+
+E traga o sistema para as últimas atualizações:
+
+```
+sudo apt update
+sudo apt full-upgrade -y
+sudo reboot
+```
+
+O `reboot` pede a senha do disco de novo, na tela do notebook.
 
 ## 3. Descobrir o endereço e fixá-lo no roteador
 
-Entre no notebook com o usuário criado e rode:
+**No notebook:**
 
 ```
 ip -brief address
 ```
 
-Anote o endereço da interface de rede com fio (algo como `192.168.0.25`).
-Depois, no roteador de casa, procure a **reserva de DHCP** (o nome varia:
-"endereço fixo", "IP reservado") e reserve esse endereço para o notebook.
-Sem isso, o endereço pode mudar a cada reinício, e o SSH do passo 4 vai
-bater na porta errada.
+Procure a interface com fio (o nome começa com `en`, algo como `enp3s0`;
+no Wi-Fi, começa com `wl`). Ao lado dela há algo como `192.168.0.25/24`.
+**Anote as duas partes:** o endereço (`192.168.0.25`) e a faixa da rede,
+que é o mesmo começo com `.0` no fim e o `/24` (`192.168.0.0/24`). A faixa
+é usada no passo 8.
+
+Depois, **no roteador de casa** (pelo navegador do seu computador, no
+endereço que vem na etiqueta do roteador), procure a **reserva de DHCP** —
+o nome varia: "endereço fixo", "IP reservado", "DHCP estático" — e reserve
+esse endereço para o notebook. Sem isso, o endereço pode mudar a cada
+reinício, e o SSH do passo 4 vai bater na porta errada.
 
 Isto é só para a rede de casa. Na internet, quem chega ao Mii é o Tunnel,
 que não precisa de endereço nenhum.
 
 ## 4. Entrar por SSH, com chave
 
-A partir daqui, você não precisa mais do teclado do notebook. Pode
-fechá-lo (depois do passo 5) e administrar tudo do seu computador.
+A partir daqui, o teclado do notebook só serve para a senha do disco.
+Todo o resto se faz do seu computador.
 
-**No seu computador**, crie uma chave, se ainda não tiver:
+**No seu computador**, confira se já tem uma chave:
+
+```
+ls ~/.ssh/id_ed25519.pub
+```
+
+Se o arquivo não existir, crie a chave (ele pergunta onde salvar: Enter
+aceita; e uma senha para a chave, que é opcional, mas recomendada):
 
 ```
 ssh-keygen -t ed25519
 ```
 
-e copie a parte pública para o notebook:
+Copie a parte pública para o notebook. Esta é a última vez que a senha do
+usuário é pedida pelo SSH:
 
 ```
-ssh-copy-id seu-usuario@192.168.0.25
+ssh-copy-id voce@192.168.0.25
 ```
 
-Teste: `ssh seu-usuario@192.168.0.25` tem de entrar **sem pedir a senha do
-usuário** (pode pedir a senha da chave, se você pôs uma).
-
-**Só depois de o teste funcionar**, desligue o login por senha no SSH.
-Fazer isso antes é o jeito clássico de se trancar para fora: sem senha e
-sem chave, o SSH não deixa ninguém entrar, e aí só com o teclado do
-notebook. A configuração fica num arquivo em `/etc/ssh/sshd_config.d/`,
-com a linha `PasswordAuthentication no`; confira no `man sshd_config` da
-versão instalada. Depois de reiniciar o SSH, confirme:
+Na primeira conexão, o SSH mostra a "impressão digital" do notebook e
+pergunta se você confia nela; responda `yes`. Teste:
 
 ```
-sudo sshd -T | grep -i passwordauthentication
+ssh voce@192.168.0.25
 ```
 
-tem de responder `passwordauthentication no`.
+Tem de entrar **sem pedir a senha do usuário** (pode pedir a da chave, se
+você pôs uma). Se pediu a senha do usuário, a chave não foi copiada:
+**pare aqui** e não siga para a próxima parte.
+
+**Agora, desligar o login por senha.** **No notebook** (já dentro do SSH):
+
+```
+printf 'PasswordAuthentication no\nKbdInteractiveAuthentication no\n' | sudo tee /etc/ssh/sshd_config.d/10-so-chave.conf
+sudo sshd -t
+sudo systemctl restart ssh
+```
+
+O `sshd -t` confere a configuração antes de aplicar: se não disser nada,
+está certa. Se disser alguma coisa, **não reinicie**; corrija antes.
+
+**Não feche esta sessão ainda.** Abra **outro terminal no seu
+computador** e prove as duas coisas:
+
+```
+ssh voce@192.168.0.25
+ssh -o PubkeyAuthentication=no voce@192.168.0.25
+```
+
+O primeiro tem de entrar. O segundo — que finge não ter chave — tem de ser
+**recusado** com `Permission denied`, sem nem perguntar senha. Se o
+primeiro falhar, a sessão que ficou aberta ainda está lá para desfazer:
+`sudo rm /etc/ssh/sshd_config.d/10-so-chave.conf` e
+`sudo systemctl restart ssh`.
+
+Uma última confirmação, **no notebook**:
+
+```
+sudo sshd -T | grep -i -E '^(passwordauthentication|kbdinteractiveauthentication)'
+```
+
+As duas linhas têm de terminar em `no`.
+
+**Por que o arquivo se chama `10-...`:** o SSH lê os arquivos dessa pasta
+em ordem alfabética, e **o primeiro valor que encontra para cada opção é o
+que vale** — os seguintes são ignorados (está no `man sshd_config`). O
+instalador pode deixar ali um `50-cloud-init.conf` com
+`PasswordAuthentication yes`. Um arquivo `99-...` perderia para ele sem
+dar erro nenhum. O `sshd -T` do fim é o que pega isso.
 
 **Por que chave, e não senha:** uma senha pode ser adivinhada tentando;
 uma chave, na prática, não. É a mesma lógica do limite de tentativas do
 login do Mii, levada ao extremo.
 
+**Por que fazer nesta ordem:** desligar a senha antes de a chave
+funcionar é o jeito clássico de se trancar para fora. Sem senha e sem
+chave, o SSH não deixa ninguém entrar, e aí só com o teclado do notebook.
+
 ## 5. Não dormir, e não desligar ao fechar a tampa
 
 Um notebook dorme ao fechar a tampa, e um servidor que dorme não responde.
-O comportamento é do `systemd-logind`, configurado em
-`/etc/systemd/logind.conf`. As opções que interessam são as da tampa
-(`HandleLidSwitch` e a variante com a tomada ligada); o valor `ignore` faz
-a tampa não fazer nada. Confira os nomes exatos no `man logind.conf` da
-versão instalada antes de editar.
+Quem decide é o `systemd-logind`. **No notebook:**
 
-Para confirmar: feche a tampa com uma sessão SSH aberta, espere um minuto
-e veja se a sessão continua viva.
+```
+sudo mkdir -p /etc/systemd/logind.conf.d
+printf '[Login]\nHandleLidSwitch=ignore\nHandleLidSwitchExternalPower=ignore\nHandleLidSwitchDocked=ignore\n' | sudo tee /etc/systemd/logind.conf.d/tampa.conf
+sudo systemctl restart systemd-logind
+```
+
+As três opções são as três situações em que a tampa fecha: na bateria, na
+tomada e com monitor externo. `ignore` faz a tampa não fazer nada em
+nenhuma. O arquivo vai numa pasta `.conf.d` em vez de editar o
+`logind.conf` original por um motivo prático: uma atualização do sistema
+pode trocar o original, e a pasta é sua.
+
+E, por garantia, proíba o sistema de dormir por qualquer outro caminho:
+
+```
+sudo systemctl mask sleep.target suspend.target hibernate.target hybrid-sleep.target
+```
+
+Para confirmar:
+
+```
+systemd-analyze cat-config systemd/logind.conf | grep -i '^HandleLid'
+systemctl is-enabled suspend.target
+```
+
+O primeiro mostra as três linhas com `ignore`; o segundo responde
+`masked`. E a prova de verdade: **feche a tampa** com a sessão SSH aberta,
+espere dois minutos, e digite qualquer coisa nela. Tem de responder.
 
 **Se a BIOS tiver** uma opção de ligar sozinho quando a energia volta (o
 nome varia: "AC Power Recovery", "Power On AC"), ligue-a. Muitos
@@ -180,68 +404,156 @@ o notebook fica desligado até alguém apertar o botão.
 
 ## 6. Instalar o Docker, pelo repositório oficial
 
-Siga a página oficial para o Ubuntu, em
-<https://docs.docker.com/engine/install/ubuntu/>, na seção que instala
-pelo repositório (`apt`). Não use o Docker do *snap* nem o pacote
-`docker.io` da própria distribuição: a página oficial explica por quê, e
-o Compose do Mii espera o plugin `docker compose` que vem com a instalação
-oficial.
+Os comandos abaixo são os da página oficial,
+<https://docs.docker.com/engine/install/ubuntu/>, conferidos em 01/10/2026;
+ela lista o Ubuntu 26.04 como suportado. **No notebook.**
 
-Depois, a página de pós-instalação
-(<https://docs.docker.com/engine/install/linux-postinstall/>) mostra como
-rodar o Docker sem `sudo` e como ligá-lo junto com o sistema.
+Primeiro, ensinar o `apt` a confiar no repositório do Docker:
 
-Para confirmar:
+```
+sudo apt update
+sudo apt install -y ca-certificates curl
+sudo install -m 0755 -d /etc/apt/keyrings
+sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+sudo chmod a+r /etc/apt/keyrings/docker.asc
+```
+
+Depois, cadastrar o repositório. Copie o bloco inteiro, do `sudo tee` até
+o `EOF`, e cole de uma vez:
+
+```
+sudo tee /etc/apt/sources.list.d/docker.sources <<EOF
+Types: deb
+URIs: https://download.docker.com/linux/ubuntu
+Suites: $(. /etc/os-release && echo "${UBUNTU_CODENAME:-$VERSION_CODENAME}")
+Components: stable
+Architectures: $(dpkg --print-architecture)
+Signed-By: /etc/apt/keyrings/docker.asc
+EOF
+```
+
+O `tee` mostra o arquivo que gravou. Na linha `Suites`, tem de aparecer o
+nome da versão (`resolute`, no 26.04), e não o texto `$(...)`.
+
+E instalar:
+
+```
+sudo apt update
+sudo apt install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+```
+
+**Por que não o Docker do *snap* nem o pacote `docker.io` do Ubuntu:** os
+dois ficam atrás da versão oficial, e o Compose do Mii espera o plugin
+`docker compose`, que é o `docker-compose-plugin` acima.
+
+Agora, a página de pós-instalação
+(<https://docs.docker.com/engine/install/linux-postinstall/>): ligar o
+Docker junto com o sistema, e deixar o seu usuário usá-lo sem `sudo`.
+
+```
+sudo systemctl enable docker.service containerd.service
+sudo usermod -aG docker $USER
+```
+
+O grupo novo só vale numa sessão nova. **Saia do SSH** (`exit`) e entre de
+novo. Então, para confirmar:
 
 ```
 docker run --rm hello-world
 docker compose version
+systemctl is-enabled docker
 ```
 
+O primeiro imprime uma mensagem que começa com `Hello from Docker!`; o
+segundo, a versão do Compose; o terceiro, `enabled`.
+
+**Saiba o que o grupo `docker` significa:** a documentação avisa que ele
+dá **poder de root** a quem está nele, porque quem manda no Docker pode
+montar o disco inteiro dentro de um container. Num servidor com um único
+administrador, que já tem `sudo`, isso não muda nada. Mas não ponha mais
+ninguém nesse grupo.
+
 **Uma armadilha que vale saber desde já:** o Docker **não respeita o
-firewall do Ubuntu** (o `ufw`) para as portas que um container publica.
-Uma porta publicada como `8000:8000` fica aberta para a rede inteira,
-mesmo com o `ufw` dizendo que não. O Compose do Mii já se protege disso,
-porque publica as portas só em `127.0.0.1` (o próprio computador), e o
-Tunnel vai buscá-las ali. Qualquer porta nova precisa seguir o mesmo
+firewall do Ubuntu** (o `ufw`, do passo 8) para as portas que um container
+publica. Uma porta publicada como `8000:8000` fica aberta para a rede
+inteira, mesmo com o `ufw` dizendo que não. O Compose do Mii já se protege
+disso, porque publica as portas só em `127.0.0.1` (o próprio computador),
+e o Tunnel vai buscá-las ali. Qualquer porta nova precisa seguir o mesmo
 padrão.
 
 ## 7. Atualizações de segurança automáticas
 
-O Ubuntu Server costuma vir com as atualizações de segurança automáticas
-ligadas, pelo `unattended-upgrades`. Confirme:
+O Ubuntu Server vem com as atualizações de segurança automáticas ligadas,
+pelo `unattended-upgrades`. Aqui não se instala nada: só se confere.
+**No notebook:**
 
 ```
-systemctl status unattended-upgrades
-cat /etc/apt/apt.conf.d/20auto-upgrades
+systemctl is-enabled unattended-upgrades
+apt-config dump | grep -E 'APT::Periodic::(Update-Package-Lists|Unattended-Upgrade) |Unattended-Upgrade::Automatic-Reboot '
 ```
 
-O segundo tem de mostrar as linhas de atualização com o valor `"1"`.
+O primeiro responde `enabled`. No segundo, as duas linhas `APT::Periodic`
+têm de terminar em `"1"`. A linha `Automatic-Reboot`, se aparecer, tem de
+terminar em `"false"`; se não aparecer, também está desligado, que é o
+padrão.
 
-**O reinício automático**, quando uma atualização exige reiniciar, é uma
-opção do mesmo `unattended-upgrades`. Ele conversa com a decisão da
-criptografia: **com o disco criptografado, não ligue o reinício
-automático**, porque o notebook reiniciaria sozinho e ficaria parado
-pedindo a senha do disco. Sem a criptografia, o reinício automático de
-madrugada é uma boa escolha.
+**Por que o reinício automático fica desligado:** com o disco
+criptografado, o notebook reiniciaria sozinho de madrugada e ficaria
+parado, pedindo a senha do disco, até alguém digitá-la. Quando uma
+atualização pedir reinício, o próprio login avisa (`*** System restart
+required ***`), e você reinicia num momento em que puder digitar a senha.
+
+> Sem a criptografia, o reinício automático de madrugada seria uma boa
+> escolha. A opção é `Unattended-Upgrade::Automatic-Reboot`, em
+> `/etc/apt/apt.conf.d/50unattended-upgrades`.
 
 ## 8. Um firewall, para o que não é Docker
 
 Com o Tunnel, nada precisa entrar no notebook vindo da internet. O único
-acesso de fora é o seu SSH, e só da rede de casa. O `ufw` fecha o resto:
-negar o que entra, permitir o que sai, e abrir o SSH só para a rede local
-(por exemplo, `192.168.0.0/24`; use a faixa da sua rede, que aparece no
-passo 3). Confira a sintaxe em `man ufw` e, **antes de ligar o firewall**,
-permita o SSH, pelo mesmo motivo do passo 4: senão, a sessão cai e não
-volta.
+acesso de fora é o seu SSH, e só da rede de casa. **No notebook**, troque
+`192.168.0.0/24` pela faixa que você anotou no passo 3:
 
-Para confirmar: `sudo ufw status verbose`.
+```
+sudo ufw default deny incoming
+sudo ufw default allow outgoing
+sudo ufw allow from 192.168.0.0/24 to any port 22 proto tcp comment 'SSH, so da rede de casa'
+sudo ufw enable
+```
+
+A ordem importa: **a regra do SSH vem antes do `enable`**. Ligar o
+firewall antes de permitir o SSH derruba a sessão em que você está, e ela
+não volta — o mesmo tranca-fora do passo 4. O `enable` avisa que pode
+interromper conexões SSH e pede confirmação; com a regra já criada, pode
+responder `y`.
+
+Para confirmar:
+
+```
+sudo ufw status verbose
+```
+
+Tem de mostrar `Status: active`, `deny (incoming)`, `allow (outgoing)` e a
+regra da porta 22 vinda da sua faixa. E, no seu computador, abra uma
+sessão SSH nova para ver que ainda entra.
 
 ## Até aqui
 
 O notebook agora é um servidor: sem tela, acordado, administrado por SSH
 com chave, atualizado sozinho, com Docker e com firewall. Ainda não tem o
-Mii, e ainda não está na internet.
+Mii, e ainda não está na internet. Ele pode ficar fechado, num canto
+ventilado, na tomada e no cabo.
+
+Uma checagem final, **no notebook**, que repassa o guia inteiro de uma
+vez; cada linha deve bater com o que o passo correspondente pediu:
+
+```
+lsblk -f | grep crypto_LUKS
+sudo sshd -T | grep -i -E '^(passwordauthentication|kbdinteractiveauthentication)'
+systemctl is-enabled suspend.target
+docker compose version
+systemctl is-enabled docker unattended-upgrades
+sudo ufw status
+```
 
 ## Quando mudar de casa
 
@@ -261,9 +573,10 @@ O que muda é só a rede **de dentro** de casa:
   faixa da rede antiga. Se o roteador novo usar outra faixa (de
   `192.168.0.0/24` para `192.168.1.0/24`, por exemplo), o SSH fica
   bloqueado: o Mii continua no ar, mas administrar o notebook só pelo
-  teclado dele, até a regra ser trocada. Dá para trocá-la antes de
-  desmontar, se a faixa nova já for conhecida, ou na casa nova, com o
-  notebook aberto.
+  teclado dele, até a regra ser trocada. Se a faixa nova já for conhecida,
+  dá para acrescentá-la antes de desmontar, com o mesmo `sudo ufw allow`
+  do passo 8; na casa nova, apague a antiga com `sudo ufw status numbered`
+  e `sudo ufw delete` seguido do número dela.
 - **O Wi-Fi**, se o notebook não estiver no cabo: o nome e a senha da
   rede nova.
 
