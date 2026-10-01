@@ -23,7 +23,9 @@ fazem em dupla. Tres mudancas, todas para o cadastro:
 A Leitura da Biblia e a primeira parte da semana, a unica com lugar fixo
 (decisao do dono). Ela e reconhecida pela coluna `primeira`, e nao pelo
 nome: renomear a parte nao pode desfazer a regra. Um indice unico parcial
-garante que so uma parte e a primeira.
+garante que so uma parte e a primeira, e um CHECK, que ela nunca fica
+desativada nem fechada aos irmaos: "o sistema sempre tem de ter Leitura
+da Biblia", nas palavras do dono.
 
 Por que Leitura e Discurso entram aqui, e nao pela tela de cadastro: o
 sistema precisa reconhece-las -- a Leitura por ser a primeira, o Discurso
@@ -71,7 +73,11 @@ def upgrade() -> None:
             ADD COLUMN primeira boolean NOT NULL DEFAULT false,
             -- O mesmo teto do nome de pessoa. Antes nao havia, porque nenhum
             -- nome de parte vinha de fora.
-            ADD CONSTRAINT tipo_de_parte_nome_curto CHECK (char_length(nome) <= 100)
+            ADD CONSTRAINT tipo_de_parte_nome_curto CHECK (char_length(nome) <= 100),
+            -- Repete o que a API recusa, como os outros CHECK: um script
+            -- distraido nao tira a Leitura de cena.
+            ADD CONSTRAINT tipo_de_parte_primeira_sempre_de_irmaos
+                CHECK (NOT primeira OR (ativo AND para_irmaos))
     """)
     # O UNIQUE (nome) que ja existe distingue "Discurso" de "discurso". Para
     # quem le o seletor, sao a mesma parte cadastrada duas vezes.
@@ -154,6 +160,7 @@ def downgrade() -> None:
     op.execute("DROP INDEX tipo_de_parte_nome_sem_caixa")
     op.execute("""
         ALTER TABLE tipo_de_parte
+            DROP CONSTRAINT tipo_de_parte_primeira_sempre_de_irmaos,
             DROP CONSTRAINT tipo_de_parte_nome_curto,
             DROP COLUMN primeira,
             DROP COLUMN fila_dos_irmaos,

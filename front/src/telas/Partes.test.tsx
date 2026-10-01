@@ -370,6 +370,21 @@ describe("o Cadastro de partes", () => {
     ).toBeInTheDocument();
   });
 
+  it("a Leitura não se desativa nem sai dos irmãos, mas se renomeia", async () => {
+    await abrirEm(`/partes/${LEITURA}/editar`);
+
+    expect(await screen.findByLabelText("Nome")).toHaveValue("Leitura da Bíblia");
+    expect(
+      screen.getByRole("group", { name: "Quem pode fazer" }),
+    ).toHaveAccessibleDescription(
+      "É a primeira parte de toda semana, e é sempre de irmãos.",
+    );
+    expect(screen.queryByRole("radio", { name: "Irmãs" })).toBeNull();
+    expect(screen.getByRole("radio", { name: "Irmãos" })).toBeChecked();
+    expect(screen.getByRole("radio", { name: "Irmãs e irmãos" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Desativar/ })).toBeNull();
+  });
+
   it("acrescentar um grupo, sem fila em comum, não diz nada", async () => {
     marcadas.set(INICIANDO, { irmas: 14, irmaos: 0 });
     await abrirEm(`/partes/${INICIANDO}/editar`);

@@ -364,8 +364,14 @@ o ADR 0007. O preparo do notebook está em docs/guias/o-notebook-servidor.md)*
         de irmão, e o dono escolhe, parte por parte, se "Explicando" é de
         irmãs ou de irmão; a Leitura da Bíblia sempre primeiro
 22. [ ] Rodízio dos irmãos: duas filas (Leitura; Discurso com Explicando),
-        por quem fez há mais tempo; nenhum irmão repete no mês, e o
-        Discurso tem prioridade sobre a Leitura
+        por quem fez há mais tempo, **independentes** (quem fez Leitura em
+        outubro não vai para o fim da fila do Discurso; só não faz outra
+        parte em outubro); nenhum irmão repete no **mês do calendário**
+        (28/10 e 4/11 são meses diferentes), e o Discurso tem prioridade
+        sobre a Leitura. Decisão do dono em 01/10/2026: a regra do mês vale
+        **também para as irmãs**, e não trava -- a sugestão a respeita, e a
+        escolha manual que a quebra (uma substituição, por exemplo) leva um
+        aviso de que a pessoa já fez parte no mês
 
 O item 17, Mensagens, foi adiado pelo dono e está em "No radar".
 

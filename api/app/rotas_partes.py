@@ -164,6 +164,8 @@ def atualizar(
         )
     except partes.NomeRepetido as erro:
         raise _nome_repetido(erro) from erro
+    except partes.PrimeiraFixa as erro:
+        raise recusa("primeira_fixa", status.HTTP_409_CONFLICT) from erro
     if tipo is None:
         raise recusa("parte_nao_encontrada", status.HTTP_404_NOT_FOUND)
     return _resposta(tipo)

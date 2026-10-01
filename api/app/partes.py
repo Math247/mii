@@ -60,6 +60,14 @@ class Marcadas:
     irmaos: int
 
 
+class PrimeiraFixa(ValueError):
+    """Pediram para desativar a Leitura da Bíblia, ou tirá-la dos irmãos.
+
+    "O sistema sempre tem de ter Leitura da Bíblia" (decisão do dono): ela
+    é a primeira parte de toda semana. Renomear continua podendo.
+    """
+
+
 class NomeRepetido(ValueError):
     """Já existe uma parte com este nome, sem diferença de maiúsculas."""
 
@@ -173,10 +181,13 @@ def atualizar(
         # O FOR UPDATE trava a linha antes da conferência do nome, e ela
         # vem antes, para que um id inexistente seja o erro respondido.
         cursor.execute(
-            "SELECT 1 FROM tipo_de_parte WHERE id = %s FOR UPDATE", (tipo_id,)
+            "SELECT primeira FROM tipo_de_parte WHERE id = %s FOR UPDATE", (tipo_id,)
         )
-        if cursor.fetchone() is None:
+        linha = cursor.fetchone()
+        if linha is None:
             return None
+        if linha[0] and not (ativo and para_irmaos):
+            raise PrimeiraFixa("a primeira parte fica ativa e de irmãos")
         _conferir_nome(cursor, nome, exceto=tipo_id)
         with _nome_unico():
             cursor.execute(
