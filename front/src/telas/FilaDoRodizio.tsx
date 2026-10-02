@@ -23,7 +23,9 @@ export type EstadoDaFila =
 export type EstadoDasFilasDosIrmaos =
   | { nome: "carregando" }
   | { nome: "erro" }
-  | { nome: "pronta"; filas: FilaDosIrmaos[] };
+  // `atualizando`: as filas da data anterior ficam na tela, marcadas, até as
+  // da nova chegarem -- as posições e as ausências são da data.
+  | { nome: "pronta"; filas: FilaDosIrmaos[]; atualizando: boolean };
 
 const APOIO =
   "Quem nunca fez vem primeiro; depois, quem fez há mais tempo. No empate, ordem alfabética.";
@@ -339,7 +341,12 @@ function FilasDosIrmaos({
         // focá-la; no celular o -1 só serve para receber o foco depois de
         // "Tentar de novo".
         tabIndex={larga ? 0 : -1}
-        aria-busy={estado.nome === "carregando" ? true : undefined}
+        aria-busy={
+          estado.nome === "carregando" ||
+          (estado.nome === "pronta" && estado.atualizando)
+            ? true
+            : undefined
+        }
       >
         {estado.nome === "carregando" && (
           <Esqueleto texto="Carregando as filas dos irmãos…" linhas={3} />

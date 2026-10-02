@@ -1402,8 +1402,9 @@ describe("a sugestão de duplas", () => {
     ]);
     const data = await prontaParaPreencher();
     await preencher(1, "Iniciando conversas", "Irmã Alfa", "Irmã Beta");
+    // A fala também traz a frase do mês (as duas têm parte em setembro).
     const anuncio = await within(falaDaParte(1)).findByText(
-      "Este par já aconteceu antes.",
+      /Este par já aconteceu antes\./,
     );
 
     await usuario.clear(data);
@@ -1415,7 +1416,7 @@ describe("a sugestão de duplas", () => {
 
     // O mesmo nó: nada foi anunciado de novo. Um nó novo seria o leitor
     // de tela repetindo o aviso em cada cartão ao mesmo tempo.
-    expect(within(falaDaParte(1)).getByText("Este par já aconteceu antes.")).toBe(
+    expect(within(falaDaParte(1)).getByText(/Este par já aconteceu antes\./)).toBe(
       anuncio,
     );
   });
@@ -2914,6 +2915,69 @@ describe("a parte de irmão", () => {
     await waitFor(() =>
       expect(nela.getByRole("button", { name: "Tentar de novo" })).toHaveFocus(),
     );
+  });
+
+  it("diz de uma vez, para o leitor de tela, quais partes têm alguém com parte no mês", async () => {
+    semanas.set("2026-09-09", [
+      { tipo_de_parte_id: LEITURA, principal_id: 33, ajudante_id: null },
+      { tipo_de_parte_id: INICIANDO, principal_id: 1, ajudante_id: 2 },
+    ]);
+    await comData();
+    await escolher(within(parte(1)).getByLabelText("Irmão"), "Irmão Bravo");
+    await preencher(2, "Cultivando o interesse", "Irmã Alfa", "Irmã Gama");
+
+    expect(
+      await screen.findByText(
+        "Com esta data, há quem já tenha parte em setembro: veja as partes 1 e 2.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("a troca de nome que cai em quem já tem parte no mês é anunciada no cartão", async () => {
+    semanas.set("2026-09-09", [
+      { tipo_de_parte_id: LEITURA, principal_id: 33, ajudante_id: null },
+    ]);
+    await comData();
+
+    await escolher(within(parte(1)).getByLabelText("Irmão"), "Irmão Bravo");
+
+    const anuncio = within(parte(1))
+      .getAllByRole("status")
+      .map((r) => r.textContent);
+    expect(anuncio).toContain("Irmão Bravo já tem parte em setembro, no dia 9.");
+  });
+
+  it("ao trocar de data, as filas dos irmãos da data anterior ficam marcadas como ocupadas", async () => {
+    const original = globalThis.fetch;
+    let soltar: () => void = () => {};
+    let segurar = false;
+    const gate = new Promise<void>((resolver) => {
+      soltar = resolver;
+    });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (caminho: string, opcoes?: RequestInit) => {
+        if (segurar && String(caminho).startsWith("/api/filas-dos-irmaos")) await gate;
+        return original(caminho, opcoes);
+      }),
+    );
+    const data = await comData();
+    const dobra = screen.getByText("Ver as filas dos irmãos").closest("details");
+    const ocupada = () => (dobra as HTMLElement).querySelector("[aria-busy='true']");
+    expect(ocupada()).toBeNull();
+
+    segurar = true;
+    fireEvent.change(data, { target: { value: "2026-09-30" } });
+
+    await waitFor(() => expect(ocupada()).not.toBeNull());
+    // As opções do campo não seguem uma ordem de outra data.
+    expect(
+      textos(within(parte(1)).getByLabelText("Irmão")).some((t) =>
+        t?.includes("na fila"),
+      ),
+    ).toBe(false);
+    soltar();
+    await waitFor(() => expect(ocupada()).toBeNull());
   });
 
   it("na tela larga, o painel junta as filas, uma seção aberta por vez", async () => {

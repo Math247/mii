@@ -50,6 +50,10 @@ export function etiquetasConhecidas(codigos: string[]): (Etiqueta | "trocado")[]
 }
 
 /** "a Parte 2", "as partes 2 e 3", "as partes 1, 2 e 4". */
+export function citarPartes(numeros: number[]): string {
+  return partes(numeros);
+}
+
 function partes(numeros: number[]): string {
   if (numeros.length === 1) return `a Parte ${numeros[0]}`;
   const ultimo = numeros[numeros.length - 1];
