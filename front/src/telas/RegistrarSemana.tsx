@@ -37,6 +37,7 @@ import { useTelaLarga } from "../largura";
 import { ordenarPorNome } from "../ordenar";
 import {
   anuncioDaOutra,
+  citarPartes,
   ETIQUETAS,
   etiquetasConhecidas,
   recusasNoTeto,
@@ -612,10 +613,15 @@ function Formulario({
     if (!haPartesDeIrmao) return;
     let vale = true;
     setFilasDosIrmaos((antes) =>
-      antes.nome === "pronta" ? antes : { nome: "carregando" },
+      antes.nome === "pronta"
+        ? { ...antes, atualizando: true }
+        : { nome: "carregando" },
     );
     buscarFilasDosIrmaos(sem, sem)
-      .then((filas) => vale && setFilasDosIrmaos({ nome: "pronta", filas }))
+      .then(
+        (filas) =>
+          vale && setFilasDosIrmaos({ nome: "pronta", filas, atualizando: false }),
+      )
       .catch(() => vale && setFilasDosIrmaos({ nome: "erro" }));
     return () => {
       vale = false;
@@ -658,6 +664,11 @@ function Formulario({
     }
     return naFila?.get(pessoa.id)?.ausente_ate ?? null;
   }
+
+  /** Os números das partes que têm alguém com parte no mês da reunião. */
+  const partesComMes = partes.flatMap((p, i) =>
+    mesDaParte(p).length > 0 ? [i + 1] : [],
+  );
 
   function situacaoDoPar(parte: Rascunho): SituacaoDoPar {
     // Principal e ajudante iguais não é par: é o erro que aparece ao
@@ -1583,6 +1594,15 @@ function Formulario({
                 Não foi possível conferir se esta data já tem registro.
               </p>
             )}
+            {/* Só para o leitor de tela: a etiqueta do mês está em cada
+                cartão, mas quem não vê só a encontraria cartão a cartão.
+                Diz de uma vez quais partes olhar. */}
+            {sem && partesComMes.length > 0 && (
+              <p className={estilo.soLeitor}>
+                Com esta data, há quem já tenha parte em {mesPorExtenso(sem)}: veja{" "}
+                {citarPartes(partesComMes)}.
+              </p>
+            )}
           </div>
           {consulta.estado === "falhou" && (
             <button
@@ -1845,6 +1865,7 @@ function CartaoDaParte({
     trocado,
     repetidoConferido,
     etiquetas.ausentes.map((a) => a.nome),
+    etiquetas.mes.map((m) => `${m.nome} já tem parte ${diasDoMes(m.dias)}.`),
   );
 
   /**
@@ -1917,7 +1938,9 @@ function CartaoDaParte({
   // Explicando, a do Discurso. Trocar a parte reordena as opções, e o
   // irmão escolhido continua escolhido.
   const filaDoTipo =
-    filasDosIrmaos.nome === "pronta" && tipoEscolhido !== null
+    filasDosIrmaos.nome === "pronta" &&
+    !filasDosIrmaos.atualizando &&
+    tipoEscolhido !== null
       ? filasDosIrmaos.filas.find((f) => f.tipos.includes(tipoEscolhido))
       : undefined;
   const posicaoNaFilaDosIrmaos = new Map(
@@ -2509,15 +2532,17 @@ function useFala(
   trocado: boolean,
   repetidoConferido: boolean,
   ausentes: string[],
+  mes: string[],
 ): { texto: string; vez: number } | null {
   const [fala, setFala] = useState<{ texto: string; vez: number } | null>(null);
   const antes = useRef({ dupla, trocado });
   const vez = useRef(0);
 
-  // `ausentes` é lido, mas não dispara: a lista muda também quando as
-  // ausências da data nova chegam, e isso não é gesto do dono nesta
-  // parte. Anunciar ali seria um anúncio por cartão ao mesmo tempo.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `ausentes` fica de fora de propósito, como explicado acima
+  // `ausentes` e `mes` são lidos, mas não disparam: as listas mudam também
+  // quando os dados da data nova chegam, e isso não é gesto do dono nesta
+  // parte. Anunciar ali seria um anúncio por cartão ao mesmo tempo. Quem
+  // anuncia a data é a região ao lado dela.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `ausentes` e `mes` ficam de fora de propósito, como explicado acima
   useEffect(() => {
     const anterior = antes.current;
     antes.current = { dupla, trocado };
@@ -2527,6 +2552,7 @@ function useFala(
       frases.push("Trocado por você. As observações da sugestão saíram.");
     }
     for (const nome of ausentes) frases.push(`${nome} está ausente nesta data.`);
+    frases.push(...mes);
     if (repetidoConferido) frases.push("Este par já aconteceu antes.");
     setFala(frases.length > 0 ? { texto: frases.join(" "), vez: ++vez.current } : null);
   }, [dupla, trocado, repetidoConferido]);
