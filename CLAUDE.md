@@ -381,6 +381,11 @@ o ADR 0007. O preparo do notebook está em docs/guias/o-notebook-servidor.md)*
         escolha manual que a quebra (uma substituição, por exemplo) leva um
         aviso de que a pessoa já fez parte no mês
 
+Ajuste de 02/10/2026, fora do roteiro numerado: **Contar as partes da
+semana**, um bloco em Registrar semana em que o dono diz quais partes a
+semana tem e quantas de cada, e o Mii monta os cartões (só acrescenta,
+usando antes os em branco). Spec em `docs/design-system.md`.
+
 O item 17, Mensagens, foi adiado pelo dono e está em "No radar".
 
 **Fase 6 — Território** *(em levantamento; requisitos e perguntas abertas em
@@ -412,16 +417,6 @@ docs/requisitos-do-territorio.md)*
   02/10/2026: no cadastro de uma irmã ou irmão, poder dizer desde o início
   que a pessoa está desativada (hoje se cadastra e depois se desativa). É
   uma caixa no formulário e um campo a mais na criação. Pequeno.
-- **Montar a semana pela estrutura, e não à mão.** Pedido do dono em
-  02/10/2026. O trabalho que dói é ir ao Hourglass, ver as partes, voltar ao
-  Mii e criar um cartão por parte. A ideia dele: em Registrar semana, dizer
-  **quais partes a semana tem e quantas de cada** ("sempre 1 Leitura; nesta
-  semana, 2 Iniciando conversas e 1 Explicando de irmã") e o Mii cria os
-  cartões já com a parte e o grupo escolhidos, e só falta o Preencher. Não
-  depende do Hourglass exportar nada. A estrutura da última semana pode ser
-  o ponto de partida. Importar direto do Hourglass, sem o dono dizer nada,
-  continua dependendo de ele oferecer um arquivo ou uma interface, e isso
-  não foi verificado.
 - **Esqueci minha senha.** Exige mandar e-mail, o que pede um serviço de
   envio que caiba em plano gratuito. O link precisa de token de uso único
   e com validade curta, e a resposta da tela não pode revelar se o e-mail
