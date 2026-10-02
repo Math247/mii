@@ -412,15 +412,16 @@ docs/requisitos-do-territorio.md)*
   02/10/2026: no cadastro de uma irmã ou irmão, poder dizer desde o início
   que a pessoa está desativada (hoje se cadastra e depois se desativa). É
   uma caixa no formulário e um campo a mais na criação. Pequeno.
-- **Importar a semana do Hourglass.** Pedido do dono em 02/10/2026: não ter
-  de montar a semana à mão. O Mii não sabe se o Hourglass exporta algo
-  (arquivo, área de transferência), e isso precisa ser visto antes. O
-  caminho mais provável e barato é **colar o texto do programa** numa caixa
-  em Registrar semana, e o Mii reconhecer as partes pelos nomes cadastrados,
-  preenchendo os cartões; o que não reconhecer fica para o dono. Importar
-  direto, sem colar, depende de o Hourglass oferecer um arquivo ou uma
-  interface. Fica uma pergunta para o dono: o que o Hourglass deixa copiar
-  ou exportar, com um exemplo de dados inventados.
+- **Montar a semana pela estrutura, e não à mão.** Pedido do dono em
+  02/10/2026. O trabalho que dói é ir ao Hourglass, ver as partes, voltar ao
+  Mii e criar um cartão por parte. A ideia dele: em Registrar semana, dizer
+  **quais partes a semana tem e quantas de cada** ("sempre 1 Leitura; nesta
+  semana, 2 Iniciando conversas e 1 Explicando de irmã") e o Mii cria os
+  cartões já com a parte e o grupo escolhidos, e só falta o Preencher. Não
+  depende do Hourglass exportar nada. A estrutura da última semana pode ser
+  o ponto de partida. Importar direto do Hourglass, sem o dono dizer nada,
+  continua dependendo de ele oferecer um arquivo ou uma interface, e isso
+  não foi verificado.
 - **Esqueci minha senha.** Exige mandar e-mail, o que pede um serviço de
   envio que caiba em plano gratuito. O link precisa de token de uso único
   e com validade curta, e a resposta da tela não pode revelar se o e-mail

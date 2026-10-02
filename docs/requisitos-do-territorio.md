@@ -102,41 +102,63 @@ quebra a ordem da rodada ou a preferência do dia.
 - Dirigentes entrando no Mii para avisar sozinhos que terminaram. Na V1, o
   dono registra.
 
-## Perguntas abertas
+## O que o dono respondeu (02/10/2026)
 
-**Respostas do dono mudam a spec. As seis primeiras são as que mais pesam.**
+- **Quem avisa que terminou:** na V1, **o dono registra**. O dirigente avisa
+  por fora do Mii.
+- **Dirigentes:** são **alguns** dos irmãos do cadastro, e não todos. Isso
+  pede uma marca na pessoa ("é dirigente"), e não uma lista à parte.
+- **Sábado e domingo:** o rodízio de dirigentes **não é feito no Mii**. Quem
+  dirige cada sábado e domingo vem de fora; ao registrar, o dono diz quem foi.
+- **Território pela metade:** se numa segunda o território não termina, ele
+  **continua com o dirigente da segunda até ser terminado**. Enquanto isso,
+  conta como pendente na rodada.
+- **Fotos:** o dono já as tem. O Mii só precisa de um lugar para guardá-las
+  e mostrá-las atrás do login.
+- **A mensagem de segunda:** é enviada **num grupo**, onde ele marca os
+  dirigentes com "@" e põe o número do território ao lado. Por isso o Mii
+  **não precisa guardar telefone nenhum**: ele monta o texto (nome do
+  dirigente e número do território, uma linha por dirigente) e o dono copia e
+  cola no grupo, fazendo as marcações. O "@" em si é do WhatsApp e não se
+  automatiza. Isso pode evoluir depois.
+- **Quantos territórios:** são **30**. Podem mudar (juntar, dividir,
+  renumerar), mas é raro. Então o cadastro de territórios tem edição, sem
+  precisar de uma tela sofisticada.
 
-1. **Quem avisa que terminou, e onde?** O dirigente avisa o dono, por fora
-   do Mii, e o dono registra? Ou os dirigentes terão uma conta no Mii (o
-   papel de "consulta" não basta, porque eles gravariam)? A recomendação é
-   começar com o dono registrando, e deixar a conta de dirigente para depois
-   da tela de administração de usuários.
-2. **Os dirigentes são pessoas do cadastro?** Cadastro dos irmãos (que já
-   existe) ou uma lista própria? E quem dirige em cada dia da semana: fica
-   configurado no Mii?
-3. **Sábado e domingo:** o rodízio de dirigentes também seria feito no Mii
-   (e vira uma designação, como a da reunião), ou o Mii só recebe o nome do
-   dirigente do dia?
-4. **Quando um território "acaba", ele acaba inteiro?** Pode ficar parte
-   dele para a próxima vez, ou um território que o dirigente largou no meio
-   volta para a rodada como pendente?
-5. **Dois dirigentes no mesmo território.** Pode acontecer (dois dias da
-   semana com o mesmo território em andamento)? A premissa é que não: um
-   território em andamento tem um dirigente só.
-6. **Fotos.** Onde elas ficam hoje (arquivo, celular, nuvem)? A recomendação é
-   guardá-las no próprio notebook servidor, atrás do login, já que o Mii só
-   usa ferramenta gratuita. Quantas são, e o tamanho aproximado?
-7. **Preferência do dia:** a lista é ordenada (o 1º é o mais preferido) ou
-   só um conjunto? E quando houver mais de um preferido pendente, vale o de
+### Uma regra nova: o dirigente faz outro território
+
+Pode acontecer de o dirigente estar com o território 2 e fazer o 3, por
+algum motivo. O Mii precisa aceitar isso, e a forma é separar duas coisas
+que pareciam uma só:
+
+- **O que o dirigente tem em mãos** (a atribuição): o território que ele
+  deveria fazer.
+- **O que foi feito** (o registro): qual território foi coberto, em que dia,
+  e por quem.
+
+Quando o dirigente do dia faz um território que não é o dele, o dono
+registra **o que foi feito de fato**. O 3 passa a contar como feito na
+rodada, e o 2 **continua com o dirigente, pendente**. Nada trava e nada é
+reatribuído por conta própria: o Mii só mostra que o dirigente fez algo fora
+do que tinha, como as etiquetas das designações. O mesmo vale para o dono
+dar a um dirigente um território diferente do proposto.
+
+Uma consequência que o dono ainda precisa confirmar: se o 3 era o que outro
+dirigente estava fazendo, ele deixa de estar em andamento com esse outro.
+
+## Perguntas que ainda estão abertas
+
+1. **Preferência do dia:** a lista é **ordenada** (o 1º é o mais preferido)
+   ou só um conjunto? Quando houver mais de um preferido pendente, vale o de
    menor número?
-8. **A mensagem de segunda:** o modelo de texto, e se sai um texto para todos
-   ou um por dirigente. O Mii guardaria o número de telefone dos dirigentes
-   (dado pessoal) ou o dono escolhe o contato no WhatsApp na hora?
-9. **Campanha:** quando uma campanha começa, os territórios em andamento dos
-   dirigentes são interrompidos ou terminam antes? E durante a campanha vale
+2. **Campanha:** quando ela começa, os territórios que os dirigentes têm em
+   mãos são **interrompidos ou terminam antes**? E durante a campanha vale
    a mesma regra de dia e preferência?
-10. **Histórico:** o dono quer que o Mii guarde as rodadas antigas (por
-    exemplo, quanto tempo cada rodada levou), ou só a rodada atual?
-11. **Quantos territórios, de fato**, e eles mudam (juntar, dividir,
-    renumerar)? Isso decide se o cadastro de territórios precisa de edição
-    ou se é praticamente fixo.
+3. **Histórico:** o Mii deve guardar as **rodadas antigas** (por exemplo,
+   quanto tempo cada rodada levou), ou só a rodada atual?
+4. **Dirigente de segunda a sexta:** o dirigente fixo de cada dia fica
+   configurado no Mii, ou o dono diz quem foi a cada registro, como no fim
+   de semana?
+5. **O território trocado:** se o dirigente fez o 3 e o 3 estava com outro
+   dirigente, o 3 sai da mão do outro? E o dirigente que fez o 3 fica ainda
+   com o 2, como descrito acima?
