@@ -1,0 +1,142 @@
+# Requisitos do território
+
+Levantados com o dono em 02/10/2026, **numa conversa só**, e ainda não
+conferidos com ele linha a linha. Este documento diz o que o Mii entendeu e
+o que ainda não sabe. Nada foi construído. A Fase 6 do roteiro começa quando
+as perguntas da última seção tiverem resposta, e a primeira coisa a fazer
+depois delas é a spec visual (agente `ux-ui`), como nas partes anteriores.
+
+## O que é
+
+O campo é o trabalho de pregar de casa em casa. Ele acontece **de segunda a
+domingo**, e cada dia tem um **dirigente**. O Mii passa a decidir **qual
+território cada dirigente recebe**, de modo que todos os territórios sejam
+feitos antes de qualquer um se repetir. É o mesmo espírito do rodízio das
+designações: o sistema propõe e controla o que já foi feito, e quem decide
+é o dono.
+
+O campo tem várias modalidades: cartas, carrinho e testemunho de casa em
+casa. **A V1 cobre só a de casa em casa.** As outras ficam de fora, mas o
+esquema não deve fixar "casa em casa" como a única possível (a mesma regra
+que o CLAUDE.md já impõe para "quarta-feira" e "dupla").
+
+## Como o dono descreve o jeito de trabalhar
+
+**Território.** Um território é formado por duas ou três quadras. Os
+territórios são numerados, "de 1 a 30, se não me engano", e cada um tem uma
+cor. Existe uma **foto do território inteiro**, com os números e as cores, e
+uma **foto de cada território**.
+
+**Dirigente do dia.**
+- De segunda a sexta, o dirigente de cada dia é **fixo**.
+- No sábado e no domingo, há **rodízio** de dirigentes.
+
+**O território do dirigente.** O dirigente recebe um território e **fica com
+ele até acabar**. O exemplo do dono: quem dirige na segunda e recebe o 3
+continua com o 3 nas segundas seguintes até terminá-lo. Quando termina, ele
+avisa e recebe outro. Um território pode levar mais de uma semana.
+
+**Rodada.** Uma rodada termina quando **todos** os territórios foram
+completados, e então começa outra. Dentro da rodada, nenhum território se
+repete. É a "fila" do campo, mas por rodada inteira, e não por quem fez há
+mais tempo.
+
+**Preferência por dia.** Alguns dias combinam mais com certos territórios:
+o sábado costuma ser dos mais longes, o domingo dos mais perto. O dono quer
+poder dizer, para cada dia, **quais territórios têm preferência** nele. Se os
+preferidos do dia acabam e a rodada ainda não terminou, o dirigente do dia
+recebe os que faltam. A preferência é, portanto, uma ordem de escolha, e não
+uma restrição.
+
+**Campanha.** Uma campanha dura **um ou dois meses**, e a duração é
+informada. Quando ela começa, a rodada em andamento **pausa** e uma
+**rodada nova começa do zero**. Quando a campanha acaba (a meta é cobrir o
+território no tempo designado), a rodada que estava pausada **volta de onde
+parou**. O que foi feito nela antes continua feito.
+
+**Mensagem de segunda.** Toda segunda-feira sai uma mensagem aos dirigentes
+com o número dos territórios deles.
+
+## O que isso pede do sistema, em termos de dados
+
+Uma primeira ideia, para ser discutida. Nada disso está decidido.
+
+- **Território:** número, nome ou cor, e as fotos (a geral é uma só).
+- **Rodada:** tem um início e um fim, e pode estar ativa, pausada ou
+  encerrada. É de um **tipo** (a comum ou a de uma campanha).
+- **Campanha:** início, fim previsto, e a rodada própria que ela abre. Ao
+  terminar, reativa a rodada que pausou. Duas rodadas ativas ao mesmo tempo
+  nunca existem.
+- **Território feito numa rodada:** qual território, em qual rodada, quando
+  terminou e quem o fez. É daqui que sai "o que falta".
+- **Atribuição:** dirigente, dia da semana, território, início e fim. É o
+  que o dirigente tem em mãos até avisar que acabou.
+- **Preferência do dia:** para cada dia da semana, a lista de territórios
+  preferidos, em ordem.
+- **Dirigente do dia:** fixo de segunda a sexta, em rodízio no fim de semana.
+
+Como nas designações, **o que falta numa rodada é derivado**: não se guarda
+"território 5 pendente", guarda-se o que foi feito, e o resto sai da conta.
+
+## O que o Mii faria com isso
+
+1. **Pedir território novo.** Quando um dirigente avisa que terminou, o Mii
+   propõe o próximo: o primeiro território **preferido do dia dele** que
+   ainda não foi feito na rodada ativa; se não houver, qualquer um que falte.
+2. **Controlar a rodada.** Mostrar o que falta, o que está em andamento e com
+   quem, e avisar quando a rodada fecha e outra começa.
+3. **Campanha.** Pausar a rodada, abrir a da campanha e, no fim, retomar.
+4. **Mensagem de segunda.** Montar o texto com os territórios de cada
+   dirigente. O envio fica com o dono, pelo link `wa.me` já previsto no
+   radar (a integração direta com o WhatsApp é cara).
+
+O princípio de sempre vale: o sistema propõe e sinaliza, e nunca bloqueia.
+O dono pode dar a um dirigente qualquer território, e a tela diz que ele
+quebra a ordem da rodada ou a preferência do dia.
+
+## O que fica fora da V1
+
+- Cartas, carrinho e qualquer outra modalidade além de casa em casa.
+- Quadras como unidade própria (a V1 trabalha com o território inteiro).
+- Registro de resultados do campo (horas, revisitas, publicações).
+- Dirigentes entrando no Mii para avisar sozinhos que terminaram. Na V1, o
+  dono registra.
+
+## Perguntas abertas
+
+**Respostas do dono mudam a spec. As seis primeiras são as que mais pesam.**
+
+1. **Quem avisa que terminou, e onde?** O dirigente avisa o dono, por fora
+   do Mii, e o dono registra? Ou os dirigentes terão uma conta no Mii (o
+   papel de "consulta" não basta, porque eles gravariam)? A recomendação é
+   começar com o dono registrando, e deixar a conta de dirigente para depois
+   da tela de administração de usuários.
+2. **Os dirigentes são pessoas do cadastro?** Cadastro dos irmãos (que já
+   existe) ou uma lista própria? E quem dirige em cada dia da semana: fica
+   configurado no Mii?
+3. **Sábado e domingo:** o rodízio de dirigentes também seria feito no Mii
+   (e vira uma designação, como a da reunião), ou o Mii só recebe o nome do
+   dirigente do dia?
+4. **Quando um território "acaba", ele acaba inteiro?** Pode ficar parte
+   dele para a próxima vez, ou um território que o dirigente largou no meio
+   volta para a rodada como pendente?
+5. **Dois dirigentes no mesmo território.** Pode acontecer (dois dias da
+   semana com o mesmo território em andamento)? A premissa é que não: um
+   território em andamento tem um dirigente só.
+6. **Fotos.** Onde elas ficam hoje (arquivo, celular, nuvem)? A recomendação é
+   guardá-las no próprio notebook servidor, atrás do login, já que o Mii só
+   usa ferramenta gratuita. Quantas são, e o tamanho aproximado?
+7. **Preferência do dia:** a lista é ordenada (o 1º é o mais preferido) ou
+   só um conjunto? E quando houver mais de um preferido pendente, vale o de
+   menor número?
+8. **A mensagem de segunda:** o modelo de texto, e se sai um texto para todos
+   ou um por dirigente. O Mii guardaria o número de telefone dos dirigentes
+   (dado pessoal) ou o dono escolhe o contato no WhatsApp na hora?
+9. **Campanha:** quando uma campanha começa, os territórios em andamento dos
+   dirigentes são interrompidos ou terminam antes? E durante a campanha vale
+   a mesma regra de dia e preferência?
+10. **Histórico:** o dono quer que o Mii guarde as rodadas antigas (por
+    exemplo, quanto tempo cada rodada levou), ou só a rodada atual?
+11. **Quantos territórios, de fato**, e eles mudam (juntar, dividir,
+    renumerar)? Isso decide se o cadastro de territórios precisa de edição
+    ou se é praticamente fixo.

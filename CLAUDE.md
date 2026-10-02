@@ -55,6 +55,14 @@ o esquema do banco **não deve fixar "quarta-feira" nem "dupla"** como
 verdades imutáveis, e as regras de rodízio devem ser escritas de forma que
 possam vir a ser configuráveis, em vez de constantes no código.
 
+**Território (o campo).** Terceira direção, declarada pelo dono em
+02/10/2026: controlar quais territórios cada dirigente recebe no campo, em
+rodadas. É um domínio novo, e não mais uma parte da reunião: tem as suas
+próprias entidades (território, rodada, campanha). Compartilha com o resto
+o login, os papéis, o cadastro de pessoas e as mensagens. O levantamento
+está em `docs/requisitos-do-territorio.md`; **nada foi construído**, e as
+perguntas abertas lá precisam de resposta antes da spec.
+
 Duas direções foram **descartadas** e não devem guiar decisão nenhuma:
 servir a várias congregações isoladas entre si, e virar produto genérico
 de escalas para qualquer tipo de grupo. Não há coluna de organização a
@@ -375,6 +383,13 @@ o ADR 0007. O preparo do notebook está em docs/guias/o-notebook-servidor.md)*
 
 O item 17, Mensagens, foi adiado pelo dono e está em "No radar".
 
+**Fase 6 — Território** *(em levantamento; requisitos e perguntas abertas em
+docs/requisitos-do-territorio.md)*
+23. [ ] Território, V1: só o campo de casa em casa. Territórios numerados,
+        rodada (todos feitos), dirigente do dia com território até
+        terminá-lo, preferência por dia, campanha que pausa a rodada, e a
+        mensagem de segunda com os territórios dos dirigentes
+
 **No radar** *(pedidos do dono, sem fase definida)*
 
 - **Mensagens para as irmãs.** Era o item 17 da Fase 5, e o dono o adiou
@@ -383,11 +398,29 @@ O item 17, Mensagens, foi adiado pelo dono e está em "No radar".
   um modelo salvo e enviar pelo próprio celular. Se voltar, a saída
   gratuita é o link `wa.me`, que abre o WhatsApp com o texto já escrito
   para a irmã e deixa o envio com o dono.
-- **Cadastro de conta a partir da tela de login.** Precisa ser decidido
-  antes quem pode se cadastrar. Um cadastro aberto deixaria qualquer
-  pessoa da internet criar conta e ver dados pessoais das irmãs; o caminho
-  provável é um cadastro por convite, em que quem monta a escala libera o
-  acesso e define o papel. Conversa com o ADR 0005.
+- **Administração de usuários e convites.** Pedido do dono em 02/10/2026,
+  no lugar de uma tela de cadastro aberta. Uma tela, só para o
+  administrador, que lista as contas, muda o papel (quem monta a escala, quem
+  só consulta), desativa e **convida**. O convite é um link de uso único e
+  validade curta, que o administrador copia e manda pelo WhatsApp: não
+  precisa de serviço de e-mail, o que cabe na regra de só ferramenta
+  gratuita. Uma conta só nasce por convite, então qualquer pessoa da
+  internet continua sem poder criar uma. Conversa com o ADR 0005 e com a
+  defesa contra enumeração que o login já tem. Hoje a conta é criada à mão
+  por `criar_usuario.py`.
+- **Cadastrar já como desativada ou desativado.** Pedido do dono em
+  02/10/2026: no cadastro de uma irmã ou irmão, poder dizer desde o início
+  que a pessoa está desativada (hoje se cadastra e depois se desativa). É
+  uma caixa no formulário e um campo a mais na criação. Pequeno.
+- **Importar a semana do Hourglass.** Pedido do dono em 02/10/2026: não ter
+  de montar a semana à mão. O Mii não sabe se o Hourglass exporta algo
+  (arquivo, área de transferência), e isso precisa ser visto antes. O
+  caminho mais provável e barato é **colar o texto do programa** numa caixa
+  em Registrar semana, e o Mii reconhecer as partes pelos nomes cadastrados,
+  preenchendo os cartões; o que não reconhecer fica para o dono. Importar
+  direto, sem colar, depende de o Hourglass oferecer um arquivo ou uma
+  interface. Fica uma pergunta para o dono: o que o Hourglass deixa copiar
+  ou exportar, com um exemplo de dados inventados.
 - **Esqueci minha senha.** Exige mandar e-mail, o que pede um serviço de
   envio que caiba em plano gratuito. O link precisa de token de uso único
   e com validade curta, e a resposta da tela não pode revelar se o e-mail
