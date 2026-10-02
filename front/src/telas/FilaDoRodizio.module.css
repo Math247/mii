@@ -235,8 +235,16 @@
   border-top: 1px solid var(--cor-borda);
 }
 
+/* O título e o apoio quebram em mais linhas numa janela estreita, e o que
+   sobrava da conta fixa escapava do cartão. Daí o teto da lista descontar
+   mais, o piso para ela não sumir, e o painel rolar por inteiro se mesmo
+   assim não couber -- nunca para fora do cartão roxo. */
+.comIrmaos {
+  overflow-y: auto;
+}
+
 .comIrmaos .rolagem {
-  max-height: calc(100dvh - 22rem);
+  max-height: max(12rem, calc(100dvh - 26rem));
 }
 
 /* No celular, um cartão só com as duas dobras, separadas por uma divisória. */

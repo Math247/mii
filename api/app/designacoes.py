@@ -113,6 +113,13 @@ def buscar_semana(data: datetime.date) -> list[Parte]:
         return _buscar_semana(cursor, data)
 
 
+def datas_registradas() -> list[datetime.date]:
+    """As datas que têm ao menos uma parte registrada, da mais antiga à nova."""
+    with conexao() as conn, conn.cursor() as cursor:
+        cursor.execute("SELECT DISTINCT data FROM designacao ORDER BY data")
+        return [linha[0] for linha in cursor.fetchall()]
+
+
 def substituir_semana(
     data: datetime.date, partes: Sequence[Parte]
 ) -> tuple[int, list[Parte]]:

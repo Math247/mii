@@ -1,5 +1,7 @@
 """As rotas das semanas e do histórico de cada irmã.
 
+- `GET /api/semanas`: as datas que já têm registro. É o que a tela usa para
+  propor a próxima quarta-feira sem reunião registrada.
 - `GET /api/semanas/{data}`: as partes registradas numa data. Uma data sem
   registro devolve a lista vazia, e não 404: "esta semana ainda não foi
   registrada" é o estado normal de toda semana futura, não um erro.
@@ -138,6 +140,15 @@ def _semana(data: datetime.date, partes: list[designacoes.Parte]) -> SemanaRespo
             for p in partes
         ],
     )
+
+
+class DatasRegistradas(BaseModel):
+    datas: list[datetime.date]
+
+
+@roteador.get("/semanas")
+def datas_registradas(_: UsuarioAtual) -> DatasRegistradas:
+    return DatasRegistradas(datas=designacoes.datas_registradas())
 
 
 @roteador.get("/semanas/{data}")

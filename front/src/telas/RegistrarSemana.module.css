@@ -392,6 +392,10 @@
   font-size: var(--fs-200);
 }
 
+.sublinhaContagem + .sublinhaContagem {
+  margin-top: var(--esp-3);
+}
+
 .nomeContado {
   min-width: 0;
 }

@@ -2,6 +2,7 @@ import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router";
 import {
   buscarAusentes,
+  buscarDatasRegistradas,
   buscarFila,
   buscarFilasDosIrmaos,
   buscarNoMes,
@@ -21,6 +22,7 @@ import {
   sugerirSemana,
   type TipoDeParte,
 } from "../api/cliente";
+import { hojeLocal } from "../ausencias";
 import { Aviso } from "../componentes/Aviso";
 import { BotaoOcupavel } from "../componentes/BotaoOcupavel";
 import { Cabecalho } from "../componentes/Cabecalho";
@@ -28,7 +30,14 @@ import { Caixa } from "../componentes/Caixa";
 import { IconeDeAlerta } from "../componentes/IconeDeAlerta";
 import { IconeDeAtencao, IconeDeLapis } from "../componentes/IconesDaEtiqueta";
 import { Opcao } from "../componentes/Opcao";
-import { dataCurta, dataDaFila, diasDoMes, mesPorExtenso, partesNoMes } from "../datas";
+import {
+  dataCurta,
+  dataDaFila,
+  diasDoMes,
+  mesPorExtenso,
+  partesNoMes,
+  proximaQuartaLivre,
+} from "../datas";
 import botoes from "../estilos/botoes.module.css";
 import campos from "../estilos/formulario.module.css";
 import {
@@ -456,6 +465,11 @@ function Formulario({
   // se a conferência falhou, ou quantas partes ela já tinha gravadas.
   const [consulta, setConsulta] = useState<Consulta>({ estado: "sem_data" });
   const [tentativa, setTentativa] = useState(0);
+  // Pede a data proposta: a primeira quarta sem reunião registrada. Sobe a
+  // cada recomeço, para a semana seguinte já vir à mão depois de salvar.
+  const [proposta, setProposta] = useState(0);
+  const dataAgora = useRef(data);
+  dataAgora.current = data;
   const [erros, setErros] = useState<Erros>({});
   const [erroGeral, setErroGeral] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
@@ -743,6 +757,24 @@ function Formulario({
       vale = false;
     };
   }, [data, tentativa]);
+
+  // A data que a tela propõe ao abrir. Se a lista não vier, o campo fica
+  // vazio como antes: propor é um favor, e não pode atrapalhar. E quem já
+  // escolheu uma data antes da resposta chegar não é atropelado.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `proposta` é só o gatilho
+  useEffect(() => {
+    let vale = true;
+    buscarDatasRegistradas()
+      .then((datas) => {
+        if (vale && dataAgora.current === "") {
+          setData(proximaQuartaLivre(hojeLocal(), datas));
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      vale = false;
+    };
+  }, [proposta]);
 
   // A sugestão foi calculada para a data anterior; na nova, as contas
   // seriam outras. As etiquetas dela saem, e a parte diz por quê -- a
@@ -1541,6 +1573,7 @@ function Formulario({
     // teste conseguiria distinguir do primeiro.
     origem.current = null;
     setData("");
+    setProposta((n) => n + 1);
     setPartes(inicial(todosOsTipos));
     setErros({});
     setNova(null);

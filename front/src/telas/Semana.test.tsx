@@ -49,6 +49,7 @@ const TIPOS = [
 let tipos: typeof TIPOS;
 let pessoas: Pessoa[];
 let semanas: Map<string, Parte[]>;
+let datasRegistradas: string[] | null;
 let papel: string;
 let falhasDaSemana: number;
 let falharFila: boolean;
@@ -383,6 +384,7 @@ beforeEach(() => {
   ];
   tipos = TIPOS;
   semanas = new Map();
+  datasRegistradas = null;
   papel = "administrador";
   falhasDaSemana = 0;
   falharFila = false;
@@ -472,6 +474,14 @@ beforeEach(() => {
       if (endereco.pathname === "/api/pares") {
         if (sem && segurarPares) await segurarPares;
         return falharPares ? json({ detail: "erro" }, 500) : json(pares(sem));
+      }
+
+      if (caminho === "/api/semanas") {
+        // Sem `datasRegistradas`, a lista falha e o campo fica vazio, como
+        // os testes antigos esperam; os testes da data proposta a ligam.
+        return datasRegistradas === null
+          ? json({ detail: "erro" }, 500)
+          : json({ datas: [...datasRegistradas, ...semanas.keys()].sort() });
       }
 
       const semana = caminho.match(/^\/api\/semanas\/([\d-]+)$/);
@@ -564,6 +574,56 @@ function linhasDaFila(): string[] {
     .getAllByRole("listitem")
     .map((li) => li.textContent ?? "");
 }
+
+describe("a data proposta", () => {
+  beforeEach(() => {
+    // Só o relógio: os temporizadores reais seguem, que o resto depende deles.
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 9, 2, 12) });
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it("abre na próxima quarta sem reunião, pulando as registradas", async () => {
+    datasRegistradas = ["2026-10-07"];
+
+    const data = await abrirSemana({ esperarFila: false });
+
+    await waitFor(() => expect(data).toHaveValue("2026-10-14"));
+  });
+
+  it("deixa trocar o dia, para a terça que acontece duas vezes no ano", async () => {
+    datasRegistradas = [];
+    const data = await abrirSemana({ esperarFila: false });
+    await waitFor(() => expect(data).toHaveValue("2026-10-07"));
+
+    await usuario.clear(data);
+    await usuario.type(data, "2026-10-06");
+
+    expect(data).toHaveValue("2026-10-06");
+  });
+
+  it("fica vazia se a lista das datas não vier", async () => {
+    datasRegistradas = null;
+
+    const data = await abrirSemana({ esperarFila: false });
+    await screen.findByLabelText("Data da reunião");
+
+    expect(data).toHaveValue("");
+  });
+
+  it("propõe a quarta seguinte depois de salvar", async () => {
+    datasRegistradas = [];
+    const data = await abrirSemana({ esperarFila: false });
+    await waitFor(() => expect(data).toHaveValue("2026-10-07"));
+    await preencher(1, "Iniciando conversas", "Irmã Alfa", "Irmã Beta");
+
+    await usuario.click(screen.getByRole("button", { name: "Salvar semana" }));
+
+    await avisoDeSucesso(/Semana de 07\/10\/2026 registrada/);
+    await waitFor(() =>
+      expect(screen.getByLabelText("Data da reunião")).toHaveValue("2026-10-14"),
+    );
+  });
+});
 
 describe("registrar semana", () => {
   it("grava a semana, anuncia e deixa o formulário pronto para a próxima", async () => {

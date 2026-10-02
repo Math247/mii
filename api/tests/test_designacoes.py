@@ -86,6 +86,25 @@ def test_semana_sem_registro_e_lista_vazia_e_nao_404(
     assert resposta.json() == {"data": DATA, "partes": []}
 
 
+def test_lista_as_datas_com_registro_em_ordem(
+    cliente: TestClient, tipos: list[int], irmas: list[int]
+) -> None:
+    a, b, c, d = irmas
+    # Duas datas gravadas fora de ordem; a que ficou vazia não aparece.
+    _gravar(cliente, "2999-03-17", [_parte(tipos[0], a, b)])
+    _gravar(cliente, "2999-03-10", [_parte(tipos[0], c, d)])
+    _gravar(cliente, "2999-03-24", [_parte(tipos[0], a, b)])
+    _gravar(cliente, "2999-03-24", [])
+
+    datas = cliente.get("/api/semanas").json()["datas"]
+
+    assert [d for d in datas if d.startswith("2999-03")] == ["2999-03-10", "2999-03-17"]
+
+
+def test_datas_registradas_pedem_sessao(cliente: TestClient) -> None:
+    assert cliente.get("/api/semanas").status_code == 401
+
+
 def test_gravar_e_ler_a_semana(
     cliente: TestClient, tipos: list[int], irmas: list[int]
 ) -> None:

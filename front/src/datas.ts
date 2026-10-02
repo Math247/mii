@@ -77,3 +77,20 @@ export function partesNoMes(dias: string[], anoAtual: number): string {
   if (dias.length === 1) return `parte em ${dataDaFila(primeiro, anoAtual)}`;
   return `${dias.length} partes em ${mesPorExtenso(primeiro)}`;
 }
+
+/**
+ * A primeira quarta-feira, de hoje em diante, que ainda não tem reunião
+ * registrada. É a data que Registrar semana propõe ao abrir: quem monta o
+ * mês segue a fila das quartas, e a terça que acontece duas vezes no ano é
+ * escolhida à mão. Hoje conta, se for quarta e ainda estiver sem registro.
+ */
+export function proximaQuartaLivre(hoje: string, registradas: string[]): string {
+  const ocupadas = new Set(registradas);
+  const dia = comoDiaEmUtc(hoje);
+  // 3 = quarta-feira. O avanço até ela vai de 0 a 6 dias.
+  dia.setUTCDate(dia.getUTCDate() + ((3 - dia.getUTCDay() + 7) % 7));
+  while (ocupadas.has(dia.toISOString().slice(0, 10))) {
+    dia.setUTCDate(dia.getUTCDate() + 7);
+  }
+  return dia.toISOString().slice(0, 10);
+}

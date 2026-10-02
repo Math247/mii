@@ -342,6 +342,12 @@ export type Historico = {
   substituicoes_depois: number;
 };
 
+/** As datas que já têm reunião registrada, da mais antiga à mais nova. */
+export async function buscarDatasRegistradas(): Promise<string[]> {
+  const resposta = await pedir("/api/semanas");
+  return ((await resposta.json()) as { datas: string[] }).datas;
+}
+
 /** As partes registradas numa data. Semana sem registro vem vazia. */
 export async function buscarSemana(data: string): Promise<Parte[]> {
   const resposta = await pedir(`/api/semanas/${data}`);
