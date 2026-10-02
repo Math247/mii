@@ -2980,6 +2980,222 @@ describe("a parte de irmão", () => {
     await waitFor(() => expect(ocupada()).toBeNull());
   });
 
+  // ----- Contar as partes da semana -----
+
+  const bloco = () =>
+    screen.getByText("Contar as partes da semana").closest("details") as HTMLElement;
+  const mais = (nome: string) =>
+    within(bloco()).getByRole("button", { name: `Mais ${nome}` });
+  const menos = (nome: string) =>
+    within(bloco()).getByRole("button", { name: `Menos ${nome}` });
+  const montar = () =>
+    usuario.click(within(bloco()).getByRole("button", { name: "Montar os cartões" }));
+  const resumo = () => within(bloco()).getAllByRole("status")[0] as HTMLElement;
+  const numeroDe = (nome: string) =>
+    within(within(bloco()).getByRole("group", { name: nome })).getByText(/^\d+$/);
+
+  it("os contadores começam com a Leitura em 1 e o resto em 0, com sublinhas no Explicando", async () => {
+    await abrirSemana();
+
+    expect(bloco()).toHaveAttribute("open");
+    expect(numeroDe("Leitura da Bíblia")).toHaveTextContent("1");
+    expect(numeroDe("Iniciando conversas")).toHaveTextContent("0");
+    expect(numeroDe("Explicando suas crenças, irmãs, em dupla")).toHaveTextContent("0");
+    expect(numeroDe("Explicando suas crenças, irmão, sozinho")).toHaveTextContent("0");
+    expect(within(bloco()).queryByText("Parte Antiga")).toBeNull();
+  });
+
+  it("o menos no zero fica indisponível mas focável, e não faz nada", async () => {
+    await abrirSemana();
+    const botao = menos("Iniciando conversas");
+
+    expect(botao).toHaveAttribute("aria-disabled", "true");
+    botao.focus();
+    expect(botao).toHaveFocus();
+    await usuario.click(botao);
+    expect(numeroDe("Iniciando conversas")).toHaveTextContent("0");
+  });
+
+  it("o toque no mais anuncia o número novo", async () => {
+    await abrirSemana();
+
+    await usuario.click(mais("Iniciando conversas"));
+    await usuario.click(mais("Iniciando conversas"));
+
+    expect(numeroDe("Iniciando conversas")).toHaveTextContent("2");
+    expect(
+      within(bloco())
+        .getAllByRole("status")
+        .map((r) => r.textContent),
+    ).toContain("Iniciando conversas: 2.");
+  });
+
+  it("monta os cartões que faltam, usa o em branco primeiro, e leva o foco à primeira parte montada", async () => {
+    await abrirSemana();
+    await usuario.click(mais("Iniciando conversas"));
+    await usuario.click(mais("Iniciando conversas"));
+    await usuario.click(mais("Explicando suas crenças, irmãs, em dupla"));
+
+    await montar();
+
+    // A Parte 2 já existia em branco: o Mii a usa, em vez de pular para a 3.
+    expect(within(parte(1)).getByLabelText("Qual parte")).toHaveDisplayValue(
+      "Leitura da Bíblia",
+    );
+    expect(within(parte(2)).getByLabelText("Qual parte")).toHaveDisplayValue(
+      "Iniciando conversas",
+    );
+    expect(within(parte(3)).getByLabelText("Qual parte")).toHaveDisplayValue(
+      "Iniciando conversas",
+    );
+    expect(within(parte(4)).getByLabelText("Qual parte")).toHaveDisplayValue(
+      "Explicando suas crenças",
+    );
+    // O grupo já vem marcado: depois, só falta o Preencher.
+    expect(opcao(4, "Irmãs, em dupla")).toBeChecked();
+    expect(screen.queryByRole("region", { name: "Parte 5" })).toBeNull();
+    expect(resumo()).toHaveTextContent(
+      "Partes 2, 3 e 4 montadas: 2 Iniciando conversas e 1 Explicando suas crenças, de irmãs. Agora, Preencher sugere os nomes.",
+    );
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { name: "Parte 2" })).toHaveFocus(),
+    );
+    // Montar não fecha o bloco: um bloco que some ao ser usado esconderia os números.
+    expect(bloco()).toHaveAttribute("open");
+  });
+
+  it("o resumo de Montar sai quando os cartões mudam, porque já não seria verdade", async () => {
+    await abrirSemana();
+    await usuario.click(mais("Iniciando conversas"));
+    await montar();
+    expect(resumo()).toHaveTextContent("Parte 2 montada: Iniciando conversas.");
+
+    await usuario.click(screen.getByRole("button", { name: "Remover a Parte 2" }));
+
+    expect(resumo()).toBeEmptyDOMElement();
+  });
+
+  it("todos os cartões montados entram com a animação, e não só o primeiro", async () => {
+    await abrirSemana();
+    await usuario.click(mais("Iniciando conversas"));
+    await usuario.click(mais("Iniciando conversas"));
+    await usuario.click(mais("Iniciando conversas"));
+
+    await montar();
+
+    // A Parte 2 já existia em branco; as partes 3 e 4 chegaram agora.
+    expect(parte(3).className).toMatch(/entra/);
+    expect(parte(4).className).toMatch(/entra/);
+    expect(parte(2).className).not.toMatch(/entra/);
+  });
+
+  it("montar de novo, com os mesmos números, não duplica nada", async () => {
+    await abrirSemana();
+    await usuario.click(mais("Iniciando conversas"));
+    await montar();
+
+    await montar();
+
+    expect(resumo()).toHaveTextContent(
+      "Nada a montar: a semana já tem todas essas partes.",
+    );
+    expect(screen.queryByRole("region", { name: "Parte 3" })).toBeNull();
+  });
+
+  it("não tira cartão: diz que sobrou, e o cartão continua", async () => {
+    await abrirSemana();
+    await usuario.click(menos("Leitura da Bíblia"));
+
+    await montar();
+
+    expect(resumo()).toHaveTextContent(
+      "A semana tem 1 Leitura da Bíblia, e você contou 0. O Mii não tira partes: se sobrou, use Remover no cartão.",
+    );
+    expect(within(parte(1)).getByLabelText("Qual parte")).toHaveDisplayValue(
+      "Leitura da Bíblia",
+    );
+  });
+
+  it("com tudo em zero, diz isso", async () => {
+    await abrirSemana();
+    await usuario.click(menos("Leitura da Bíblia"));
+    await usuario.click(screen.getByRole("button", { name: "Remover a Parte 1" }));
+
+    await montar();
+
+    expect(resumo()).toHaveTextContent(
+      "Nada a montar: todas as contagens estão em zero.",
+    );
+  });
+
+  it("não escolhe o grupo de um Explicando sem grupo, e diz que ele ficou de fora", async () => {
+    await abrirSemana();
+    await qualParte(2, "Explicando suas crenças");
+    await usuario.click(mais("Explicando suas crenças, irmãs, em dupla"));
+
+    await montar();
+
+    expect(resumo()).toHaveTextContent(
+      "A Parte 2, Explicando suas crenças, ainda não diz se é de irmãs ou de irmão, e ficou fora da conta.",
+    );
+    // O cartão sem grupo continua sem grupo; o montado é outro.
+    expect(opcao(2, "Irmãs, em dupla")).not.toBeChecked();
+    expect(opcao(2, "Irmão, sozinho")).not.toBeChecked();
+    expect(opcao(3, "Irmãs, em dupla")).toBeChecked();
+  });
+
+  it("depois de salvar, os contadores voltam ao início e o bloco abre", async () => {
+    await comData();
+    await usuario.click(mais("Iniciando conversas"));
+    await montar();
+    await escolher(within(parte(1)).getByLabelText("Irmão"), "Irmão Bravo");
+    await preencher(2, "Iniciando conversas", "Irmã Alfa", "Irmã Beta");
+    bloco().removeAttribute("open");
+
+    await usuario.click(screen.getByRole("button", SALVAR));
+    await avisoDeSucesso(/Semana de 23\/09\/2026 registrada/);
+
+    expect(bloco()).toHaveAttribute("open");
+    expect(numeroDe("Iniciando conversas")).toHaveTextContent("0");
+    expect(numeroDe("Leitura da Bíblia")).toHaveTextContent("1");
+    expect(resumo()).toBeEmptyDOMElement();
+  });
+
+  it("uma semana gravada que reabre fecha o bloco", async () => {
+    semanas.set("2026-09-23", [
+      { tipo_de_parte_id: DISCURSO, principal_id: 32, ajudante_id: null },
+    ]);
+    const data = await abrirSemana();
+    expect(bloco()).toHaveAttribute("open");
+
+    await usuario.type(data, "2026-09-23");
+    await screen.findByText(/Esta semana já está registrada/);
+
+    await waitFor(() => expect(bloco()).not.toHaveAttribute("open"));
+  });
+
+  it("enquanto a data é conferida, montar espera, como Preencher", async () => {
+    const original = globalThis.fetch;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (caminho: string, opcoes?: RequestInit) =>
+        String(caminho).startsWith("/api/semanas/")
+          ? new Promise<Response>(() => {})
+          : original(caminho, opcoes),
+      ),
+    );
+    const data = await abrirSemana();
+    await usuario.type(data, "2026-09-23");
+    await usuario.click(mais("Iniciando conversas"));
+
+    await montar();
+
+    expect(resumo()).toHaveTextContent(
+      "Ainda conferindo se esta data já tem registro. Tente de novo em instantes.",
+    );
+    expect(screen.queryByRole("region", { name: "Parte 3" })).toBeNull();
+  });
+
   it("na tela larga, o painel junta as filas, uma seção aberta por vez", async () => {
     vi.stubGlobal(
       "matchMedia",

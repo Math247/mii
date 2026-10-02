@@ -31,6 +31,16 @@ import { Opcao } from "../componentes/Opcao";
 import { dataCurta, dataDaFila, diasDoMes, mesPorExtenso, partesNoMes } from "../datas";
 import botoes from "../estilos/botoes.module.css";
 import campos from "../estilos/formulario.module.css";
+import {
+  contagensIniciais,
+  fraseSemGrupo,
+  type Linha,
+  linhasDaEstrutura,
+  nomeDaLinha,
+  planejar,
+  resumoDaMontagem,
+  rotuloDaLinha,
+} from "../estrutura";
 import { chaveDoPar, conjuntoDePares, ordenarPelaFila } from "../fila";
 import { juntarNomes } from "../grupos";
 import { useTelaLarga } from "../largura";
@@ -451,6 +461,14 @@ function Formulario({
   const [aviso, setAviso] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
   const [nova, setNova] = useState<number | null>(null);
+  // Contar as partes da semana: o que o dono marcou nos contadores, e não um
+  // espelho dos cartões. Voltam ao início quando o formulário recomeça.
+  const linhas = linhasDaEstrutura(todosOsTipos);
+  const [contagens, setContagens] = useState(() => contagensIniciais(todosOsTipos));
+  const [estruturaAberta, setEstruturaAberta] = useState(true);
+  const [resumoDaEstrutura, setResumoDaEstrutura] = useState("");
+  const [anuncioDoContador, setAnuncioDoContador] = useState("");
+  const idEstrutura = useId();
   // Para onde o foco vai no próximo desenho. O `vez` muda a cada pedido,
   // para que pedir o mesmo alvo duas vezes seguidas ainda dispare o
   // efeito -- sem ele, acrescentar, remover e acrescentar de novo
@@ -698,6 +716,7 @@ function Formulario({
       origem.current = null;
       setPartes(inicial(todosOsTipos));
       setErros({});
+      recomecarAEstrutura();
     }
 
     if (!/^\d{4}-\d{2}-\d{2}$/.test(data)) {
@@ -714,6 +733,9 @@ function Formulario({
           origem.current = data;
           setPartes(gravadas.map(comoRascunho));
           setErros({});
+          // Os cartões já vieram com as partes: o bloco aberto empurraria
+          // para baixo justamente o que o dono veio corrigir.
+          setEstruturaAberta(false);
         }
       })
       .catch(() => vale && setConsulta({ estado: "falhou" }));
@@ -774,6 +796,9 @@ function Formulario({
     edicoes.current++;
     setRegiao(null);
     setAviso(null);
+    // O resumo de Montar descreve aquele toque: com os cartões mudados, ele
+    // já não seria verdade.
+    setResumoDaEstrutura("");
   }
 
   function mudar(indice: number, campo: Campo, valor: string) {
@@ -1519,6 +1544,105 @@ function Formulario({
     setPartes(inicial(todosOsTipos));
     setErros({});
     setNova(null);
+    recomecarAEstrutura();
+  }
+
+  /** Os contadores voltam ao início, e o bloco abre: é o primeiro passo. */
+  function recomecarAEstrutura() {
+    setContagens(contagensIniciais(todosOsTipos));
+    setEstruturaAberta(true);
+    setResumoDaEstrutura("");
+    setAnuncioDoContador("");
+  }
+
+  function mudarContagem(linha: Linha, delta: number) {
+    const atual = contagens[linha.chave] ?? 0;
+    const novo = Math.max(0, atual + delta);
+    if (novo === atual) return;
+    setContagens((antes) => ({ ...antes, [linha.chave]: novo }));
+    // O resumo descreve aquele toque, e envelhece no seguinte.
+    setResumoDaEstrutura("");
+    setAnuncioDoContador(`${nomeDaLinha(linha)}: ${novo}.`);
+  }
+
+  /**
+   * Monta os cartões que faltam para chegar aos números contados. Só
+   * acrescenta: nunca remove, troca nem move um cartão. Usa primeiro os que
+   * estão em branco, e é local -- não fala com o servidor.
+   */
+  function montar() {
+    // Como em Preencher: uma data que já tem registro reabre a semana e
+    // substitui os cartões, que seriam atropelados um instante depois.
+    if (consulta.estado === "consultando") {
+      setResumoDaEstrutura(
+        "Ainda conferindo se esta data já tem registro. Tente de novo em instantes.",
+      );
+      return;
+    }
+    if (consulta.estado === "falhou") {
+      setResumoDaEstrutura(
+        'Não foi possível conferir se esta data já tem registro. Use "Tentar de novo" ao lado da data antes de montar os cartões.',
+      );
+      return;
+    }
+    const plano = planejar(
+      linhas,
+      contagens,
+      partes.map((p) => ({
+        tipo: p.tipo,
+        grupo: p.grupo,
+        emBranco:
+          !p.tipo &&
+          !p.principal &&
+          !p.ajudante &&
+          Object.keys(p.guardados).length === 0,
+      })),
+    );
+    const novas = [...partes];
+    const porLinha = new Map<string, number[]>();
+    const registrar = (linha: Linha, numero: number) =>
+      porLinha.set(linha.chave, [...(porLinha.get(linha.chave) ?? []), numero]);
+    for (const { indice, linha } of plano.usar) {
+      const cartao = novas[indice];
+      if (!cartao) continue;
+      novas[indice] = { ...cartao, tipo: String(linha.tipo.id), grupo: linha.grupo };
+      registrar(linha, indice + 1);
+    }
+    const primeiroNovo = novas.length;
+    for (const linha of plano.acrescentar) {
+      novas.push({ ...vazia(), tipo: String(linha.tipo.id), grupo: linha.grupo });
+      registrar(linha, novas.length);
+    }
+    const montadas = linhas.flatMap((linha) => {
+      const numeros = porLinha.get(linha.chave);
+      return numeros ? [{ linha, partes: numeros }] : [];
+    });
+    const numeros = montadas.flatMap((m) => m.partes);
+
+    if (numeros.length > 0) {
+      mudouASemana();
+      setPartes(novas);
+      setNova(primeiroNovo < novas.length ? primeiroNovo : null);
+    }
+    const frases = [
+      resumoDaMontagem(
+        montadas,
+        plano,
+        Object.values(contagens).every((n) => n === 0),
+      ),
+    ];
+    if (plano.semGrupo.length > 0) {
+      frases.push(
+        fraseSemGrupo(
+          plano.semGrupo.map((i) => i + 1),
+          plano.semGrupo.map((i) => tipoPorId.get(Number(partes[i]?.tipo))?.nome ?? ""),
+        ),
+      );
+    }
+    setResumoDaEstrutura(frases.join(" "));
+    // Os cartões novos ficam abaixo de um bloco alto: o foco os leva à vista,
+    // como depois de Preencher. Sem nada montado, o foco fica no botão.
+    if (numeros.length > 0) focar(`titulo-parte-${Math.min(...numeros) - 1}`);
   }
 
   const painelDaFila = (
@@ -1623,6 +1747,89 @@ function Formulario({
             partes, porque é lida antes de escolher. */}
         {!larga && painelDaFila}
 
+        {/* Depois da data e das filas, e antes da Parte 1: a ordem segue o
+            trabalho. Contar é mais fácil do que montar, e o Mii transforma
+            a resposta em cartões. Recolhível: aberto ocupa sete linhas. */}
+        <details
+          className={estilo.estrutura}
+          open={estruturaAberta}
+          onToggle={(evento) => setEstruturaAberta(evento.currentTarget.open)}
+        >
+          <summary className={estilo.estruturaTitulo}>
+            Contar as partes da semana
+          </summary>
+          {linhas.length === 0 ? (
+            <p className={campos.apoio}>
+              Nenhuma parte ativa. As partes se cadastram em Cadastro de partes, no
+              Início.
+            </p>
+          ) : (
+            <div className={estilo.estruturaCorpo}>
+              <fieldset
+                className={campos.conjunto}
+                aria-describedby={`${idEstrutura}-apoio`}
+              >
+                <legend className={`${campos.rotulo} ${estilo.legendaDoGrupo}`}>
+                  Quantas de cada parte
+                </legend>
+                <p id={`${idEstrutura}-apoio`} className={campos.apoio}>
+                  Conte no Hourglass quantas partes de cada a semana tem. O Mii cria os
+                  cartões que faltam; o que você já escolheu fica.
+                </p>
+                {linhas
+                  .filter((l, i) => !l.dosDois || linhas[i - 1]?.tipo.id !== l.tipo.id)
+                  .map((linha) => (
+                    <div key={linha.tipo.id} className={estilo.parteContada}>
+                      {linha.dosDois ? (
+                        <>
+                          <span className={estilo.nomeContado}>{linha.tipo.nome}</span>
+                          {linhas
+                            .filter((l) => l.tipo.id === linha.tipo.id)
+                            .map((sub) => (
+                              <LinhaDeContador
+                                key={sub.chave}
+                                linha={sub}
+                                id={`${idEstrutura}-${sub.chave}`}
+                                valor={contagens[sub.chave] ?? 0}
+                                sublinha
+                                aoMudar={mudarContagem}
+                              />
+                            ))}
+                        </>
+                      ) : (
+                        <LinhaDeContador
+                          linha={linha}
+                          id={`${idEstrutura}-${linha.chave}`}
+                          valor={contagens[linha.chave] ?? 0}
+                          aoMudar={mudarContagem}
+                        />
+                      )}
+                    </div>
+                  ))}
+              </fieldset>
+              <button
+                type="button"
+                className={`${botoes.botao} ${botoes.secundario} ${estilo.montar}`}
+                onClick={montar}
+              >
+                Montar os cartões
+              </button>
+              {/* Visível: quem vê é levado pelo foco até os cartões, mas ao
+                  voltar ao bloco reencontra o resumo, e confere o que o toque
+                  fez. */}
+              <div role="status">
+                {resumoDaEstrutura && (
+                  <p className={campos.apoio}>{resumoDaEstrutura}</p>
+                )}
+              </div>
+              {/* Só para o leitor de tela: o número novo, a cada toque. */}
+              <p role="status" className={estilo.soLeitor}>
+                {anuncioDoContador}
+              </p>
+            </div>
+          )}
+        </details>
+
         <div className={estilo.partes}>
           {partes.map((parte, i) => (
             <CartaoDaParte
@@ -1653,7 +1860,7 @@ function Formulario({
               aoMarcarSubstituta={marcarSubstituta}
               aoAbrirSubstituicao={abrirSubstituicao}
               erros={erros}
-              entrando={i === nova}
+              entrando={nova !== null && i >= nova}
               podeRemover={partes.length > 1}
               ondeEsta={ondeEsta}
               aoMudar={mudar}
@@ -1750,6 +1957,66 @@ function Formulario({
       <div className={estilo.coluna}>{coluna}</div>
       {larga && painelDaFila}
     </div>
+  );
+}
+
+/**
+ * Uma linha de contador: o nome da parte, e menos, o número e mais.
+ *
+ * Dois botões nativos e o número como texto, e não um `<input type="number">`
+ * (no celular, as setas são minúsculas e o teclado cobre a tela) nem um
+ * `spinbutton` feito à mão (um padrão imitado para manter). O "menos" no
+ * zero é a única ação literalmente impossível aqui: ganha `aria-disabled`,
+ * mas continua na ordem de foco, e o "0" ao lado explica o motivo.
+ */
+function LinhaDeContador({
+  linha,
+  id,
+  valor,
+  sublinha = false,
+  aoMudar,
+}: {
+  linha: Linha;
+  id: string;
+  valor: number;
+  sublinha?: boolean;
+  aoMudar: (linha: Linha, delta: number) => void;
+}) {
+  const nome = nomeDaLinha(linha);
+  const rotulo = rotuloDaLinha(linha);
+  return (
+    <fieldset
+      aria-label={nome}
+      className={`${estilo.linhaContagem} ${sublinha ? estilo.sublinhaContagem : ""}`}
+    >
+      <span className={estilo.nomeContado} aria-hidden="true">
+        {rotulo}
+      </span>
+      <span className={estilo.contador}>
+        <button
+          type="button"
+          className={`${botoes.botao} ${botoes.secundario} ${estilo.botaoContagem}`}
+          aria-disabled={valor === 0 ? true : undefined}
+          aria-describedby={`${id}-numero`}
+          onClick={() => aoMudar(linha, -1)}
+        >
+          <span aria-hidden="true">−</span>
+          <span className={estilo.soLeitor}>Menos {nome}</span>
+        </button>
+        <span id={`${id}-numero`} className={estilo.numeroContado}>
+          {valor}
+        </span>
+        <button
+          type="button"
+          className={`${botoes.botao} ${botoes.secundario} ${estilo.botaoContagem}`}
+          aria-describedby={`${id}-numero`}
+          onClick={() => aoMudar(linha, 1)}
+        >
+          <span aria-hidden="true">+</span>
+          <span className={estilo.soLeitor}>Mais {nome}</span>
+        </button>
+      </span>
+    </fieldset>
   );
 }
 

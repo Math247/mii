@@ -331,3 +331,105 @@
     gap: var(--esp-5);
   }
 }
+
+/* Contar as partes da semana: um cartão recolhível antes da Parte 1. */
+.estrutura {
+  padding: 0 var(--esp-4);
+  background: var(--cor-superficie);
+  border-radius: var(--raio-3);
+  box-shadow: var(--sombra-1);
+}
+
+.estrutura[open] {
+  padding-bottom: var(--esp-4);
+}
+
+/* Um div interno com o flex: em navegadores mais antigos, o conteúdo de um
+   <details> é um slot, e o `gap` dele não se aplica. */
+.estruturaCorpo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-3);
+}
+
+.estruturaTitulo {
+  display: flex;
+  align-items: center;
+  min-height: var(--toque-min);
+
+  color: var(--cor-primaria-texto);
+  font-weight: var(--peso-medio);
+  border-radius: var(--raio-2);
+  cursor: pointer;
+}
+
+.parteContada {
+  display: flex;
+  flex-direction: column;
+}
+
+.parteContada + .parteContada {
+  margin-top: var(--esp-2);
+}
+
+/* O nome quebra em vez de ser cortado; o contador fica alinhado à direita. */
+.linhaContagem {
+  /* É um <fieldset> para o leitor de tela dizer que é um grupo; sem a borda
+     e o recuo que o navegador põe. */
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--esp-3);
+  min-height: var(--altura-controle);
+}
+
+.sublinhaContagem {
+  padding: 0 0 0 var(--esp-4);
+  font-size: var(--fs-200);
+}
+
+.nomeContado {
+  min-width: 0;
+}
+
+.contador {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--esp-2);
+}
+
+.botaoContagem {
+  width: var(--altura-controle);
+  min-width: var(--altura-controle);
+  padding: 0;
+  font-size: var(--fs-300);
+}
+
+/* O "menos" no zero: o visual de desabilitado, e continua focável. */
+.botaoContagem[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.numeroContado {
+  min-width: 2ch;
+  text-align: center;
+  font-size: var(--fs-300);
+  font-weight: var(--peso-forte);
+  font-variant-numeric: tabular-nums;
+}
+
+.montar {
+  align-self: stretch;
+}
+
+@media (min-width: 40rem) {
+  .montar {
+    align-self: flex-start;
+  }
+}
