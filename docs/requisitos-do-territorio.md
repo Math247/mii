@@ -146,19 +146,30 @@ dar a um dirigente um território diferente do proposto.
 Uma consequência que o dono ainda precisa confirmar: se o 3 era o que outro
 dirigente estava fazendo, ele deixa de estar em andamento com esse outro.
 
+### Mais respostas (02/10/2026)
+
+- **Preferência do dia:** é uma **lista ordenada**; o 1º é o mais preferido.
+  Entre os preferidos que ainda faltam na rodada, o Mii propõe o que está
+  mais acima na lista do dia.
+- **Campanha:** quando ela começa, os territórios que os dirigentes têm em
+  mãos são **interrompidos** (voltam a ser pendentes da rodada que pausou).
+  Durante a campanha vale a mesma regra de dia e de preferência.
+- **Dirigente de segunda a sexta:** o fixo de cada dia **fica registrado no
+  Mii**. Só o sábado e o domingo são informados a cada registro.
+- **Território trocado:** ao registrar que quem tinha o 2 fez o 3, o Mii
+  **avisa** quem estava com o 3 ("o dirigente fulano fazia o 3") e
+  **pergunta se vamos trocar**. É aviso e pergunta, e nunca trava.
+- **Histórico das rodadas:** o dono perguntou quanto isso pesaria. Pesa
+  quase nada: uma rodada tem 30 territórios, e cada território feito é uma
+  linha de poucas dezenas de bytes. Mesmo com uma rodada por mês, são
+  centenas de linhas por ano, na casa de **dezenas de quilobytes**, e os
+  backups mal notam. **Guarda-se tudo, sem limite de tempo.** O que pesaria
+  seriam as fotos, e essas não entram na conta: ficam em arquivo.
+
 ## Perguntas que ainda estão abertas
 
-1. **Preferência do dia:** a lista é **ordenada** (o 1º é o mais preferido)
-   ou só um conjunto? Quando houver mais de um preferido pendente, vale o de
-   menor número?
-2. **Campanha:** quando ela começa, os territórios que os dirigentes têm em
-   mãos são **interrompidos ou terminam antes**? E durante a campanha vale
-   a mesma regra de dia e preferência?
-3. **Histórico:** o Mii deve guardar as **rodadas antigas** (por exemplo,
-   quanto tempo cada rodada levou), ou só a rodada atual?
-4. **Dirigente de segunda a sexta:** o dirigente fixo de cada dia fica
-   configurado no Mii, ou o dono diz quem foi a cada registro, como no fim
-   de semana?
-5. **O território trocado:** se o dirigente fez o 3 e o 3 estava com outro
-   dirigente, o 3 sai da mão do outro? E o dirigente que fez o 3 fica ainda
-   com o 2, como descrito acima?
+1. **O que "trocar" faz exatamente?** Quem tinha o 3 (o outro dirigente)
+   tem agora um território que já foi feito, então ele precisa de outro.
+   "Trocar" quer dizer que ele fica com o 2 que o primeiro dirigente deixou
+   pendente? Ou que ele só recebe o próximo da rodada? Isso se confirma
+   na spec, com um exemplo na tela.
