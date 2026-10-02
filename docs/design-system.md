@@ -3452,6 +3452,11 @@ rodízio, e ela é recarregada — ver "A fila depois de salvar".
 > o aviso diz "das irmãs", "dos irmãos" ou os dois, conforme o que foi
 > gravado. Ver "A Leitura da Bíblia vem primeiro" e "O aviso de sucesso e o
 > Apagar", em "Parte de irmão".
+>
+> **Atualizado em 02/10/2026.** Entre o cartão das filas e a Parte 1 entra
+> o bloco recolhível "Contar as partes da semana": um contador por parte
+> ativa e o botão "Montar os cartões", que só acrescenta. Ver "Contar as
+> partes da semana", mais abaixo.
 
 **Estado vazio:** com menos de duas irmãs ativas, o formulário não aparece.
 No lugar: "Para registrar uma semana, cadastre as irmãs primeiro." e o botão
@@ -6308,6 +6313,402 @@ par que decide a etiqueta: `#6E4D00` tem luminância **0.0863** (canais 110,
 (1.0 + 0.05) / (0.1947 + 0.05) = **4.29:1**. As linhas estão em "Contraste
 dos elementos novos".
 
+#### Contar as partes da semana
+
+*(Acrescentado em 02/10/2026, a pedido do dono. Spec antes do código.)*
+
+**O problema.** O trabalho que mais custa em Registrar semana não é escolher
+os nomes — isso Preencher já faz. É o vaivém de antes: abrir o Hourglass, ver
+as partes da semana, voltar ao Mii e, para cada uma, tocar em "Acrescentar
+parte", abrir "Qual parte", achar o nome na lista e, se for Explicando,
+marcar "Quem faz esta parte". São três ou quatro toques por cartão, e o dono
+os faz de memória, alternando entre dois aplicativos no celular. O que ele
+pediu foi dizer **quais partes a semana tem e quantas de cada** — "1
+Leitura; nesta semana, 2 Iniciando conversas e 1 Explicando de irmã" — e o
+Mii montar os cartões, já com a parte e o grupo escolhidos. Depois, só falta
+Preencher.
+
+A ideia que organiza tudo: **contar é mais fácil do que montar.** Olhando o
+Hourglass, o dono já sabe responder "quantas de cada?" de uma vez; o Mii
+transforma a resposta em cartões. É uma ajuda para criar cartões, e só isso:
+não guarda a estrutura de nenhuma semana, não lê nada do Hourglass, não muda
+o que os cartões são depois de criados, e não fala com o servidor. Tudo
+acontece no rascunho, que continua só sendo gravado em "Salvar semana".
+
+##### O controle: um contador por parte ativa
+
+```
+┌─────────────────────────────┐
+│ ▾ Contar as partes da semana│  <summary>, 44px de alvo
+│                             │
+│ Conte no Hourglass quantas  │  apoio, --fs-100, --cor-texto-suave
+│ partes de cada a semana     │
+│ tem. O Mii cria os cartões  │
+│ que faltam; o que você já   │
+│ escolheu fica.              │
+│                             │
+│ Quantas de cada parte       │  <legend>, --fs-200, --peso-medio
+│                             │
+│ Leitura da Bíblia [−] 1 [+] │  linha de 48px
+│ Iniciando         [−] 2 [+] │  o nome quebra; o contador não
+│ conversas                   │
+│ Cultivando o      [−] 0 [+] │
+│ interesse                   │
+│ Fazendo           [−] 0 [+] │
+│ discípulos                  │
+│ Explicando suas crenças     │  nome da parte, texto comum
+│   Irmãs, em dupla [−] 1 [+] │  sublinha recuada
+│   Irmão, sozinho  [−] 0 [+] │
+│ Discurso          [−] 0 [+] │
+│                             │
+│ [   Montar os cartões     ] │  secundário, largura total
+│ Partes 2 e 3 montadas: ...  │  região role="status", visível
+└─────────────────────────────┘
+```
+
+**Uma linha por parte ativa, com menos, o número e mais.** Pesei três
+controles:
+
+- **`<input type="number">`.** É nativo e já é um `spinbutton` para o
+  leitor de tela, mas no celular é o pior dos três: as setinhas somem ou
+  ficam com uns 10px, e tocar no campo abre o teclado numérico, que cobre
+  metade da tela, para digitar um "2". Sete campos assim são sete teclados.
+- **Um `role="spinbutton"` feito à mão**, com `aria-valuenow`, as setas do
+  teclado e Home e End. É o componente certo pela letra do ARIA, e é o tipo
+  de coisa que este documento recusou nas abas do painel: um padrão
+  imitado, que o front precisa manter e testar no TalkBack e no VoiceOver,
+  para um controle que os dois botões resolvem sem imitação.
+- **Dois botões nativos e o número como texto.** É a recomendação. Cada
+  botão é um alvo de 48px, que o polegar acerta com uma mão; o número fica
+  entre eles, à vista, e é o que o dono confere contra o Hourglass. Não há
+  teclado para abrir nem gesto para aprender.
+
+**Os botões** são quadrados de `--altura-controle` (48px), com o desenho do
+botão secundário, o "−" e o "+" em SVG com `aria-hidden="true"`, e
+`--esp-2` entre cada botão e o número. **O número** fica em `--fs-300`,
+`--peso-forte`, `--cor-texto`, com `font-variant-numeric: tabular-nums` e a
+largura de dois algarismos reservada, para o "+" não andar quando o 9 vira
+10. O contador inteiro fica alinhado à direita; o nome da parte ocupa o
+resto da linha e **quebra**, em vez de ser cortado — a 320px, "Iniciando
+conversas" vai para duas linhas, e o nome inteiro vale mais do que uma
+coluna reta. Entre as linhas, `--esp-2`.
+
+**Sem teto.** Pesei um máximo (9, por exemplo) contra toques demais, e
+recusei: cada toque é um passo, o número está à vista antes de montar, e um
+teto pediria uma explicação para um limite que não existe no domínio.
+
+**O menos no zero.** É o único caso deste controle em que a ação é
+literalmente impossível, e o próprio "0" ao lado diz por quê — é a segunda
+exceção da regra do estado desabilitado. O "−" ganha o visual de
+desabilitado e `aria-disabled="true"`, e **continua na ordem de foco**: quem
+navega pelo teclado ouve que ele está indisponível, em vez de não saber que
+ele existe. Tocar nele não faz nada.
+
+##### Explicando: dois contadores, e não um
+
+**A parte dos dois grupos ganha duas sublinhas**, "Irmãs, em dupla" e
+"Irmão, sozinho", debaixo do nome da parte, com um contador em cada uma. É a
+mesma forma da página do irmão (a fila de duas partes, com uma sublinha por
+parte) e o mesmo vocabulário dos botões de opção do cartão e do Cadastro de
+partes: o dono já leu essas palavras em dois lugares. Vale para qualquer
+parte aberta aos dois grupos, e não só para Explicando; hoje, só ela é.
+
+Pesei **um contador só**, "Explicando suas crenças", com o grupo escolhido
+depois, no cartão. Recusei, e o motivo é a promessa do pedido: "depois, só
+falta o Preencher". Um cartão de Explicando sem grupo **impede** Preencher —
+é a regra do tudo ou nada, que a Parte 21 decidiu justamente para Preencher
+não adivinhar se há dupla. Com um contador só, o dono montaria os cartões,
+tocaria em Preencher e receberia "Escolha se esta parte é de irmãs ou de
+irmão. A sugestão depende disso." Ele economizaria quatro toques e
+tropeçaria no quinto.
+
+**Isso não contradiz "nenhuma opção marcada de início".** Aquela decisão
+existe para o **Mii** não adivinhar o grupo: com "Irmãs" marcada por
+padrão, esquecer de trocar faria Preencher sugerir duas irmãs para uma
+parte de irmão. Aqui quem diz o grupo é o **dono**, lendo o Hourglass, no
+mesmo gesto em que conta. O cartão nasce com o grupo que ele declarou, e
+não com um palpite. Os contadores das duas sublinhas começam em zero, pelo
+mesmo motivo daquela decisão.
+
+##### Quanto cada contador começa
+
+**A Leitura da Bíblia começa em 1; todas as outras, em 0.** A Leitura é a
+única parte que existe em toda reunião, no mesmo lugar, e o estado inicial
+do formulário já a propõe na Parte 1; o contador diz a mesma coisa que o
+cartão. Se a Leitura estiver desativada, ou não for mais de irmãos, ela é
+uma linha como as outras e começa em 0 — a mesma condição em que a semana
+nova deixa de começar com ela. A Leitura pode ser zerada, como qualquer
+outra.
+
+**O que o número quer dizer: quantas a semana tem, no total — e não quantas
+acrescentar.** O dono lê no Hourglass "2 Iniciando conversas", e é isso que
+ele marca, sem fazer a conta do que já está na tela. A consequência mais
+importante é que **montar duas vezes não duplica nada**: com os mesmos
+números, o segundo toque não acha o que acrescentar. Um botão que pode ser
+tocado sem medo é um botão que o usuário mensal usa.
+
+**Os contadores são o que o dono marcou, e não um espelho dos cartões.**
+Eles não mudam quando ele troca a parte de um cartão ou remove um. Pesei
+fazê-los acompanhar os cartões o tempo todo, e recusei: seria a tela
+mudando onde a pessoa não mexeu, e um contador que se mexe sozinho deixa de
+ser uma pergunta a que ela responde. Eles se comportam como o campo da
+data: guardam o que ela pôs, até o formulário recomeçar.
+
+**Voltam ao início quando o formulário recomeça:** na chegada, depois de
+salvar, depois de apagar, e quando a data de uma semana reaberta é trocada
+por uma data sem registro — os mesmos momentos em que o estado inicial
+aparece (ver "A Leitura da Bíblia vem primeiro").
+
+##### Não lembrar a semana anterior
+
+O dono perguntou se a estrutura da última semana salva podia ser o ponto
+de partida. **Recomendo não lembrar nada**, nem no navegador. Três motivos:
+
+- **A estrutura muda de semana para semana.** O próprio exemplo do dono
+  diz "nesta semana". Um ponto de partida tirado da semana anterior é um
+  palpite com cara de resposta, e é o mesmo raciocínio que deixou a data
+  vazia e "Quem faz esta parte" sem nada marcado: no dia em que ele
+  esquecer de ajustar um número, o Mii monta um Discurso que a semana não
+  tem, sem sinal nenhum de que o número veio de outra semana.
+- **Lembrar no navegador é uma regra invisível que muda de aparelho para
+  aparelho.** Com `localStorage`, o celular e o notebook começariam de
+  números diferentes, e quem um dia só consultar não teria de onde eles
+  vêm. O Mii, até aqui, não guarda nada no navegador, de propósito: o
+  `App.tsx` registra a recusa de uma segunda cópia de estado no cliente, e
+  o capítulo 16 deixou até o rascunho de fora pelo mesmo motivo. Nada aqui é
+  dado pessoal — seriam números e identificadores de partes —, mas a
+  objeção não é de privacidade, é de previsibilidade.
+- **Lembrar pelo servidor**, lendo a última semana gravada, é contrato
+  novo para poupar três ou quatro toques por mês.
+
+O custo, declarado: a cada semana, o dono toca nos "+" de que precisa. Numa
+semana típica, são três ou quatro toques, contra os doze ou quinze de hoje.
+
+##### Onde fica: antes dos cartões, recolhível
+
+**Depois da data e do cartão das filas, e antes da Parte 1.** A ordem segue
+o trabalho, como a de Preencher: a data, o que a semana tem, os cartões,
+Preencher, a revisão e Salvar. Preencher fica embaixo das partes porque
+precisa dos tipos; este bloco fica em cima pelo motivo inverso, porque é
+ele que os produz. Ele vem **depois** do cartão das filas, e não antes, para
+não mudar o lugar que o dono já aprendeu para elas ("logo depois da data e
+antes da Parte 1"). Na tela larga, com as filas no painel ao lado, ele fica
+logo depois da data, na coluna do formulário; a árvore é a mesma nas duas
+larguras.
+
+**Um `<details>` num cartão próprio**, com `--cor-superficie`, `--raio-3` e
+`--sombra-1`, como o cartão das filas no celular, e o `<summary>`
+**"Contar as partes da semana"**, um verbo, no padrão de "Ver a fila das
+irmãs". Recolhível porque, aberto, ele tem sete linhas: no celular, uns
+450px antes da Parte 1, e isso pesa numa semana reaberta, em que as partes
+já vieram gravadas.
+
+**Aberto quando o formulário recomeça; fechado quando uma semana gravada
+reabre; e, entre uma coisa e outra, quem manda é o dono.**
+
+- Na chegada, depois de salvar e depois de apagar, ele está **aberto**. É o
+  primeiro passo de uma semana nova, e um bloco fechado na chegada seria
+  esquecido por quem só abre a tela uma vez por mês.
+- Quando a data reabre uma semana gravada, ele **fecha**. Os cartões já
+  vieram com as partes, e o bloco aberto empurraria para baixo justamente o
+  que o dono veio corrigir. Isso acontece no mesmo instante em que o
+  formulário inteiro é trocado pela semana gravada, e não debaixo do dedo
+  dele.
+- Fora desses momentos, ele fica como o dono deixou. Montar os cartões
+  **não** o fecha: o foco vai para os cartões (abaixo), e um bloco que
+  desaparece ao ser usado esconderia os números de quem quiser conferir.
+
+Pesei **mostrá-lo só quando a semana está vazia** e recusei: é o botão que
+aparece e some, que "A chegada: a semana em branco" já recusou para
+Preencher. O dono que montou parte da semana à mão, ou que lembrou de uma
+parte depois, procuraria o bloco e não o acharia.
+
+**O botão "Montar os cartões"** fica no pé do bloco, em largura total
+abaixo de `40rem` e na largura do texto a partir dela, a `--esp-4` do
+último contador. Ele é **secundário**: a ação primária da tela continua a
+ser Salvar. O rótulo nomeia o efeito, como "Salvar semana".
+
+##### O que Montar faz: só acrescenta
+
+**O Mii nunca apaga, nunca troca e nunca move o que está na tela.** Montar
+compara os contadores com os cartões e **acrescenta** os que faltam; não
+remove nenhum. Para cada linha, a conta é: quantos cartões já existem com
+aquela parte (e, nas sublinhas, aquele grupo), e quantos faltam para chegar
+ao número. Contam os cartões com a parte escolhida, tenham nomes ou não.
+
+**Primeiro ele usa os cartões em branco que já existem**, na ordem da tela,
+e só depois acrescenta no fim. "Em branco" é o cartão em que nada foi
+escolhido: sem parte, e sem nomes guardados de uma troca de grupo. Sem esta
+regra, a semana nova teria um defeito logo no primeiro uso: o estado
+inicial já traz a Parte 2 em branco, e montar "2 Iniciando conversas"
+deixaria a Parte 2 vazia e criaria as partes 3 e 4. O dono teria de remover
+um cartão que o Mii mesmo propôs. Preencher um cartão em branco não
+contraria "o que você já escolheu fica", porque ali não há escolha nenhuma.
+O que não é usado continua como está: dois cartões em branco e um só a
+montar deixam um em branco.
+
+**O cartão montado** nasce com a parte escolhida em "Qual parte" e, nas
+partes de um grupo só, os campos daquele grupo; nas sublinhas de
+Explicando, com a opção de "Quem faz esta parte" marcada. Os campos de
+pessoa vêm vazios. Tirando isso, é um cartão comum: a parte se troca, o
+grupo se troca, ele se remove. Não ganha etiqueta nem destaque permanente.
+O cartão acrescentado entra com a animação de "Parte acrescentada" do
+catálogo de Movimento (só esmaece, com movimento reduzido); o cartão em
+branco reaproveitado não anima, porque não chegou — só ganhou campos, que
+entram esmaecendo como quando a parte é escolhida à mão.
+
+**A ordem do que é montado**: a Leitura da Bíblia primeiro, depois as
+partes na ordem do Cadastro de partes; nas sublinhas, "Irmãs, em dupla"
+antes de "Irmão, sozinho", que é a ordem em que aparecem. A ordem do
+cadastro é a única que o Mii conhece, e não se edita (decisão do dono, item
+11). O Mii **não** reordena os cartões que já existiam: se a Leitura foi
+montada no fim, vale a linha que já existe, "Ao salvar, ela vai para o
+começo".
+
+**E quando a tela tem mais do que os números?** Com "Leitura da Bíblia 0" e
+o cartão da Leitura na Parte 1, ou "Iniciando conversas 1" e dois cartões
+dela, Montar não tira nada, e **diz** que sobrou (abaixo). Pesei deixá-lo
+tirar os cartões que o próprio Mii propôs e ninguém tocou, como a Leitura
+do estado inicial, e recusei: a regra deixaria de caber numa frase. "Montar
+só acrescenta" se aprende de uma vez; "Montar acrescenta, e às vezes tira o
+que você não mexeu" obriga a pessoa a lembrar o que mexeu. Remover continua
+sendo um toque, no próprio cartão.
+
+**Um cartão de Explicando sem grupo marcado não conta para nenhuma das
+duas sublinhas**, e o Mii não o toca: marcar o grupo por ele seria escolher
+no lugar do dono, e qual das duas, se as duas faltassem? O resumo diz que
+ele ficou de fora. Preencher, de qualquer jeito, vai pedir o grupo.
+
+**O que Montar precisa, e o que não precisa.** Não precisa da data: ele não
+consulta nada, e o dono pode contar antes de escolhê-la. Mas segue as duas
+regras de Preencher sobre a conferência da data, e pelo mesmo motivo: uma
+data que já tem registro reabre a semana e substitui os cartões da tela, e
+os cartões montados seriam atropelados um instante depois. Enquanto a data
+é conferida, a região diz "Ainda conferindo se esta data já tem registro.
+Tente de novo em instantes."; se a conferência falhou, 'Não foi possível
+conferir se esta data já tem registro. Use "Tentar de novo" ao lado da data
+antes de montar os cartões.' O foco fica no botão.
+
+**Não há espera nem erro de servidor**: Montar é local e responde na hora,
+sem "Montando…". O caso de a data mudar **depois** de montar, para uma data
+gravada, é o que o capítulo 16 já registrou ("Um rascunho feito do zero
+pode ser substituído sem aviso"), e não muda aqui.
+
+##### O que a tela diz depois
+
+Logo abaixo do botão, uma região `role="status"`, **visível**, em
+`--fs-100` e `--cor-texto-suave`, no padrão da região ao lado de Preencher:
+existe sempre, fica vazia até o primeiro toque, e o resumo sai com a
+próxima mudança no formulário **ou nos contadores**, porque descreve aquele
+toque, e envelhece no seguinte.
+
+- **Montou:** "Partes 2, 3 e 4 montadas: 2 Iniciando conversas e 1
+  Explicando suas crenças, de irmãs. Agora, Preencher sugere os nomes." Com
+  uma: "Parte 3 montada: Discurso. Agora, Preencher sugere os nomes." Os
+  números são os que aparecem nos títulos dos cartões, inclusive o do
+  cartão em branco reaproveitado: para o dono, ele também foi montado. A
+  última frase aponta o próximo passo, que é a razão de o bloco existir.
+- **Nada a montar:** "Nada a montar: a semana já tem todas essas partes."
+  Com todos os contadores em zero: "Nada a montar: todas as contagens estão
+  em zero."
+- **Sobrou na tela** (junta-se a qualquer um dos dois acima): "A semana tem
+  2 Iniciando conversas, e você contou 1. O Mii não tira partes: se sobrou,
+  use Remover no cartão." Com mais de uma parte nessa situação, uma frase
+  só: "Há mais partes na tela do que você contou em Iniciando conversas e
+  Leitura da Bíblia. O Mii não tira partes: se sobrou, use Remover no
+  cartão." Sem esta frase, a pessoa que zerou a Leitura e a viu continuar lá
+  concluiria que o botão não funcionou.
+- **Explicando sem grupo:** "A Parte 3, Explicando suas crenças, ainda não
+  diz se é de irmãs ou de irmão, e ficou fora da conta."
+
+**Por que visível, e não só para leitor de tela**: pelo motivo da região de
+Preencher. Quem vê é levado pelo foco até os cartões, mas ao voltar ao
+bloco reencontra o resumo, e confere o que o toque fez.
+
+##### Foco e leitor de tela
+
+**Depois de montar, o foco vai para o título da primeira parte montada**
+(o `<h2>` "Parte N", com `tabindex="-1"`), como depois de Preencher, e a
+página rola até ele. No celular, é o que leva os cartões novos à vista,
+logo abaixo de um bloco de 450px. Sem nada montado, o foco **fica no
+botão**, e o resumo é a resposta. A ordem entre o foco e o resumo tem a
+mesma incerteza da de Preencher, e fica **a confirmar** com o
+`revisor-front` no TalkBack e no VoiceOver; a alternativa, se o resumo se
+perder, é a mesma: deixar o foco no botão.
+
+**A estrutura para o leitor de tela:**
+
+- o `<summary>` soa "Contar as partes da semana, expandido" (ou
+  "recolhido");
+- dentro, um `<fieldset>` com o `<legend>` **"Quantas de cada parte"**; o
+  apoio fica ligado ao `<fieldset>` por `aria-describedby`. O `<summary>`
+  diz para que o bloco serve; a legenda diz a pergunta que os contadores
+  respondem — dois textos diferentes, e não o mesmo dito duas vezes;
+- cada linha é um `role="group"` com o nome da parte por
+  `aria-labelledby`. Nas sublinhas, o nome do grupo junta a parte e o
+  grupo: "Explicando suas crenças, irmãs, em dupla". O nome da parte acima
+  das sublinhas é texto comum, e não título, pelo motivo dos nomes das
+  filas no celular: não entra na lista de títulos ao lado de "Parte 1";
+- **os botões se chamam "Menos" e "Mais", seguidos do nome da linha**:
+  "Mais Iniciando conversas", "Menos Explicando suas crenças, irmão,
+  sozinho". O nome acessível começa pela palavra do símbolo, para o
+  controle por voz achar o botão ("toque em mais"), e a parte, como texto
+  só para leitor de tela, distingue os catorze botões na lista do leitor;
+- **cada botão aponta para o número da linha por `aria-describedby`**, para
+  quem chega nele ouvir o valor: "Mais Iniciando conversas, botão, 2";
+- **a mudança do número é anunciada** numa região `role="status"` só para
+  leitor de tela, uma para o bloco inteiro: "Iniciando conversas: 3." Pelo
+  `aria-describedby` sozinho não basta, porque leitores diferentes não
+  releem a descrição de um botão que continua com o foco. O texto muda a
+  cada toque, então não há o problema do anúncio repetido. Se, no
+  aparelho, o valor for lido duas vezes (pela descrição e pela região),
+  fica **a confirmar** com o `revisor-front`, e a região é a que fica;
+- **o resumo de Montar** é anunciado pela região visível, e a região dos
+  contadores não anuncia nada nesse toque.
+
+**Ordem de foco no bloco:** o `<summary>`; em cada linha, de cima para
+baixo, "Menos" e "Mais"; e Montar os cartões. Os números, o apoio e o nome
+das partes não recebem foco. Na tela inteira: a data, o cartão das filas,
+este bloco, os cartões, Acrescentar parte, Preencher, Salvar.
+
+##### Estados
+
+- **Repouso e foco**: os do botão secundário e do `<summary>` das filas,
+  com o anel de foco padrão em cada botão de contador.
+- **Desabilitado**: só o "−" no zero, como descrito acima. "Mais" e Montar
+  nunca.
+- **Erro**: Montar não tem erro de validação. As duas respostas da
+  conferência da data vão para a região, no estilo da de Preencher.
+- **Carregando**: as partes chegam no pedido que já monta o formulário, e o
+  bloco segue o carregamento da tela; não há espera própria.
+- **Partes desativadas** não têm linha. Numa semana reaberta com uma parte
+  desativada, o cartão dela conta para nada, e não aparece no resumo.
+- **Nenhuma parte ativa**: o bloco mostra só a frase "Nenhuma parte ativa.
+  As partes se cadastram em Cadastro de partes, no Início." Texto, e não
+  link, para não perder a semana montada; sem contadores e sem botão.
+- **Quem só consulta** não tem o formulário, e não tem o bloco.
+- **Estado vazio da tela** (menos de duas irmãs ativas): o formulário não
+  aparece, e o bloco também não.
+
+##### O que fica de fora, de propósito
+
+- **Ler a estrutura do Hourglass.** O dono foi claro: não depende de
+  exportar nada. Contar é o que ele faz com os olhos.
+- **Montar e Preencher num toque só.** Pouparia um toque, e esconderia a
+  revisão que acontece entre os dois: é olhando os cartões montados que o
+  dono confere se contou certo.
+- **Guardar a estrutura de uma semana.** Os contadores não são gravados em
+  lugar nenhum; o que se grava são as partes, em Salvar.
+
+##### Contraste
+
+Nada aqui usa cor nova. Os botões de contador são o botão secundário; o
+número, os nomes e a legenda são `--cor-texto` sobre `--cor-superficie`; o
+apoio e o resumo são `--cor-texto-suave` sobre `--cor-superficie`; o "−" no
+zero usa os tokens de desabilitado, que o SC 1.4.3 isenta e que já estão em
+"Contraste verificado". Todos esses pares já estão medidos nas tabelas
+acima, nos dois temas; não há par novo a calcular.
+
 ### O aviso de sucesso
 
 Um padrão para as quatro telas acima:
@@ -7278,6 +7679,49 @@ reversíveis sem redesenho.
   só. A marca na fila responde por pessoa, mas uma visão do mês pouparia
   abrir a fila semana por semana ao planejar. É a mesma observação da
   visão de ausências por período, no item 9.
+
+### 14. Contar as partes da semana (02/10/2026)
+
+O dono pediu o quê: dizer, em Registrar semana, quais partes a semana tem e
+quantas de cada, e o Mii criar os cartões com a parte e o grupo escolhidos,
+sem depender do Hourglass exportar nada. O desenho está em "Contar as
+partes da semana", em "Registrar semana". As escolhas abaixo são de
+**como**, e foram minhas. **As cinco primeiras mudam o que ele vai sentir
+ao usar, e valem a conversa**; todas são reversíveis sem redesenho, e
+nenhuma pede mudança no backend.
+
+| Decisão | Escolha | Alternativa |
+| ------- | ------- | ----------- |
+| **Explicando, dos dois grupos** | **Dois contadores**, "Irmãs, em dupla" e "Irmão, sozinho", e o cartão nasce com o grupo marcado: quem declara é o dono, lendo o Hourglass | Um contador só, e o grupo escolhido no cartão — recusada: o cartão sem grupo impede Preencher, e a promessa "depois, só falta o Preencher" quebraria no primeiro uso |
+| **Montar só acrescenta** | **Nunca remove, troca ou move**; conta o que já existe de cada parte e grupo, e o resumo diz quando sobrou ("O Mii não tira partes: se sobrou, use Remover no cartão.") | Tirar também os cartões que o Mii propôs e ninguém tocou, como a Leitura inicial — a regra deixaria de caber numa frase |
+| **Os cartões em branco** | **São usados antes de acrescentar**, na ordem da tela; sem isso, a Parte 2 em branco do estado inicial sobraria no primeiro uso | Acrescentar sempre no fim — o dono removeria à mão um cartão que o próprio Mii propôs |
+| **Lembrar a semana anterior** | **Não lembrar**: a Leitura começa em 1, as outras em 0, toda vez. A estrutura muda de semana para semana, e um ponto de partida herdado é um palpite com cara de resposta; custa três ou quatro toques por mês | Lembrar no navegador (`localStorage`) — regra invisível, diferente em cada aparelho, e uma segunda cópia de estado que o Mii recusa desde o login. Lembrar pelo servidor — contrato novo para poupar poucos toques |
+| **Onde fica, e aberto ou fechado** | **Antes da Parte 1, depois do cartão das filas, num `<details>`**: aberto quando o formulário recomeça (chegada, salvar, apagar), fechado quando a data reabre uma semana gravada | Sempre aberto — 450px antes da Parte 1 numa semana que só se quer corrigir. Sempre fechado — esquecido por quem usa uma vez por mês. Só com a semana vazia — o botão que aparece e some |
+| O que o número quer dizer | **O total da semana**, e não quantas acrescentar: montar duas vezes não duplica | "Quantas acrescentar", zerando depois — o dono teria de fazer a conta do que já está na tela |
+| Os contadores e os cartões | **Independentes**: guardam o que o dono marcou, como a data, até o formulário recomeçar | Espelhar os cartões o tempo todo — a tela mudando onde ninguém mexeu |
+| O controle | **Dois botões nativos de 48px e o número como texto**, com a mudança anunciada numa região só para leitor de tela | `<input type="number">` — setas minúsculas e o teclado cobrindo a tela; `role="spinbutton"` à mão — componente imitado |
+| O menos no zero | **`aria-disabled`, visual de desabilitado, na ordem de foco**: o "0" ao lado é o porquê | Ativo e sem efeito — um toque que não responde |
+| Teto do contador | **Nenhum** | Um máximo de 9 — um limite que não existe no domínio, e que pediria explicação |
+| A ordem do que é montado | **Leitura primeiro, depois a ordem do Cadastro de partes**; irmãs antes de irmão; os cartões que já existiam não se movem | A ordem do Hourglass — o Mii não a conhece, e a do cadastro não se edita (item 11) |
+| Foco depois de montar | **O título da primeira parte montada**, como Preencher; sem nada montado, fica no botão | Ficar sempre no botão — no celular, os cartões novos ficariam fora da vista |
+| Explicando sem grupo na tela | **Não conta e não é tocado**; o resumo diz que ficou de fora | Marcar o grupo por ele — escolher no lugar do dono |
+| A data na hora de montar | **Não é exigida**, mas a conferência em andamento ou falha responde como em Preencher | Montar mesmo conferindo — os cartões seriam atropelados pela semana gravada |
+
+**Uma pergunta de carona, que não é de tela:** a ordem dos cartões de uma
+semana importa para alguma coisa além de ler? Hoje, salvar grava a ordem
+da tela (com a Leitura primeiro), e não há como reordenar um cartão. Se a
+semana no Hourglass tiver, por exemplo, Explicando antes de Iniciando
+conversas, os cartões montados seguem a ordem do cadastro, e não a dele.
+**Recomendo aceitar**: a ordem não muda nenhuma regra do rodízio, e o
+Hourglass continua sendo onde a designação fica registrada e impressa.
+
+**Duas observações que não desenhei**, por serem funcionalidade nova:
+
+- **Montar e Preencher num toque só.** Pouparia um toque, e tiraria a
+  revisão entre os dois, que é onde o dono confere se contou certo.
+- **Reordenar os cartões.** Resolveria a pergunta de carona, mas é um
+  controle novo (arrastar, ou "subir" e "descer") para um caso que hoje não
+  muda nada.
 
 ---
 
