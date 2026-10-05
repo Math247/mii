@@ -659,7 +659,8 @@ export type Dirigente = { id: number; nome: string; dirigente: boolean };
 export type DiaDoCampo = {
   dia_da_semana: number;
   ativo: boolean;
-  dirigente_id: number | null;
+  /** Mais de um quando os dirigentes se alternam a cada semana. */
+  dirigentes: number[];
   preferencias: number[];
 };
 
@@ -696,7 +697,7 @@ export async function listarDiasDoCampo(): Promise<DiaDoCampo[]> {
 
 export async function gravarDiaDoCampo(
   dia: number,
-  dados: { ativo: boolean; dirigente_id: number | null; preferencias: number[] },
+  dados: { ativo: boolean; dirigentes: number[]; preferencias: number[] },
 ): Promise<DiaDoCampo> {
   const resposta = await pedir(`/api/dias-do-campo/${dia}`, {
     method: "PUT",

@@ -46,7 +46,7 @@ class Dirigente:
 class Dia:
     dia_da_semana: int
     ativo: bool
-    dirigente_id: int | None
+    dirigentes: list[int]
     preferencias: list[int]
 
 
@@ -113,8 +113,15 @@ def listar_irmaos() -> list[Dirigente]:
 
 def listar_dias() -> list[Dia]:
     with conexao() as conn, conn.cursor() as cursor:
-        cursor.execute("SELECT dia_da_semana, dirigente_id, ativo FROM dia_do_campo")
-        linhas = {int(f[0]): (f[1], bool(f[2])) for f in cursor.fetchall()}
+        cursor.execute("SELECT dia_da_semana, ativo FROM dia_do_campo")
+        ativos = {int(f[0]): bool(f[1]) for f in cursor.fetchall()}
+        cursor.execute(
+            "SELECT dia_da_semana, pessoa_id FROM dirigente_do_dia"
+            " ORDER BY dia_da_semana, pessoa_id"
+        )
+        dirigentes: dict[int, list[int]] = {}
+        for dia, pessoa_id in cursor.fetchall():
+            dirigentes.setdefault(int(dia), []).append(int(pessoa_id))
         cursor.execute(
             "SELECT dia_da_semana, territorio_id FROM preferencia_do_dia"
             " ORDER BY dia_da_semana, posicao"
@@ -126,8 +133,8 @@ def listar_dias() -> list[Dia]:
     return [
         Dia(
             dia,
-            linhas.get(dia, (None, False))[1],
-            None if linhas.get(dia, (None, False))[0] is None else int(linhas[dia][0]),
+            ativos.get(dia, False),
+            dirigentes.get(dia, []),
             preferencias.get(dia, []),
         )
         for dia in DIAS_DO_CAMPO
@@ -135,20 +142,29 @@ def listar_dias() -> list[Dia]:
 
 
 def gravar_dia(
-    dia: int, ativo: bool, dirigente_id: int | None, preferencias: Sequence[int]
+    dia: int,
+    ativo: bool,
+    dirigentes: Sequence[int],
+    preferencias: Sequence[int],
 ) -> Dia:
-    """Liga ou desliga o dia e troca o dirigente fixo e a preferência, de uma vez."""
+    """Liga ou desliga o dia e troca os dirigentes e a preferência, de uma vez.
+
+    Mais de um dirigente num dia é normal (dois que se alternam a cada
+    semana). Quem alterna é decidido na rodada; aqui só se diz quem dirige.
+    """
     if len(set(preferencias)) != len(preferencias):
         raise TerritorioInvalido
+    if len(set(dirigentes)) != len(dirigentes):
+        raise NaoEDirigente
     with conexao() as conn, conn.cursor() as cursor:
-        if dirigente_id is not None:
+        if dirigentes:
             cursor.execute(
-                "SELECT dirigente FROM pessoa WHERE id = %s AND ativa", (dirigente_id,)
+                "SELECT count(*) FROM pessoa"
+                " WHERE ativa AND dirigente AND id = ANY(%s)",
+                (list(dirigentes),),
             )
-            linha = cursor.fetchone()
-            if linha is None:
-                raise NaoEncontrado
-            if not linha[0]:
+            contagem = cursor.fetchone()
+            if contagem is None or int(contagem[0]) != len(dirigentes):
                 raise NaoEDirigente
         if preferencias:
             cursor.execute(
@@ -160,14 +176,18 @@ def gravar_dia(
                 raise TerritorioInvalido
         cursor.execute(
             """
-            INSERT INTO dia_do_campo (dia_da_semana, dirigente_id, ativo)
-            VALUES (%s, %s, %s)
-            ON CONFLICT (dia_da_semana)
-            DO UPDATE SET dirigente_id = EXCLUDED.dirigente_id,
-                          ativo = EXCLUDED.ativo
+            INSERT INTO dia_do_campo (dia_da_semana, ativo) VALUES (%s, %s)
+            ON CONFLICT (dia_da_semana) DO UPDATE SET ativo = EXCLUDED.ativo
             """,
-            (dia, dirigente_id, ativo),
+            (dia, ativo),
         )
+        cursor.execute("DELETE FROM dirigente_do_dia WHERE dia_da_semana = %s", (dia,))
+        for pessoa_id in dirigentes:
+            cursor.execute(
+                "INSERT INTO dirigente_do_dia (dia_da_semana, pessoa_id)"
+                " VALUES (%s, %s)",
+                (dia, pessoa_id),
+            )
         cursor.execute(
             "DELETE FROM preferencia_do_dia WHERE dia_da_semana = %s", (dia,)
         )
@@ -177,4 +197,4 @@ def gravar_dia(
                 " VALUES (%s, %s, %s)",
                 (dia, posicao, territorio_id),
             )
-    return Dia(dia, ativo, dirigente_id, list(preferencias))
+    return Dia(dia, ativo, list(dirigentes), list(preferencias))

@@ -119,15 +119,12 @@ function CampoDeCor({
 }) {
   return (
     <div className={campos.grupo}>
-      <label className={campos.rotulo} htmlFor={id}>
-        Cor
-      </label>
       {valor === null ? (
         <div className={botoes.acoes}>
+          <span className={campos.rotulo}>Cor</span>
           <span className={telas.apoio}>Sem cor.</span>
           <button
             type="button"
-            id={id}
             className={`${botoes.botao} ${botoes.secundario}`}
             onClick={() => aoMudar(COR_INICIAL)}
           >
@@ -136,6 +133,9 @@ function CampoDeCor({
         </div>
       ) : (
         <div className={botoes.acoes}>
+          <label className={campos.rotulo} htmlFor={id}>
+            Cor
+          </label>
           <input
             id={id}
             type="color"

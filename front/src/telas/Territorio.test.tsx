@@ -36,12 +36,12 @@ beforeEach(() => {
           [1, 2, 3, 4, 5, 6, 7].map((d) => ({
             dia_da_semana: d,
             ativo: d !== 1,
-            dirigente_id: null,
+            dirigentes: [],
             preferencias: [],
           })),
         );
       if (caminho.startsWith("/api/dias-do-campo/"))
-        return json({ dia_da_semana: 2, dirigente_id: 10, ...corpo });
+        return json({ dia_da_semana: 2, ...corpo });
       return json({}, 404);
     }),
   );
@@ -120,12 +120,29 @@ describe("os dias de campo", () => {
     expect(caixas[1]).toBeChecked();
   });
 
-  it("só oferece os dirigentes como dirigente fixo", async () => {
+  it("só oferece os dirigentes, e deixa marcar mais de um no mesmo dia", async () => {
     abrir("dias");
     await screen.findByRole("heading", { name: "Terça" });
-    const seletor = screen.getAllByLabelText("Dirigente fixo")[0] as HTMLElement;
-    expect(seletor).toHaveTextContent("Irmão Dirigente");
-    expect(seletor).not.toHaveTextContent("Irmão Comum");
+    expect(screen.queryByLabelText("Irmão Comum")).toBeNull();
+    const usuario = userEvent.setup();
+    await usuario.click(screen.getAllByLabelText("Irmão Dirigente")[0] as HTMLElement);
+    await usuario.click(screen.getByRole("button", { name: "Salvar terça" }));
+    expect(pedidos.find((p) => p.metodo === "PUT")?.corpo).toEqual({
+      ativo: true,
+      dirigentes: [10],
+      preferencias: [],
+    });
+  });
+
+  it("diz ao lado do botão que salvou, e que a preferência é opcional", async () => {
+    abrir("dias");
+    await screen.findByRole("heading", { name: "Terça" });
+    expect(
+      screen.getAllByLabelText(/Territórios preferidos \(opcional\)/),
+    ).toHaveLength(6);
+    const usuario = userEvent.setup();
+    await usuario.click(screen.getByRole("button", { name: "Salvar terça" }));
+    expect(await screen.findByText("✓ Terça salvo.")).toBeInTheDocument();
   });
 
   it("converte os números da preferência nos ids, em ordem", async () => {
@@ -133,7 +150,7 @@ describe("os dias de campo", () => {
     await screen.findByRole("heading", { name: "Terça" });
     const usuario = userEvent.setup();
     await usuario.type(
-      screen.getAllByLabelText("Territórios preferidos")[0] as HTMLElement,
+      screen.getAllByLabelText(/Territórios preferidos/)[0] as HTMLElement,
       "7, 3",
     );
     await usuario.click(screen.getByRole("button", { name: "Salvar terça" }));
@@ -142,7 +159,7 @@ describe("os dias de campo", () => {
     expect(gravacao?.caminho).toBe("/api/dias-do-campo/2");
     expect(gravacao?.corpo).toEqual({
       ativo: true,
-      dirigente_id: null,
+      dirigentes: [],
       preferencias: [2, 1],
     });
   });
@@ -152,7 +169,7 @@ describe("os dias de campo", () => {
     await screen.findByRole("heading", { name: "Terça" });
     const usuario = userEvent.setup();
     await usuario.type(
-      screen.getAllByLabelText("Territórios preferidos")[0] as HTMLElement,
+      screen.getAllByLabelText(/Territórios preferidos/)[0] as HTMLElement,
       "99",
     );
     await usuario.click(screen.getByRole("button", { name: "Salvar terça" }));

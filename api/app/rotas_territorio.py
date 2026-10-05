@@ -120,13 +120,13 @@ def listar_dirigentes(_: UsuarioAtual) -> list[DirigenteResposta]:
 class DiaResposta(BaseModel):
     dia_da_semana: int
     ativo: bool
-    dirigente_id: int | None
+    dirigentes: list[int]
     preferencias: list[int]
 
 
 class DadosDoDia(BaseModel):
     ativo: bool = True
-    dirigente_id: int | None = None
+    dirigentes: list[int] = Field(default_factory=list, max_length=10)
     preferencias: list[int] = Field(default_factory=list, max_length=100)
 
 
@@ -136,7 +136,7 @@ def listar_dias(_: UsuarioAtual) -> list[DiaResposta]:
         DiaResposta(
             dia_da_semana=d.dia_da_semana,
             ativo=d.ativo,
-            dirigente_id=d.dirigente_id,
+            dirigentes=d.dirigentes,
             preferencias=d.preferencias,
         )
         for d in territorios.listar_dias()
@@ -151,10 +151,8 @@ def gravar_dia(
         raise recusa("dia_invalido")
     try:
         d = territorios.gravar_dia(
-            dia, dados.ativo, dados.dirigente_id, dados.preferencias
+            dia, dados.ativo, dados.dirigentes, dados.preferencias
         )
-    except territorios.NaoEncontrado as erro:
-        raise recusa("dirigente_nao_encontrado") from erro
     except territorios.NaoEDirigente as erro:
         raise recusa("nao_e_dirigente") from erro
     except territorios.TerritorioInvalido as erro:
@@ -162,6 +160,6 @@ def gravar_dia(
     return DiaResposta(
         dia_da_semana=d.dia_da_semana,
         ativo=d.ativo,
-        dirigente_id=d.dirigente_id,
+        dirigentes=d.dirigentes,
         preferencias=d.preferencias,
     )

@@ -24,8 +24,10 @@ def _csrf(cliente: TestClient) -> dict[str, str]:
 def _limpar(usuario: dict[str, str]) -> Iterator[None]:
     """Guarda os dias do campo como estavam e apaga só o que o teste criou."""
     with conexao() as conn, conn.cursor() as cursor:
-        cursor.execute("SELECT dia_da_semana, dirigente_id, ativo FROM dia_do_campo")
+        cursor.execute("SELECT dia_da_semana, ativo FROM dia_do_campo")
         dias = cursor.fetchall()
+        cursor.execute("SELECT dia_da_semana, pessoa_id FROM dirigente_do_dia")
+        dirigentes = cursor.fetchall()
         cursor.execute(
             "SELECT dia_da_semana, posicao, territorio_id FROM preferencia_do_dia"
         )
@@ -33,11 +35,17 @@ def _limpar(usuario: dict[str, str]) -> Iterator[None]:
     yield
     with conexao() as conn, conn.cursor() as cursor:
         cursor.execute("DELETE FROM preferencia_do_dia")
+        cursor.execute("DELETE FROM dirigente_do_dia")
         cursor.execute("DELETE FROM dia_do_campo")
         for linha in dias:
             cursor.execute(
-                "INSERT INTO dia_do_campo (dia_da_semana, dirigente_id, ativo)"
-                " VALUES (%s, %s, %s)",
+                "INSERT INTO dia_do_campo (dia_da_semana, ativo) VALUES (%s, %s)",
+                linha,
+            )
+        for linha in dirigentes:
+            cursor.execute(
+                "INSERT INTO dirigente_do_dia (dia_da_semana, pessoa_id)"
+                " VALUES (%s, %s)",
                 linha,
             )
         for linha in preferencias:
@@ -109,7 +117,7 @@ def irmao(
     yield pessoa
     # Antes de `criadas` apagar a pessoa: o dia do campo a referencia.
     with conexao() as conn, conn.cursor() as cursor:
-        cursor.execute("DELETE FROM dia_do_campo WHERE dirigente_id = %s", (pessoa,))
+        cursor.execute("DELETE FROM dirigente_do_dia WHERE pessoa_id = %s", (pessoa,))
 
 
 def test_dirigente_e_so_de_irmao_e_dispensa_as_partes(
@@ -139,19 +147,19 @@ def test_dia_do_campo_grava_dirigente_e_preferencias_em_ordem(
     a, b = _novo(cliente, N1), _novo(cliente, N2)
     r = cliente.put(
         "/api/dias-do-campo/1",
-        json={"dirigente_id": irmao, "preferencias": [b["id"], a["id"]]},
+        json={"dirigentes": [irmao], "preferencias": [b["id"], a["id"]]},
         headers=_csrf(cliente),
     )
     assert r.status_code == 200
     dia = next(
         d for d in cliente.get("/api/dias-do-campo").json() if d["dia_da_semana"] == 1
     )
-    assert dia["dirigente_id"] == irmao
+    assert dia["dirigentes"] == [irmao]
     assert dia["preferencias"] == [b["id"], a["id"]]
     # Trocar a lista substitui a anterior.
     cliente.put(
         "/api/dias-do-campo/1",
-        json={"dirigente_id": irmao, "preferencias": [a["id"]]},
+        json={"dirigentes": [irmao], "preferencias": [a["id"]]},
         headers=_csrf(cliente),
     )
     dia = next(
@@ -170,14 +178,14 @@ def test_dia_recusa_quem_nao_e_dirigente_e_territorio_ruim(
     comum = _irmao(cliente, criadas, nome="Irmão Comum Teste", partes=leitura)
     r = cliente.put(
         "/api/dias-do-campo/2",
-        json={"dirigente_id": comum, "preferencias": []},
+        json={"dirigentes": [comum], "preferencias": []},
         headers=_csrf(cliente),
     )
     assert r.status_code == 422  # não é dirigente
     for ruim in ([t["id"], t["id"]], [999999999]):
         r = cliente.put(
             "/api/dias-do-campo/2",
-            json={"dirigente_id": None, "preferencias": ruim},
+            json={"dirigentes": [], "preferencias": ruim},
             headers=_csrf(cliente),
         )
         assert r.status_code == 422
@@ -191,7 +199,7 @@ def test_dia_recusa_quem_nao_e_dirigente_e_territorio_ruim(
 def test_dirigente_fixo_nao_perde_a_marca(cliente: TestClient, irmao: int) -> None:
     cliente.put(
         "/api/dias-do-campo/3",
-        json={"dirigente_id": irmao, "preferencias": []},
+        json={"dirigentes": [irmao], "preferencias": []},
         headers=_csrf(cliente),
     )
     pessoa = cliente.get(f"/api/pessoas/{irmao}").json()
@@ -246,3 +254,27 @@ def test_dia_sem_campo_guarda_o_que_estava(
     )
     assert dias()[7]["ativo"] is False
     assert dias()[7]["preferencias"] == [a["id"]]
+
+
+def test_dois_dirigentes_no_mesmo_dia_e_sem_repetir(
+    cliente: TestClient, irmao: int, criadas: list[int]
+) -> None:
+    outro = _irmao(cliente, criadas, nome="Irmão Dirigente Dois", dirigente=True)
+    r = cliente.put(
+        "/api/dias-do-campo/2",
+        json={"dirigentes": [irmao, outro], "preferencias": []},
+        headers=_csrf(cliente),
+    )
+    assert r.status_code == 200
+    dia = next(
+        d for d in cliente.get("/api/dias-do-campo").json() if d["dia_da_semana"] == 2
+    )
+    assert sorted(dia["dirigentes"]) == sorted([irmao, outro])
+    repetido = cliente.put(
+        "/api/dias-do-campo/2",
+        json={"dirigentes": [irmao, irmao], "preferencias": []},
+        headers=_csrf(cliente),
+    )
+    assert repetido.status_code == 422
+    with conexao() as conn, conn.cursor() as cursor:
+        cursor.execute("DELETE FROM dirigente_do_dia WHERE pessoa_id = %s", (outro,))

@@ -258,7 +258,7 @@ def atualizar(
             raise DirigenteDeIrma("dirigente de campo é só de irmão")
         if era_dirigente and not dirigente:
             cursor.execute(
-                "SELECT 1 FROM dia_do_campo WHERE dirigente_id = %s", (pessoa_id,)
+                "SELECT 1 FROM dirigente_do_dia WHERE pessoa_id = %s", (pessoa_id,)
             )
             if cursor.fetchone() is not None:
                 raise DirigenteFixo("dirigente fixo de um dia de campo")
