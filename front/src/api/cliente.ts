@@ -720,7 +720,8 @@ export type Feito = { territorio_id: number; data: string; dirigente_id: number 
 export type Atribuicao = {
   id: number;
   territorio_id: number;
-  dirigente_id: number;
+  /** Vazio: o território é do dia, de todos os dirigentes fixos dele. */
+  dirigente_id: number | null;
   dia_da_semana: number;
   inicio: string;
 };
@@ -742,7 +743,7 @@ export type Troca = "outro_fica_com_o_meu" | "eu_fico_com_o_meu";
 
 export type FeitoRegistrado = {
   rodada_encerrada: boolean;
-  precisam_de_territorio: { dirigente_id: number; dia_da_semana: number }[];
+  precisam_de_territorio: { dirigente_id: number | null; dia_da_semana: number }[];
 };
 
 export async function buscarRodada(): Promise<EstadoDaRodada> {
@@ -767,7 +768,8 @@ export async function registrarFeito(dados: {
 }
 
 export async function atribuirTerritorio(dados: {
-  dirigente_id: number;
+  /** Omitido nos dias com dirigente fixo: o território é do dia. */
+  dirigente_id?: number | null;
   dia_da_semana: number;
   territorio_id: number;
   data: string;

@@ -31,11 +31,13 @@ const AVISOS: Record<string, string> = {
   fora_da_ordem: "Este não é o território proposto pela rodada.",
 };
 
-type Precisa = { dirigente_id: number; dia_da_semana: number };
+type Precisa = { dirigente_id: number | null; dia_da_semana: number };
 
 type TrocaPendente = {
   dados: { territorio_id: number; data: string; dirigente_id: number };
-  com: number;
+  // Quem tem o território feito: um dirigente, ou o dia (sem dirigente).
+  comDirigente: number | null;
+  comDia: number;
   deixou: number;
 };
 
@@ -76,6 +78,15 @@ export function Rodada({ podeAlterar }: { podeAlterar: boolean }) {
   }, [carregar]);
 
   const nomeDe = (id: number) => dirigentes.find((d) => d.id === id)?.nome ?? "—";
+  // Quem tem um território em mãos: o dirigente, ou o dia (a terça tem
+  // dois dirigentes que usam o mesmo território).
+  const titularDe = (id: number | null, dia: number) => {
+    if (id !== null) return nomeDe(id);
+    const nomes = (dias.find((d) => d.dia_da_semana === dia)?.dirigentes ?? []).map(
+      nomeDe,
+    );
+    return `${DIAS[dia - 1]}${nomes.length ? ` (${nomes.join(" e ")})` : ""}`;
+  };
   const numeroDe = (id: number) => territorios.find((t) => t.id === id)?.numero ?? "?";
 
   const feitos = new Map((rodada?.feitos ?? []).map((f) => [f.territorio_id, f]));
@@ -105,7 +116,7 @@ export function Rodada({ podeAlterar }: { podeAlterar: boolean }) {
         data: hojeLocal(),
       });
       setRecado(
-        `Território ${numeroDe(territorioId)} dado a ${nomeDe(p.dirigente_id)}.${
+        `Território ${numeroDe(territorioId)} dado a ${titularDe(p.dirigente_id, p.dia_da_semana)}.${
           r.avisos.length
             ? ` Atenção: ${r.avisos.map((a) => AVISOS[a] ?? a).join(" ")}`
             : ""
@@ -156,9 +167,9 @@ export function Rodada({ podeAlterar }: { podeAlterar: boolean }) {
       {podeAlterar &&
         precisam.map((p) => (
           <Proposto
-            key={`${p.dirigente_id}-${p.dia_da_semana}`}
+            key={`${p.dirigente_id ?? "dia"}-${p.dia_da_semana}`}
             precisa={p}
-            nome={nomeDe(p.dirigente_id)}
+            nome={titularDe(p.dirigente_id, p.dia_da_semana)}
             territorios={territorios.filter((t) => !feitos.has(t.id))}
             aoDar={(id) => darTerritorio(p, id)}
             aoDispensar={() => setPrecisam((a) => a.filter((x) => x !== p))}
@@ -177,15 +188,29 @@ export function Rodada({ podeAlterar }: { podeAlterar: boolean }) {
               <EmAndamento
                 key={a.id}
                 titulo={`Território ${numeroDe(a.territorio_id)}`}
-                apoio={`${nomeDe(a.dirigente_id)} · ${DIAS[a.dia_da_semana - 1]}`}
+                apoio={
+                  a.dirigente_id !== null
+                    ? `${nomeDe(a.dirigente_id)} · ${DIAS[a.dia_da_semana - 1]}`
+                    : `Território do dia · ${titularDe(null, a.dia_da_semana)}`
+                }
                 podeAlterar={podeAlterar}
                 aoTerminar={async (data) => {
+                  // No território do dia, quem terminou é qualquer um dos
+                  // dirigentes do dia; registra-se o primeiro.
+                  const quem =
+                    a.dirigente_id ??
+                    dias.find((d) => d.dia_da_semana === a.dia_da_semana)
+                      ?.dirigentes[0];
+                  if (quem === undefined) {
+                    setErro("Este dia não tem dirigente cadastrado.");
+                    return;
+                  }
                   try {
                     depoisDeRegistrar(
                       await registrarFeito({
                         territorio_id: a.territorio_id,
                         data,
-                        dirigente_id: a.dirigente_id,
+                        dirigente_id: quem,
                       }),
                     );
                   } catch {
@@ -205,6 +230,7 @@ export function Rodada({ podeAlterar }: { podeAlterar: boolean }) {
             dirigentes={dirigentes}
             numeroDe={numeroDe}
             nomeDe={nomeDe}
+            titularDe={titularDe}
             aoRegistrar={depoisDeRegistrar}
             aoFalhar={setErro}
           />
@@ -245,7 +271,7 @@ export function Rodada({ podeAlterar }: { podeAlterar: boolean }) {
                       {feito
                         ? `Feito em ${dataCurta(feito.data)} por ${nomeDe(feito.dirigente_id)}`
                         : maos.length > 0
-                          ? `Em mãos: ${maos.map((a) => nomeDe(a.dirigente_id)).join(", ")}`
+                          ? `Em mãos: ${maos.map((a) => titularDe(a.dirigente_id, a.dia_da_semana)).join(", ")}`
                           : "Falta"}
                     </span>
                   </span>
@@ -356,11 +382,14 @@ function Proposto({
           ? `Sem proposta: ${porque}.`
           : `Proposta: território ${numero ?? proposto}, porque ${porque}.`}
       </p>
-      <label className={campos.rotulo} htmlFor={`escolha-${precisa.dirigente_id}`}>
+      <label
+        className={campos.rotulo}
+        htmlFor={`escolha-${precisa.dirigente_id ?? "dia"}-${precisa.dia_da_semana}`}
+      >
         Território
       </label>
       <select
-        id={`escolha-${precisa.dirigente_id}`}
+        id={`escolha-${precisa.dirigente_id ?? "dia"}-${precisa.dia_da_semana}`}
         className={campos.campo}
         value={escolhido}
         onChange={(e) => setEscolhido(e.target.value)}
@@ -398,6 +427,7 @@ function FormularioFeito({
   dirigentes,
   numeroDe,
   nomeDe,
+  titularDe,
   aoRegistrar,
   aoFalhar,
 }: {
@@ -405,6 +435,7 @@ function FormularioFeito({
   dirigentes: Dirigente[];
   numeroDe: (id: number) => number | string;
   nomeDe: (id: number) => string;
+  titularDe: (id: number | null, dia: number) => string;
   aoRegistrar: (r: {
     rodada_encerrada: boolean;
     precisam_de_territorio: Precisa[];
@@ -425,7 +456,11 @@ function FormularioFeito({
       if (falha instanceof FalhaNaApi && falha.detalhe === "troca_pendente") {
         setPendente({
           dados,
-          com: Number(falha.extras?.com),
+          comDirigente:
+            falha.extras?.com_dirigente == null
+              ? null
+              : Number(falha.extras.com_dirigente),
+          comDia: Number(falha.extras?.com_dia),
           deixou: Number(falha.extras?.deixou),
         });
         return;
@@ -511,8 +546,9 @@ function FormularioFeito({
           <p>
             {nomeDe(pendente.dados.dirigente_id)} fez o território{" "}
             {numeroDe(pendente.dados.territorio_id)}, que estava com{" "}
-            {nomeDe(pendente.com)}. O território {numeroDe(pendente.deixou)} de{" "}
-            {nomeDe(pendente.dados.dirigente_id)} continua pendente. Vamos trocar?
+            {titularDe(pendente.comDirigente, pendente.comDia)}. O território{" "}
+            {numeroDe(pendente.deixou)} de {nomeDe(pendente.dados.dirigente_id)}{" "}
+            continua pendente. Vamos trocar?
           </p>
           <div className={botoes.acoes}>
             <button
@@ -520,7 +556,8 @@ function FormularioFeito({
               className={`${botoes.botao} ${botoes.primario}`}
               onClick={() => void enviar(pendente.dados, "outro_fica_com_o_meu")}
             >
-              {nomeDe(pendente.com)} fica com o {numeroDe(pendente.deixou)}
+              {titularDe(pendente.comDirigente, pendente.comDia)} fica com o{" "}
+              {numeroDe(pendente.deixou)}
             </button>
             <button
               type="button"
@@ -559,12 +596,10 @@ function FormularioAtribuir({
   const [dia, setDia] = useState("");
   const [territorio, setTerritorio] = useState("");
 
-  function escolherDirigente(id: string) {
-    setDirigente(id);
-    // O dia fixo dele, se tiver um.
-    const fixo = dias.find((d) => d.dirigentes.includes(Number(id)));
-    if (fixo) setDia(String(fixo.dia_da_semana));
-  }
+  // Num dia com dirigentes fixos (a terça, por exemplo), o território é do
+  // dia e vale para todos eles: não se escolhe dirigente.
+  const doDia = dias.find((d) => d.dia_da_semana === Number(dia));
+  const compartilhado = (doDia?.dirigentes.length ?? 0) > 0;
 
   return (
     <form
@@ -572,34 +607,21 @@ function FormularioAtribuir({
       noValidate
       onSubmit={(e) => {
         e.preventDefault();
-        if (!dirigente || !dia || !territorio) return;
+        if (!dia || !territorio || (!compartilhado && !dirigente)) return;
         void aoAtribuir(
-          { dirigente_id: Number(dirigente), dia_da_semana: Number(dia) },
+          {
+            dirigente_id: compartilhado ? null : Number(dirigente),
+            dia_da_semana: Number(dia),
+          },
           Number(territorio),
         );
       }}
     >
       <h2 className={telas.tituloDoCartao}>Dar um território</h2>
       <p className={telas.apoio}>
-        Dá um território a um dirigente, no lugar do que ele tinha naquele dia. O Mii
-        avisa se ele já foi feito, se está com outro ou se não é o proposto.
+        Dá um território ao dia, no lugar do que havia. O Mii avisa se ele já foi feito,
+        se está com outro ou se não é o proposto.
       </p>
-      <label className={campos.rotulo} htmlFor="dar-dirigente">
-        Dirigente
-      </label>
-      <select
-        id="dar-dirigente"
-        className={campos.campo}
-        value={dirigente}
-        onChange={(e) => escolherDirigente(e.target.value)}
-      >
-        <option value="">Escolha</option>
-        {dirigentes.map((d) => (
-          <option key={d.id} value={d.id}>
-            {d.nome}
-          </option>
-        ))}
-      </select>
       <label className={campos.rotulo} htmlFor="dar-dia">
         Dia
       </label>
@@ -616,6 +638,31 @@ function FormularioAtribuir({
           </option>
         ))}
       </select>
+      {dia !== "" &&
+        (compartilhado ? (
+          <p className={campos.apoio}>
+            O território é do dia: vale para todos os dirigentes dele.
+          </p>
+        ) : (
+          <>
+            <label className={campos.rotulo} htmlFor="dar-dirigente">
+              Dirigente
+            </label>
+            <select
+              id="dar-dirigente"
+              className={campos.campo}
+              value={dirigente}
+              onChange={(e) => setDirigente(e.target.value)}
+            >
+              <option value="">Escolha</option>
+              {dirigentes.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.nome}
+                </option>
+              ))}
+            </select>
+          </>
+        ))}
       <label className={campos.rotulo} htmlFor="dar-territorio">
         Território
       </label>
