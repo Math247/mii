@@ -283,8 +283,7 @@ function Preenchimento({
     const dados = {
       nome: nomeLimpo,
       so_ajudante: !editando && desativadaAoCadastrar ? false : soAjudante,
-      partes:
-        (!editando && desativadaAoCadastrar) || soAjudante ? [] : [...partes],
+      partes: (!editando && desativadaAoCadastrar) || soAjudante ? [] : [...partes],
     };
 
     setEnviando(true);

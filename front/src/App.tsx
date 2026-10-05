@@ -3,6 +3,7 @@ import { Route, Routes } from "react-router";
 import estilo from "./App.module.css";
 import { PAPEL_ADMINISTRADOR, quemSouEu, sair, type Usuario } from "./api/cliente";
 import { Estrutura } from "./componentes/Estrutura";
+import { TelaDeConvite } from "./componentes/TelaDeConvite";
 import { TelaDeLogin } from "./componentes/TelaDeLogin";
 import { CadastroDePartes } from "./telas/CadastroDePartes";
 import { FormularioIrma } from "./telas/FormularioIrma";
@@ -12,6 +13,7 @@ import { Irmas } from "./telas/Irmas";
 import { NaoEncontrada } from "./telas/NaoEncontrada";
 import { PaginaIrma } from "./telas/PaginaIrma";
 import { RegistrarSemana } from "./telas/RegistrarSemana";
+import { Usuarios } from "./telas/Usuarios";
 
 /**
  * A raiz da aplicação.
@@ -77,7 +79,13 @@ export function App() {
   }
 
   if (estado.nome === "deslogado") {
-    return <TelaDeLogin aoEntrar={conferir} />;
+    // O convite é a única rota sem sessão: é por ela que a conta nasce.
+    return (
+      <Routes>
+        <Route path="convite/:token" element={<TelaDeConvite />} />
+        <Route path="*" element={<TelaDeLogin aoEntrar={conferir} />} />
+      </Routes>
+    );
   }
 
   // As rotas só existem para quem está logado. Deslogado, qualquer
@@ -91,7 +99,11 @@ export function App() {
   return (
     <Routes>
       <Route element={<Estrutura aoSair={encerrar} />}>
-        <Route index element={<Inicio nome={estado.usuario.nome} />} />
+        <Route
+          index
+          element={<Inicio nome={estado.usuario.nome} administrador={podeAlterar} />}
+        />
+        {podeAlterar && <Route path="usuarios" element={<Usuarios podeAlterar />} />}
         <Route path="irmas" element={<Irmas podeAlterar={podeAlterar} />} />
         <Route path="irmas/nova" element={<FormularioIrma />} />
         <Route path="irmas/:id" element={<PaginaIrma podeAlterar={podeAlterar} />} />
