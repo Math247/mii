@@ -13,6 +13,7 @@ corpo só é lido depois de a sessão e o CSRF serem conferidos.
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Request, Response, status
+from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel
 
 from . import fotos
@@ -56,6 +57,9 @@ def _entregar(territorio_id: int | None) -> Response:
             "Content-Disposition": "inline",
             # Atrás do login: só o navegador de quem pediu pode guardar.
             "Cache-Control": "private, max-age=60",
+            # Defesa extra: se um dia o tipo guardado sair errado, a imagem
+            # aberta numa aba própria não executa nada.
+            "Content-Security-Policy": "default-src 'none'; sandbox",
         },
     )
 
@@ -76,7 +80,9 @@ async def _receber(territorio_id: int | None, request: Request) -> None:
             headers={"Cache-Control": "no-store"},
         )
     try:
-        fotos.gravar(territorio_id, tipo, dados)
+        # A gravação usa o banco de forma síncrona: vai para o threadpool,
+        # para não parar o laço de eventos (e o servidor) durante o INSERT.
+        await run_in_threadpool(fotos.gravar, territorio_id, tipo, dados)
     except fotos.TerritorioInexistente as erro:
         raise recusa("nao_encontrado", status.HTTP_404_NOT_FOUND) from erro
 
