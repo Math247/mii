@@ -2,9 +2,9 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { DiasDeCampo } from "./DiasDeCampo";
 import { Territorio } from "./Territorio";
 
-let fetchEspiao: ReturnType<typeof vi.fn>;
 let pedidos: { metodo: string; caminho: string; corpo?: unknown }[];
 
 const json = (corpo: unknown, status = 200) =>
@@ -12,80 +12,123 @@ const json = (corpo: unknown, status = 200) =>
 
 beforeEach(() => {
   pedidos = [];
-  fetchEspiao = vi.fn(async (caminho: string, opcoes: RequestInit = {}) => {
-    const metodo = opcoes.method ?? "GET";
-    const corpo = typeof opcoes.body === "string" ? JSON.parse(opcoes.body) : undefined;
-    pedidos.push({ metodo, caminho, corpo });
-    if (caminho === "/api/territorios" && metodo === "GET")
-      return json([
-        { id: 1, numero: 3, nome: null, cor: null, ativo: true },
-        { id: 2, numero: 7, nome: null, cor: null, ativo: true },
-      ]);
-    if (caminho === "/api/dirigentes")
-      return json([{ id: 10, nome: "Irmão Teste", dirigente: true }]);
-    if (caminho === "/api/dias-do-campo" && metodo === "GET")
-      return json(
-        [1, 2, 3, 4, 5].map((d) => ({
-          dia_da_semana: d,
-          dirigente_id: null,
-          preferencias: [],
-        })),
-      );
-    if (caminho.startsWith("/api/dias-do-campo/"))
-      return json({
-        dia_da_semana: 1,
-        dirigente_id: 10,
-        preferencias: corpo.preferencias,
-      });
-    return json({}, 404);
-  });
-  vi.stubGlobal("fetch", fetchEspiao);
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (caminho: string, opcoes: RequestInit = {}) => {
+      const metodo = opcoes.method ?? "GET";
+      const corpo =
+        typeof opcoes.body === "string" ? JSON.parse(opcoes.body) : undefined;
+      pedidos.push({ metodo, caminho, corpo });
+      if (caminho === "/api/territorios" && metodo === "GET")
+        return json([
+          { id: 1, numero: 3, nome: null, cor: "#ff0000", ativo: true },
+          { id: 2, numero: 7, nome: null, cor: null, ativo: true },
+        ]);
+      if (caminho === "/api/territorios")
+        return json({ id: 9, ...corpo, ativo: true }, 201);
+      if (caminho === "/api/dirigentes")
+        return json([
+          { id: 10, nome: "Irmão Dirigente", dirigente: true },
+          { id: 11, nome: "Irmão Comum", dirigente: false },
+        ]);
+      if (caminho === "/api/dias-do-campo" && metodo === "GET")
+        return json(
+          [1, 2, 3, 4, 5, 6, 7].map((d) => ({
+            dia_da_semana: d,
+            ativo: d !== 1,
+            dirigente_id: null,
+            preferencias: [],
+          })),
+        );
+      if (caminho.startsWith("/api/dias-do-campo/"))
+        return json({ dia_da_semana: 2, dirigente_id: 10, ...corpo });
+      return json({}, 404);
+    }),
+  );
 });
 
 afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function abrir() {
+function abrir(tela: "territorios" | "dias") {
   render(
     <MemoryRouter>
-      <Territorio podeAlterar />
+      {tela === "territorios" ? (
+        <Territorio podeAlterar />
+      ) : (
+        <DiasDeCampo podeAlterar />
+      )}
     </MemoryRouter>,
   );
 }
 
-describe("o cadastro do território", () => {
-  it("lista os territórios e os dirigentes", async () => {
-    abrir();
+describe("os territórios", () => {
+  it("lista os territórios, com a cor só quando existe", async () => {
+    abrir("territorios");
     expect(await screen.findByText("Território 3")).toBeInTheDocument();
     expect(screen.getByText("Território 7")).toBeInTheDocument();
-    expect(await screen.findByLabelText("Irmão Teste")).toBeChecked();
   });
 
-  it("converte os números da preferência nos ids do território, em ordem", async () => {
-    abrir();
+  it("cadastra com a cor escolhida no seletor, e sem cor por padrão", async () => {
+    abrir("territorios");
     await screen.findByText("Território 3");
+    const usuario = userEvent.setup();
+    await usuario.type(screen.getByLabelText("Número"), "12");
+    await usuario.click(screen.getByRole("button", { name: "Cadastrar território" }));
+
+    const criacao = pedidos.find((p) => p.metodo === "POST");
+    expect(criacao?.corpo).toEqual({ numero: 12, nome: null, cor: null });
+  });
+});
+
+describe("os dias de campo", () => {
+  it("mostra os sete dias, com a segunda desligada", async () => {
+    abrir("dias");
+    expect(await screen.findByRole("heading", { name: "Segunda" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Domingo" })).toBeInTheDocument();
+    const caixas = screen.getAllByLabelText("Tem campo neste dia");
+    expect(caixas).toHaveLength(7);
+    expect(caixas[0]).not.toBeChecked();
+    expect(caixas[1]).toBeChecked();
+  });
+
+  it("só oferece os dirigentes como dirigente fixo", async () => {
+    abrir("dias");
+    await screen.findByRole("heading", { name: "Terça" });
+    const seletor = screen.getAllByLabelText("Dirigente fixo")[0] as HTMLElement;
+    expect(seletor).toHaveTextContent("Irmão Dirigente");
+    expect(seletor).not.toHaveTextContent("Irmão Comum");
+  });
+
+  it("converte os números da preferência nos ids, em ordem", async () => {
+    abrir("dias");
+    await screen.findByRole("heading", { name: "Terça" });
     const usuario = userEvent.setup();
     await usuario.type(
       screen.getAllByLabelText("Territórios preferidos")[0] as HTMLElement,
       "7, 3",
     );
-    await usuario.click(screen.getByRole("button", { name: "Salvar segunda" }));
+    await usuario.click(screen.getByRole("button", { name: "Salvar terça" }));
 
     const gravacao = pedidos.find((p) => p.metodo === "PUT");
-    expect(gravacao?.caminho).toBe("/api/dias-do-campo/1");
-    expect(gravacao?.corpo).toEqual({ dirigente_id: null, preferencias: [2, 1] });
+    expect(gravacao?.caminho).toBe("/api/dias-do-campo/2");
+    expect(gravacao?.corpo).toEqual({
+      ativo: true,
+      dirigente_id: null,
+      preferencias: [2, 1],
+    });
   });
 
   it("recusa na tela um número que não existe, sem chamar a API", async () => {
-    abrir();
-    await screen.findByText("Território 3");
+    abrir("dias");
+    await screen.findByRole("heading", { name: "Terça" });
     const usuario = userEvent.setup();
     await usuario.type(
       screen.getAllByLabelText("Territórios preferidos")[0] as HTMLElement,
       "99",
     );
-    await usuario.click(screen.getByRole("button", { name: "Salvar segunda" }));
+    await usuario.click(screen.getByRole("button", { name: "Salvar terça" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("não existe");
     expect(pedidos.some((p) => p.metodo === "PUT")).toBe(false);

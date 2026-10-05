@@ -173,3 +173,30 @@ tinha o 2 fez o 3, e o 3 era de outro dirigente, o Mii mostra as duas saídas
 e o dono toca na que quiser: (a) o outro dirigente fica com o 2 que sobrou, e
 quem fez o 3 recebe o próximo proposto; ou (b) o primeiro continua com o 2, e
 o outro recebe o próximo proposto. O 3 conta como feito nos dois casos.
+
+## Ajustes do dono em 05/10/2026
+
+- **Cor do território:** deixa de ser texto livre e passa a ser escolhida
+  num seletor de cor (guardada como `#rrggbb`).
+- **Dias de campo:** uma aba própria dentro de Território. Os sete dias da
+  semana se ligam e desligam (hoje não há campo na segunda, mas pode passar a
+  haver). A preferência de territórios serve sobretudo ao sábado e ao
+  domingo, mas vale para qualquer dia.
+- **Dirigente do campo:** a marca fica no **cadastro do irmão**, e não numa
+  lista à parte. Um irmão de campo não precisa participar da Escola, então
+  quem é dirigente pode ficar sem nenhuma parte.
+- **A mensagem de segunda** (parte futura) segue este modelo, que o dono
+  manda no grupo. Em dias de semana o dirigente é marcado com "@"; no fim de
+  semana, não:
+
+      Os territórios da semana 28/09:
+
+      - Terça (@Dirigente) - 24
+      - Quarta (@Dirigente) - 25
+      - Quinta (@Dirigente) - 11
+      - Sexta (@Dirigente) - 13
+      - Sábado(Dirigente) - 21
+      - Domingo(Dirigente) - 22
+
+  A data do cabeçalho é a segunda-feira da semana. Só entram os dias que
+  têm campo (aqui, de terça a domingo).

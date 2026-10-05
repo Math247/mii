@@ -54,6 +54,9 @@ class Pessoa:
     ativa: bool
     partes: tuple[int, ...]
     grupo: str = "irma"
+    # Quem dirige o campo. Só irmão (CHECK no banco). Pode não ter parte
+    # nenhuma na Escola: é dirigente e só.
+    dirigente: bool = False
 
 
 TAMANHO_MAXIMO_DO_NOME = 100
@@ -121,6 +124,14 @@ class SoAjudanteDeIrmao(ValueError):
     """Pediram "só ajudante" para um irmão, que não faz dupla."""
 
 
+class DirigenteDeIrma(ValueError):
+    """Pediram a marca de dirigente de campo para uma irmã."""
+
+
+class DirigenteFixo(ValueError):
+    """Tiraram a marca de quem é o dirigente fixo de um dia de campo."""
+
+
 # A mesma consulta serve à lista inteira e a uma pessoa só; muda apenas o
 # WHERE. As marcas vêm agregadas numa lista por pessoa, para que a lista
 # de 30 irmãs seja uma consulta, e não 31.
@@ -132,7 +143,7 @@ class SoAjudanteDeIrmao(ValueError):
 # O FILTER tira o NULL que o LEFT JOIN produz para quem não tem marca
 # nenhuma (quem é só ajudante): sem ele, a lista viria `[None]`.
 _SELECIONAR = """
-    SELECT p.id, p.nome, p.so_ajudante, p.ativa, p.grupo,
+    SELECT p.id, p.nome, p.so_ajudante, p.ativa, p.grupo, p.dirigente,
            COALESCE(
                array_agg(f.tipo_de_parte_id)
                    FILTER (WHERE f.tipo_de_parte_id IS NOT NULL),
@@ -169,18 +180,21 @@ def criar(
     partes: Sequence[int],
     grupo: str = "irma",
     ativa: bool = True,
+    dirigente: bool = False,
 ) -> Pessoa:
     """Cadastra uma pessoa e as partes que ela pode fazer."""
     if grupo == "irmao" and so_ajudante:
         raise SoAjudanteDeIrmao("irmão não é só ajudante")
+    if dirigente and grupo != "irmao":
+        raise DirigenteDeIrma("dirigente de campo é só de irmão")
     with conexao() as conn, conn.cursor() as cursor:
         cursor.execute(
             """
-            INSERT INTO pessoa (nome, so_ajudante, grupo, ativa)
-            VALUES (%s, %s, %s, %s)
+            INSERT INTO pessoa (nome, so_ajudante, grupo, ativa, dirigente)
+            VALUES (%s, %s, %s, %s, %s)
             RETURNING id
             """,
-            (nome, so_ajudante, grupo, ativa),
+            (nome, so_ajudante, grupo, ativa, dirigente),
         )
         linha = cursor.fetchone()
         if linha is None:  # não acontece com RETURNING, mas o tipo permite
@@ -201,7 +215,12 @@ def criar(
 
 
 def atualizar(
-    pessoa_id: int, nome: str, so_ajudante: bool, ativa: bool, partes: Sequence[int]
+    pessoa_id: int,
+    nome: str,
+    so_ajudante: bool,
+    ativa: bool,
+    partes: Sequence[int],
+    dirigente: bool | None = None,
 ) -> Pessoa | None:
     """Substitui os dados de uma pessoa. Devolve `None` se ela não existir.
 
@@ -222,21 +241,34 @@ def atualizar(
     """
     with conexao() as conn, conn.cursor() as cursor:
         cursor.execute(
-            "SELECT grupo FROM pessoa WHERE id = %s FOR UPDATE", (pessoa_id,)
+            "SELECT grupo, dirigente FROM pessoa WHERE id = %s FOR UPDATE",
+            (pessoa_id,),
         )
         linha = cursor.fetchone()
         if linha is None:
             return None
         grupo = str(linha[0])
+        era_dirigente = bool(linha[1])
+        # `None` deixa como está: quem não fala de dirigente não o apaga.
+        if dirigente is None:
+            dirigente = era_dirigente
         if grupo == "irmao" and so_ajudante:
             raise SoAjudanteDeIrmao("irmão não é só ajudante")
+        if dirigente and grupo != "irmao":
+            raise DirigenteDeIrma("dirigente de campo é só de irmão")
+        if era_dirigente and not dirigente:
+            cursor.execute(
+                "SELECT 1 FROM dia_do_campo WHERE dirigente_id = %s", (pessoa_id,)
+            )
+            if cursor.fetchone() is not None:
+                raise DirigenteFixo("dirigente fixo de um dia de campo")
         cursor.execute(
             """
             UPDATE pessoa
-               SET nome = %s, so_ajudante = %s, ativa = %s
+               SET nome = %s, so_ajudante = %s, ativa = %s, dirigente = %s
              WHERE id = %s
             """,
-            (nome, so_ajudante, ativa, pessoa_id),
+            (nome, so_ajudante, ativa, dirigente, pessoa_id),
         )
         visiveis = _conferir_tipos(cursor, partes, grupo)
         cursor.execute(
@@ -333,7 +365,7 @@ def _valendo(
 def _pessoa(
     linha: tuple[Any, ...], tipos: Sequence[cadastro_de_partes.TipoDeParte]
 ) -> Pessoa:
-    id_, nome, so_ajudante, ativa, grupo, marcas = linha
+    id_, nome, so_ajudante, ativa, grupo, dirigente, marcas = linha
     return Pessoa(
         id=int(id_),
         nome=str(nome),
@@ -341,4 +373,5 @@ def _pessoa(
         ativa=bool(ativa),
         partes=_valendo({int(m) for m in marcas}, str(grupo), tipos),
         grupo=str(grupo),
+        dirigente=bool(dirigente),
     )
