@@ -98,7 +98,7 @@ TAMANHO_MAXIMO_DO_CORPO = 4096
 # As fotos dos territórios são a única exceção, e só nas rotas de envio:
 # até 3 MB. O corpo só é lido depois de a sessão e o CSRF serem conferidos.
 TAMANHO_MAXIMO_DA_FOTO = 3 * 1024 * 1024
-ROTA_DE_FOTO = re.compile(r"^/api/(territorios/\d+/foto|mapa-dos-territorios)$")
+ROTA_DE_FOTO = re.compile(r"/api/(territorios/[0-9]+/foto|mapa-dos-territorios)")
 
 
 @app.middleware("http")
@@ -153,7 +153,7 @@ async def limitar_tamanho_do_corpo(request: Request, seguir: Any) -> Any:
 
         limite = (
             TAMANHO_MAXIMO_DA_FOTO
-            if request.method == "PUT" and ROTA_DE_FOTO.match(request.url.path)
+            if request.method == "PUT" and ROTA_DE_FOTO.fullmatch(request.url.path)
             else TAMANHO_MAXIMO_DO_CORPO
         )
         if tamanho > limite:

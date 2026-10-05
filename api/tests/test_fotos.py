@@ -87,6 +87,7 @@ def test_envia_e_devolve_a_foto_do_territorio(
     assert vista.content == PNG
     assert vista.headers["content-type"] == "image/png"
     assert vista.headers["x-content-type-options"] == "nosniff"
+    assert "sandbox" in vista.headers["content-security-policy"]
     assert "private" in vista.headers["cache-control"]
     assert territorio in cliente.get("/api/fotos-dos-territorios").json()["territorios"]
 
@@ -194,3 +195,14 @@ def test_foto_geral(
         == 204
     )
     assert cliente.get("/api/mapa-dos-territorios").status_code == 404
+
+
+def test_o_teto_de_3_mb_nao_vale_para_um_caminho_com_quebra_de_linha() -> None:
+    from app.main import ROTA_DE_FOTO
+
+    assert ROTA_DE_FOTO.fullmatch("/api/mapa-dos-territorios")
+    assert ROTA_DE_FOTO.fullmatch("/api/territorios/12/foto")
+    # O `$` de uma regex aceitaria o \n no fim; o fullmatch não.
+    assert not ROTA_DE_FOTO.fullmatch("/api/mapa-dos-territorios\n")
+    assert not ROTA_DE_FOTO.fullmatch("/api/territorios/12/foto/")
+    assert not ROTA_DE_FOTO.fullmatch("/api/territorios/x/foto")
