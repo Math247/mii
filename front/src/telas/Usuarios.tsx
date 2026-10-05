@@ -9,11 +9,12 @@ import {
 } from "../api/cliente";
 import { Cabecalho } from "../componentes/Cabecalho";
 import botoes from "../estilos/botoes.module.css";
+import campos from "../estilos/formulario.module.css";
 import lista from "./Irmas.module.css";
 import estilo from "./telas.module.css";
 
 const ROTULO_DO_PAPEL: Record<string, string> = {
-  administrador: "Monta a escala",
+  administrador: "Acesso a tudo",
   consulta: "Só consulta",
 };
 
@@ -21,13 +22,13 @@ const ROTULO_DO_PAPEL: Record<string, string> = {
  * Administração de usuários e convites. Só o administrador chega aqui.
  *
  * Uma conta só nasce por convite: o administrador gera um link de uso
- * único, que vale por 3 dias, e o manda pelo WhatsApp. O link aparece uma
+ * único, que vale por 7 dias, e o manda pelo WhatsApp. O link aparece uma
  * vez só -- o servidor guarda apenas o hash do token.
  */
 export function Usuarios({ podeAlterar }: { podeAlterar: boolean }) {
   const [usuarios, setUsuarios] = useState<UsuarioDaLista[] | null>(null);
   const [erro, setErro] = useState<string | null>(null);
-  const [papelDoConvite, setPapelDoConvite] = useState("consulta");
+  const [papelDoConvite, setPapelDoConvite] = useState(PAPEL_ADMINISTRADOR);
   const [link, setLink] = useState<string | null>(null);
   const [copiado, setCopiado] = useState(false);
 
@@ -97,18 +98,23 @@ export function Usuarios({ podeAlterar }: { podeAlterar: boolean }) {
             Convidar alguém
           </h2>
           <p className={estilo.apoio}>
-            O link vale por 3 dias e só serve uma vez. Mande pelo WhatsApp.
+            O link vale por 7 dias e só serve uma vez. Mande pelo WhatsApp. Por
+            enquanto, quem vai usar o Mii com você entra com acesso a tudo; mais adiante
+            dá para limitar a cada pessoa o que ela usa.
           </p>
-          <label htmlFor="papel-do-convite">Papel</label>
+          <label className={campos.rotulo} htmlFor="papel-do-convite">
+            Acesso
+          </label>
           <select
             id="papel-do-convite"
+            className={campos.campo}
             value={papelDoConvite}
             onChange={(e) => setPapelDoConvite(e.target.value)}
           >
-            <option value="consulta">{ROTULO_DO_PAPEL.consulta}</option>
             <option value={PAPEL_ADMINISTRADOR}>
               {ROTULO_DO_PAPEL[PAPEL_ADMINISTRADOR]}
             </option>
+            <option value="consulta">{ROTULO_DO_PAPEL.consulta}</option>
           </select>
           <div className={botoes.acoes}>
             <button
@@ -121,9 +127,12 @@ export function Usuarios({ podeAlterar }: { podeAlterar: boolean }) {
           </div>
           {link !== null && (
             <>
-              <label htmlFor="link-do-convite">Link do convite</label>
+              <label className={campos.rotulo} htmlFor="link-do-convite">
+                Link do convite
+              </label>
               <input
                 id="link-do-convite"
+                className={campos.campo}
                 readOnly
                 value={link}
                 onFocus={(e) => e.currentTarget.select()}
@@ -179,8 +188,8 @@ export function Usuarios({ podeAlterar }: { podeAlterar: boolean }) {
                       }
                     >
                       {u.papel === PAPEL_ADMINISTRADOR
-                        ? "Só consulta"
-                        : "Monta a escala"}
+                        ? "Passar para só consulta"
+                        : "Dar acesso a tudo"}
                     </button>
                     <button
                       type="button"

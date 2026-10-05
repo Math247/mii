@@ -16,7 +16,7 @@ from psycopg import errors
 from .banco import conexao
 from .seguranca import gerar_hash, validar_politica
 
-VALIDADE = timedelta(days=3)
+VALIDADE = timedelta(days=7)
 MAXIMO_DE_FALHAS = 5
 
 
