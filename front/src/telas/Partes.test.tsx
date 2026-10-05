@@ -197,14 +197,14 @@ function ultimoPedido(metodo: string) {
 }
 
 describe("a navegação", () => {
-  it("tem Irmãs e Irmãos lado a lado, e o Cadastro de partes no Início", async () => {
+  it("tem Irmãs, Irmãos e Território na barra, e o Cadastro de partes no Início", async () => {
     const menu = await abrirEm("/");
 
     expect(
       within(menu)
         .getAllByRole("link")
         .map((l) => l.textContent),
-    ).toEqual(["Início", "Irmãs", "Irmãos", "Registrar semana"]);
+    ).toEqual(["Início", "Irmãs", "Irmãos", "Registrar semana", "Território"]);
     await usuario.click(
       await screen.findByRole("link", { name: /Cadastro de partes/ }),
     );
