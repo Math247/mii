@@ -334,11 +334,13 @@ function Linha({
   const textos = TEXTOS[pessoa.grupo];
   // Do irmão, as partes pelo nome, na ordem da lista. "As três partes"
   // deixaria de ser verdade, calado, no dia em que surgir uma quarta.
+  const nomesDasPartes = juntarNomes(
+    tipos.filter((t) => pessoa.partes.includes(t.id)).map((t) => t.nome),
+  );
   const papel =
     pessoa.grupo === "irmao"
-      ? juntarNomes(
-          tipos.filter((t) => pessoa.partes.includes(t.id)).map((t) => t.nome),
-        )
+      ? // Dirigente do campo pode não fazer parte da Escola.
+        nomesDasPartes || (pessoa.dirigente ? "Sem partes da Escola" : "")
       : pessoa.so_ajudante
         ? "Só ajudante"
         : "Principal e ajudante";
@@ -353,6 +355,9 @@ function Linha({
         <span className={estilo.papel}>{papel}</span>
         {/* Neutra, e não uma severidade: ausência não é regra afrouxada,
             é um fato, como "Desativada". */}
+        {pessoa.dirigente && (
+          <span className={estilo.etiqueta}>Dirigente do campo</span>
+        )}
         {ausente && <span className={estilo.etiqueta}>{ausente}</span>}
         {!pessoa.ativa && <span className={estilo.etiqueta}>{textos.desativada}</span>}
       </span>

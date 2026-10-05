@@ -138,9 +138,16 @@ export function PaginaIrma({
         }
       />
 
-      {pessoa && ate && (
+      {pessoa && (ate || pessoa.dirigente) && (
         <p className={estilo.marca}>
-          <span className={estilo.etiqueta}>{textoDeAusente(ate, hoje, anoAtual)}</span>
+          {pessoa.dirigente && (
+            <span className={estilo.etiqueta}>Dirigente do campo</span>
+          )}
+          {ate && (
+            <span className={estilo.etiqueta}>
+              {textoDeAusente(ate, hoje, anoAtual)}
+            </span>
+          )}
         </p>
       )}
 
