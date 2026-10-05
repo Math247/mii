@@ -19,7 +19,6 @@ import telas from "./telas.module.css";
 const TIPOS: { valor: TipoDeEvento; rotulo: string }[] = [
   { valor: "muda_dia", rotulo: "A reunião muda de dia" },
   { valor: "sem_reuniao", rotulo: "Não há reunião" },
-  { valor: "etiqueta", rotulo: "Só uma etiqueta (ex.: Visita do superintendente)" },
 ];
 
 /**
@@ -67,15 +66,11 @@ export function Eventos({ podeAlterar }: { podeAlterar: boolean }) {
       setErro("Escolha o dia da reunião.");
       return;
     }
-    if (tipo === "etiqueta" && !descricao.trim()) {
-      setErro("Escreva a etiqueta.");
-      return;
-    }
     try {
       await gravarEvento(quarta, {
         tipo,
         dia: tipo === "muda_dia" ? dia : null,
-        descricao: tipo === "etiqueta" ? descricao.trim() : null,
+        descricao: descricao.trim() || null,
       });
       setAviso(`Evento gravado na semana de ${dataCurta(quarta)}.`);
       setData("");
@@ -183,20 +178,19 @@ export function Eventos({ podeAlterar }: { podeAlterar: boolean }) {
             </div>
           )}
 
-          {tipo === "etiqueta" && (
-            <div className={campos.grupo}>
-              <label className={campos.rotulo} htmlFor="evento-texto">
-                Etiqueta
-              </label>
-              <input
-                id="evento-texto"
-                className={campos.campo}
-                maxLength={120}
-                value={descricao}
-                onChange={(e) => setDescricao(e.target.value)}
-              />
-            </div>
-          )}
+          <div className={campos.grupo}>
+            <label className={campos.rotulo} htmlFor="evento-texto">
+              Descrição (opcional)
+            </label>
+            <input
+              id="evento-texto"
+              className={campos.campo}
+              maxLength={120}
+              placeholder="Ex.: Visita do superintendente"
+              value={descricao}
+              onChange={(e) => setDescricao(e.target.value)}
+            />
+          </div>
 
           <div className={botoes.acoes}>
             <button type="submit" className={`${botoes.botao} ${botoes.primario}`}>

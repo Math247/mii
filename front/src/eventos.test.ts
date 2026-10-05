@@ -48,6 +48,28 @@ describe("evento", () => {
     expect(diaDaReuniao("2026-10-07", undefined)).toBe("2026-10-07");
     expect(textoDoEvento(muda)).toBe("Reunião na terça");
   });
+
+  it("acrescenta a descrição, quando há, aos dois tipos", () => {
+    expect(textoDoEvento({ ...muda, descricao: "Visita do superintendente" })).toBe(
+      "Reunião na terça — Visita do superintendente",
+    );
+    expect(
+      textoDoEvento({
+        semana: "2026-10-07",
+        tipo: "sem_reuniao",
+        dia: null,
+        descricao: "Assembleia",
+      }),
+    ).toBe("Sem reunião — Assembleia");
+    expect(
+      textoDoEvento({
+        semana: "2026-10-07",
+        tipo: "sem_reuniao",
+        dia: null,
+        descricao: null,
+      }),
+    ).toBe("Sem reunião");
+  });
 });
 
 describe("somarMesesAData", () => {

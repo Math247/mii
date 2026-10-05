@@ -1,7 +1,8 @@
-"""As rotas dos eventos da semana (reunião em outro dia, sem reunião, etiqueta).
+"""As rotas dos eventos da semana (reunião em outro dia ou sem reunião).
 
 - `GET /api/eventos?de=&ate=`: qualquer sessão.
-- `PUT /api/eventos/{semana}`: administrador + CSRF; cria ou troca.
+- `PUT /api/eventos/{semana}`: administrador + CSRF; cria ou troca. A
+  descrição ("Visita do superintendente") é opcional nos dois tipos.
 - `DELETE /api/eventos/{semana}`: administrador + CSRF; a semana volta ao normal.
 
 `semana` é sempre a quarta-feira. "Sem reunião" numa semana que já tem
@@ -42,7 +43,7 @@ def _quarta(semana: datetime.date) -> datetime.date:
 
 
 class DadosDoEvento(BaseModel):
-    tipo: Literal["sem_reuniao", "muda_dia", "etiqueta"]
+    tipo: Literal["sem_reuniao", "muda_dia"]
     dia: Data | None = None
     descricao: str | None = Field(default=None, max_length=120)
 
@@ -54,8 +55,6 @@ class DadosDoEvento(BaseModel):
             raise PydanticCustomError(
                 "dia_so_quando_muda", "o dia só vale quando a reunião muda de dia"
             )
-        if self.tipo == "etiqueta" and self.descricao is None:
-            raise PydanticCustomError("descricao_obrigatoria", "escreva a etiqueta")
         return self
 
 
