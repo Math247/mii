@@ -143,6 +143,8 @@ const ITENS: Item[] = [
 export function Menu({ administrador = false }: { administrador?: boolean }) {
   const { pathname } = useLocation();
   const noCadastroDePartes = pathname === "/partes" || pathname.startsWith("/partes/");
+  // A visão do mês é uma aba de Registrar semana: acende o mesmo item.
+  const noMes = pathname === "/mes";
   return (
     <nav className={estilo.menu} aria-label="Seções">
       <ul className={estilo.itens}>
@@ -169,6 +171,10 @@ export function Menu({ administrador = false }: { administrador?: boolean }) {
                 // Início usa `end`. Em /partes, ele é aceso à mão, com o
                 // mesmo atributo de que o CSS e o leitor de tela dependem.
                 <Link to="/" className={estilo.item} aria-current="page">
+                  {conteudo}
+                </Link>
+              ) : item.para === "/semana" && noMes ? (
+                <Link to="/semana" className={estilo.item} aria-current="page">
                   {conteudo}
                 </Link>
               ) : (

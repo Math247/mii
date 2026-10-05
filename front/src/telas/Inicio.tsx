@@ -24,9 +24,8 @@ const SECOES: Secao[] = [
       {
         para: "/semana",
         nome: "Registrar semana",
-        apoio: "Monte as partes de uma reunião e grave a semana",
+        apoio: "Monte as partes de uma reunião; a aba Mês mostra o mês inteiro",
       },
-      { para: "/mes", nome: "Visão do mês", apoio: "As semanas do mês, lado a lado" },
       {
         para: "/eventos",
         nome: "Eventos",
