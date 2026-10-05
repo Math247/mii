@@ -268,3 +268,23 @@
   font-size: var(--fs-200);
   font-weight: var(--peso-forte);
 }
+
+/* Tela larga: as duas filas lado a lado. `auto-fit` empilha as colunas
+   quando o painel não comporta duas de pelo menos 15rem. */
+.lado {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  gap: var(--esp-5);
+  min-height: 0;
+}
+
+.colunaDaFila {
+  min-width: 0;
+}
+
+.subtitulo {
+  margin: 0 0 var(--esp-2);
+  color: var(--cor-primaria-texto);
+  font-size: var(--fs-200);
+  font-weight: var(--peso-medio);
+}

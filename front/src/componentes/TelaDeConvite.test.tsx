@@ -42,7 +42,7 @@ describe("a tela de convite", () => {
     expect(
       await screen.findByRole("heading", { name: "Conta criada" }),
     ).toBeInTheDocument();
-    const corpo = JSON.parse(fetchEspiao.mock.calls[0][1].body as string);
+    const corpo = JSON.parse(fetchEspiao.mock.calls[0]?.[1]?.body as string);
     expect(corpo).toMatchObject({
       token: "abc123",
       nome: "Convidada Teste",
@@ -65,6 +65,6 @@ describe("a tela de convite", () => {
     abrir();
     await preencherEEnviar();
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("já existe uma conta");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Já existe uma conta");
   });
 });

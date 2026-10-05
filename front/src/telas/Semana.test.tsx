@@ -527,7 +527,7 @@ async function escolher(select: HTMLElement, inicio: string) {
 
 /** Preenche a parte `n` (1, 2...) escolhendo pelos rótulos visíveis. */
 async function preencher(n: number, tipo: string, principal: string, ajudante: string) {
-  const parte = screen.getByRole("region", { name: `Parte ${n}` });
+  const parte = screen.getByRole("region", { name: new RegExp(`^Parte ${n}\\b`) });
   await usuario.selectOptions(within(parte).getByLabelText("Qual parte"), tipo);
   await escolher(within(parte).getByLabelText("Principal"), principal);
   await escolher(within(parte).getByLabelText("Ajudante"), ajudante);
@@ -605,7 +605,7 @@ describe("registrar semana", () => {
     // Na Parte 2, a Beta aparece com o aviso de que já está na Parte 1 --
     // o nome não some da lista, para a pessoa não achar que o cadastro
     // está errado.
-    const parte2Antes = screen.getByRole("region", { name: "Parte 2" });
+    const parte2Antes = screen.getByRole("region", { name: /^Parte 2\b/ });
     // Os campos de pessoa aparecem com a parte escolhida.
     await usuario.selectOptions(
       within(parte2Antes).getByLabelText("Qual parte"),
@@ -620,7 +620,7 @@ describe("registrar semana", () => {
 
     await usuario.click(screen.getByRole("button", { name: "Salvar semana" }));
 
-    const parte2 = screen.getByRole("region", { name: "Parte 2" });
+    const parte2 = screen.getByRole("region", { name: /^Parte 2\b/ });
     expect(within(parte2).getByLabelText("Ajudante")).toHaveFocus();
     expect(
       within(parte2).getByText(
@@ -635,7 +635,7 @@ describe("registrar semana", () => {
     // discípulos", e a Beta é só ajudante, mas as duas podem ser
     // escolhidas como principal.
     await abrirSemana();
-    const parte = screen.getByRole("region", { name: "Parte 1" });
+    const parte = screen.getByRole("region", { name: /^Parte 1\b/ });
     await usuario.selectOptions(
       within(parte).getByLabelText("Qual parte"),
       "Fazendo discípulos",
@@ -673,7 +673,7 @@ describe("registrar semana", () => {
     expect(
       await screen.findByText(/Esta semana já está registrada, com 1 parte/),
     ).toBeInTheDocument();
-    const parte = screen.getByRole("region", { name: "Parte 1" });
+    const parte = screen.getByRole("region", { name: /^Parte 1\b/ });
     expect(within(parte).getByLabelText("Principal")).toHaveDisplayValue(
       /^Irmã Alfa( · |$)/,
     );
@@ -709,7 +709,7 @@ describe("registrar semana", () => {
     await usuario.type(data, "2026-09-30");
 
     // O formulário recomeça: a parte em branco, sem campo de pessoa.
-    const parte = screen.getByRole("region", { name: "Parte 1" });
+    const parte = screen.getByRole("region", { name: /^Parte 1\b/ });
     await waitFor(() =>
       expect(within(parte).getByLabelText("Qual parte")).toHaveDisplayValue(
         "Escolha a parte",
@@ -729,7 +729,7 @@ describe("registrar semana", () => {
     await usuario.clear(data);
     await usuario.type(data, "2026-09-30");
 
-    const parte = screen.getByRole("region", { name: "Parte 1" });
+    const parte = screen.getByRole("region", { name: /^Parte 1\b/ });
     expect(within(parte).getByLabelText("Principal")).toHaveDisplayValue(
       /^Irmã Alfa( · |$)/,
     );
@@ -765,7 +765,7 @@ describe("registrar semana", () => {
     const acrescentar = screen.getByRole("button", { name: /Acrescentar parte/ });
 
     await usuario.click(acrescentar);
-    const parte2 = screen.getByRole("region", { name: "Parte 2" });
+    const parte2 = screen.getByRole("region", { name: /^Parte 2\b/ });
     expect(within(parte2).getByLabelText("Qual parte")).toHaveFocus();
 
     // Remover a última leva o foco para "Acrescentar parte".
@@ -776,7 +776,7 @@ describe("registrar semana", () => {
 
     await usuario.click(acrescentar);
     expect(
-      within(screen.getByRole("region", { name: "Parte 2" })).getByLabelText(
+      within(screen.getByRole("region", { name: /^Parte 2\b/ })).getByLabelText(
         "Qual parte",
       ),
     ).toHaveFocus();
@@ -788,7 +788,7 @@ describe("registrar semana", () => {
 
     await usuario.click(screen.getByRole("button", { name: "Salvar semana" }));
 
-    const parte = screen.getByRole("region", { name: "Parte 1" });
+    const parte = screen.getByRole("region", { name: /^Parte 1\b/ });
     expect(within(parte).getByLabelText("Qual parte")).toHaveFocus();
     expect(within(parte).getByLabelText("Qual parte")).toHaveAccessibleDescription(
       "Escolha qual é a parte.",
@@ -797,7 +797,7 @@ describe("registrar semana", () => {
 
   it("na ajudante, a principal da mesma parte vem marcada", async () => {
     await abrirSemana();
-    const parte = screen.getByRole("region", { name: "Parte 1" });
+    const parte = screen.getByRole("region", { name: /^Parte 1\b/ });
     await usuario.selectOptions(
       within(parte).getByLabelText("Qual parte"),
       "Iniciando conversas",
@@ -840,7 +840,7 @@ describe("registrar semana", () => {
 
     await usuario.click(screen.getByRole("button", { name: /Acrescentar parte/ }));
 
-    const parte2 = screen.getByRole("region", { name: "Parte 2" });
+    const parte2 = screen.getByRole("region", { name: /^Parte 2\b/ });
     expect(within(parte2).getByLabelText("Qual parte")).toHaveFocus();
   });
 
@@ -879,7 +879,7 @@ describe("a fila do rodízio e o par repetido", () => {
     await abrirSemana();
 
     const detalhes = screen.getByText("Ver a fila das irmãs").closest("details");
-    const parte1 = screen.getByRole("region", { name: "Parte 1" });
+    const parte1 = screen.getByRole("region", { name: /^Parte 1\b/ });
     // Antes das partes: é lida antes de escolher.
     expect(
       detalhes?.compareDocumentPosition(parte1) === Node.DOCUMENT_POSITION_FOLLOWING,
@@ -898,7 +898,7 @@ describe("a fila do rodízio e o par repetido", () => {
     umaSemanaAntes();
     await abrirSemana();
 
-    const parte = screen.getByRole("region", { name: "Parte 1" });
+    const parte = screen.getByRole("region", { name: /^Parte 1\b/ });
     await usuario.selectOptions(
       within(parte).getByLabelText("Qual parte"),
       "Iniciando conversas",
@@ -928,7 +928,7 @@ describe("a fila do rodízio e o par repetido", () => {
     await screen.findByText("1º");
     await preencher(1, "Iniciando conversas", "Irmã Alfa", "Irmã Beta");
 
-    const parte = screen.getByRole("region", { name: "Parte 1" });
+    const parte = screen.getByRole("region", { name: /^Parte 1\b/ });
     expect(await within(parte).findByText(JA_ACONTECEU)).toBeInTheDocument();
     const ajudante = within(parte).getByLabelText("Ajudante");
     // A regra do mês fala das mesmas irmãs (as duas têm parte em setembro), e o
@@ -1019,7 +1019,7 @@ describe("a fila do rodízio e o par repetido", () => {
     falharPares = true;
     await abrirSemana();
     await preencher(1, "Iniciando conversas", "Irmã Alfa", "Irmã Beta");
-    const parte = screen.getByRole("region", { name: "Parte 1" });
+    const parte = screen.getByRole("region", { name: /^Parte 1\b/ });
     expect(
       await within(parte).findByText(
         "Não foi possível conferir se este par já aconteceu.",
@@ -1073,7 +1073,7 @@ describe("a fila do rodízio e o par repetido", () => {
       await screen.findByText(/Não foi possível carregar a fila\. Você pode registrar/),
     ).toBeInTheDocument();
     expect(screen.getByText("Ver a fila das irmãs (não carregou)")).toBeInTheDocument();
-    const parte = screen.getByRole("region", { name: "Parte 1" });
+    const parte = screen.getByRole("region", { name: /^Parte 1\b/ });
     await usuario.selectOptions(
       within(parte).getByLabelText("Qual parte"),
       "Iniciando conversas",
@@ -1174,7 +1174,7 @@ describe("a sugestão de duplas", () => {
   const TROCADO = "Trocado por você";
 
   function parte(n: number) {
-    return screen.getByRole("region", { name: `Parte ${n}` });
+    return screen.getByRole("region", { name: new RegExp(`^Parte ${n}\\b`) });
   }
 
   async function tipo(n: number, nome = "Iniciando conversas") {
@@ -1220,7 +1220,7 @@ describe("a sugestão de duplas", () => {
     // dois. Os efeitos de um mesmo desenho rodam juntos, então esperar o
     // foco basta para o destaque também.
     await waitFor(() =>
-      expect(screen.getByRole("heading", { name: "Parte 1" })).toHaveFocus(),
+      expect(screen.getByRole("heading", { name: /^Parte 1\b/ })).toHaveFocus(),
     );
 
     // Só o que a sugestão preencheu se acende; a Gama, escolhida à mão, não.
@@ -1718,7 +1718,7 @@ describe("as ausências", () => {
     await usuario.type(data, "2026-09-23");
     await screen.findByText(/Ausente até 27\/09/);
 
-    const parte = screen.getByRole("region", { name: "Parte 1" });
+    const parte = screen.getByRole("region", { name: /^Parte 1\b/ });
     await usuario.selectOptions(
       within(parte).getByLabelText("Qual parte"),
       "Iniciando conversas",
@@ -1748,7 +1748,7 @@ describe("as ausências", () => {
     ausencias.set(1, [{ id: 95, inicio: "2026-09-20", fim: "2026-09-27" }]);
     const data = await abrirSemana();
     await usuario.type(data, "2026-09-23");
-    const parte = screen.getByRole("region", { name: "Parte 1" });
+    const parte = screen.getByRole("region", { name: /^Parte 1\b/ });
     await usuario.selectOptions(
       within(parte).getByLabelText("Qual parte"),
       "Iniciando conversas",
@@ -1783,7 +1783,7 @@ describe("as ausências", () => {
     const data = await abrirSemana();
     await usuario.type(data, "2026-09-23");
     await screen.findByText(/Ausente até 27\/09/);
-    const parte = screen.getByRole("region", { name: "Parte 1" });
+    const parte = screen.getByRole("region", { name: /^Parte 1\b/ });
     await usuario.selectOptions(
       within(parte).getByLabelText("Qual parte"),
       "Iniciando conversas",
@@ -1803,7 +1803,7 @@ describe("as ausências", () => {
     fireEvent.change(data, { target: { value: "2026-09-23" } });
     await screen.findByText(/Ausente até 27\/09/);
     await usuario.selectOptions(
-      within(screen.getByRole("region", { name: "Parte 1" })).getByLabelText(
+      within(screen.getByRole("region", { name: /^Parte 1\b/ })).getByLabelText(
         "Qual parte",
       ),
       "Iniciando conversas",
@@ -1814,7 +1814,7 @@ describe("as ausências", () => {
     fireEvent.change(data, { target: { value: "" } });
 
     expect(screen.queryByText(/Ausente até/)).toBeNull();
-    const parte = screen.getByRole("region", { name: "Parte 1" });
+    const parte = screen.getByRole("region", { name: /^Parte 1\b/ });
     const opcoes = within(within(parte).getByLabelText("Principal")).getAllByRole(
       "option",
     );
@@ -1837,7 +1837,7 @@ describe("as ausências", () => {
     falharFila = true;
     const data = await abrirSemana({ esperarFila: false });
     await usuario.type(data, "2026-09-23");
-    const parte = screen.getByRole("region", { name: "Parte 1" });
+    const parte = screen.getByRole("region", { name: /^Parte 1\b/ });
     await usuario.selectOptions(
       within(parte).getByLabelText("Qual parte"),
       "Iniciando conversas",
@@ -1856,7 +1856,7 @@ describe("a substituição", () => {
   const MARCAR = "Marcar substituição na Parte 1";
 
   function parte(n: number) {
-    return screen.getByRole("region", { name: `Parte ${n}` });
+    return screen.getByRole("region", { name: new RegExp(`^Parte ${n}\\b`) });
   }
 
   function grupo() {
@@ -2328,7 +2328,7 @@ describe("a parte de irmão", () => {
   });
 
   function parte(n: number) {
-    return screen.getByRole("region", { name: `Parte ${n}` });
+    return screen.getByRole("region", { name: new RegExp(`^Parte ${n}\\b`) });
   }
 
   async function qualParte(n: number, nome: string) {
@@ -3053,12 +3053,12 @@ describe("a parte de irmão", () => {
     );
     // O grupo já vem marcado: depois, só falta o Preencher.
     expect(opcao(4, "Irmãs, em dupla")).toBeChecked();
-    expect(screen.queryByRole("region", { name: "Parte 5" })).toBeNull();
+    expect(screen.queryByRole("region", { name: /^Parte 5\b/ })).toBeNull();
     expect(resumo()).toHaveTextContent(
       "Partes 2, 3 e 4 montadas: 2 Iniciando conversas e 1 Explicando suas crenças, de irmãs. Agora, Preencher sugere os nomes.",
     );
     await waitFor(() =>
-      expect(screen.getByRole("heading", { name: "Parte 2" })).toHaveFocus(),
+      expect(screen.getByRole("heading", { name: /^Parte 2\b/ })).toHaveFocus(),
     );
     // Montar não fecha o bloco: um bloco que some ao ser usado esconderia os números.
     expect(bloco()).toHaveAttribute("open");
@@ -3099,7 +3099,7 @@ describe("a parte de irmão", () => {
     expect(resumo()).toHaveTextContent(
       "Nada a montar: a semana já tem todas essas partes.",
     );
-    expect(screen.queryByRole("region", { name: "Parte 3" })).toBeNull();
+    expect(screen.queryByRole("region", { name: /^Parte 3\b/ })).toBeNull();
   });
 
   it("não tira cartão: diz que sobrou, e o cartão continua", async () => {
@@ -3193,10 +3193,10 @@ describe("a parte de irmão", () => {
     expect(resumo()).toHaveTextContent(
       "Ainda conferindo se esta data já tem registro. Tente de novo em instantes.",
     );
-    expect(screen.queryByRole("region", { name: "Parte 3" })).toBeNull();
+    expect(screen.queryByRole("region", { name: /^Parte 3\b/ })).toBeNull();
   });
 
-  it("na tela larga, o painel junta as filas, uma seção aberta por vez", async () => {
+  it("na tela larga, o painel mostra as duas filas lado a lado, sem acordeão", async () => {
     vi.stubGlobal(
       "matchMedia",
       vi.fn(() => ({
@@ -3208,17 +3208,16 @@ describe("a parte de irmão", () => {
     await abrirSemana();
 
     const painel = screen.getByRole("complementary", { name: "Filas do rodízio" });
-    const secoes = painel.querySelectorAll("details");
-    expect(secoes).toHaveLength(2);
-    expect(secoes[0]).toHaveAttribute("open");
-    expect(secoes[1]).not.toHaveAttribute("open");
-    // O mesmo `name` faz do par um acordeão nativo.
-    expect(secoes[0]?.getAttribute("name")).toBe(secoes[1]?.getAttribute("name"));
-    expect(within(painel).getByText("Fila das irmãs")).toBeInTheDocument();
-    expect(within(painel).getByText("Filas dos irmãos")).toBeInTheDocument();
-    // Na tela larga há um <h2> acima, e as filas dos irmãos são <h3>.
+    expect(painel.querySelectorAll("details")).toHaveLength(0);
+    // Um <h2> acima, as duas filas como <h3> e as filas dos irmãos como <h4>.
     expect(
-      within(painel).getByRole("heading", { level: 3, name: "Leitura da Bíblia" }),
+      within(painel).getByRole("heading", { level: 3, name: "Fila das irmãs" }),
+    ).toBeInTheDocument();
+    expect(
+      within(painel).getByRole("heading", { level: 3, name: "Filas dos irmãos" }),
+    ).toBeInTheDocument();
+    expect(
+      within(painel).getByRole("heading", { level: 4, name: "Leitura da Bíblia" }),
     ).toBeInTheDocument();
   });
 
@@ -3241,7 +3240,7 @@ describe("a parte de irmão", () => {
     await usuario.type(data, "2026-09-23");
     await screen.findByText(/Esta semana já está registrada/);
 
-    expect(screen.queryByRole("region", { name: "Parte 2" })).toBeNull();
+    expect(screen.queryByRole("region", { name: /^Parte 2\b/ })).toBeNull();
     expect(opcao(1, "Irmão, sozinho")).toBeChecked();
     expect(within(parte(1)).getByLabelText("Irmão")).toHaveDisplayValue(
       nomeDe("Irmão Alfa"),

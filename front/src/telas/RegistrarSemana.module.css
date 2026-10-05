@@ -193,7 +193,7 @@
    painel para fora. */
 .colunas {
   display: grid;
-  grid-template-columns: minmax(0, 38rem) 18rem;
+  grid-template-columns: minmax(0, 38rem) minmax(18rem, 34rem);
   gap: var(--esp-6);
   align-items: start;
 }
@@ -366,6 +366,8 @@
 .parteContada {
   display: flex;
   flex-direction: column;
+  /* Sem folga, o "+" de uma linha encostava no da linha de baixo. */
+  gap: var(--esp-2);
 }
 
 .parteContada + .parteContada {
