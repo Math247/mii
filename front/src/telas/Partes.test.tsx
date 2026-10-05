@@ -460,6 +460,34 @@ describe("os irmãos", () => {
     });
   });
 
+  it("cadastrar irmão já como desativado tira as partes da tela e salva sem partes", async () => {
+    await abrirEm("/irmaos/novo");
+
+    expect(
+      await screen.findByRole("group", { name: "Partes que pode fazer" }),
+    ).toBeInTheDocument();
+
+    await usuario.type(screen.getByLabelText("Nome"), "Irmão Inativo");
+    await usuario.click(screen.getByLabelText("Cadastrar como desativado"));
+
+    expect(
+      screen.queryByRole("group", { name: "Partes que pode fazer" }),
+    ).not.toBeInTheDocument();
+
+    await usuario.click(screen.getByRole("button", { name: "Salvar irmão" }));
+
+    expect(
+      await screen.findByText("Irmão Inativo cadastrado fora da escala."),
+    ).toBeInTheDocument();
+    expect(ultimoPedido("POST")?.corpo).toEqual({
+      nome: "Irmão Inativo",
+      so_ajudante: false,
+      partes: [],
+      grupo: "irmao",
+      ativa: false,
+    });
+  });
+
   it("sem parte marcada, recusa sem falar em Só ajudante", async () => {
     await abrirEm("/irmaos/novo");
     await usuario.type(await screen.findByLabelText("Nome"), "Irmão Eco");

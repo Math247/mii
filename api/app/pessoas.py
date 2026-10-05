@@ -164,7 +164,11 @@ def buscar(pessoa_id: int) -> Pessoa | None:
 
 
 def criar(
-    nome: str, so_ajudante: bool, partes: Sequence[int], grupo: str = "irma"
+    nome: str,
+    so_ajudante: bool,
+    partes: Sequence[int],
+    grupo: str = "irma",
+    ativa: bool = True,
 ) -> Pessoa:
     """Cadastra uma pessoa e as partes que ela pode fazer."""
     if grupo == "irmao" and so_ajudante:
@@ -172,11 +176,11 @@ def criar(
     with conexao() as conn, conn.cursor() as cursor:
         cursor.execute(
             """
-            INSERT INTO pessoa (nome, so_ajudante, grupo)
-            VALUES (%s, %s, %s)
+            INSERT INTO pessoa (nome, so_ajudante, grupo, ativa)
+            VALUES (%s, %s, %s, %s)
             RETURNING id
             """,
-            (nome, so_ajudante, grupo),
+            (nome, so_ajudante, grupo, ativa),
         )
         linha = cursor.fetchone()
         if linha is None:  # não acontece com RETURNING, mas o tipo permite
