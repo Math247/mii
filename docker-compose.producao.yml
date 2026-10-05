@@ -1,0 +1,81 @@
+# ---------------------------------------------------------------------
+# Compose de PRODUCAO (o notebook-servidor, ADR 0009).
+#
+# Difere do docker-compose.yml de desenvolvimento no que importa:
+#   - nada de codigo montado por volume nem --reload: a imagem e a
+#     verdade, e so muda com um novo build;
+#   - nenhuma porta publicada: o banco e a API so se alcancam por dentro
+#     da rede do Docker; quem fala com a internet e o Cloudflare Tunnel;
+#   - restart: unless-stopped, para voltar sozinho depois de queda de
+#     energia ou reinicio do notebook.
+#
+# Subir:
+#     docker compose -f docker-compose.producao.yml up -d --build
+# Migrar (depois do primeiro up, e a cada versao com migracao nova):
+#     docker compose -f docker-compose.producao.yml run --rm migracao
+# Teste com endereco publico temporario (Quick Tunnel, sem conta):
+#     docker compose -f docker-compose.producao.yml --profile tunel up -d
+#     docker compose -f docker-compose.producao.yml logs tunel   # mostra a URL
+# ---------------------------------------------------------------------
+name: mii-producao
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile.producao
+    env_file: .env
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://localhost:8000/saude')"
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+
+  migracao:
+    build:
+      context: ./api
+      target: migracao
+    env_file: .env
+    depends_on:
+      db:
+        condition: service_healthy
+    profiles: ["ferramentas"]
+    command: alembic upgrade head
+
+  db:
+    image: postgres:18-alpine
+    env_file: .env
+    restart: unless-stopped
+    # Mesmo caminho do desenvolvimento: no Postgres 18 o volume e
+    # /var/lib/postgresql, e nao .../data.
+    volumes:
+      - dados-postgres:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
+  # Quick Tunnel: endereco https temporario, sem conta, so para testar.
+  # O tunel definitivo (com dominio) substitui este bloco depois.
+  tunel:
+    image: cloudflare/cloudflared:latest
+    command: tunnel --no-autoupdate --url http://app:8000
+    restart: unless-stopped
+    depends_on:
+      app:
+        condition: service_healthy
+    profiles: ["tunel"]
+
+volumes:
+  dados-postgres:
