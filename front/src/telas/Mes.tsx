@@ -10,6 +10,7 @@ import {
   type TipoDeParte,
 } from "../api/cliente";
 import { hojeLocal } from "../ausencias";
+import { AbasDaSemana } from "../componentes/AbasDaSemana";
 import { Cabecalho } from "../componentes/Cabecalho";
 import { dataCurta, mesPorExtenso } from "../datas";
 import botoes from "../estilos/botoes.module.css";
@@ -82,6 +83,7 @@ export function Mes() {
   return (
     <>
       <Cabecalho titulo="Visão do mês" />
+      <AbasDaSemana />
 
       <div className={telas.navegacaoDoMes}>
         <button

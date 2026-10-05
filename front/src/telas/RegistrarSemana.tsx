@@ -23,6 +23,8 @@ import {
   sugerirSemana,
   type TipoDeParte,
 } from "../api/cliente";
+import { hojeLocal } from "../ausencias";
+import { AbasDaSemana } from "../componentes/AbasDaSemana";
 import { Aviso } from "../componentes/Aviso";
 import { BotaoOcupavel } from "../componentes/BotaoOcupavel";
 import { Cabecalho } from "../componentes/Cabecalho";
@@ -43,7 +45,7 @@ import {
   resumoDaMontagem,
   rotuloDaLinha,
 } from "../estrutura";
-import { diaDaSemana, quartaDaSemana, textoDoEvento } from "../eventos";
+import { diaDaSemana, quartaDaSemana, somarDias, textoDoEvento } from "../eventos";
 import { chaveDoPar, conjuntoDePares, ordenarPelaFila } from "../fila";
 import { juntarNomes } from "../grupos";
 import { useTelaLarga } from "../largura";
@@ -390,6 +392,7 @@ export function RegistrarSemana({ podeAlterar }: { podeAlterar: boolean }) {
             : undefined
         }
       />
+      <AbasDaSemana />
 
       {!podeAlterar && (
         <section className={telas.cartao}>
@@ -1703,20 +1706,41 @@ function Formulario({
           <label className={campos.rotulo} htmlFor="data">
             Data da reunião
           </label>
-          <input
-            id="data"
-            type="date"
-            className={`${campos.campo} ${estilo.data}`}
-            value={data}
-            onChange={(evento) => {
-              setData(evento.target.value);
-              setAviso(null);
-            }}
-            aria-invalid={erros.data ? true : undefined}
-            aria-describedby={[erros.data && `${idData}-erro`, `${idData}-situacao`]
-              .filter(Boolean)
-              .join(" ")}
-          />
+          {/* Como no Hourglass: setas para a semana anterior e a próxima, em
+              volta da data. Sem data, a primeira seta leva à quarta-feira da
+              semana de hoje (ou à anterior). */}
+          <div className={estilo.dataComSetas}>
+            <button
+              type="button"
+              className={`${botoes.botao} ${botoes.secundario} ${estilo.seta}`}
+              onClick={() => irParaSemana(-1)}
+              aria-label="Semana anterior"
+            >
+              <span aria-hidden="true">‹</span>
+            </button>
+            <input
+              id="data"
+              type="date"
+              className={`${campos.campo} ${estilo.data}`}
+              value={data}
+              onChange={(evento) => {
+                setData(evento.target.value);
+                setAviso(null);
+              }}
+              aria-invalid={erros.data ? true : undefined}
+              aria-describedby={[erros.data && `${idData}-erro`, `${idData}-situacao`]
+                .filter(Boolean)
+                .join(" ")}
+            />
+            <button
+              type="button"
+              className={`${botoes.botao} ${botoes.secundario} ${estilo.seta}`}
+              onClick={() => irParaSemana(1)}
+              aria-label="Próxima semana"
+            >
+              <span aria-hidden="true">›</span>
+            </button>
+          </div>
           {erros.data && (
             <p className={campos.erro} id={`${idData}-erro`}>
               {erros.data}
@@ -1982,6 +2006,20 @@ function Formulario({
   // diferente para cada largura, girar o celular através dos 64rem
   // remontaria o formulário inteiro, e o foco e o `<details>` aberto se
   // perderiam.
+  /** Anda uma semana (7 dias) para trás ou para a frente a partir da data. */
+  function irParaSemana(sentido: -1 | 1) {
+    const valida = /^\d{4}-\d{2}-\d{2}$/.test(data);
+    const estaSemana = quartaDaSemana(hojeLocal());
+    setData(
+      valida
+        ? somarDias(data, 7 * sentido)
+        : sentido > 0
+          ? estaSemana
+          : somarDias(estaSemana, -7),
+    );
+    setAviso(null);
+  }
+
   return (
     <div
       className={larga ? estilo.colunas : estilo.uma}

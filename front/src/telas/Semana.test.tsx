@@ -3367,3 +3367,40 @@ describe("a parte de irmão", () => {
     ).toBeInTheDocument();
   });
 });
+
+describe("as setas de semana", () => {
+  const usuario = userEvent.setup();
+
+  it("andam sete dias para a frente e para trás a partir da data", async () => {
+    const data = await abrirSemana();
+    await usuario.type(data, "2026-09-23");
+    await usuario.click(screen.getByRole("button", { name: "Próxima semana" }));
+    expect(data).toHaveValue("2026-09-30");
+    await usuario.click(screen.getByRole("button", { name: "Semana anterior" }));
+    await usuario.click(screen.getByRole("button", { name: "Semana anterior" }));
+    expect(data).toHaveValue("2026-09-16");
+  });
+
+  it("sem data, a primeira seta leva à quarta-feira desta semana", async () => {
+    const data = await abrirSemana();
+    await usuario.click(screen.getByRole("button", { name: "Próxima semana" }));
+    expect((data as HTMLInputElement).value).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    // A quarta-feira da semana de hoje.
+    expect(new Date(`${(data as HTMLInputElement).value}T00:00:00Z`).getUTCDay()).toBe(
+      3,
+    );
+  });
+
+  it("a aba Mês leva à visão do mês", async () => {
+    await abrirSemana();
+    const abas = screen.getByRole("navigation", { name: "Reunião" });
+    expect(within(abas).getByRole("link", { name: "Semana" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    expect(within(abas).getByRole("link", { name: "Mês" })).toHaveAttribute(
+      "href",
+      "/mes",
+    );
+  });
+});
