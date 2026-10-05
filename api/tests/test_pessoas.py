@@ -187,14 +187,16 @@ def test_toda_rota_que_grava_exige_papel_e_csrf() -> None:
 
     Login e logout ficam de fora por natureza: o login é como se ganha a
     sessão, e o logout serve a qualquer papel (e tem teste próprio de
-    CSRF).
+    CSRF). Aceitar um convite também: é como uma conta nasce, então não
+    há sessão nem papel a exigir (o token do convite é a credencial, e a
+    rota tem testes próprios).
 
     **A última linha é a mais importante.** Um teste que percorre uma
     lista e confere cada item passa em silêncio quando a lista vem vazia.
     Exigir que as rotas conhecidas tenham sido encontradas é o que impede
     este teste de voltar a não testar nada.
     """
-    isentas = {"/api/login", "/api/logout"}
+    isentas = {"/api/login", "/api/logout", "/api/convites/aceitar"}
 
     def dependencias(chamadas: list[Callable[..., Any]], dependente: Any) -> None:
         for sub in dependente.dependencies:

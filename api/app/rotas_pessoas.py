@@ -66,6 +66,9 @@ class DadosDaPessoa(BaseModel):
     # lê estes campos, e o Pydantic valida na ordem da declaração.
     so_ajudante: bool = False
     ativa: bool = True
+    # Dirigente do campo (só irmão). Quem é dirigente pode não ter parte da
+    # Escola, e a lista de partes deixa de ser obrigatória.
+    dirigente: bool | None = None
 
     # `validate_default`: sem ele, um corpo sem `partes` usaria a lista
     # vazia sem passar pelo validador -- e "não é só ajudante e não tem
@@ -99,10 +102,11 @@ class DadosDaPessoa(BaseModel):
     ) -> list[int]:
         """As regras entre `so_ajudante`, `ativa` e `partes`.
 
-        - quem **não** é só ajudante precisa de ao menos uma parte quando
-          está **ativa** -- senão seria uma principal que não pode
-          conduzir parte nenhuma; quando desativada, pode nascer ou ficar
-          sem partes até ser reativada;
+        - quem **não** é só ajudante nem dirigente do campo precisa de ao
+          menos uma parte quando está **ativa** -- senão seria uma principal
+          que não pode conduzir parte nenhuma; quando desativada, pode
+          nascer ou ficar sem partes até ser reativada. O dirigente pode
+          não fazer parte da Escola;
         - quem **é** só ajudante não tem partes, porque a lista diz o que
           ela pode conduzir, e ela não conduz.
 
@@ -115,11 +119,12 @@ class DadosDaPessoa(BaseModel):
             return partes
         so_ajudante = info.data["so_ajudante"]
         ativa = info.data.get("ativa", True)
+        dirigente = info.data.get("dirigente", False)
         if so_ajudante and partes:
             raise PydanticCustomError(
                 "so_ajudante_sem_partes", "quem é só ajudante não tem partes"
             )
-        if ativa and not so_ajudante and not partes:
+        if ativa and not so_ajudante and not dirigente and not partes:
             raise PydanticCustomError(
                 "partes_obrigatorias", "escolha ao menos uma parte"
             )
@@ -144,9 +149,20 @@ class NovaPessoa(DadosDaPessoa):
             )
         return self
 
+    @model_validator(mode="after")
+    def _dirigente_e_de_irmao(self) -> "NovaPessoa":
+        if self.grupo == "irma" and self.dirigente:
+            raise PydanticCustomError(
+                "dirigente_e_de_irmao", "dirigente de campo é só de irmão"
+            )
+        return self
+
 
 class AtualizacaoDaPessoa(DadosDaPessoa):
-    """O corpo da edição: tudo do cadastro, mais se ela está ativa."""
+    """O corpo da edição: tudo do cadastro, mais se ela está ativa.
+
+    `dirigente` omitido deixa a marca como está; o formulário sempre o envia.
+    """
 
     ativa: bool
 
@@ -166,6 +182,7 @@ class PessoaResposta(BaseModel):
     ativa: bool
     partes: list[int]
     grupo: Literal["irma", "irmao"]
+    dirigente: bool = False
 
 
 def _resposta(pessoa: pessoas.Pessoa) -> PessoaResposta:
@@ -176,6 +193,7 @@ def _resposta(pessoa: pessoas.Pessoa) -> PessoaResposta:
         ativa=pessoa.ativa,
         partes=list(pessoa.partes),
         grupo="irmao" if pessoa.grupo == "irmao" else "irma",
+        dirigente=pessoa.dirigente,
     )
 
 
@@ -213,7 +231,12 @@ def buscar(pessoa_id: int, _: UsuarioAtual) -> PessoaResposta:
 def criar(dados: NovaPessoa, _: ExigeAdministrador, __: ExigeCsrf) -> PessoaResposta:
     try:
         pessoa = pessoas.criar(
-            dados.nome, dados.so_ajudante, dados.partes, dados.grupo, dados.ativa
+            dados.nome,
+            dados.so_ajudante,
+            dados.partes,
+            dados.grupo,
+            dados.ativa,
+            bool(dados.dirigente),
         )
     except pessoas.TipoDeParteInvalido as erro:
         raise _tipo_invalido() from erro
@@ -233,7 +256,12 @@ def atualizar(
 ) -> PessoaResposta:
     try:
         pessoa = pessoas.atualizar(
-            pessoa_id, dados.nome, dados.so_ajudante, dados.ativa, dados.partes
+            pessoa_id,
+            dados.nome,
+            dados.so_ajudante,
+            dados.ativa,
+            dados.partes,
+            dados.dirigente,
         )
     except pessoas.TipoDeParteInvalido as erro:
         raise _tipo_invalido() from erro
@@ -241,6 +269,10 @@ def atualizar(
         raise recusa("fila_incompleta") from erro
     except pessoas.SoAjudanteDeIrmao as erro:
         raise recusa("so_ajudante_e_de_irma") from erro
+    except pessoas.DirigenteDeIrma as erro:
+        raise recusa("dirigente_e_de_irmao") from erro
+    except pessoas.DirigenteFixo as erro:
+        raise recusa("dirigente_fixo", status.HTTP_409_CONFLICT) from erro
     if pessoa is None:
         raise _nao_encontrada()
     return _resposta(pessoa)

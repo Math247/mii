@@ -8,10 +8,12 @@
 Ler: qualquer sessão. Gravar: administrador e CSRF. Nada vai para cache.
 """
 
+import re
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Path, Response, status
 from pydantic import BaseModel, Field, field_validator
+from pydantic_core import PydanticCustomError
 
 from . import territorios
 from .dependencias import ExigeAdministrador, ExigeCsrf, UsuarioAtual
@@ -32,12 +34,22 @@ Id = Annotated[int, Path(gt=0)]
 class DadosDoTerritorio(BaseModel):
     numero: int = Field(gt=0, le=9999)
     nome: str | None = Field(default=None, max_length=60)
-    cor: str | None = Field(default=None, max_length=30)
+    # `#rrggbb`, escolhido num seletor de cor; guardado em minúsculas.
+    cor: str | None = Field(default=None, max_length=7)
 
-    @field_validator("nome", "cor")
+    @field_validator("nome")
     @classmethod
     def _vazio_vira_nulo(cls, valor: str | None) -> str | None:
         return (valor or "").strip() or None
+
+    @field_validator("cor")
+    @classmethod
+    def _cor_hexadecimal(cls, valor: str | None) -> str | None:
+        if valor is None or valor == "":
+            return None
+        if not re.fullmatch(r"#[0-9a-fA-F]{6}", valor):
+            raise PydanticCustomError("cor_invalida", "use o formato #rrggbb")
+        return valor.lower()
 
 
 class TerritorioEditado(DadosDoTerritorio):
@@ -105,30 +117,15 @@ def listar_dirigentes(_: UsuarioAtual) -> list[DirigenteResposta]:
     ]
 
 
-class Marca(BaseModel):
-    dirigente: bool
-
-
-@roteador.put("/dirigentes/{pessoa_id}")
-def marcar(
-    pessoa_id: Id, dados: Marca, _: ExigeAdministrador, __: ExigeCsrf
-) -> DirigenteResposta:
-    try:
-        d = territorios.marcar_dirigente(pessoa_id, dados.dirigente)
-    except territorios.NaoEncontrado as erro:
-        raise recusa("nao_encontrado", status.HTTP_404_NOT_FOUND) from erro
-    except territorios.DirigenteFixo as erro:
-        raise recusa("dirigente_fixo", status.HTTP_409_CONFLICT) from erro
-    return DirigenteResposta(id=d.id, nome=d.nome, dirigente=d.dirigente)
-
-
 class DiaResposta(BaseModel):
     dia_da_semana: int
+    ativo: bool
     dirigente_id: int | None
     preferencias: list[int]
 
 
 class DadosDoDia(BaseModel):
+    ativo: bool = True
     dirigente_id: int | None = None
     preferencias: list[int] = Field(default_factory=list, max_length=100)
 
@@ -138,6 +135,7 @@ def listar_dias(_: UsuarioAtual) -> list[DiaResposta]:
     return [
         DiaResposta(
             dia_da_semana=d.dia_da_semana,
+            ativo=d.ativo,
             dirigente_id=d.dirigente_id,
             preferencias=d.preferencias,
         )
@@ -152,7 +150,9 @@ def gravar_dia(
     if dia not in territorios.DIAS_DO_CAMPO:
         raise recusa("dia_invalido")
     try:
-        d = territorios.gravar_dia(dia, dados.dirigente_id, dados.preferencias)
+        d = territorios.gravar_dia(
+            dia, dados.ativo, dados.dirigente_id, dados.preferencias
+        )
     except territorios.NaoEncontrado as erro:
         raise recusa("dirigente_nao_encontrado") from erro
     except territorios.NaoEDirigente as erro:
@@ -161,6 +161,7 @@ def gravar_dia(
         raise recusa("territorio_invalido") from erro
     return DiaResposta(
         dia_da_semana=d.dia_da_semana,
+        ativo=d.ativo,
         dirigente_id=d.dirigente_id,
         preferencias=d.preferencias,
     )

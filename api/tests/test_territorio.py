@@ -24,7 +24,7 @@ def _csrf(cliente: TestClient) -> dict[str, str]:
 def _limpar(usuario: dict[str, str]) -> Iterator[None]:
     """Guarda os dias do campo como estavam e apaga só o que o teste criou."""
     with conexao() as conn, conn.cursor() as cursor:
-        cursor.execute("SELECT dia_da_semana, dirigente_id FROM dia_do_campo")
+        cursor.execute("SELECT dia_da_semana, dirigente_id, ativo FROM dia_do_campo")
         dias = cursor.fetchall()
         cursor.execute(
             "SELECT dia_da_semana, posicao, territorio_id FROM preferencia_do_dia"
@@ -36,8 +36,8 @@ def _limpar(usuario: dict[str, str]) -> Iterator[None]:
         cursor.execute("DELETE FROM dia_do_campo")
         for linha in dias:
             cursor.execute(
-                "INSERT INTO dia_do_campo (dia_da_semana, dirigente_id)"
-                " VALUES (%s, %s)",
+                "INSERT INTO dia_do_campo (dia_da_semana, dirigente_id, ativo)"
+                " VALUES (%s, %s, %s)",
                 linha,
             )
         for linha in preferencias:
@@ -70,7 +70,7 @@ def test_cria_edita_e_tira_de_uso(cliente: TestClient, administrador: None) -> N
     assert t["nome"] == "Centro" and t["cor"] is None and t["ativo"] is True
     r = cliente.put(
         f"/api/territorios/{t['id']}",
-        json={"numero": N2, "nome": "Centro", "cor": "azul", "ativo": False},
+        json={"numero": N2, "nome": "Centro", "cor": "#1e90ff", "ativo": False},
         headers=_csrf(cliente),
     )
     assert r.status_code == 200
@@ -92,12 +92,9 @@ def test_territorio_inexistente_e_404(cliente: TestClient, administrador: None) 
     assert r.status_code == 404
 
 
-def _irmao(cliente: TestClient, criadas: list[int], tipos_de_irmao: list[int]) -> int:
-    r = cliente.post(
-        "/api/pessoas",
-        json={"nome": "Irmão Campo Teste", "partes": tipos_de_irmao, "grupo": "irmao"},
-        headers=_csrf(cliente),
-    )
+def _irmao(cliente: TestClient, criadas: list[int], **extra: Any) -> int:
+    corpo = {"nome": "Irmão Campo Teste", "partes": [], "grupo": "irmao"} | extra
+    r = cliente.post("/api/pessoas", json=corpo, headers=_csrf(cliente))
     assert r.status_code == 201, r.text
     criadas.append(r.json()["id"])
     return int(r.json()["id"])
@@ -107,44 +104,39 @@ def _irmao(cliente: TestClient, criadas: list[int], tipos_de_irmao: list[int]) -
 def irmao(
     cliente: TestClient, administrador: None, criadas: list[int]
 ) -> Iterator[int]:
-    ids = [t["id"] for t in cliente.get("/api/tipos-de-parte").json() if t["primeira"]]
-    pessoa = _irmao(cliente, criadas, ids)
+    """Um irmão dirigente de campo, sem nenhuma parte da Escola."""
+    pessoa = _irmao(cliente, criadas, dirigente=True)
     yield pessoa
     # Antes de `criadas` apagar a pessoa: o dia do campo a referencia.
     with conexao() as conn, conn.cursor() as cursor:
         cursor.execute("DELETE FROM dia_do_campo WHERE dirigente_id = %s", (pessoa,))
 
 
-def test_marca_dirigente_so_para_irmao(
+def test_dirigente_e_so_de_irmao_e_dispensa_as_partes(
     cliente: TestClient, irmao: int, criadas: list[int], tipos: list[int]
 ) -> None:
-    r = cliente.put(
-        f"/api/dirigentes/{irmao}", json={"dirigente": True}, headers=_csrf(cliente)
-    )
-    assert r.status_code == 200 and r.json()["dirigente"] is True
     lista = cliente.get("/api/dirigentes").json()
     assert any(d["id"] == irmao and d["dirigente"] for d in lista)
-    # Irmã não aparece nem aceita a marca.
-    irma = cliente.post(
+    # Irmão que não é dirigente continua precisando de uma parte.
+    r = cliente.post(
         "/api/pessoas",
-        json={"nome": "Irmã Campo Teste", "partes": [tipos[0]], "grupo": "irma"},
+        json={"nome": "Irmão Sem Campo", "partes": [], "grupo": "irmao"},
         headers=_csrf(cliente),
-    ).json()["id"]
-    criadas.append(irma)
-    assert all(d["id"] != irma for d in cliente.get("/api/dirigentes").json())
-    r = cliente.put(
-        f"/api/dirigentes/{irma}", json={"dirigente": True}, headers=_csrf(cliente)
     )
-    assert r.status_code == 404
+    assert r.status_code == 422
+    # Irmã não pode ser dirigente.
+    r = cliente.post(
+        "/api/pessoas",
+        json={"nome": "Irmã Campo Teste", "partes": [tipos[0]], "dirigente": True},
+        headers=_csrf(cliente),
+    )
+    assert r.status_code == 422
 
 
 def test_dia_do_campo_grava_dirigente_e_preferencias_em_ordem(
     cliente: TestClient, irmao: int
 ) -> None:
     a, b = _novo(cliente, N1), _novo(cliente, N2)
-    cliente.put(
-        f"/api/dirigentes/{irmao}", json={"dirigente": True}, headers=_csrf(cliente)
-    )
     r = cliente.put(
         "/api/dias-do-campo/1",
         json={"dirigente_id": irmao, "preferencias": [b["id"], a["id"]]},
@@ -169,15 +161,19 @@ def test_dia_do_campo_grava_dirigente_e_preferencias_em_ordem(
 
 
 def test_dia_recusa_quem_nao_e_dirigente_e_territorio_ruim(
-    cliente: TestClient, irmao: int
+    cliente: TestClient, irmao: int, criadas: list[int]
 ) -> None:
     t = _novo(cliente, N1)
+    leitura = [
+        x["id"] for x in cliente.get("/api/tipos-de-parte").json() if x["primeira"]
+    ]
+    comum = _irmao(cliente, criadas, nome="Irmão Comum Teste", partes=leitura)
     r = cliente.put(
         "/api/dias-do-campo/2",
-        json={"dirigente_id": irmao, "preferencias": []},
+        json={"dirigente_id": comum, "preferencias": []},
         headers=_csrf(cliente),
     )
-    assert r.status_code == 422  # ainda sem a marca
+    assert r.status_code == 422  # não é dirigente
     for ruim in ([t["id"], t["id"]], [999999999]):
         r = cliente.put(
             "/api/dias-do-campo/2",
@@ -185,23 +181,68 @@ def test_dia_recusa_quem_nao_e_dirigente_e_territorio_ruim(
             headers=_csrf(cliente),
         )
         assert r.status_code == 422
-    # Fim de semana não se configura aqui.
+    # Só existem os sete dias da semana.
     r = cliente.put(
-        "/api/dias-do-campo/6", json={"preferencias": []}, headers=_csrf(cliente)
+        "/api/dias-do-campo/8", json={"preferencias": []}, headers=_csrf(cliente)
     )
     assert r.status_code == 422
 
 
 def test_dirigente_fixo_nao_perde_a_marca(cliente: TestClient, irmao: int) -> None:
     cliente.put(
-        f"/api/dirigentes/{irmao}", json={"dirigente": True}, headers=_csrf(cliente)
-    )
-    cliente.put(
         "/api/dias-do-campo/3",
         json={"dirigente_id": irmao, "preferencias": []},
         headers=_csrf(cliente),
     )
+    pessoa = cliente.get(f"/api/pessoas/{irmao}").json()
+    leitura = [
+        t["id"] for t in cliente.get("/api/tipos-de-parte").json() if t["primeira"]
+    ]
+    # Com uma parte, a regra das partes não atrapalha: só o dia fixo barra.
     r = cliente.put(
-        f"/api/dirigentes/{irmao}", json={"dirigente": False}, headers=_csrf(cliente)
+        f"/api/pessoas/{irmao}",
+        json={
+            "nome": pessoa["nome"],
+            "partes": leitura,
+            "ativa": True,
+            "dirigente": False,
+        },
+        headers=_csrf(cliente),
     )
     assert r.status_code == 409
+
+
+def test_cor_e_hexadecimal_em_minusculas(
+    cliente: TestClient, administrador: None
+) -> None:
+    assert _novo(cliente, N1, cor="#A1B2C3")["cor"] == "#a1b2c3"
+    for ruim in ("azul", "#12345", "#gggggg"):
+        r = cliente.post(
+            "/api/territorios", json={"numero": N2, "cor": ruim}, headers=_csrf(cliente)
+        )
+        assert r.status_code == 422, ruim
+
+
+def test_dia_sem_campo_guarda_o_que_estava(
+    cliente: TestClient, administrador: None
+) -> None:
+    a = _novo(cliente, N1)
+
+    def dias() -> dict[int, dict[str, Any]]:
+        lista = cliente.get("/api/dias-do-campo").json()
+        return {d["dia_da_semana"]: d for d in lista}
+
+    assert len(dias()) == 7
+    cliente.put(
+        "/api/dias-do-campo/7",
+        json={"ativo": True, "preferencias": [a["id"]]},
+        headers=_csrf(cliente),
+    )
+    assert dias()[7]["ativo"] is True
+    cliente.put(
+        "/api/dias-do-campo/7",
+        json={"ativo": False, "preferencias": [a["id"]]},
+        headers=_csrf(cliente),
+    )
+    assert dias()[7]["ativo"] is False
+    assert dias()[7]["preferencias"] == [a["id"]]

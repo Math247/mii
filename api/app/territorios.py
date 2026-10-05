@@ -7,7 +7,7 @@ from psycopg import errors
 
 from .banco import conexao
 
-DIAS_DO_CAMPO = (1, 2, 3, 4, 5)  # segunda a sexta (ISO); fim de semana é informado
+DIAS_DO_CAMPO = (1, 2, 3, 4, 5, 6, 7)  # ISO: 1 = segunda ... 7 = domingo
 
 
 class NumeroRepetido(Exception):
@@ -20,10 +20,6 @@ class NaoEncontrado(Exception):
 
 class NaoEDirigente(Exception):
     """A pessoa escolhida não está marcada como dirigente."""
-
-
-class DirigenteFixo(Exception):
-    """Quem é dirigente fixo de um dia não pode perder a marca."""
 
 
 class TerritorioInvalido(Exception):
@@ -49,6 +45,7 @@ class Dirigente:
 @dataclass(frozen=True)
 class Dia:
     dia_da_semana: int
+    ativo: bool
     dirigente_id: int | None
     preferencias: list[int]
 
@@ -114,29 +111,10 @@ def listar_irmaos() -> list[Dirigente]:
         return [Dirigente(int(f[0]), str(f[1]), bool(f[2])) for f in cursor.fetchall()]
 
 
-def marcar_dirigente(pessoa_id: int, dirigente: bool) -> Dirigente:
-    with conexao() as conn, conn.cursor() as cursor:
-        if not dirigente:
-            cursor.execute(
-                "SELECT 1 FROM dia_do_campo WHERE dirigente_id = %s", (pessoa_id,)
-            )
-            if cursor.fetchone() is not None:
-                raise DirigenteFixo
-        cursor.execute(
-            "UPDATE pessoa SET dirigente = %s WHERE id = %s AND grupo = 'irmao'"
-            " RETURNING id, nome, dirigente",
-            (dirigente, pessoa_id),
-        )
-        linha = cursor.fetchone()
-    if linha is None:
-        raise NaoEncontrado
-    return Dirigente(int(linha[0]), str(linha[1]), bool(linha[2]))
-
-
 def listar_dias() -> list[Dia]:
     with conexao() as conn, conn.cursor() as cursor:
-        cursor.execute("SELECT dia_da_semana, dirigente_id FROM dia_do_campo")
-        dirigentes = {int(f[0]): f[1] for f in cursor.fetchall()}
+        cursor.execute("SELECT dia_da_semana, dirigente_id, ativo FROM dia_do_campo")
+        linhas = {int(f[0]): (f[1], bool(f[2])) for f in cursor.fetchall()}
         cursor.execute(
             "SELECT dia_da_semana, territorio_id FROM preferencia_do_dia"
             " ORDER BY dia_da_semana, posicao"
@@ -144,18 +122,22 @@ def listar_dias() -> list[Dia]:
         preferencias: dict[int, list[int]] = {}
         for dia, territorio_id in cursor.fetchall():
             preferencias.setdefault(int(dia), []).append(int(territorio_id))
+    # Dia sem linha é dia sem campo.
     return [
         Dia(
             dia,
-            None if dirigentes.get(dia) is None else int(dirigentes[dia]),
+            linhas.get(dia, (None, False))[1],
+            None if linhas.get(dia, (None, False))[0] is None else int(linhas[dia][0]),
             preferencias.get(dia, []),
         )
         for dia in DIAS_DO_CAMPO
     ]
 
 
-def gravar_dia(dia: int, dirigente_id: int | None, preferencias: Sequence[int]) -> Dia:
-    """Troca o dirigente fixo e a lista de preferência do dia, de uma vez."""
+def gravar_dia(
+    dia: int, ativo: bool, dirigente_id: int | None, preferencias: Sequence[int]
+) -> Dia:
+    """Liga ou desliga o dia e troca o dirigente fixo e a preferência, de uma vez."""
     if len(set(preferencias)) != len(preferencias):
         raise TerritorioInvalido
     with conexao() as conn, conn.cursor() as cursor:
@@ -178,11 +160,13 @@ def gravar_dia(dia: int, dirigente_id: int | None, preferencias: Sequence[int]) 
                 raise TerritorioInvalido
         cursor.execute(
             """
-            INSERT INTO dia_do_campo (dia_da_semana, dirigente_id) VALUES (%s, %s)
+            INSERT INTO dia_do_campo (dia_da_semana, dirigente_id, ativo)
+            VALUES (%s, %s, %s)
             ON CONFLICT (dia_da_semana)
-            DO UPDATE SET dirigente_id = EXCLUDED.dirigente_id
+            DO UPDATE SET dirigente_id = EXCLUDED.dirigente_id,
+                          ativo = EXCLUDED.ativo
             """,
-            (dia, dirigente_id),
+            (dia, dirigente_id, ativo),
         )
         cursor.execute(
             "DELETE FROM preferencia_do_dia WHERE dia_da_semana = %s", (dia,)
@@ -193,4 +177,4 @@ def gravar_dia(dia: int, dirigente_id: int | None, preferencias: Sequence[int]) 
                 " VALUES (%s, %s, %s)",
                 (dia, posicao, territorio_id),
             )
-    return Dia(dia, dirigente_id, list(preferencias))
+    return Dia(dia, ativo, dirigente_id, list(preferencias))

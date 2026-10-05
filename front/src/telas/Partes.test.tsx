@@ -456,6 +456,7 @@ describe("os irmãos", () => {
       nome: "Irmão Delta",
       so_ajudante: false,
       partes: [EXPLICANDO, DISCURSO],
+      dirigente: false,
       grupo: "irmao",
     });
   });
@@ -483,6 +484,7 @@ describe("os irmãos", () => {
       nome: "Irmão Inativo",
       so_ajudante: false,
       partes: [],
+      dirigente: false,
       grupo: "irmao",
       ativa: false,
     });
@@ -493,7 +495,9 @@ describe("os irmãos", () => {
     await usuario.type(await screen.findByLabelText("Nome"), "Irmão Eco");
     await usuario.click(screen.getByRole("button", { name: "Salvar irmão" }));
 
-    expect(screen.getByText("Marque pelo menos uma parte.")).toBeInTheDocument();
+    expect(
+      screen.getByText("Marque pelo menos uma parte, ou marque Dirigente do campo."),
+    ).toBeInTheDocument();
   });
 
   it("o formulário da irmã não mostra as partes só de irmãos", async () => {

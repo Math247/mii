@@ -244,12 +244,16 @@ export type Pessoa = {
   ativa: boolean;
   partes: number[];
   grupo: Grupo;
+  /** Dirige o campo. Só irmão; pode não ter parte da Escola. */
+  dirigente?: boolean;
 };
 
 export type DadosDaPessoa = {
   nome: string;
   so_ajudante: boolean;
   partes: number[];
+  /** Só para irmão. Omitido, a marca não muda. */
+  dirigente?: boolean;
 };
 
 /** As partes ativas, na ordem da lista. Com `todas`, também as desativadas. */
@@ -651,9 +655,10 @@ export type DadosDoTerritorio = {
 
 export type Dirigente = { id: number; nome: string; dirigente: boolean };
 
-/** `dia_da_semana`: 1 = segunda, até 5 = sexta. */
+/** `dia_da_semana`: 1 = segunda ... 7 = domingo. `ativo`: o dia tem campo. */
 export type DiaDoCampo = {
   dia_da_semana: number;
+  ativo: boolean;
   dirigente_id: number | null;
   preferencias: number[];
 };
@@ -685,24 +690,13 @@ export async function listarDirigentes(): Promise<Dirigente[]> {
   return (await (await pedir("/api/dirigentes")).json()) as Dirigente[];
 }
 
-export async function marcarDirigente(
-  id: number,
-  dirigente: boolean,
-): Promise<Dirigente> {
-  const resposta = await pedir(`/api/dirigentes/${id}`, {
-    method: "PUT",
-    body: JSON.stringify({ dirigente }),
-  });
-  return (await resposta.json()) as Dirigente;
-}
-
 export async function listarDiasDoCampo(): Promise<DiaDoCampo[]> {
   return (await (await pedir("/api/dias-do-campo")).json()) as DiaDoCampo[];
 }
 
 export async function gravarDiaDoCampo(
   dia: number,
-  dados: { dirigente_id: number | null; preferencias: number[] },
+  dados: { ativo: boolean; dirigente_id: number | null; preferencias: number[] },
 ): Promise<DiaDoCampo> {
   const resposta = await pedir(`/api/dias-do-campo/${dia}`, {
     method: "PUT",

@@ -104,3 +104,39 @@
   justify-content: space-between;
   gap: var(--esp-3);
 }
+
+/* As abas do Território: dois links lado a lado, o da tela atual em
+   destaque. */
+.abas {
+  display: flex;
+  gap: var(--esp-2);
+  margin: 0 0 var(--esp-4);
+}
+
+.aba {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--toque-min);
+  padding: 0 var(--esp-4);
+  color: var(--cor-texto-suave);
+  font-weight: var(--peso-medio);
+  text-decoration: none;
+  border-bottom: 2px solid transparent;
+}
+
+.aba[aria-current="page"] {
+  color: var(--cor-primaria-texto);
+  font-weight: var(--peso-forte);
+  border-bottom-color: var(--cor-primaria-texto);
+}
+
+/* A amostra da cor do território: um quadrado ao lado do número. */
+.amostra {
+  display: inline-block;
+  width: 1rem;
+  height: 1rem;
+  margin-right: var(--esp-2);
+  vertical-align: -0.15rem;
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio-1, 0.25rem);
+}
