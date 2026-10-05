@@ -41,6 +41,10 @@ class Configuracoes(BaseSettings):
     # Campos com valor padrao sao opcionais; os sem valor sao obrigatorios.
     ambiente: str = Field(default="desenvolvimento", validation_alias="MII_AMBIENTE")
 
+    # Pasta com o build do front, que a API entrega em producao. Vazio em
+    # desenvolvimento, onde quem serve o front e o Vite.
+    pasta_estatica: str = Field(default="", validation_alias="MII_PASTA_ESTATICA")
+
     postgres_db: str
     postgres_user: str
 

@@ -8,11 +8,12 @@ Dockerfile significa "no módulo app.main, pegue o objeto chamado app".
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, HTTPException, Request, status
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from psycopg_pool import PoolTimeout
 
 from .banco import abrir_pool, fechar_pool, versao_do_banco
@@ -251,3 +252,34 @@ def pronto() -> dict[str, str]:
         ) from erro
 
     return {"status": "ok", "banco": versao}
+
+
+def servir_o_front(aplicacao: FastAPI, pasta: Path) -> None:
+    """Faz a API entregar o build do front, para haver uma origem só.
+
+    Em produção não existe o Vite: o navegador fala só com a API, que
+    devolve os arquivos estáticos e o `index.html` para qualquer rota do
+    React Router (`/irmas`, `/semana`...). Sem isso, recarregar a página
+    numa rota do front daria 404.
+
+    É registrado por último, de propósito: as rotas da API vêm antes e
+    têm precedência. Um caminho sob `/api` que não existe continua sendo
+    404 em JSON, e não a tela inicial.
+    """
+    raiz = pasta.resolve()
+    index = raiz / "index.html"
+
+    @aplicacao.get("/{caminho:path}", include_in_schema=False)
+    def front(caminho: str) -> FileResponse:
+        if caminho == "api" or caminho.startswith("api/"):
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
+        candidato = (raiz / caminho).resolve()
+        # `is_relative_to` barra `..` na URL: o arquivo precisa estar
+        # dentro da pasta do build.
+        if candidato.is_file() and candidato.is_relative_to(raiz):
+            return FileResponse(candidato)
+        return FileResponse(index)
+
+
+if config.pasta_estatica and Path(config.pasta_estatica).is_dir():
+    servir_o_front(app, Path(config.pasta_estatica))

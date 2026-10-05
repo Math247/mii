@@ -1,0 +1,28 @@
+# ---------------------------------------------------------------------
+# Imagem de producao do Mii: a API e o build do front, juntos.
+#
+# O contexto e a raiz do repositorio (e nao api/ ou front/), porque a
+# imagem final junta as duas pastas. O front e compilado num estagio de
+# Node que NAO viaja para a imagem final: sobra so a pasta dist.
+# ---------------------------------------------------------------------
+
+FROM node:24-alpine AS front
+WORKDIR /app
+COPY front/package.json front/package-lock.json ./
+RUN npm ci
+COPY front/ .
+RUN npm run build
+
+FROM python:3.13-slim AS producao
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    MII_PASTA_ESTATICA=/app/estatico
+WORKDIR /app
+COPY api/requirements.txt .
+RUN pip install --no-cache-dir --root-user-action=ignore -r requirements.txt
+COPY api/app ./app
+COPY --from=front /app/dist ./estatico
+RUN useradd --create-home --uid 1000 mii && chown -R mii:mii /app
+USER mii
+EXPOSE 8000
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
