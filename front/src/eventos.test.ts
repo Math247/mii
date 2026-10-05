@@ -4,6 +4,7 @@ import {
   quartaDaSemana,
   quartasDoMes,
   somarMeses,
+  somarMesesAData,
   textoDoEvento,
 } from "./eventos";
 
@@ -46,5 +47,14 @@ describe("evento", () => {
     expect(diaDaReuniao("2026-10-07", muda)).toBe("2026-10-06");
     expect(diaDaReuniao("2026-10-07", undefined)).toBe("2026-10-07");
     expect(textoDoEvento(muda)).toBe("Reunião na terça");
+  });
+});
+
+describe("somarMesesAData", () => {
+  it("soma meses e cai no último dia quando o dia não existe", () => {
+    expect(somarMesesAData("2026-10-06", 1)).toBe("2026-11-06");
+    expect(somarMesesAData("2026-10-06", 2)).toBe("2026-12-06");
+    expect(somarMesesAData("2026-01-31", 1)).toBe("2026-02-28");
+    expect(somarMesesAData("2026-12-15", 2)).toBe("2027-02-15");
   });
 });

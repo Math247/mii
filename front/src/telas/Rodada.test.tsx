@@ -12,8 +12,15 @@ let rodada: unknown;
 const json = (corpo: unknown, status = 200) =>
   new Response(JSON.stringify(corpo), { status });
 
-const SEM_RODADA = { rodada_id: null, inicio: null, feitos: [], atribuicoes: [] };
+const SEM_RODADA = {
+  campanha: null,
+  rodada_id: null,
+  inicio: null,
+  feitos: [],
+  atribuicoes: [],
+};
 const COM_ATRIBUICAO = {
+  campanha: null,
   rodada_id: 1,
   inicio: "2026-10-01",
   feitos: [],
@@ -59,6 +66,9 @@ beforeEach(() => {
         return json({ territorio_id: 2, motivo: "preferido" });
       if (caminho === "/api/rodada/feitos") return respostaDoFeito();
       if (caminho === "/api/rodada/atribuicoes") return json({ avisos: [] }, 201);
+      if (caminho === "/api/campanha") return json({}, 201);
+      if (caminho === "/api/campanha/encerrar")
+        return new Response(null, { status: 204 });
       return json({}, 404);
     }),
   );
@@ -110,6 +120,52 @@ describe("a rodada", () => {
       dia_da_semana: 3,
       territorio_id: 2,
     });
+  });
+
+  it("iniciar uma campanha pede confirmação e manda o fim pela duração", async () => {
+    abrir();
+    const usuario = userEvent.setup();
+    await screen.findByText(/Nenhuma rodada/);
+    await usuario.clear(screen.getByLabelText("Início"));
+    await usuario.type(screen.getByLabelText("Início"), "2026-10-06");
+    await usuario.selectOptions(screen.getByLabelText("Duração"), "Dois meses");
+    await usuario.click(screen.getByRole("button", { name: "Iniciar campanha" }));
+    // Ainda não chamou a API: falta a confirmação.
+    expect(pedidos.some((p) => p.caminho === "/api/campanha")).toBe(false);
+    await usuario.click(
+      screen.getByRole("button", { name: "Sim, iniciar a campanha" }),
+    );
+    const criacao = pedidos.find((p) => p.caminho === "/api/campanha");
+    expect(criacao?.corpo).toEqual({
+      inicio: "2026-10-06",
+      fim_previsto: "2026-12-06",
+      nome: null,
+    });
+  });
+
+  it("com campanha em andamento mostra o aviso e a rodada pausada, e permite encerrar", async () => {
+    rodada = {
+      ...SEM_RODADA,
+      rodada_id: 9,
+      inicio: "2026-10-06",
+      campanha: {
+        nome: "Memorial",
+        inicio: "2026-10-06",
+        fim_previsto: "2026-11-06",
+        pausada_desde: "2026-09-01",
+        pausada_feitos: 12,
+      },
+    };
+    abrir();
+    expect(
+      await screen.findByRole("heading", { name: "Campanha: Memorial" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/12 territórios feitos/)).toBeInTheDocument();
+    // Com campanha em andamento, não se inicia outra.
+    expect(screen.queryByRole("button", { name: "Iniciar campanha" })).toBeNull();
+    const usuario = userEvent.setup();
+    await usuario.click(screen.getByRole("button", { name: "Encerrar campanha" }));
+    expect(pedidos.some((p) => p.caminho === "/api/campanha/encerrar")).toBe(true);
   });
 
   it("na terça, o território é do dia: não pede dirigente", async () => {

@@ -727,7 +727,17 @@ export type Atribuicao = {
 };
 
 /** `rodada_id` nulo: não há rodada em andamento. */
+export type Campanha = {
+  nome: string | null;
+  inicio: string;
+  fim_previsto: string;
+  /** A rodada comum que ficou em pausa, e quantos territórios já tinha. */
+  pausada_desde: string | null;
+  pausada_feitos: number | null;
+};
+
 export type EstadoDaRodada = {
+  campanha: Campanha | null;
   rodada_id: number | null;
   inicio: string | null;
   feitos: Feito[];
@@ -779,4 +789,19 @@ export async function atribuirTerritorio(dados: {
     body: JSON.stringify(dados),
   });
   return (await resposta.json()) as { avisos: string[] };
+}
+
+export async function iniciarCampanha(dados: {
+  inicio: string;
+  fim_previsto: string;
+  nome?: string | null;
+}): Promise<void> {
+  await pedir("/api/campanha", { method: "POST", body: JSON.stringify(dados) });
+}
+
+export async function encerrarCampanha(data: string): Promise<void> {
+  await pedir("/api/campanha/encerrar", {
+    method: "POST",
+    body: JSON.stringify({ data }),
+  });
 }

@@ -60,3 +60,17 @@ export function textoDoEvento(e: Evento): string {
 export function diaDaReuniao(quarta: string, e: Evento | undefined): string {
   return e?.tipo === "muda_dia" && e.dia ? e.dia : quarta;
 }
+
+/**
+ * Soma meses a uma data. Se o dia não existe no mês de chegada (31 de janeiro
+ * mais um mês), cai no último dia dele.
+ */
+export function somarMesesAData(iso: string, meses: number): string {
+  const [ano = 0, mes = 1, dia = 1] = iso.split("-").map(Number);
+  const alvo = new Date(Date.UTC(ano, mes - 1 + meses, 1));
+  const ultimo = new Date(
+    Date.UTC(alvo.getUTCFullYear(), alvo.getUTCMonth() + 1, 0),
+  ).getUTCDate();
+  alvo.setUTCDate(Math.min(dia, ultimo));
+  return paraIso(alvo);
+}
