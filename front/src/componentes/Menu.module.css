@@ -22,10 +22,11 @@
 
 .itens {
   display: grid;
-  /* Quatro destinos: Início, Irmãs, Irmãos, Registrar semana. O Cadastro
-     de partes mora no Início, e não aqui: com cinco colunas, a 320px,
-     "Registrar" não cabe inteira. */
-  grid-template-columns: repeat(4, 1fr);
+  /* Cinco destinos: Início, Irmãs, Irmãos, Registrar semana e Território
+     (pedido do dono em 05/10/2026). O Cadastro de partes, os Eventos e a
+     visão do mês moram no Início. A 320px cada coluna tem 64px: o rótulo
+     quebra em vez de vazar (veja `.item`). */
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   margin: 0;
   padding: 0 var(--esp-1);
   padding-left: max(var(--esp-1), env(safe-area-inset-left));
@@ -48,6 +49,9 @@
   color: var(--cor-texto-suave);
   text-decoration: none;
   text-align: center;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  hyphens: auto;
 
   /* O rótulo nunca trunca: "Registrar semana" quebra em duas linhas numa
      tela de 320px, e a barra cresce. */
@@ -63,7 +67,7 @@
   position: relative;
   display: grid;
   place-items: center;
-  width: 4rem;
+  width: 3.25rem;
   height: 2rem;
   border-radius: var(--raio-cheio);
 }
