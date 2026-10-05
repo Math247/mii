@@ -200,3 +200,8 @@ o outro recebe o próximo proposto. O 3 conta como feito nos dois casos.
 
   A data do cabeçalho é a segunda-feira da semana. Só entram os dias que
   têm campo (aqui, de terça a domingo).
+- **Mais de um dirigente no mesmo dia:** na terça há dois dirigentes que se
+  alternam semana a semana. O cadastro do dia aceita vários dirigentes; quem
+  dirige em cada semana é decidido na rodada (parte seguinte), alternando entre
+  os cadastrados.
+- **Preferência de território:** é opcional em todos os dias.

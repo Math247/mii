@@ -31,7 +31,6 @@ export function DiasDeCampo({ podeAlterar }: { podeAlterar: boolean }) {
   const [dirigentes, setDirigentes] = useState<Dirigente[]>([]);
   const [dias, setDias] = useState<DiaDoCampo[]>([]);
   const [erro, setErro] = useState<string | null>(null);
-  const [aviso, setAviso] = useState<string | null>(null);
 
   const carregar = useCallback(async () => {
     try {
@@ -52,19 +51,20 @@ export function DiasDeCampo({ podeAlterar }: { podeAlterar: boolean }) {
     void carregar();
   }, [carregar]);
 
-  async function tentar(acao: () => Promise<unknown>, ok: string) {
+  /** Faz a gravação e diz se deu certo, para o dia mostrar o "Salvo" ao lado do botão. */
+  async function tentar(acao: () => Promise<unknown>): Promise<boolean> {
     setErro(null);
-    setAviso(null);
     try {
       await acao();
-      setAviso(ok);
       await carregar();
+      return true;
     } catch (falha) {
       setErro(
         falha instanceof FalhaNaApi && falha.motivo === "invalido"
           ? "Confira os dados do dia."
           : "Não foi possível salvar.",
       );
+      return false;
     }
   }
 
@@ -77,9 +77,6 @@ export function DiasDeCampo({ podeAlterar }: { podeAlterar: boolean }) {
           {erro}
         </p>
       )}
-      <p role="status" className={telas.apoio}>
-        {aviso}
-      </p>
 
       <section className={telas.secao} aria-labelledby="dias">
         <h2 id="dias" className={telas.tituloDaSecao}>
@@ -90,17 +87,12 @@ export function DiasDeCampo({ podeAlterar }: { podeAlterar: boolean }) {
         </p>
         {dias.map((d) => (
           <FormularioDoDia
-            key={`${d.dia_da_semana}-${d.ativo}-${d.dirigente_id}-${d.preferencias.join(",")}`}
+            key={d.dia_da_semana}
             dia={d}
             dirigentes={dirigentes}
             territorios={territorios}
             podeAlterar={podeAlterar}
-            aoSalvar={(dados) =>
-              tentar(
-                () => gravarDiaDoCampo(d.dia_da_semana, dados),
-                `${DIAS[d.dia_da_semana - 1]} salvo.`,
-              )
-            }
+            aoSalvar={(dados) => tentar(() => gravarDiaDoCampo(d.dia_da_semana, dados))}
           />
         ))}
       </section>
@@ -121,27 +113,43 @@ function FormularioDoDia({
   podeAlterar: boolean;
   aoSalvar: (dados: {
     ativo: boolean;
-    dirigente_id: number | null;
+    dirigentes: number[];
     preferencias: number[];
-  }) => Promise<void>;
+  }) => Promise<boolean>;
 }) {
   const numeroDe = new Map(territorios.map((t) => [t.id, t.numero]));
   const idDe = new Map(territorios.filter((t) => t.ativo).map((t) => [t.numero, t.id]));
   const [ativo, setAtivo] = useState(dia.ativo);
-  const [dirigente, setDirigente] = useState(
-    dia.dirigente_id === null ? "" : String(dia.dirigente_id),
-  );
+  const [escolhidos, setEscolhidos] = useState<number[]>(dia.dirigentes);
   const [texto, setTexto] = useState(
     dia.preferencias.map((id) => numeroDe.get(id) ?? "?").join(", "),
   );
   const [erro, setErro] = useState<string | null>(null);
+  // O aviso mora ao lado do botão que o pediu: lá no alto da página, quem
+  // salva o domingo não veria. Some quando o dia é editado de novo.
+  const [salvo, setSalvo] = useState(false);
   const nomeDoDia = DIAS[dia.dia_da_semana - 1] ?? "";
   const fimDeSemana = dia.dia_da_semana >= FIM_DE_SEMANA;
   const n = dia.dia_da_semana;
 
+  function editar<T>(alterar: (valor: T) => void) {
+    return (valor: T) => {
+      setSalvo(false);
+      alterar(valor);
+    };
+  }
+
+  function alternar(id: number, marcado: boolean) {
+    setSalvo(false);
+    setEscolhidos((atuais) =>
+      marcado ? [...atuais, id] : atuais.filter((x) => x !== id),
+    );
+  }
+
   async function salvar(evento: FormEvent) {
     evento.preventDefault();
     setErro(null);
+    setSalvo(false);
     const ids: number[] = [];
     for (const parte of texto.split(/[\s,;]+/).filter(Boolean)) {
       const numero = Number(parte);
@@ -158,11 +166,7 @@ function FormularioDoDia({
       }
       ids.push(id);
     }
-    await aoSalvar({
-      ativo,
-      dirigente_id: dirigente === "" ? null : Number(dirigente),
-      preferencias: ids,
-    });
+    setSalvo(await aoSalvar({ ativo, dirigentes: escolhidos, preferencias: ids }));
   }
 
   return (
@@ -173,42 +177,45 @@ function FormularioDoDia({
           type="checkbox"
           checked={ativo}
           disabled={!podeAlterar}
-          onChange={(e) => setAtivo(e.target.checked)}
+          onChange={(e) => editar(setAtivo)(e.target.checked)}
         />{" "}
         Tem campo neste dia
       </label>
 
       {ativo && (
         <>
-          <label className={campos.rotulo} htmlFor={`dirigente-${n}`}>
-            Dirigente fixo
-          </label>
-          <select
-            id={`dirigente-${n}`}
-            className={campos.campo}
-            value={dirigente}
-            disabled={!podeAlterar}
-            onChange={(e) => setDirigente(e.target.value)}
-            aria-describedby={fimDeSemana ? `dirigente-apoio-${n}` : undefined}
+          <fieldset
+            className={campos.conjunto}
+            aria-describedby={`dirigentes-apoio-${n}`}
           >
-            <option value="">
-              {fimDeSemana ? "Informado a cada semana" : "Nenhum"}
-            </option>
-            {dirigentes.map((d) => (
-              <option key={d.id} value={d.id}>
-                {d.nome}
-              </option>
-            ))}
-          </select>
-          {fimDeSemana && (
-            <p className={campos.apoio} id={`dirigente-apoio-${n}`}>
-              No fim de semana o dirigente costuma mudar: deixe em branco e informe a
-              cada registro.
+            <legend className={campos.rotulo}>Dirigentes fixos</legend>
+            {dirigentes.length === 0 ? (
+              <p className={campos.apoio}>
+                Nenhum irmão está marcado como dirigente do campo.
+              </p>
+            ) : (
+              dirigentes.map((d) => (
+                <label key={d.id}>
+                  <input
+                    type="checkbox"
+                    checked={escolhidos.includes(d.id)}
+                    disabled={!podeAlterar}
+                    onChange={(e) => alternar(d.id, e.target.checked)}
+                  />{" "}
+                  {d.nome}
+                </label>
+              ))
+            )}
+            <p className={campos.apoio} id={`dirigentes-apoio-${n}`}>
+              {fimDeSemana
+                ? "No fim de semana o dirigente costuma mudar: deixe em branco e informe a cada registro. "
+                : ""}
+              Marcando mais de um, eles se alternam semana a semana.
             </p>
-          )}
+          </fieldset>
 
           <label className={campos.rotulo} htmlFor={`pref-${n}`}>
-            Territórios preferidos
+            Territórios preferidos (opcional)
           </label>
           <input
             id={`pref-${n}`}
@@ -216,11 +223,12 @@ function FormularioDoDia({
             value={texto}
             disabled={!podeAlterar}
             placeholder="Ex.: 3, 7, 12"
-            onChange={(e) => setTexto(e.target.value)}
+            onChange={(e) => editar(setTexto)(e.target.value)}
             aria-describedby={`pref-apoio-${n}`}
           />
           <p className={campos.apoio} id={`pref-apoio-${n}`}>
-            Números separados por vírgula, o mais preferido primeiro.
+            Pode deixar em branco. Números separados por vírgula, o mais preferido
+            primeiro.
           </p>
         </>
       )}
@@ -235,6 +243,9 @@ function FormularioDoDia({
           <button type="submit" className={`${botoes.botao} ${botoes.primario}`}>
             Salvar {nomeDoDia.toLowerCase()}
           </button>
+          <span role="status" className={telas.apoio}>
+            {salvo ? `✓ ${nomeDoDia} salvo.` : ""}
+          </span>
         </div>
       )}
     </form>
