@@ -295,7 +295,7 @@ export async function buscarPessoa(id: number): Promise<Pessoa> {
 }
 
 export async function cadastrarPessoa(
-  dados: DadosDaPessoa & { grupo: Grupo },
+  dados: DadosDaPessoa & { grupo: Grupo; ativa?: boolean },
 ): Promise<Pessoa> {
   const resposta = await pedir("/api/pessoas", {
     method: "POST",

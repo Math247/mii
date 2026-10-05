@@ -337,6 +337,27 @@ def test_desativar_mantem_a_pessoa_na_lista(
     assert desativada["ativa"] is False
 
 
+def test_cadastrar_desativada_sem_partes_e_aceito(
+    cliente: TestClient, administrador: None, criadas: list[int]
+) -> None:
+    pessoa = _cadastrar(cliente, criadas, ativa=False, partes=[])
+    assert pessoa["ativa"] is False
+    assert pessoa["partes"] == []
+
+
+def test_reativar_sem_partes_e_recusado(
+    cliente: TestClient, administrador: None, criadas: list[int]
+) -> None:
+    pessoa = _cadastrar(cliente, criadas, ativa=False, partes=[])
+    resposta = cliente.put(
+        f"/api/pessoas/{pessoa['id']}",
+        json={"nome": pessoa["nome"], "partes": [], "ativa": True},
+        headers=_csrf(cliente),
+    )
+    assert resposta.status_code == 422
+    assert ("partes", "partes_obrigatorias") in _erros(resposta.json())
+
+
 def test_editar_quem_nao_existe_e_404_mesmo_com_tipo_invalido(
     cliente: TestClient, administrador: None
 ) -> None:

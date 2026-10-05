@@ -445,6 +445,39 @@ describe("o cadastro", () => {
       "irma zeta cadastrada.",
     );
   });
+
+  it("cadastrar já como desativada tira as partes da tela e salva sem partes", async () => {
+    await abrirEm("/irmas/nova");
+    await usuario.type(await screen.findByLabelText("Nome"), "Irmã Inativa");
+
+    expect(
+      screen.getByRole("group", { name: "Partes que pode fazer como principal" }),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("Só ajudante")).toBeInTheDocument();
+
+    await usuario.click(screen.getByLabelText("Cadastrar como desativada"));
+
+    expect(
+      screen.queryByRole("group", { name: "Partes que pode fazer como principal" }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Só ajudante")).not.toBeInTheDocument();
+
+    await usuario.click(screen.getByRole("button", { name: "Salvar irmã" }));
+
+    const aviso = await screen.findByRole("status");
+    expect(aviso).toHaveTextContent("Irmã Inativa cadastrada fora da escala.");
+
+    const post = pedidos.find((p) => p.metodo === "POST");
+    const corpo = post?.corpo as {
+      nome: string;
+      so_ajudante: boolean;
+      partes: number[];
+      ativa?: boolean;
+    };
+    expect(corpo.nome).toBe("Irmã Inativa");
+    expect(corpo.ativa).toBe(false);
+    expect(corpo.partes).toEqual([]);
+  });
 });
 
 describe("o foco e as falhas", () => {
@@ -558,6 +591,33 @@ describe("a edição", () => {
     );
     expect(await screen.findByText("1 ativa")).toBeInTheDocument();
     expect(screen.queryByText(/Mostrar desativadas/)).not.toBeInTheDocument();
+  });
+
+  it("reativar uma irmã sem partes exige marcar ao menos uma parte", async () => {
+    pessoas = [irma({ id: 9, nome: "Irmã Lambda", ativa: false, partes: [] })];
+    await abrirEm("/irmas/9/editar");
+
+    await usuario.click(
+      await screen.findByRole("button", { name: "Reativar Irmã Lambda" }),
+    );
+
+    expect(
+      screen.getByText(
+        "Marque pelo menos uma parte, ou marque Só ajudante, para reativar.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("Iniciando conversas")).toHaveFocus();
+
+    await usuario.click(screen.getByLabelText("Iniciando conversas"));
+    await usuario.click(screen.getByRole("button", { name: "Reativar Irmã Lambda" }));
+
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Irmã Lambda reativada.",
+    );
+    const put = pedidos.find((p) => p.metodo === "PUT");
+    const corpo = put?.corpo as { partes: number[]; ativa: boolean };
+    expect(corpo.ativa).toBe(true);
+    expect(corpo.partes).toEqual([11]);
   });
 
   it("diz ao leitor de tela que a irmã está desativada", async () => {

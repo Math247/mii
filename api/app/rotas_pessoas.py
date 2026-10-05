@@ -62,9 +62,10 @@ class DadosDaPessoa(BaseModel):
 
     nome: str = Field(max_length=TAMANHO_MAXIMO_DO_NOME)
 
-    # Declarado antes de `partes` de propósito: o validador de `partes`
-    # lê este campo, e o Pydantic valida na ordem da declaração.
+    # Declarados antes de `partes` de propósito: o validador de `partes`
+    # lê estes campos, e o Pydantic valida na ordem da declaração.
     so_ajudante: bool = False
+    ativa: bool = True
 
     # `validate_default`: sem ele, um corpo sem `partes` usaria a lista
     # vazia sem passar pelo validador -- e "não é só ajudante e não tem
@@ -96,10 +97,12 @@ class DadosDaPessoa(BaseModel):
     def _partes_combinam_com_o_papel(
         cls, partes: list[int], info: ValidationInfo
     ) -> list[int]:
-        """As duas regras entre `so_ajudante` e `partes`.
+        """As regras entre `so_ajudante`, `ativa` e `partes`.
 
-        - quem **não** é só ajudante precisa de ao menos uma parte --
-          senão seria uma principal que não pode conduzir parte nenhuma;
+        - quem **não** é só ajudante precisa de ao menos uma parte quando
+          está **ativa** -- senão seria uma principal que não pode
+          conduzir parte nenhuma; quando desativada, pode nascer ou ficar
+          sem partes até ser reativada;
         - quem **é** só ajudante não tem partes, porque a lista diz o que
           ela pode conduzir, e ela não conduz.
 
@@ -111,11 +114,12 @@ class DadosDaPessoa(BaseModel):
         if "so_ajudante" not in info.data:
             return partes
         so_ajudante = info.data["so_ajudante"]
+        ativa = info.data.get("ativa", True)
         if so_ajudante and partes:
             raise PydanticCustomError(
                 "so_ajudante_sem_partes", "quem é só ajudante não tem partes"
             )
-        if not so_ajudante and not partes:
+        if ativa and not so_ajudante and not partes:
             raise PydanticCustomError(
                 "partes_obrigatorias", "escolha ao menos uma parte"
             )
@@ -123,7 +127,7 @@ class DadosDaPessoa(BaseModel):
 
 
 class NovaPessoa(DadosDaPessoa):
-    """O corpo do cadastro: os dados, mais o grupo.
+    """O corpo do cadastro: os dados, mais o grupo e se já nasce ativa.
 
     O grupo só entra aqui, e não na edição: ele é definido por onde a
     pessoa foi cadastrada (aba Irmãs ou Irmãos) e nunca muda. Trocar de
@@ -208,7 +212,9 @@ def buscar(pessoa_id: int, _: UsuarioAtual) -> PessoaResposta:
 @roteador.post("/pessoas", status_code=status.HTTP_201_CREATED)
 def criar(dados: NovaPessoa, _: ExigeAdministrador, __: ExigeCsrf) -> PessoaResposta:
     try:
-        pessoa = pessoas.criar(dados.nome, dados.so_ajudante, dados.partes, dados.grupo)
+        pessoa = pessoas.criar(
+            dados.nome, dados.so_ajudante, dados.partes, dados.grupo, dados.ativa
+        )
     except pessoas.TipoDeParteInvalido as erro:
         raise _tipo_invalido() from erro
     except pessoas.FilaIncompleta as erro:

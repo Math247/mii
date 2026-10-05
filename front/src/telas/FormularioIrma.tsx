@@ -181,6 +181,7 @@ function Preenchimento({
   // esconde: se a pessoa desmarcar, as caixas voltam como estavam.
   const [partes, setPartes] = useState<Set<number>>(new Set(pessoa?.partes ?? []));
   const [grupoVoltou, setGrupoVoltou] = useState(false);
+  const [desativadaAoCadastrar, setDesativadaAoCadastrar] = useState(false);
 
   const [erroNome, setErroNome] = useState<string | null>(null);
   const [erroPartes, setErroPartes] = useState<string | null>(null);
@@ -198,6 +199,7 @@ function Preenchimento({
   const idApoioSo = useId();
   const idApoioDasPartes = useId();
   const idApoioDaFila = useId();
+  const idApoioDesativada = useId();
 
   // O bloco de erro recebe o foco quando aparece, pelo mesmo caminho da
   // lista: um efeito que roda depois de o bloco existir no DOM. A
@@ -241,13 +243,22 @@ function Preenchimento({
     if (marcada) setErroPartes(null);
   }
 
+  function alternarDesativada(marcada: boolean) {
+    setDesativadaAoCadastrar(marcada);
+    setGrupoVoltou(!marcada);
+    if (marcada) setErroPartes(null);
+  }
+
   async function enviar(evento: FormEvent) {
     evento.preventDefault();
     if (enviando) return;
 
     const nomeLimpo = nome.trim();
     const faltaNome = nomeLimpo === "";
-    const faltaParte = !soAjudante && partes.size === 0;
+    const faltaParte =
+      (editando ? pessoa.ativa : !desativadaAoCadastrar) &&
+      !soAjudante &&
+      partes.size === 0;
 
     setErroNome(faltaNome ? "Informe o nome." : null);
     setErroPartes(
@@ -271,18 +282,29 @@ function Preenchimento({
 
     const dados = {
       nome: nomeLimpo,
-      so_ajudante: soAjudante,
-      partes: soAjudante ? [] : [...partes],
+      so_ajudante: !editando && desativadaAoCadastrar ? false : soAjudante,
+      partes:
+        (!editando && desativadaAoCadastrar) || soAjudante ? [] : [...partes],
     };
 
     setEnviando(true);
     try {
       const salva = editando
         ? await atualizarPessoa(pessoa.id, { ...dados, ativa: pessoa.ativa })
-        : await cadastrarPessoa({ ...dados, grupo: grupoDaPessoa });
+        : await cadastrarPessoa({
+            ...dados,
+            grupo: grupoDaPessoa,
+            ...(desativadaAoCadastrar ? { ativa: false } : {}),
+          });
 
       const recado: RecadoParaALista = {
-        aviso: editando ? "Alterações salvas." : textos.cadastrada(salva.nome),
+        aviso: editando
+          ? "Alterações salvas."
+          : desativadaAoCadastrar
+            ? irmao
+              ? `${salva.nome} cadastrado fora da escala.`
+              : `${salva.nome} cadastrada fora da escala.`
+            : textos.cadastrada(salva.nome),
         destaque: salva.id,
       };
       // Cadastrar volta para a lista, porque o caso comum é cadastrar
@@ -304,12 +326,25 @@ function Preenchimento({
   async function mudarAtiva(ativa: boolean) {
     if (!pessoa || enviando) return;
     setErroGeral(null);
+
+    const nomeLimpo = nome.trim() || pessoa.nome;
+
+    if (ativa && !soAjudante && partes.size === 0) {
+      setErroPartes(
+        irmao
+          ? "Marque pelo menos uma parte para reativar."
+          : "Marque pelo menos uma parte, ou marque Só ajudante, para reativar.",
+      );
+      grupo.current?.querySelector("input")?.focus();
+      return;
+    }
+
     setEnviando(true);
     try {
       await atualizarPessoa(pessoa.id, {
-        nome: pessoa.nome,
-        so_ajudante: pessoa.so_ajudante,
-        partes: pessoa.partes,
+        nome: nomeLimpo,
+        so_ajudante: soAjudante,
+        partes: soAjudante ? [] : [...partes],
         ativa,
       });
       const recado: RecadoParaALista = ativa
@@ -372,7 +407,24 @@ function Preenchimento({
           )}
         </div>
 
-        {!irmao && (
+        {!editando && (
+          <div className={campos.grupo}>
+            <Caixa
+              marcada={desativadaAoCadastrar}
+              aoMudar={alternarDesativada}
+              descritaPor={idApoioDesativada}
+            >
+              {irmao ? "Cadastrar como desativado" : "Cadastrar como desativada"}
+            </Caixa>
+            <p className={campos.apoioDaOpcao} id={idApoioDesativada}>
+              {irmao
+                ? "Ele entra no sistema fora da escala. As partes são definidas quando for ativado."
+                : "Ela entra no sistema fora da escala. As partes são definidas quando for ativada."}
+            </p>
+          </div>
+        )}
+
+        {!desativadaAoCadastrar && !irmao && (
           <div className={campos.grupo}>
             <Caixa
               marcada={soAjudante}
@@ -387,10 +439,11 @@ function Preenchimento({
           </div>
         )}
 
-        {/* O grupo sai da tela quando "Só ajudante" está marcado, em vez de
-            ficar desabilitado: quatro caixas apagadas parecem defeito, e a
-            frase acima já diz por que as partes não se aplicam. */}
-        {!soAjudante && (
+        {/* O grupo sai da tela quando "Só ajudante" ou "Cadastrar como desativada"
+            está marcado, em vez de ficar desabilitado: quatro caixas apagadas
+            parecem defeito, e a frase da opção já diz por que as partes não se
+            aplicam. */}
+        {!desativadaAoCadastrar && !soAjudante && (
           <fieldset
             ref={grupo}
             aria-describedby={idApoioDasPartes}
