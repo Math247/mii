@@ -1,21 +1,72 @@
 import { Link } from "react-router";
 import { Cabecalho } from "../componentes/Cabecalho";
-import botoes from "../estilos/botoes.module.css";
 import lista from "./Irmas.module.css";
 import estilo from "./telas.module.css";
 
+type Atalho = { para: string; nome: string; apoio: string };
+type Secao = {
+  id: string;
+  titulo: string;
+  atalhos: Atalho[];
+  soAdministrador?: boolean;
+};
+
 /**
- * O Início.
- *
- * O conteúdo do painel ainda não foi decidido, e ele não inventa métricas
- * para se encher. O que tem é o cartão "Por onde começar", que repete em
- * frases os destinos que o menu já mostra: o menu diz que Registrar
- * semana existe; o cartão diz que é por ali que se começa. Quando o
- * painel de verdade existir, o cartão sai.
- *
- * O título da aba é "Início", mas o `<h1>` cumprimenta pelo nome. Os dois
- * não precisam ser iguais: a aba identifica o lugar, o título fala com
- * quem chegou.
+ * O que o Mii faz, em atalhos: tudo que não cabe na barra de baixo do
+ * celular mora aqui. Na tela larga, a coluna lateral já leva a vários
+ * destes lugares, e o Início continua sendo o mapa completo.
+ */
+const SECOES: Secao[] = [
+  {
+    id: "reuniao",
+    titulo: "Reunião",
+    atalhos: [
+      {
+        para: "/semana",
+        nome: "Registrar semana",
+        apoio: "Monte as partes de uma reunião e grave a semana",
+      },
+      { para: "/mes", nome: "Visão do mês", apoio: "As semanas do mês, lado a lado" },
+      {
+        para: "/eventos",
+        nome: "Eventos",
+        apoio: "Reunião em outro dia, semana sem reunião, etiquetas",
+      },
+      {
+        para: "/partes",
+        nome: "Cadastro de partes",
+        apoio: "As partes da reunião e quem pode fazer cada uma",
+      },
+    ],
+  },
+  {
+    id: "campo",
+    titulo: "Campo",
+    atalhos: [
+      {
+        para: "/territorio",
+        nome: "Território",
+        apoio: "Territórios, dias de campo, dirigentes e preferências",
+      },
+    ],
+  },
+  {
+    id: "administracao",
+    titulo: "Administração",
+    soAdministrador: true,
+    atalhos: [
+      {
+        para: "/usuarios",
+        nome: "Usuários e convites",
+        apoio: "Quem tem acesso ao Mii e os links de convite",
+      },
+    ],
+  },
+];
+
+/**
+ * O Início: o mapa do Mii. O título cumprimenta pelo nome, e a aba da
+ * janela diz só "Início".
  */
 export function Inicio({
   nome,
@@ -28,99 +79,28 @@ export function Inicio({
     <>
       <Cabecalho titulo={`Olá, ${nome}.`} aba="Início" />
 
-      <section className={estilo.cartao} aria-labelledby="por-onde-comecar">
-        <h2 id="por-onde-comecar" className={estilo.tituloDoCartao}>
-          Por onde começar
-        </h2>
-        <p className={estilo.apoio}>
-          Registre as partes de uma reunião, ou veja as irmãs e os irmãos cadastrados.
-        </p>
-        <div className={botoes.acoes}>
-          <Link to="/semana" className={`${botoes.botao} ${botoes.primario}`}>
-            Registrar semana
-          </Link>
-          <Link to="/irmas" className={`${botoes.botao} ${botoes.secundario}`}>
-            Ver irmãs
-          </Link>
-        </div>
-      </section>
-
-      {/* O Cadastro de partes mora aqui, e não na barra (decisão do dono):
-          é configuração de duas vezes por ano, e um quinto item não caberia
-          a 320px. Quem só consulta também vê -- em modo de leitura. */}
-      <section className={estilo.secao} aria-labelledby="cadastros">
-        <h2 id="cadastros" className={estilo.tituloDaSecao}>
-          Cadastros
-        </h2>
-        {/* A lista do Mii com um item só, e não um elemento novo. */}
-        <ul className={lista.lista}>
-          <li>
-            <Link to="/partes" className={lista.linha}>
-              <span className={lista.texto}>
-                <span className={lista.nome}>Cadastro de partes</span>
-                <span className={lista.papel}>
-                  As partes da reunião e quem pode fazer cada uma
-                </span>
-              </span>
-              <span className={lista.seta} aria-hidden="true">
-                ›
-              </span>
-            </Link>
-          </li>
-          <li>
-            <Link to="/mes" className={lista.linha}>
-              <span className={lista.texto}>
-                <span className={lista.nome}>Visão do mês</span>
-                <span className={lista.papel}>As semanas do mês, lado a lado</span>
-              </span>
-              <span className={lista.seta} aria-hidden="true">
-                ›
-              </span>
-            </Link>
-          </li>
-          <li>
-            <Link to="/eventos" className={lista.linha}>
-              <span className={lista.texto}>
-                <span className={lista.nome}>Eventos</span>
-                <span className={lista.papel}>
-                  Reunião em outro dia, semana sem reunião, etiquetas
-                </span>
-              </span>
-              <span className={lista.seta} aria-hidden="true">
-                ›
-              </span>
-            </Link>
-          </li>
-          <li>
-            <Link to="/territorio" className={lista.linha}>
-              <span className={lista.texto}>
-                <span className={lista.nome}>Território</span>
-                <span className={lista.papel}>
-                  Territórios, dirigentes e a preferência de cada dia
-                </span>
-              </span>
-              <span className={lista.seta} aria-hidden="true">
-                ›
-              </span>
-            </Link>
-          </li>
-          {administrador && (
-            <li>
-              <Link to="/usuarios" className={lista.linha}>
-                <span className={lista.texto}>
-                  <span className={lista.nome}>Usuários e convites</span>
-                  <span className={lista.papel}>
-                    Quem tem acesso ao Mii e os links de convite
+      {SECOES.filter((s) => administrador || !s.soAdministrador).map((secao) => (
+        <section key={secao.id} className={estilo.secao} aria-labelledby={secao.id}>
+          <h2 id={secao.id} className={estilo.tituloDaSecao}>
+            {secao.titulo}
+          </h2>
+          <ul className={lista.lista}>
+            {secao.atalhos.map((a) => (
+              <li key={a.para}>
+                <Link to={a.para} className={lista.linha}>
+                  <span className={lista.texto}>
+                    <span className={lista.nome}>{a.nome}</span>
+                    <span className={lista.papel}>{a.apoio}</span>
                   </span>
-                </span>
-                <span className={lista.seta} aria-hidden="true">
-                  ›
-                </span>
-              </Link>
-            </li>
-          )}
-        </ul>
-      </section>
+                  <span className={lista.seta} aria-hidden="true">
+                    ›
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
     </>
   );
 }

@@ -642,14 +642,12 @@ export async function apagarEvento(semana: string): Promise<void> {
 export type Territorio = {
   id: number;
   numero: number;
-  nome: string | null;
   cor: string | null;
   ativo: boolean;
 };
 
 export type DadosDoTerritorio = {
   numero: number;
-  nome: string | null;
   cor: string | null;
 };
 

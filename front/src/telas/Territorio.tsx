@@ -13,12 +13,12 @@ import campos from "../estilos/formulario.module.css";
 import lista from "./Irmas.module.css";
 import telas from "./telas.module.css";
 
-type Dados = { numero: number; nome: string | null; cor: string | null };
+type Dados = { numero: number; cor: string | null };
 
 const COR_INICIAL = "#7c3aed";
 
 /**
- * Os territórios: número, nome e cor (escolhida num seletor). Não se
+ * Os territórios: número e cor (escolhida num seletor). Não se
  * apaga: um território sai de uso e pode voltar. Quem dirige e os dias de
  * campo ficam na outra aba.
  */
@@ -157,7 +157,6 @@ function CampoDeCor({
 
 function NovoTerritorio({ aoCriar }: { aoCriar: (dados: Dados) => Promise<void> }) {
   const [numero, setNumero] = useState("");
-  const [nome, setNome] = useState("");
   const [cor, setCor] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
 
@@ -169,9 +168,8 @@ function NovoTerritorio({ aoCriar }: { aoCriar: (dados: Dados) => Promise<void> 
       return;
     }
     setErro(null);
-    await aoCriar({ numero: n, nome: nome.trim() || null, cor });
+    await aoCriar({ numero: n, cor });
     setNumero("");
-    setNome("");
     setCor(null);
   }
 
@@ -193,15 +191,6 @@ function NovoTerritorio({ aoCriar }: { aoCriar: (dados: Dados) => Promise<void> 
           {erro}
         </p>
       )}
-      <label className={campos.rotulo} htmlFor="novo-nome">
-        Nome (opcional)
-      </label>
-      <input
-        id="novo-nome"
-        className={campos.campo}
-        value={nome}
-        onChange={(e) => setNome(e.target.value)}
-      />
       <CampoDeCor id="nova-cor" valor={cor} aoMudar={setCor} />
       <div className={botoes.acoes}>
         <button type="submit" className={`${botoes.botao} ${botoes.primario}`}>
@@ -223,13 +212,12 @@ function LinhaDoTerritorio({
 }) {
   const [editando, setEditando] = useState(false);
   const [numero, setNumero] = useState(String(territorio.numero));
-  const [nome, setNome] = useState(territorio.nome ?? "");
   const [cor, setCor] = useState<string | null>(territorio.cor);
 
   async function salvar(ativo: boolean) {
     const n = Number(numero);
     if (!Number.isInteger(n) || n <= 0) return;
-    await aoSalvar({ numero: n, nome: nome.trim() || null, cor, ativo });
+    await aoSalvar({ numero: n, cor, ativo });
     setEditando(false);
   }
 
@@ -248,7 +236,6 @@ function LinhaDoTerritorio({
             Território {territorio.numero}
             {!territorio.ativo && " (fora de uso)"}
           </span>
-          <span className={lista.papel}>{territorio.nome ?? "—"}</span>
         </span>
         {podeAlterar && (
           <button
@@ -277,15 +264,6 @@ function LinhaDoTerritorio({
           inputMode="numeric"
           value={numero}
           onChange={(e) => setNumero(e.target.value)}
-        />
-        <label className={campos.rotulo} htmlFor={`nome${sufixo}`}>
-          Nome
-        </label>
-        <input
-          id={`nome${sufixo}`}
-          className={campos.campo}
-          value={nome}
-          onChange={(e) => setNome(e.target.value)}
         />
         <CampoDeCor id={`cor${sufixo}`} valor={cor} aoMudar={setCor} />
         <div className={botoes.acoes}>
