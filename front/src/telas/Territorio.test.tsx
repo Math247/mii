@@ -82,6 +82,33 @@ describe("os territórios", () => {
   });
 });
 
+describe("a cor", () => {
+  it("o botão escolhe uma cor, o seletor aparece habilitado e dá para tirá-la", async () => {
+    abrir("territorios");
+    await screen.findByText("Território 3");
+    const usuario = userEvent.setup();
+    await usuario.type(screen.getByLabelText("Número"), "12");
+    await usuario.click(screen.getByRole("button", { name: "Escolher cor" }));
+
+    expect(screen.getByLabelText("Cor")).toBeEnabled();
+    await usuario.click(screen.getByRole("button", { name: "Cadastrar território" }));
+    expect(pedidos.find((p) => p.metodo === "POST")?.corpo).toEqual({
+      numero: 12,
+      nome: null,
+      cor: "#7c3aed",
+    });
+  });
+
+  it("Tirar a cor volta ao botão de escolher", async () => {
+    abrir("territorios");
+    await screen.findByText("Território 3");
+    const usuario = userEvent.setup();
+    await usuario.click(screen.getByRole("button", { name: "Escolher cor" }));
+    await usuario.click(screen.getByRole("button", { name: "Tirar a cor" }));
+    expect(screen.getByRole("button", { name: "Escolher cor" })).toBeInTheDocument();
+  });
+});
+
 describe("os dias de campo", () => {
   it("mostra os sete dias, com a segunda desligada", async () => {
     abrir("dias");
