@@ -74,11 +74,11 @@ def test_so_administrador_grava_mas_todos_leem(
 
 
 def test_cria_edita_e_tira_de_uso(cliente: TestClient, administrador: None) -> None:
-    t = _novo(cliente, N1, nome="  Centro  ", cor="")
-    assert t["nome"] == "Centro" and t["cor"] is None and t["ativo"] is True
+    t = _novo(cliente, N1, cor="")
+    assert t["cor"] is None and t["ativo"] is True
     r = cliente.put(
         f"/api/territorios/{t['id']}",
-        json={"numero": N2, "nome": "Centro", "cor": "#1e90ff", "ativo": False},
+        json={"numero": N2, "cor": "#1e90ff", "ativo": False},
         headers=_csrf(cliente),
     )
     assert r.status_code == 200

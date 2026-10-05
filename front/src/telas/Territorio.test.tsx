@@ -21,8 +21,8 @@ beforeEach(() => {
       pedidos.push({ metodo, caminho, corpo });
       if (caminho === "/api/territorios" && metodo === "GET")
         return json([
-          { id: 1, numero: 3, nome: null, cor: "#ff0000", ativo: true },
-          { id: 2, numero: 7, nome: null, cor: null, ativo: true },
+          { id: 1, numero: 3, cor: "#ff0000", ativo: true },
+          { id: 2, numero: 7, cor: null, ativo: true },
         ]);
       if (caminho === "/api/territorios")
         return json({ id: 9, ...corpo, ativo: true }, 201);
@@ -78,7 +78,7 @@ describe("os territórios", () => {
     await usuario.click(screen.getByRole("button", { name: "Cadastrar território" }));
 
     const criacao = pedidos.find((p) => p.metodo === "POST");
-    expect(criacao?.corpo).toEqual({ numero: 12, nome: null, cor: null });
+    expect(criacao?.corpo).toEqual({ numero: 12, cor: null });
   });
 });
 
@@ -94,7 +94,6 @@ describe("a cor", () => {
     await usuario.click(screen.getByRole("button", { name: "Cadastrar território" }));
     expect(pedidos.find((p) => p.metodo === "POST")?.corpo).toEqual({
       numero: 12,
-      nome: null,
       cor: "#7c3aed",
     });
   });

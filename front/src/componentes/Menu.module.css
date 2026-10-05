@@ -139,7 +139,7 @@
 /* ---------- Menu lateral, a partir de 64rem ---------- */
 @media (min-width: 64rem) {
   .soLateral {
-    display: list-item;
+    display: block;
   }
 
   .menu {

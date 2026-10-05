@@ -30,7 +30,6 @@ class TerritorioInvalido(Exception):
 class Territorio:
     id: int
     numero: int
-    nome: str | None
     cor: str | None
     ativo: bool
 
@@ -54,27 +53,24 @@ def _territorio(linha: tuple[object, ...]) -> Territorio:
     return Territorio(
         id=int(linha[0]),  # type: ignore[call-overload]
         numero=int(linha[1]),  # type: ignore[call-overload]
-        nome=None if linha[2] is None else str(linha[2]),
-        cor=None if linha[3] is None else str(linha[3]),
-        ativo=bool(linha[4]),
+        cor=None if linha[2] is None else str(linha[2]),
+        ativo=bool(linha[3]),
     )
 
 
 def listar_territorios() -> list[Territorio]:
     with conexao() as conn, conn.cursor() as cursor:
-        cursor.execute(
-            "SELECT id, numero, nome, cor, ativo FROM territorio ORDER BY numero"
-        )
+        cursor.execute("SELECT id, numero, cor, ativo FROM territorio ORDER BY numero")
         return [_territorio(linha) for linha in cursor.fetchall()]
 
 
-def criar_territorio(numero: int, nome: str | None, cor: str | None) -> Territorio:
+def criar_territorio(numero: int, cor: str | None) -> Territorio:
     try:
         with conexao() as conn, conn.cursor() as cursor:
             cursor.execute(
-                "INSERT INTO territorio (numero, nome, cor) VALUES (%s, %s, %s)"
-                " RETURNING id, numero, nome, cor, ativo",
-                (numero, nome, cor),
+                "INSERT INTO territorio (numero, cor) VALUES (%s, %s)"
+                " RETURNING id, numero, cor, ativo",
+                (numero, cor),
             )
             linha = cursor.fetchone()
     except errors.UniqueViolation as erro:
@@ -85,14 +81,14 @@ def criar_territorio(numero: int, nome: str | None, cor: str | None) -> Territor
 
 
 def atualizar_territorio(
-    territorio_id: int, numero: int, nome: str | None, cor: str | None, ativo: bool
+    territorio_id: int, numero: int, cor: str | None, ativo: bool
 ) -> Territorio:
     try:
         with conexao() as conn, conn.cursor() as cursor:
             cursor.execute(
-                "UPDATE territorio SET numero = %s, nome = %s, cor = %s, ativo = %s"
-                " WHERE id = %s RETURNING id, numero, nome, cor, ativo",
-                (numero, nome, cor, ativo, territorio_id),
+                "UPDATE territorio SET numero = %s, cor = %s, ativo = %s"
+                " WHERE id = %s RETURNING id, numero, cor, ativo",
+                (numero, cor, ativo, territorio_id),
             )
             linha = cursor.fetchone()
     except errors.UniqueViolation as erro:

@@ -33,14 +33,8 @@ Id = Annotated[int, Path(gt=0)]
 
 class DadosDoTerritorio(BaseModel):
     numero: int = Field(gt=0, le=9999)
-    nome: str | None = Field(default=None, max_length=60)
     # `#rrggbb`, escolhido num seletor de cor; guardado em minúsculas.
     cor: str | None = Field(default=None, max_length=7)
-
-    @field_validator("nome")
-    @classmethod
-    def _vazio_vira_nulo(cls, valor: str | None) -> str | None:
-        return (valor or "").strip() or None
 
     @field_validator("cor")
     @classmethod
@@ -59,15 +53,12 @@ class TerritorioEditado(DadosDoTerritorio):
 class TerritorioResposta(BaseModel):
     id: int
     numero: int
-    nome: str | None
     cor: str | None
     ativo: bool
 
 
 def _territorio(t: territorios.Territorio) -> TerritorioResposta:
-    return TerritorioResposta(
-        id=t.id, numero=t.numero, nome=t.nome, cor=t.cor, ativo=t.ativo
-    )
+    return TerritorioResposta(id=t.id, numero=t.numero, cor=t.cor, ativo=t.ativo)
 
 
 @roteador.get("/territorios")
@@ -80,9 +71,7 @@ def criar(
     dados: DadosDoTerritorio, _: ExigeAdministrador, __: ExigeCsrf
 ) -> TerritorioResposta:
     try:
-        return _territorio(
-            territorios.criar_territorio(dados.numero, dados.nome, dados.cor)
-        )
+        return _territorio(territorios.criar_territorio(dados.numero, dados.cor))
     except territorios.NumeroRepetido as erro:
         raise recusa("numero_repetido", status.HTTP_409_CONFLICT) from erro
 
@@ -94,7 +83,7 @@ def editar(
     try:
         return _territorio(
             territorios.atualizar_territorio(
-                territorio_id, dados.numero, dados.nome, dados.cor, dados.ativo
+                territorio_id, dados.numero, dados.cor, dados.ativo
             )
         )
     except territorios.NumeroRepetido as erro:
