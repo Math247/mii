@@ -103,7 +103,11 @@ export function Territorio({ podeAlterar }: { podeAlterar: boolean }) {
   );
 }
 
-/** O seletor de cor, com a opção de ficar sem cor. */
+/**
+ * A cor do território. Sem cor, um botão a escolhe; com cor, o seletor do
+ * navegador troca o valor e um botão a tira. O seletor nunca fica
+ * desabilitado: um controle apagado não explica como se liga.
+ */
 function CampoDeCor({
   id,
   valor,
@@ -118,21 +122,35 @@ function CampoDeCor({
       <label className={campos.rotulo} htmlFor={id}>
         Cor
       </label>
-      <input
-        id={id}
-        type="color"
-        value={valor ?? COR_INICIAL}
-        disabled={valor === null}
-        onChange={(e) => aoMudar(e.target.value)}
-      />
-      <label>
-        <input
-          type="checkbox"
-          checked={valor === null}
-          onChange={(e) => aoMudar(e.target.checked ? null : COR_INICIAL)}
-        />{" "}
-        Sem cor
-      </label>
+      {valor === null ? (
+        <div className={botoes.acoes}>
+          <span className={telas.apoio}>Sem cor.</span>
+          <button
+            type="button"
+            id={id}
+            className={`${botoes.botao} ${botoes.secundario}`}
+            onClick={() => aoMudar(COR_INICIAL)}
+          >
+            Escolher cor
+          </button>
+        </div>
+      ) : (
+        <div className={botoes.acoes}>
+          <input
+            id={id}
+            type="color"
+            value={valor}
+            onChange={(e) => aoMudar(e.target.value)}
+          />
+          <button
+            type="button"
+            className={`${botoes.botao} ${botoes.secundario}`}
+            onClick={() => aoMudar(null)}
+          >
+            Tirar a cor
+          </button>
+        </div>
+      )}
     </div>
   );
 }
