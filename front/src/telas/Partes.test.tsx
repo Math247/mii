@@ -204,7 +204,15 @@ describe("a navegação", () => {
       within(menu)
         .getAllByRole("link")
         .map((l) => l.textContent),
-    ).toEqual(["Início", "Irmãs", "Irmãos", "Registrar semana", "Território"]);
+    ).toEqual([
+      "Início",
+      "Irmãs",
+      "Irmãos",
+      "Registrar semana",
+      "Território",
+      "Eventos",
+      "Usuários",
+    ]);
     await usuario.click(
       await screen.findByRole("link", { name: /Cadastro de partes/ }),
     );

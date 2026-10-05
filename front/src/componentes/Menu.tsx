@@ -30,6 +30,10 @@ type Item = {
   para: string;
   rotulo: string;
   icone: ReactNode;
+  /** Só na coluna lateral (tela larga): na barra de baixo não cabe. */
+  soNaLateral?: boolean;
+  /** Só para quem administra. */
+  soAdministrador?: boolean;
 };
 
 /*
@@ -103,15 +107,46 @@ const ITENS: Item[] = [
       </>
     ),
   },
+  {
+    para: "/eventos",
+    rotulo: "Eventos",
+    soNaLateral: true,
+    icone: (
+      <>
+        <rect x="3.5" y="5" width="17" height="15.5" rx="2" />
+        <path d="M8 3v4M16 3v4M3.5 10h17" />
+        <path
+          className={estilo.preenche}
+          d="m12 12.5 1.1 2.2 2.4.3-1.8 1.7.5 2.4-2.2-1.2-2.2 1.2.5-2.4-1.8-1.7 2.4-.3z"
+        />
+      </>
+    ),
+  },
+  {
+    para: "/usuarios",
+    rotulo: "Usuários",
+    soNaLateral: true,
+    soAdministrador: true,
+    icone: (
+      <>
+        <circle className={estilo.preenche} cx="9" cy="8" r="3.5" />
+        <path
+          className={estilo.preenche}
+          d="M2.5 20c0-3.8 2.9-6.2 6.5-6.2s6.5 2.4 6.5 6.2z"
+        />
+        <path d="M18 8v6M15 11h6" />
+      </>
+    ),
+  },
 ];
 
-export function Menu() {
+export function Menu({ administrador = false }: { administrador?: boolean }) {
   const { pathname } = useLocation();
   const noCadastroDePartes = pathname === "/partes" || pathname.startsWith("/partes/");
   return (
     <nav className={estilo.menu} aria-label="Seções">
       <ul className={estilo.itens}>
-        {ITENS.map((item) => {
+        {ITENS.filter((item) => administrador || !item.soAdministrador).map((item) => {
           const conteudo = (
             <>
               <span className={estilo.icone}>
@@ -125,7 +160,10 @@ export function Menu() {
             </>
           );
           return (
-            <li key={item.para}>
+            <li
+              key={item.para}
+              className={item.soNaLateral ? estilo.soLateral : undefined}
+            >
               {item.para === "/" && noCadastroDePartes ? (
                 // O `NavLink` só se acende quando o endereço casa, e o
                 // Início usa `end`. Em /partes, ele é aceso à mão, com o

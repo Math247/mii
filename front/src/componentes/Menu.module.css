@@ -34,6 +34,12 @@
   list-style: none;
 }
 
+/* Itens que só a coluna lateral mostra: a barra de baixo, a 320px, não
+   comporta mais que cinco. Eventos e Usuários continuam no Início. */
+.soLateral {
+  display: none;
+}
+
 .item {
   display: flex;
   flex-direction: column;
@@ -132,6 +138,10 @@
 
 /* ---------- Menu lateral, a partir de 64rem ---------- */
 @media (min-width: 64rem) {
+  .soLateral {
+    display: list-item;
+  }
+
   .menu {
     position: static;
     padding: 0 var(--esp-3);
