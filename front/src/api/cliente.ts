@@ -82,7 +82,9 @@ async function pedir(caminho: string, opcoes: RequestInit = {}): Promise<Respons
   const mudaEstado = opcoes.method !== undefined && opcoes.method !== "GET";
 
   if (mudaEstado) {
-    cabecalhos.set("Content-Type", "application/json");
+    // Quem manda outro tipo (a foto, por exemplo) o declara; o padrão é JSON.
+    if (!cabecalhos.has("Content-Type"))
+      cabecalhos.set("Content-Type", "application/json");
 
     const token = tokenDeCsrf();
     if (token !== null) {
@@ -804,4 +806,43 @@ export async function encerrarCampanha(data: string): Promise<void> {
     method: "POST",
     body: JSON.stringify({ data }),
   });
+}
+
+// ---------------------------------------------------------------------
+// Fotos dos territórios
+// ---------------------------------------------------------------------
+
+export type FotosExistentes = { geral: boolean; territorios: number[] };
+
+/** O destino de uma foto: o id de um território, ou "geral" (o mapa). */
+export type DestinoDaFoto = number | "geral";
+
+export const TAMANHO_MAXIMO_DA_FOTO = 3 * 1024 * 1024;
+export const TIPOS_DE_FOTO = ["image/jpeg", "image/png", "image/webp"];
+
+function caminhoDaFoto(destino: DestinoDaFoto): string {
+  return destino === "geral"
+    ? "/api/mapa-dos-territorios"
+    : `/api/territorios/${destino}/foto`;
+}
+
+/** O endereço da imagem, para um `<img>` ou um link. `versao` fura o cache. */
+export function urlDaFoto(destino: DestinoDaFoto, versao = 0): string {
+  return `${caminhoDaFoto(destino)}?v=${versao}`;
+}
+
+export async function listarFotos(): Promise<FotosExistentes> {
+  return (await (await pedir("/api/fotos-dos-territorios")).json()) as FotosExistentes;
+}
+
+export async function enviarFoto(destino: DestinoDaFoto, arquivo: File): Promise<void> {
+  await pedir(caminhoDaFoto(destino), {
+    method: "PUT",
+    headers: { "Content-Type": arquivo.type },
+    body: arquivo,
+  });
+}
+
+export async function apagarFoto(destino: DestinoDaFoto): Promise<void> {
+  await pedir(caminhoDaFoto(destino), { method: "DELETE", body: "{}" });
 }

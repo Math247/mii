@@ -140,3 +140,13 @@
   border: 1px solid var(--cor-borda);
   border-radius: var(--raio-1, 0.25rem);
 }
+
+/* A miniatura da foto de um território; abre a imagem inteira. */
+.miniatura {
+  display: block;
+  max-width: 10rem;
+  max-height: 7rem;
+  object-fit: cover;
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio-2);
+}

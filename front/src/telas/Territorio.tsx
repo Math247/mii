@@ -3,11 +3,15 @@ import {
   atualizarTerritorio,
   criarTerritorio,
   FalhaNaApi,
+  type FotosExistentes,
+  listarFotos,
   listarTerritorios,
   type Territorio as TerritorioDaApi,
+  urlDaFoto,
 } from "../api/cliente";
 import { AbasDoTerritorio } from "../componentes/AbasDoTerritorio";
 import { Cabecalho } from "../componentes/Cabecalho";
+import { CampoDeFoto } from "../componentes/CampoDeFoto";
 import botoes from "../estilos/botoes.module.css";
 import campos from "../estilos/formulario.module.css";
 import lista from "./Irmas.module.css";
@@ -27,11 +31,22 @@ export function Territorio({ podeAlterar }: { podeAlterar: boolean }) {
   const [erro, setErro] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
 
+  const [fotos, setFotos] = useState<FotosExistentes>({
+    geral: false,
+    territorios: [],
+  });
+
   const carregar = useCallback(async () => {
     try {
       setTerritorios(await listarTerritorios());
     } catch {
       setErro("Não foi possível carregar os territórios.");
+    }
+    // As fotos são um complemento: se não carregarem, o cadastro segue.
+    try {
+      setFotos(await listarFotos());
+    } catch {
+      setFotos({ geral: false, territorios: [] });
     }
   }, []);
 
@@ -76,6 +91,19 @@ export function Territorio({ podeAlterar }: { podeAlterar: boolean }) {
         />
       )}
 
+      <section className={telas.cartao} aria-labelledby="mapa">
+        <h2 id="mapa" className={telas.tituloDoCartao}>
+          Mapa dos territórios
+        </h2>
+        <CampoDeFoto
+          destino="geral"
+          rotulo="Foto geral, com os números e as cores"
+          existe={fotos.geral}
+          podeAlterar={podeAlterar}
+          aoMudar={() => void carregar()}
+        />
+      </section>
+
       <section className={telas.secao} aria-labelledby="territorios">
         <h2 id="territorios" className={telas.tituloDaSecao}>
           Territórios
@@ -90,6 +118,8 @@ export function Territorio({ podeAlterar }: { podeAlterar: boolean }) {
               <LinhaDoTerritorio
                 key={t.id}
                 territorio={t}
+                temFoto={fotos.territorios.includes(t.id)}
+                aoMudarFoto={() => void carregar()}
                 podeAlterar={podeAlterar}
                 aoSalvar={(dados) =>
                   tentar(() => atualizarTerritorio(t.id, dados), "Território salvo.")
@@ -203,10 +233,14 @@ function NovoTerritorio({ aoCriar }: { aoCriar: (dados: Dados) => Promise<void> 
 
 function LinhaDoTerritorio({
   territorio,
+  temFoto,
+  aoMudarFoto,
   podeAlterar,
   aoSalvar,
 }: {
   territorio: TerritorioDaApi;
+  temFoto: boolean;
+  aoMudarFoto: () => void;
   podeAlterar: boolean;
   aoSalvar: (dados: Dados & { ativo: boolean }) => Promise<void>;
 }) {
@@ -236,6 +270,17 @@ function LinhaDoTerritorio({
             Território {territorio.numero}
             {!territorio.ativo && " (fora de uso)"}
           </span>
+          {temFoto && (
+            <a
+              className={lista.papel}
+              href={urlDaFoto(territorio.id)}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Ver a foto{" "}
+              <span className={telas.soLeitor}>do território {territorio.numero}</span>
+            </a>
+          )}
         </span>
         {podeAlterar && (
           <button
@@ -243,8 +288,8 @@ function LinhaDoTerritorio({
             className={`${botoes.botao} ${botoes.secundario}`}
             onClick={() => setEditando(true)}
           >
-            Editar
-            <span className={telas.soLeitor}> território {territorio.numero}</span>
+            Editar{" "}
+            <span className={telas.soLeitor}>território {territorio.numero}</span>
           </button>
         )}
       </li>
@@ -266,6 +311,13 @@ function LinhaDoTerritorio({
           onChange={(e) => setNumero(e.target.value)}
         />
         <CampoDeCor id={`cor${sufixo}`} valor={cor} aoMudar={setCor} />
+        <CampoDeFoto
+          destino={territorio.id}
+          rotulo={`Foto do território ${territorio.numero}`}
+          existe={temFoto}
+          podeAlterar={podeAlterar}
+          aoMudar={aoMudarFoto}
+        />
         <div className={botoes.acoes}>
           <button
             type="button"

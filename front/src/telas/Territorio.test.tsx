@@ -5,20 +5,35 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DiasDeCampo } from "./DiasDeCampo";
 import { Territorio } from "./Territorio";
 
-let pedidos: { metodo: string; caminho: string; corpo?: unknown }[];
+let pedidos: {
+  metodo: string;
+  caminho: string;
+  corpo?: unknown;
+  tipo?: string | null;
+}[];
+let fotosExistentes = { geral: false, territorios: [] as number[] };
 
 const json = (corpo: unknown, status = 200) =>
   new Response(JSON.stringify(corpo), { status });
 
 beforeEach(() => {
   pedidos = [];
+  fotosExistentes = { geral: false, territorios: [] };
   vi.stubGlobal(
     "fetch",
     vi.fn(async (caminho: string, opcoes: RequestInit = {}) => {
       const metodo = opcoes.method ?? "GET";
       const corpo =
         typeof opcoes.body === "string" ? JSON.parse(opcoes.body) : undefined;
-      pedidos.push({ metodo, caminho, corpo });
+      pedidos.push({
+        metodo,
+        caminho,
+        corpo,
+        tipo: new Headers(opcoes.headers).get("Content-Type"),
+      });
+      if (caminho === "/api/fotos-dos-territorios") return json(fotosExistentes);
+      if (caminho.startsWith("/api/mapa-dos-territorios") && metodo === "PUT")
+        return new Response(null, { status: 204 });
       if (caminho === "/api/territorios" && metodo === "GET")
         return json([
           { id: 1, numero: 3, cor: "#ff0000", ativo: true },
@@ -174,5 +189,49 @@ describe("os dias de campo", () => {
       dirigentes: [],
       preferencias: [],
     });
+  });
+});
+
+describe("as fotos", () => {
+  it("mostra o mapa geral e o atalho para a foto de cada território que a tem", async () => {
+    fotosExistentes = { geral: true, territorios: [1] };
+    abrir("territorios");
+    expect(await screen.findByText("Território 3")).toBeInTheDocument();
+    // As fotos chegam depois dos territórios.
+    expect(
+      await screen.findByAltText(
+        "Foto geral, com os números e as cores (abre em outra aba)",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByRole("link", { name: "Ver a foto do território 3" }),
+    ).toHaveAttribute("href", expect.stringContaining("/api/territorios/1/foto"));
+    expect(
+      screen.queryByRole("link", { name: "Ver a foto do território 7" }),
+    ).toBeNull();
+  });
+
+  it("envia a foto com o tipo do próprio arquivo", async () => {
+    abrir("territorios");
+    await screen.findByText("Território 3");
+    const usuario = userEvent.setup({ applyAccept: false });
+    const arquivo = new File([new Uint8Array(8)], "mapa.png", { type: "image/png" });
+    await usuario.upload(screen.getByLabelText("Enviar foto"), arquivo);
+
+    const envio = pedidos.find(
+      (p) => p.metodo === "PUT" && p.caminho.startsWith("/api/mapa-dos-territorios"),
+    );
+    expect(envio?.tipo).toBe("image/png");
+  });
+
+  it("avisa na tela do arquivo que não é uma imagem aceita, sem chamar a API", async () => {
+    abrir("territorios");
+    await screen.findByText("Território 3");
+    const usuario = userEvent.setup({ applyAccept: false });
+    const arquivo = new File(["<svg/>"], "mapa.svg", { type: "image/svg+xml" });
+    await usuario.upload(screen.getByLabelText("Enviar foto"), arquivo);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("JPEG, PNG ou WebP");
+    expect(pedidos.some((p) => p.metodo === "PUT")).toBe(false);
   });
 });
