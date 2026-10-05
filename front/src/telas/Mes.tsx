@@ -9,6 +9,7 @@ import {
   type Pessoa,
   type TipoDeParte,
 } from "../api/cliente";
+import { hojeLocal } from "../ausencias";
 import { Cabecalho } from "../componentes/Cabecalho";
 import { dataCurta, mesPorExtenso } from "../datas";
 import botoes from "../estilos/botoes.module.css";
@@ -33,7 +34,7 @@ type Estado =
  * ler. Editar continua sendo em Registrar semana.
  */
 export function Mes() {
-  const [anoMes, setAnoMes] = useState(() => new Date().toISOString().slice(0, 7));
+  const [anoMes, setAnoMes] = useState(() => hojeLocal().slice(0, 7));
   const [estado, setEstado] = useState<Estado>({ nome: "carregando" });
   const [tipos, setTipos] = useState<TipoDeParte[]>([]);
   const [pessoas, setPessoas] = useState<Pessoa[]>([]);
