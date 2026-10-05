@@ -17,7 +17,13 @@ import estilo from "./telas.module.css";
  * não precisam ser iguais: a aba identifica o lugar, o título fala com
  * quem chegou.
  */
-export function Inicio({ nome }: { nome: string }) {
+export function Inicio({
+  nome,
+  administrador = false,
+}: {
+  nome: string;
+  administrador?: boolean;
+}) {
   return (
     <>
       <Cabecalho titulo={`Olá, ${nome}.`} aba="Início" />
@@ -61,6 +67,21 @@ export function Inicio({ nome }: { nome: string }) {
               </span>
             </Link>
           </li>
+          {administrador && (
+            <li>
+              <Link to="/usuarios" className={lista.linha}>
+                <span className={lista.texto}>
+                  <span className={lista.nome}>Usuários e convites</span>
+                  <span className={lista.papel}>
+                    Quem tem acesso ao Mii e os links de convite
+                  </span>
+                </span>
+                <span className={lista.seta} aria-hidden="true">
+                  ›
+                </span>
+              </Link>
+            </li>
+          )}
         </ul>
       </section>
     </>

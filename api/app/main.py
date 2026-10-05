@@ -24,6 +24,7 @@ from .rotas_login import roteador as roteador_login
 from .rotas_partes import roteador as roteador_partes
 from .rotas_pessoas import roteador as roteador_pessoas
 from .rotas_rodizio import roteador as roteador_rodizio
+from .rotas_usuarios import roteador as roteador_usuarios
 
 logging.basicConfig(
     level=logging.INFO,
@@ -70,6 +71,7 @@ app.include_router(roteador_partes)
 app.include_router(roteador_designacoes)
 app.include_router(roteador_rodizio)
 app.include_router(roteador_ausencias)
+app.include_router(roteador_usuarios)
 
 # Teto para o corpo de uma requisição. O maior corpo legítimo hoje é o
 # de uma sugestão com o máximo de 20 partes, 30 recusas e 40 ocupadas, que

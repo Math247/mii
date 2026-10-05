@@ -545,3 +545,54 @@ export async function buscarAusentes(
   const resposta = await pedir(`/api/ausentes?em=${encodeURIComponent(em)}`);
   return (await resposta.json()) as { pessoa_id: number; ate: string }[];
 }
+
+// ---------------------------------------------------------------------
+// Usuários e convites
+// ---------------------------------------------------------------------
+
+export type UsuarioDaLista = {
+  id: number;
+  nome: string;
+  email: string;
+  papel: string;
+  ativo: boolean;
+};
+
+export type ConviteGerado = { token: string; papel: string; expira_em: string };
+
+export async function listarUsuarios(): Promise<UsuarioDaLista[]> {
+  const resposta = await pedir("/api/usuarios");
+  return (await resposta.json()) as UsuarioDaLista[];
+}
+
+export async function alterarUsuario(
+  id: number,
+  dados: { papel: string; ativo: boolean },
+): Promise<UsuarioDaLista> {
+  const resposta = await pedir(`/api/usuarios/${id}`, {
+    method: "PUT",
+    body: JSON.stringify(dados),
+  });
+  return (await resposta.json()) as UsuarioDaLista;
+}
+
+export async function gerarConvite(papel: string): Promise<ConviteGerado> {
+  const resposta = await pedir("/api/convites", {
+    method: "POST",
+    body: JSON.stringify({ papel }),
+  });
+  return (await resposta.json()) as ConviteGerado;
+}
+
+/** Aceita um convite: cria a conta. Não exige sessão. */
+export async function aceitarConvite(dados: {
+  token: string;
+  email: string;
+  nome: string;
+  senha: string;
+}): Promise<void> {
+  await pedir("/api/convites/aceitar", {
+    method: "POST",
+    body: JSON.stringify(dados),
+  });
+}
