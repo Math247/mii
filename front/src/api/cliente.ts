@@ -630,3 +630,83 @@ export async function gravarEvento(
 export async function apagarEvento(semana: string): Promise<void> {
   await pedir(`/api/eventos/${semana}`, { method: "DELETE", body: "{}" });
 }
+
+// ---------------------------------------------------------------------
+// Território (cadastro)
+// ---------------------------------------------------------------------
+
+export type Territorio = {
+  id: number;
+  numero: number;
+  nome: string | null;
+  cor: string | null;
+  ativo: boolean;
+};
+
+export type DadosDoTerritorio = {
+  numero: number;
+  nome: string | null;
+  cor: string | null;
+};
+
+export type Dirigente = { id: number; nome: string; dirigente: boolean };
+
+/** `dia_da_semana`: 1 = segunda, até 5 = sexta. */
+export type DiaDoCampo = {
+  dia_da_semana: number;
+  dirigente_id: number | null;
+  preferencias: number[];
+};
+
+export async function listarTerritorios(): Promise<Territorio[]> {
+  return (await (await pedir("/api/territorios")).json()) as Territorio[];
+}
+
+export async function criarTerritorio(dados: DadosDoTerritorio): Promise<Territorio> {
+  const resposta = await pedir("/api/territorios", {
+    method: "POST",
+    body: JSON.stringify(dados),
+  });
+  return (await resposta.json()) as Territorio;
+}
+
+export async function atualizarTerritorio(
+  id: number,
+  dados: DadosDoTerritorio & { ativo: boolean },
+): Promise<Territorio> {
+  const resposta = await pedir(`/api/territorios/${id}`, {
+    method: "PUT",
+    body: JSON.stringify(dados),
+  });
+  return (await resposta.json()) as Territorio;
+}
+
+export async function listarDirigentes(): Promise<Dirigente[]> {
+  return (await (await pedir("/api/dirigentes")).json()) as Dirigente[];
+}
+
+export async function marcarDirigente(
+  id: number,
+  dirigente: boolean,
+): Promise<Dirigente> {
+  const resposta = await pedir(`/api/dirigentes/${id}`, {
+    method: "PUT",
+    body: JSON.stringify({ dirigente }),
+  });
+  return (await resposta.json()) as Dirigente;
+}
+
+export async function listarDiasDoCampo(): Promise<DiaDoCampo[]> {
+  return (await (await pedir("/api/dias-do-campo")).json()) as DiaDoCampo[];
+}
+
+export async function gravarDiaDoCampo(
+  dia: number,
+  dados: { dirigente_id: number | null; preferencias: number[] },
+): Promise<DiaDoCampo> {
+  const resposta = await pedir(`/api/dias-do-campo/${dia}`, {
+    method: "PUT",
+    body: JSON.stringify(dados),
+  });
+  return (await resposta.json()) as DiaDoCampo;
+}

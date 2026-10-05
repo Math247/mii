@@ -1,0 +1,207 @@
+"""O cadastro do território: territórios, dirigentes e dias do campo."""
+
+from collections.abc import Iterator
+from typing import Any
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.banco import conexao
+from app.csrf import CABECALHO
+from app.sessoes import COOKIE_CSRF
+
+pytestmark = pytest.mark.banco
+
+# Números altos, para não esbarrar nos territórios reais.
+N1, N2 = 9001, 9002
+
+
+def _csrf(cliente: TestClient) -> dict[str, str]:
+    return {CABECALHO: cliente.cookies[COOKIE_CSRF]}
+
+
+@pytest.fixture(autouse=True)
+def _limpar(usuario: dict[str, str]) -> Iterator[None]:
+    """Guarda os dias do campo como estavam e apaga só o que o teste criou."""
+    with conexao() as conn, conn.cursor() as cursor:
+        cursor.execute("SELECT dia_da_semana, dirigente_id FROM dia_do_campo")
+        dias = cursor.fetchall()
+        cursor.execute(
+            "SELECT dia_da_semana, posicao, territorio_id FROM preferencia_do_dia"
+        )
+        preferencias = cursor.fetchall()
+    yield
+    with conexao() as conn, conn.cursor() as cursor:
+        cursor.execute("DELETE FROM preferencia_do_dia")
+        cursor.execute("DELETE FROM dia_do_campo")
+        for linha in dias:
+            cursor.execute(
+                "INSERT INTO dia_do_campo (dia_da_semana, dirigente_id)"
+                " VALUES (%s, %s)",
+                linha,
+            )
+        for linha in preferencias:
+            cursor.execute(
+                "INSERT INTO preferencia_do_dia (dia_da_semana, posicao, territorio_id)"
+                " VALUES (%s, %s, %s)",
+                linha,
+            )
+        cursor.execute("DELETE FROM territorio WHERE numero >= 9000")
+
+
+def _novo(cliente: TestClient, numero: int, **extra: Any) -> dict[str, Any]:
+    r = cliente.post(
+        "/api/territorios", json={"numero": numero} | extra, headers=_csrf(cliente)
+    )
+    assert r.status_code == 201, r.text
+    return dict(r.json())
+
+
+def test_so_administrador_grava_mas_todos_leem(
+    cliente: TestClient, consulta: None
+) -> None:
+    assert cliente.get("/api/territorios").status_code == 200
+    r = cliente.post("/api/territorios", json={"numero": N1}, headers=_csrf(cliente))
+    assert r.status_code == 403
+
+
+def test_cria_edita_e_tira_de_uso(cliente: TestClient, administrador: None) -> None:
+    t = _novo(cliente, N1, nome="  Centro  ", cor="")
+    assert t["nome"] == "Centro" and t["cor"] is None and t["ativo"] is True
+    r = cliente.put(
+        f"/api/territorios/{t['id']}",
+        json={"numero": N2, "nome": "Centro", "cor": "azul", "ativo": False},
+        headers=_csrf(cliente),
+    )
+    assert r.status_code == 200
+    assert r.json()["numero"] == N2 and r.json()["ativo"] is False
+
+
+def test_numero_repetido_e_409(cliente: TestClient, administrador: None) -> None:
+    _novo(cliente, N1)
+    r = cliente.post("/api/territorios", json={"numero": N1}, headers=_csrf(cliente))
+    assert r.status_code == 409
+
+
+def test_territorio_inexistente_e_404(cliente: TestClient, administrador: None) -> None:
+    r = cliente.put(
+        "/api/territorios/999999999",
+        json={"numero": N1},
+        headers=_csrf(cliente),
+    )
+    assert r.status_code == 404
+
+
+def _irmao(cliente: TestClient, criadas: list[int], tipos_de_irmao: list[int]) -> int:
+    r = cliente.post(
+        "/api/pessoas",
+        json={"nome": "Irmão Campo Teste", "partes": tipos_de_irmao, "grupo": "irmao"},
+        headers=_csrf(cliente),
+    )
+    assert r.status_code == 201, r.text
+    criadas.append(r.json()["id"])
+    return int(r.json()["id"])
+
+
+@pytest.fixture
+def irmao(
+    cliente: TestClient, administrador: None, criadas: list[int]
+) -> Iterator[int]:
+    ids = [t["id"] for t in cliente.get("/api/tipos-de-parte").json() if t["primeira"]]
+    pessoa = _irmao(cliente, criadas, ids)
+    yield pessoa
+    # Antes de `criadas` apagar a pessoa: o dia do campo a referencia.
+    with conexao() as conn, conn.cursor() as cursor:
+        cursor.execute("DELETE FROM dia_do_campo WHERE dirigente_id = %s", (pessoa,))
+
+
+def test_marca_dirigente_so_para_irmao(
+    cliente: TestClient, irmao: int, criadas: list[int], tipos: list[int]
+) -> None:
+    r = cliente.put(
+        f"/api/dirigentes/{irmao}", json={"dirigente": True}, headers=_csrf(cliente)
+    )
+    assert r.status_code == 200 and r.json()["dirigente"] is True
+    lista = cliente.get("/api/dirigentes").json()
+    assert any(d["id"] == irmao and d["dirigente"] for d in lista)
+    # Irmã não aparece nem aceita a marca.
+    irma = cliente.post(
+        "/api/pessoas",
+        json={"nome": "Irmã Campo Teste", "partes": [tipos[0]], "grupo": "irma"},
+        headers=_csrf(cliente),
+    ).json()["id"]
+    criadas.append(irma)
+    assert all(d["id"] != irma for d in cliente.get("/api/dirigentes").json())
+    r = cliente.put(
+        f"/api/dirigentes/{irma}", json={"dirigente": True}, headers=_csrf(cliente)
+    )
+    assert r.status_code == 404
+
+
+def test_dia_do_campo_grava_dirigente_e_preferencias_em_ordem(
+    cliente: TestClient, irmao: int
+) -> None:
+    a, b = _novo(cliente, N1), _novo(cliente, N2)
+    cliente.put(
+        f"/api/dirigentes/{irmao}", json={"dirigente": True}, headers=_csrf(cliente)
+    )
+    r = cliente.put(
+        "/api/dias-do-campo/1",
+        json={"dirigente_id": irmao, "preferencias": [b["id"], a["id"]]},
+        headers=_csrf(cliente),
+    )
+    assert r.status_code == 200
+    dia = next(
+        d for d in cliente.get("/api/dias-do-campo").json() if d["dia_da_semana"] == 1
+    )
+    assert dia["dirigente_id"] == irmao
+    assert dia["preferencias"] == [b["id"], a["id"]]
+    # Trocar a lista substitui a anterior.
+    cliente.put(
+        "/api/dias-do-campo/1",
+        json={"dirigente_id": irmao, "preferencias": [a["id"]]},
+        headers=_csrf(cliente),
+    )
+    dia = next(
+        d for d in cliente.get("/api/dias-do-campo").json() if d["dia_da_semana"] == 1
+    )
+    assert dia["preferencias"] == [a["id"]]
+
+
+def test_dia_recusa_quem_nao_e_dirigente_e_territorio_ruim(
+    cliente: TestClient, irmao: int
+) -> None:
+    t = _novo(cliente, N1)
+    r = cliente.put(
+        "/api/dias-do-campo/2",
+        json={"dirigente_id": irmao, "preferencias": []},
+        headers=_csrf(cliente),
+    )
+    assert r.status_code == 422  # ainda sem a marca
+    for ruim in ([t["id"], t["id"]], [999999999]):
+        r = cliente.put(
+            "/api/dias-do-campo/2",
+            json={"dirigente_id": None, "preferencias": ruim},
+            headers=_csrf(cliente),
+        )
+        assert r.status_code == 422
+    # Fim de semana não se configura aqui.
+    r = cliente.put(
+        "/api/dias-do-campo/6", json={"preferencias": []}, headers=_csrf(cliente)
+    )
+    assert r.status_code == 422
+
+
+def test_dirigente_fixo_nao_perde_a_marca(cliente: TestClient, irmao: int) -> None:
+    cliente.put(
+        f"/api/dirigentes/{irmao}", json={"dirigente": True}, headers=_csrf(cliente)
+    )
+    cliente.put(
+        "/api/dias-do-campo/3",
+        json={"dirigente_id": irmao, "preferencias": []},
+        headers=_csrf(cliente),
+    )
+    r = cliente.put(
+        f"/api/dirigentes/{irmao}", json={"dirigente": False}, headers=_csrf(cliente)
+    )
+    assert r.status_code == 409

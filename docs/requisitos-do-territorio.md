@@ -166,10 +166,10 @@ dirigente estava fazendo, ele deixa de estar em andamento com esse outro.
   backups mal notam. **Guarda-se tudo, sem limite de tempo.** O que pesaria
   seriam as fotos, e essas não entram na conta: ficam em arquivo.
 
-## Perguntas que ainda estão abertas
+## Resolvida em 05/10/2026
 
-1. **O que "trocar" faz exatamente?** Quem tinha o 3 (o outro dirigente)
-   tem agora um território que já foi feito, então ele precisa de outro.
-   "Trocar" quer dizer que ele fica com o 2 que o primeiro dirigente deixou
-   pendente? Ou que ele só recebe o próximo da rodada? Isso se confirma
-   na spec, com um exemplo na tela.
+**O que "trocar" faz:** o dono escolhe **na hora**. Ao registrar que quem
+tinha o 2 fez o 3, e o 3 era de outro dirigente, o Mii mostra as duas saídas
+e o dono toca na que quiser: (a) o outro dirigente fica com o 2 que sobrou, e
+quem fez o 3 recebe o próximo proposto; ou (b) o primeiro continua com o 2, e
+o outro recebe o próximo proposto. O 3 conta como feito nos dois casos.
