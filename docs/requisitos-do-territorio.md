@@ -226,3 +226,18 @@ o outro recebe o próximo proposto. O 3 conta como feito nos dois casos.
   ou que não é o proposto, é aceito e vem com um aviso.
 - **A tela:** Território passa a abrir na aba Rodada. As abas são Rodada,
   Territórios e Dias de campo.
+
+## Território do dia, campanha e mensagem de segunda (06/10/2026)
+
+- **Território do dia:** na terça, os dois dirigentes que se alternam usam o
+  **mesmo** território; ele é do dia, e não de cada um. Nos dias sem dirigente
+  fixo (o fim de semana), quem dirigiu é informado e o território fica com o
+  dirigente que o recebeu.
+- **Campanha:** ao começar, a rodada em andamento fica em pausa, os
+  territórios em mãos são interrompidos (voltam a pendentes) e uma rodada
+  nova, de campanha, começa do zero. Ao acabar, a rodada da campanha se
+  encerra e a pausada volta de onde parou. O dono encerra; passada a data
+  prevista, a tela avisa. Duração de um ou dois meses.
+- **Mensagem de segunda:** aba própria no Território. Monta o texto no modelo
+  do dono a partir do território de cada dia. Nos dias com dois dirigentes,
+  sugere o que não dirigiu na última mensagem copiada (lembrado no aparelho).

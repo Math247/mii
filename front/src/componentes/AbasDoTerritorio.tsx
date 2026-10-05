@@ -14,6 +14,9 @@ export function AbasDoTerritorio() {
       <NavLink to="/territorio/dias" className={telas.aba}>
         Dias de campo
       </NavLink>
+      <NavLink to="/territorio/mensagem" className={telas.aba}>
+        Mensagem
+      </NavLink>
     </nav>
   );
 }
