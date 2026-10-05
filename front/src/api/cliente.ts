@@ -45,6 +45,8 @@ export class FalhaNaApi extends Error {
     readonly segundosParaTentar?: number,
     /** No conflito, o código do servidor: "nome_repetido", por exemplo. */
     readonly detalhe?: string,
+    /** No conflito com dados (a troca do campo), o corpo do `detail`. */
+    readonly extras?: Record<string, unknown>,
   ) {
     super(motivo);
     this.name = "FalhaNaApi";
@@ -153,13 +155,18 @@ async function falhaDe(resposta: Response): Promise<FalhaNaApi> {
   // diferentes. Se o corpo não vier legível, fica sem detalhe.
   if (resposta.status === 409) {
     let detalhe: string | undefined;
+    let extras: Record<string, unknown> | undefined;
     try {
       const corpo = (await resposta.json()) as { detail?: unknown };
       if (typeof corpo.detail === "string") detalhe = corpo.detail;
+      else if (corpo.detail && typeof corpo.detail === "object") {
+        extras = corpo.detail as Record<string, unknown>;
+        if (typeof extras.codigo === "string") detalhe = extras.codigo;
+      }
     } catch {
       detalhe = undefined;
     }
-    return new FalhaNaApi("conflito", undefined, detalhe);
+    return new FalhaNaApi("conflito", undefined, detalhe, extras);
   }
 
   return new FalhaNaApi("desconhecido");
@@ -702,4 +709,72 @@ export async function gravarDiaDoCampo(
     body: JSON.stringify(dados),
   });
   return (await resposta.json()) as DiaDoCampo;
+}
+
+// ---------------------------------------------------------------------
+// Rodada do campo
+// ---------------------------------------------------------------------
+
+export type Feito = { territorio_id: number; data: string; dirigente_id: number };
+
+export type Atribuicao = {
+  id: number;
+  territorio_id: number;
+  dirigente_id: number;
+  dia_da_semana: number;
+  inicio: string;
+};
+
+/** `rodada_id` nulo: não há rodada em andamento. */
+export type EstadoDaRodada = {
+  rodada_id: number | null;
+  inicio: string | null;
+  feitos: Feito[];
+  atribuicoes: Atribuicao[];
+};
+
+export type Proposta = {
+  territorio_id: number | null;
+  motivo: "preferido" | "qualquer" | "todos_em_maos" | "rodada_completa";
+};
+
+export type Troca = "outro_fica_com_o_meu" | "eu_fico_com_o_meu";
+
+export type FeitoRegistrado = {
+  rodada_encerrada: boolean;
+  precisam_de_territorio: { dirigente_id: number; dia_da_semana: number }[];
+};
+
+export async function buscarRodada(): Promise<EstadoDaRodada> {
+  return (await (await pedir("/api/rodada")).json()) as EstadoDaRodada;
+}
+
+export async function buscarProposta(dia: number): Promise<Proposta> {
+  return (await (await pedir(`/api/rodada/proposta?dia=${dia}`)).json()) as Proposta;
+}
+
+export async function registrarFeito(dados: {
+  territorio_id: number;
+  data: string;
+  dirigente_id: number;
+  troca?: Troca;
+}): Promise<FeitoRegistrado> {
+  const resposta = await pedir("/api/rodada/feitos", {
+    method: "POST",
+    body: JSON.stringify(dados),
+  });
+  return (await resposta.json()) as FeitoRegistrado;
+}
+
+export async function atribuirTerritorio(dados: {
+  dirigente_id: number;
+  dia_da_semana: number;
+  territorio_id: number;
+  data: string;
+}): Promise<{ avisos: string[] }> {
+  const resposta = await pedir("/api/rodada/atribuicoes", {
+    method: "POST",
+    body: JSON.stringify(dados),
+  });
+  return (await resposta.json()) as { avisos: string[] };
 }

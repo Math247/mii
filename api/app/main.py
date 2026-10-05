@@ -20,6 +20,7 @@ from .banco import abrir_pool, fechar_pool, versao_do_banco
 from .config import config
 from .respostas import sobrecarregado
 from .rotas_ausencias import roteador as roteador_ausencias
+from .rotas_campo import roteador as roteador_campo
 from .rotas_designacoes import roteador as roteador_designacoes
 from .rotas_eventos import roteador as roteador_eventos
 from .rotas_login import roteador as roteador_login
@@ -77,6 +78,7 @@ app.include_router(roteador_ausencias)
 app.include_router(roteador_usuarios)
 app.include_router(roteador_eventos)
 app.include_router(roteador_territorio)
+app.include_router(roteador_campo)
 
 # Teto para o corpo de uma requisição. O maior corpo legítimo hoje é o
 # de uma sugestão com o máximo de 20 partes, 30 recusas e 40 ocupadas, que

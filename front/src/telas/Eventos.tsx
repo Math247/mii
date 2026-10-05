@@ -7,6 +7,7 @@ import {
   listarEventos,
   type TipoDeEvento,
 } from "../api/cliente";
+import { hojeLocal } from "../ausencias";
 import { Cabecalho } from "../componentes/Cabecalho";
 import { dataCurta } from "../datas";
 import botoes from "../estilos/botoes.module.css";
@@ -28,7 +29,7 @@ const TIPOS: { valor: TipoDeEvento; rotulo: string }[] = [
  * é como a exceção é guardada. Vale só para essa semana.
  */
 export function Eventos({ podeAlterar }: { podeAlterar: boolean }) {
-  const hoje = new Date().toISOString().slice(0, 10);
+  const hoje = hojeLocal();
   const [eventos, setEventos] = useState<Evento[] | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);

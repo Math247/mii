@@ -205,3 +205,24 @@ o outro recebe o próximo proposto. O 3 conta como feito nos dois casos.
   dirige em cada semana é decidido na rodada (parte seguinte), alternando entre
   os cadastrados.
 - **Preferência de território:** é opcional em todos os dias.
+
+## Como a rodada funciona (parte 23.2, 06/10/2026)
+
+- **Guarda-se o que foi feito e o que cada dirigente tem em mãos.** O que
+  falta sai da conta, como nas designações.
+- **Proposta:** o primeiro território preferido do dia que falta e que
+  ninguém tem em mãos; se não houver, o de menor número entre os livres.
+- **"Terminou":** o território conta como feito na rodada e sai das mãos do
+  dirigente, que passa a precisar de um novo (o Mii propõe, o dono aceita ou
+  escolhe outro).
+- **"Fez outro":** se o dirigente fez um território que estava com outro, o
+  Mii pergunta o que fazer: ou o outro fica com o que sobrou, ou o dirigente
+  continua com o seu. Em ambos o território feito conta, e quem ficou sem
+  território recebe uma proposta.
+- **A rodada fecha sozinha** quando o último território é feito, e a próxima
+  começa no registro seguinte. Para lançar o que já foi feito antes do Mii,
+  basta registrar cada território com a data certa.
+- **Sinais, não recusas:** dar um território já feito, ou que está com outro,
+  ou que não é o proposto, é aceito e vem com um aviso.
+- **A tela:** Território passa a abrir na aba Rodada. As abas são Rodada,
+  Territórios e Dias de campo.
