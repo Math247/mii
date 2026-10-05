@@ -67,6 +67,30 @@ export function Inicio({
               </span>
             </Link>
           </li>
+          <li>
+            <Link to="/mes" className={lista.linha}>
+              <span className={lista.texto}>
+                <span className={lista.nome}>Visão do mês</span>
+                <span className={lista.papel}>As semanas do mês, lado a lado</span>
+              </span>
+              <span className={lista.seta} aria-hidden="true">
+                ›
+              </span>
+            </Link>
+          </li>
+          <li>
+            <Link to="/eventos" className={lista.linha}>
+              <span className={lista.texto}>
+                <span className={lista.nome}>Eventos</span>
+                <span className={lista.papel}>
+                  Reunião em outro dia, semana sem reunião, etiquetas
+                </span>
+              </span>
+              <span className={lista.seta} aria-hidden="true">
+                ›
+              </span>
+            </Link>
+          </li>
           {administrador && (
             <li>
               <Link to="/usuarios" className={lista.linha}>

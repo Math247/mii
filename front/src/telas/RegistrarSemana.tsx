@@ -8,8 +8,10 @@ import {
   buscarPares,
   buscarSemana,
   type Etiqueta,
+  type Evento,
   FalhaNaApi,
   gravarSemana,
+  listarEventos,
   listarPessoas,
   listarTiposDeParte,
   MAXIMO_DE_RECUSAS,
@@ -41,6 +43,7 @@ import {
   resumoDaMontagem,
   rotuloDaLinha,
 } from "../estrutura";
+import { diaDaSemana, quartaDaSemana, textoDoEvento } from "../eventos";
 import { chaveDoPar, conjuntoDePares, ordenarPelaFila } from "../fila";
 import { juntarNomes } from "../grupos";
 import { useTelaLarga } from "../largura";
@@ -484,6 +487,25 @@ function Formulario({
   const refAviso = useRef<HTMLDivElement>(null);
   const refErroGeral = useRef<HTMLParagraphElement>(null);
   const idData = useId();
+
+  // A exceção da semana da data escolhida (reunião em outro dia, sem
+  // reunião, etiqueta). É só informação: se não carregar, a tela segue
+  // sem ela, e nada bloqueia.
+  const [eventoDaSemana, setEventoDaSemana] = useState<Evento | null>(null);
+  useEffect(() => {
+    setEventoDaSemana(null);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(data)) return;
+    const quarta = quartaDaSemana(data);
+    let atual = true;
+    listarEventos(quarta, quarta)
+      .then((lista) => {
+        if (atual) setEventoDaSemana(lista[0] ?? null);
+      })
+      .catch(() => {});
+    return () => {
+      atual = false;
+    };
+  }, [data]);
 
   const larga = useTelaLarga();
   const [fila, setFila] = useState<EstadoDaFila>({ nome: "carregando" });
@@ -1711,6 +1733,17 @@ function Formulario({
                 Esta semana já está registrada, com {registradas}{" "}
                 {registradas === 1 ? "parte" : "partes"}. Elas estão abaixo; salvar
                 substitui o registro.
+              </p>
+            )}
+            {eventoDaSemana && (
+              <p className={estilo.jaRegistrada}>
+                Esta semana tem um evento: {textoDoEvento(eventoDaSemana)}.
+                {eventoDaSemana.tipo === "muda_dia" &&
+                  eventoDaSemana.dia &&
+                  eventoDaSemana.dia !== data &&
+                  ` A reunião é na ${diaDaSemana(eventoDaSemana.dia)}; a data escolhida é outra.`}
+                {eventoDaSemana.tipo === "sem_reuniao" &&
+                  " Você pode registrar mesmo assim."}
               </p>
             )}
             {consulta.estado === "falhou" && (

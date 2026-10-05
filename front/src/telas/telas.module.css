@@ -36,3 +36,71 @@
   font-weight: var(--peso-forte);
   line-height: var(--lh-apertada);
 }
+
+/* Texto só para o leitor de tela. */
+.soLeitor {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* A visão do mês: uma coluna no celular, as semanas lado a lado na tela
+   larga. */
+.semanas {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: var(--esp-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.semanaDoMes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-2);
+  padding: var(--esp-4);
+  background: var(--cor-superficie);
+  border-radius: var(--raio-3);
+  box-shadow: var(--sombra-1);
+}
+
+.dataDaSemana {
+  margin: 0;
+  font-size: var(--fs-300);
+  font-weight: var(--peso-forte);
+}
+
+.etiquetaDaSemana {
+  align-self: flex-start;
+  padding: 0 var(--esp-2);
+  color: var(--cor-primaria-texto);
+  font-size: var(--fs-200);
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio-2);
+}
+
+.partesDaSemana {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs-200);
+}
+
+.nomeDaParte {
+  display: block;
+  color: var(--cor-texto-suave);
+}
+
+.navegacaoDoMes {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--esp-3);
+}

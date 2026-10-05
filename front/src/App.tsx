@@ -6,10 +6,12 @@ import { Estrutura } from "./componentes/Estrutura";
 import { TelaDeConvite } from "./componentes/TelaDeConvite";
 import { TelaDeLogin } from "./componentes/TelaDeLogin";
 import { CadastroDePartes } from "./telas/CadastroDePartes";
+import { Eventos } from "./telas/Eventos";
 import { FormularioIrma } from "./telas/FormularioIrma";
 import { FormularioParte } from "./telas/FormularioParte";
 import { Inicio } from "./telas/Inicio";
 import { Irmas } from "./telas/Irmas";
+import { Mes } from "./telas/Mes";
 import { NaoEncontrada } from "./telas/NaoEncontrada";
 import { PaginaIrma } from "./telas/PaginaIrma";
 import { RegistrarSemana } from "./telas/RegistrarSemana";
@@ -121,6 +123,8 @@ export function App() {
         <Route path="partes" element={<CadastroDePartes podeAlterar={podeAlterar} />} />
         <Route path="partes/nova" element={<FormularioParte />} />
         <Route path="partes/:id/editar" element={<FormularioParte />} />
+        <Route path="eventos" element={<Eventos podeAlterar={podeAlterar} />} />
+        <Route path="mes" element={<Mes />} />
         <Route path="semana" element={<RegistrarSemana podeAlterar={podeAlterar} />} />
         <Route path="*" element={<NaoEncontrada />} />
       </Route>
