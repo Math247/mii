@@ -102,7 +102,7 @@ export function App() {
 
   return (
     <Routes>
-      <Route element={<Estrutura aoSair={encerrar} />}>
+      <Route element={<Estrutura aoSair={encerrar} administrador={podeAlterar} />}>
         <Route
           index
           element={<Inicio nome={estado.usuario.nome} administrador={podeAlterar} />}

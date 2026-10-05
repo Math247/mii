@@ -11,6 +11,7 @@ import {
 } from "../api/cliente";
 import { AbasDoTerritorio } from "../componentes/AbasDoTerritorio";
 import { Cabecalho } from "../componentes/Cabecalho";
+import { MultiSelecao } from "../componentes/MultiSelecao";
 import botoes from "../estilos/botoes.module.css";
 import campos from "../estilos/formulario.module.css";
 import telas from "./telas.module.css";
@@ -117,56 +118,21 @@ function FormularioDoDia({
     preferencias: number[];
   }) => Promise<boolean>;
 }) {
-  const numeroDe = new Map(territorios.map((t) => [t.id, t.numero]));
-  const idDe = new Map(territorios.filter((t) => t.ativo).map((t) => [t.numero, t.id]));
   const [ativo, setAtivo] = useState(dia.ativo);
   const [escolhidos, setEscolhidos] = useState<number[]>(dia.dirigentes);
-  const [texto, setTexto] = useState(
-    dia.preferencias.map((id) => numeroDe.get(id) ?? "?").join(", "),
-  );
-  const [erro, setErro] = useState<string | null>(null);
+  const [preferidos, setPreferidos] = useState<number[]>(dia.preferencias);
   // O aviso mora ao lado do botão que o pediu: lá no alto da página, quem
   // salva o domingo não veria. Some quando o dia é editado de novo.
   const [salvo, setSalvo] = useState(false);
   const nomeDoDia = DIAS[dia.dia_da_semana - 1] ?? "";
   const fimDeSemana = dia.dia_da_semana >= FIM_DE_SEMANA;
-  const n = dia.dia_da_semana;
-
-  function editar<T>(alterar: (valor: T) => void) {
-    return (valor: T) => {
-      setSalvo(false);
-      alterar(valor);
-    };
-  }
-
-  function alternar(id: number, marcado: boolean) {
-    setSalvo(false);
-    setEscolhidos((atuais) =>
-      marcado ? [...atuais, id] : atuais.filter((x) => x !== id),
-    );
-  }
 
   async function salvar(evento: FormEvent) {
     evento.preventDefault();
-    setErro(null);
     setSalvo(false);
-    const ids: number[] = [];
-    for (const parte of texto.split(/[\s,;]+/).filter(Boolean)) {
-      const numero = Number(parte);
-      const id = idDe.get(numero);
-      if (id === undefined) {
-        setErro(
-          `O território ${Number.isNaN(numero) ? parte : numero} não existe ou está fora de uso.`,
-        );
-        return;
-      }
-      if (ids.includes(id)) {
-        setErro(`O território ${numero} aparece mais de uma vez.`);
-        return;
-      }
-      ids.push(id);
-    }
-    setSalvo(await aoSalvar({ ativo, dirigentes: escolhidos, preferencias: ids }));
+    setSalvo(
+      await aoSalvar({ ativo, dirigentes: escolhidos, preferencias: preferidos }),
+    );
   }
 
   return (
@@ -177,67 +143,53 @@ function FormularioDoDia({
           type="checkbox"
           checked={ativo}
           disabled={!podeAlterar}
-          onChange={(e) => editar(setAtivo)(e.target.checked)}
+          onChange={(e) => {
+            setSalvo(false);
+            setAtivo(e.target.checked);
+          }}
         />{" "}
         Tem campo neste dia
       </label>
 
       {ativo && (
         <>
-          <fieldset
-            className={campos.conjunto}
-            aria-describedby={`dirigentes-apoio-${n}`}
-          >
-            <legend className={campos.rotulo}>Dirigentes fixos</legend>
-            {dirigentes.length === 0 ? (
-              <p className={campos.apoio}>
-                Nenhum irmão está marcado como dirigente do campo.
-              </p>
-            ) : (
-              dirigentes.map((d) => (
-                <label key={d.id}>
-                  <input
-                    type="checkbox"
-                    checked={escolhidos.includes(d.id)}
-                    disabled={!podeAlterar}
-                    onChange={(e) => alternar(d.id, e.target.checked)}
-                  />{" "}
-                  {d.nome}
-                </label>
-              ))
-            )}
-            <p className={campos.apoio} id={`dirigentes-apoio-${n}`}>
-              {fimDeSemana
-                ? "No fim de semana o dirigente costuma mudar: deixe em branco e informe a cada registro. "
-                : ""}
-              Marcando mais de um, eles se alternam semana a semana.
-            </p>
-          </fieldset>
-
-          <label className={campos.rotulo} htmlFor={`pref-${n}`}>
-            Territórios preferidos (opcional)
-          </label>
-          <input
-            id={`pref-${n}`}
-            className={campos.campo}
-            value={texto}
-            disabled={!podeAlterar}
-            placeholder="Ex.: 3, 7, 12"
-            onChange={(e) => editar(setTexto)(e.target.value)}
-            aria-describedby={`pref-apoio-${n}`}
+          <MultiSelecao
+            rotulo="Dirigentes fixos"
+            opcoes={dirigentes.map((d) => ({ valor: d.id, rotulo: d.nome }))}
+            selecionados={escolhidos}
+            aoMudar={(v) => {
+              setSalvo(false);
+              setEscolhidos(v);
+            }}
+            desabilitado={!podeAlterar}
+            vazio={
+              dirigentes.length === 0
+                ? "Nenhum irmão está marcado como dirigente do campo."
+                : fimDeSemana
+                  ? "Nenhum: o dirigente é informado a cada semana."
+                  : "Nenhum dirigente escolhido."
+            }
+            apoio="Marcando mais de um, eles se alternam semana a semana."
           />
-          <p className={campos.apoio} id={`pref-apoio-${n}`}>
-            Pode deixar em branco. Números separados por vírgula, o mais preferido
-            primeiro.
-          </p>
+
+          <MultiSelecao
+            rotulo="Territórios preferidos (opcional)"
+            opcoes={territorios
+              .filter((t) => t.ativo)
+              .map((t) => ({ valor: t.id, rotulo: `Território ${t.numero}` }))}
+            selecionados={preferidos}
+            aoMudar={(v) => {
+              setSalvo(false);
+              setPreferidos(v);
+            }}
+            ordenado
+            desabilitado={!podeAlterar}
+            vazio="Nenhum. Pode deixar em branco."
+            apoio="A ordem em que você marca é a ordem de preferência: o primeiro é o mais preferido."
+          />
         </>
       )}
 
-      {erro !== null && (
-        <p role="alert" className={campos.erro}>
-          {erro}
-        </p>
-      )}
       {podeAlterar && (
         <div className={botoes.acoes}>
           <button type="submit" className={`${botoes.botao} ${botoes.primario}`}>

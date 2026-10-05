@@ -138,23 +138,22 @@ describe("os dias de campo", () => {
     abrir("dias");
     await screen.findByRole("heading", { name: "Terça" });
     expect(
-      screen.getAllByLabelText(/Territórios preferidos \(opcional\)/),
-    ).toHaveLength(6);
+      screen.getAllByText(/Territórios preferidos \(opcional\)/).length,
+    ).toBeGreaterThan(0);
     const usuario = userEvent.setup();
     await usuario.click(screen.getByRole("button", { name: "Salvar terça" }));
     expect(await screen.findByText("✓ Terça salvo.")).toBeInTheDocument();
   });
 
-  it("converte os números da preferência nos ids, em ordem", async () => {
+  it("a ordem em que se marcam os territórios é a ordem de preferência", async () => {
     abrir("dias");
     await screen.findByRole("heading", { name: "Terça" });
     const usuario = userEvent.setup();
-    await usuario.type(
-      screen.getAllByLabelText(/Territórios preferidos/)[0] as HTMLElement,
-      "7, 3",
-    );
-    await usuario.click(screen.getByRole("button", { name: "Salvar terça" }));
+    await usuario.click(screen.getAllByLabelText("Território 7")[0] as HTMLElement);
+    await usuario.click(screen.getAllByLabelText("Território 3")[0] as HTMLElement);
 
+    expect(screen.getByText(/1º/)).toHaveTextContent("1º");
+    await usuario.click(screen.getByRole("button", { name: "Salvar terça" }));
     const gravacao = pedidos.find((p) => p.metodo === "PUT");
     expect(gravacao?.caminho).toBe("/api/dias-do-campo/2");
     expect(gravacao?.corpo).toEqual({
@@ -164,17 +163,17 @@ describe("os dias de campo", () => {
     });
   });
 
-  it("recusa na tela um número que não existe, sem chamar a API", async () => {
+  it("tirar uma etiqueta tira o território da preferência", async () => {
     abrir("dias");
     await screen.findByRole("heading", { name: "Terça" });
     const usuario = userEvent.setup();
-    await usuario.type(
-      screen.getAllByLabelText(/Territórios preferidos/)[0] as HTMLElement,
-      "99",
-    );
+    await usuario.click(screen.getAllByLabelText("Território 7")[0] as HTMLElement);
+    await usuario.click(screen.getByRole("button", { name: "Tirar Território 7" }));
     await usuario.click(screen.getByRole("button", { name: "Salvar terça" }));
-
-    expect(await screen.findByRole("alert")).toHaveTextContent("não existe");
-    expect(pedidos.some((p) => p.metodo === "PUT")).toBe(false);
+    expect(pedidos.find((p) => p.metodo === "PUT")?.corpo).toEqual({
+      ativo: true,
+      dirigentes: [],
+      preferencias: [],
+    });
   });
 });

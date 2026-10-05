@@ -22,7 +22,13 @@ import { Menu } from "./Menu";
  * Na primeira carga, nenhum dos dois: o navegador já anuncia a página
  * inteira e já está no topo.
  */
-export function Estrutura({ aoSair }: { aoSair: () => void }) {
+export function Estrutura({
+  aoSair,
+  administrador = false,
+}: {
+  aoSair: () => void;
+  administrador?: boolean;
+}) {
   const local = useLocation();
   const tipoDeNavegacao = useNavigationType();
   const conteudo = useRef<HTMLElement>(null);
@@ -78,7 +84,7 @@ export function Estrutura({ aoSair }: { aoSair: () => void }) {
           </button>
         </header>
 
-        <Menu />
+        <Menu administrador={administrador} />
       </div>
 
       <main id="conteudo" tabIndex={-1} ref={conteudo} className={estilo.conteudo}>
