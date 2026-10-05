@@ -2352,7 +2352,16 @@ function CartaoDaParte({
       {/* `tabIndex={-1}`: depois de Preencher, o foco vem para cá -- a
           revisão começa pela primeira parte sugerida. */}
       <h2 id={`titulo-parte-${indice}`} className={telas.tituloDoCartao} tabIndex={-1}>
-        Parte {numero}
+        {tipoDaParte ? (
+          <>
+            {/* O número fica para o leitor de tela: duas partes do mesmo
+                tipo teriam o mesmo título. */}
+            <span className={estilo.soLeitor}>Parte {numero}: </span>
+            {tipoDaParte.nome}
+          </>
+        ) : (
+          `Parte ${numero}`
+        )}
       </h2>
 
       <Selecao

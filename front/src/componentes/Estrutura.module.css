@@ -156,6 +156,6 @@
      ponto de 64rem é o mesmo de `src/largura.ts`, que decide quando a
      tela se marca: os dois andam juntos. */
   .conteudo:has([data-tela-larga]) {
-    max-width: 58rem;
+    max-width: 76rem;
   }
 }

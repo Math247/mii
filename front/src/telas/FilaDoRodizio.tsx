@@ -225,8 +225,9 @@ export function FilaDoRodizio({
     />
   );
 
-  // As duas seções, uma aberta por vez, nas duas larguras. Os rótulos
-  // ficam sempre à vista; na tela larga só as linhas rolam.
+  // Na tela larga as duas filas ficam lado a lado, as duas à vista; só as
+  // linhas rolam. Se o painel não tiver largura para duas colunas, elas se
+  // empilham (o CSS decide). No celular, continuam duas dobras.
   if (larga) {
     return (
       <aside
@@ -236,15 +237,19 @@ export function FilaDoRodizio({
         <h2 id={idTitulo} className={estilo.titulo}>
           Filas do rodízio
         </h2>
-        <details name={grupo} open className={estilo.secao}>
-          <summary>Fila das irmãs</summary>
-          {apoio}
-          {corpo}
-        </details>
-        <details name={grupo} className={estilo.secao}>
-          <summary>Filas dos irmãos{falhou && " (não carregou)"}</summary>
-          {secaoDosIrmaos}
-        </details>
+        <div className={estilo.lado}>
+          <section className={estilo.colunaDaFila}>
+            <h3 className={estilo.subtitulo}>Fila das irmãs</h3>
+            {apoio}
+            {corpo}
+          </section>
+          <section className={estilo.colunaDaFila}>
+            <h3 className={estilo.subtitulo}>
+              Filas dos irmãos{falhou && " (não carregou)"}
+            </h3>
+            {secaoDosIrmaos}
+          </section>
+        </div>
       </aside>
     );
   }
@@ -387,12 +392,12 @@ function FilasDosIrmaos({
             return (
               <section key={fila.fila} className={estilo.filaDeIrmaos}>
                 {/* Título de nível 3 só na tela larga, onde há um <h2> acima.
-                    No celular não há, e o <h3> pularia um nível: texto comum,
+                    No celular não há, e o <h4> pularia um nível: texto comum,
                     com a lista apontando para ele. */}
                 {larga ? (
-                  <h3 id={idTitulo} className={estilo.tituloDaFila}>
+                  <h4 id={idTitulo} className={estilo.tituloDaFila}>
                     {titulo}
-                  </h3>
+                  </h4>
                 ) : (
                   <p id={idTitulo} className={estilo.tituloDaFila}>
                     {titulo}
