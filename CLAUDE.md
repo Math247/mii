@@ -388,12 +388,21 @@ usando antes os em branco). Spec em `docs/design-system.md`.
 
 O item 17, Mensagens, foi adiado pelo dono e está em "No radar".
 
-**Fase 6 — Território** *(em levantamento; requisitos e perguntas abertas em
-docs/requisitos-do-territorio.md)*
-23. [ ] Território, V1: só o campo de casa em casa. Territórios numerados,
-        rodada (todos feitos), dirigente do dia com território até
-        terminá-lo, preferência por dia, campanha que pausa a rodada, e a
-        mensagem de segunda com os territórios dos dirigentes
+**Fase 6 — Território** *(V1 entregue em PRs, aguardando merge do #41 em
+diante; requisitos em docs/requisitos-do-territorio.md)*
+23. [x] Território, V1: só o campo de casa em casa.
+    - 23.1 Cadastro: territórios (número e cor em `#rrggbb`), marca de
+      dirigente no cadastro do irmão (que pode não ter parte da Escola),
+      dias de campo (os sete ligam e desligam) com dirigentes fixos e
+      preferência opcional em multiselect (#38, #39)
+    - 23.2 A rodada: o que foi feito e o que cada dirigente tem em mãos,
+      proposta do próximo (preferido do dia, senão o de menor número),
+      Terminou, Fez outro com a troca escolhida pelo dono, a rodada fecha
+      sozinha (#40)
+    - Território do dia (a terça, com dois dirigentes, usa o mesmo), campanha
+      (pausa a rodada, interrompe o que está em mãos e retoma depois) e a
+      mensagem de segunda no modelo do dono (#41)
+    - Fotos: uma por território e uma geral, no Postgres (#45)
 
 **No radar** *(pedidos do dono, sem fase definida)*
 
@@ -403,20 +412,14 @@ docs/requisitos-do-territorio.md)*
   um modelo salvo e enviar pelo próprio celular. Se voltar, a saída
   gratuita é o link `wa.me`, que abre o WhatsApp com o texto já escrito
   para a irmã e deixa o envio com o dono.
-- **Administração de usuários e convites.** Pedido do dono em 02/10/2026,
-  no lugar de uma tela de cadastro aberta. Uma tela, só para o
-  administrador, que lista as contas, muda o papel (quem monta a escala, quem
-  só consulta), desativa e **convida**. O convite é um link de uso único e
-  validade curta, que o administrador copia e manda pelo WhatsApp: não
-  precisa de serviço de e-mail, o que cabe na regra de só ferramenta
-  gratuita. Uma conta só nasce por convite, então qualquer pessoa da
-  internet continua sem poder criar uma. Conversa com o ADR 0005 e com a
-  defesa contra enumeração que o login já tem. Hoje a conta é criada à mão
-  por `criar_usuario.py`.
-- **Cadastrar já como desativada ou desativado.** Pedido do dono em
-  02/10/2026: no cadastro de uma irmã ou irmão, poder dizer desde o início
-  que a pessoa está desativada (hoje se cadastra e depois se desativa). É
-  uma caixa no formulário e um campo a mais na criação. Pequeno.
+- **Permissões por tela para quem é convidado.** Hoje o convite dá acesso
+  a tudo (decisão do dono em 06/10/2026, para quem vai usar o Mii com ele).
+  Mais adiante, dar a cada pessoa acesso só ao que ela vai usar. A
+  administração de usuários e os convites já existem (#35).
+- **A fila do rodízio das irmãs.** O dono notou uma irmã na 2ª posição;
+  no banco de desenvolvimento ela aparece em 1º (nunca fez, e desempata por
+  ordem alfabética com outra que também nunca fez). Esperando o dono dizer
+  o que esperava ver.
 - **Esqueci minha senha.** Exige mandar e-mail, o que pede um serviço de
   envio que caiba em plano gratuito. O link precisa de token de uso único
   e com validade curta, e a resposta da tela não pode revelar se o e-mail
