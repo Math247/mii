@@ -49,11 +49,18 @@ export function diaDaSemana(iso: string): string {
   return DIAS[paraData(iso).getUTCDay()] ?? "";
 }
 
-/** O que dizer de uma semana com evento. */
+/**
+ * O que dizer de uma semana com evento: o que muda, e a descrição se houver
+ * ("Reunião na terça — Visita do superintendente").
+ */
 export function textoDoEvento(e: Evento): string {
-  if (e.tipo === "sem_reuniao") return "Sem reunião";
-  if (e.tipo === "muda_dia" && e.dia) return `Reunião na ${diaDaSemana(e.dia)}`;
-  return e.descricao ?? "";
+  const base =
+    e.tipo === "sem_reuniao"
+      ? "Sem reunião"
+      : e.dia
+        ? `Reunião na ${diaDaSemana(e.dia)}`
+        : "Reunião em outro dia";
+  return e.descricao ? `${base} — ${e.descricao}` : base;
 }
 
 /** O dia em que a reunião acontece: a quarta, ou o dia do evento. */

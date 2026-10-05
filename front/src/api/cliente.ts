@@ -612,7 +612,7 @@ export async function aceitarConvite(dados: {
 // Eventos da semana
 // ---------------------------------------------------------------------
 
-export type TipoDeEvento = "sem_reuniao" | "muda_dia" | "etiqueta";
+export type TipoDeEvento = "sem_reuniao" | "muda_dia";
 
 /** `semana` é sempre a quarta-feira; `dia` só quando a reunião muda de dia. */
 export type Evento = {

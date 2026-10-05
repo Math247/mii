@@ -43,7 +43,7 @@ def test_grava_lista_troca_e_apaga(cliente: TestClient, administrador: None) -> 
     assert lista == [
         {"semana": QUARTA, "tipo": "muda_dia", "dia": "2097-03-04", "descricao": None}
     ]
-    r = _put(cliente, QUARTA, tipo="etiqueta", descricao="  Visita  ")
+    r = _put(cliente, QUARTA, tipo="sem_reuniao", descricao="  Visita  ")
     assert r.json()["descricao"] == "Visita" and r.json()["dia"] is None
     apagado = cliente.delete(f"/api/eventos/{QUARTA}", headers=_csrf(cliente))
     assert apagado.status_code == 204
@@ -61,14 +61,31 @@ def test_dia_fora_da_semana_ou_igual_a_quarta_e_recusado(
     assert _put(cliente, QUARTA, tipo="muda_dia", dia=QUARTA).status_code == 422
 
 
-def test_dia_so_com_muda_dia_e_etiqueta_pede_texto(
+def test_dia_so_com_muda_dia_e_etiqueta_nao_existe_mais(
     cliente: TestClient, administrador: None
 ) -> None:
     assert (
         _put(cliente, QUARTA, tipo="sem_reuniao", dia="2097-03-04").status_code == 422
     )
     assert _put(cliente, QUARTA, tipo="muda_dia").status_code == 422
-    assert _put(cliente, QUARTA, tipo="etiqueta", descricao="  ").status_code == 422
+    assert _put(cliente, QUARTA, tipo="etiqueta", descricao="Visita").status_code == 422
+
+
+def test_a_descricao_e_opcional_nos_dois_tipos(
+    cliente: TestClient, administrador: None
+) -> None:
+    sem = _put(cliente, QUARTA, tipo="sem_reuniao")
+    assert sem.status_code == 200 and sem.json()["descricao"] is None
+    muda = _put(
+        cliente,
+        QUARTA,
+        tipo="muda_dia",
+        dia="2097-03-05",
+        descricao="Visita do superintendente",
+    )
+    assert muda.json()["descricao"] == "Visita do superintendente"
+    vazia = _put(cliente, QUARTA, tipo="muda_dia", dia="2097-03-05", descricao="  ")
+    assert vazia.json()["descricao"] is None
 
 
 def test_sem_reuniao_numa_semana_com_partes_e_409(
@@ -90,8 +107,8 @@ def test_sem_reuniao_numa_semana_com_partes_e_409(
             (QUARTA, tipos[0], ids[0], ids[1]),
         )
     assert _put(cliente, QUARTA, tipo="sem_reuniao").status_code == 409
-    # A etiqueta e a mudança de dia não esbarram nas partes.
-    assert _put(cliente, QUARTA, tipo="etiqueta", descricao="Visita").status_code == 200
+    # A mudança de dia não esbarra nas partes.
+    assert _put(cliente, QUARTA, tipo="muda_dia", dia="2097-03-05").status_code == 200
 
 
 def test_intervalo_enorme_e_recusado(cliente: TestClient, administrador: None) -> None:
