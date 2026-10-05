@@ -91,6 +91,19 @@ export function Inicio({
               </span>
             </Link>
           </li>
+          <li>
+            <Link to="/territorio" className={lista.linha}>
+              <span className={lista.texto}>
+                <span className={lista.nome}>Território</span>
+                <span className={lista.papel}>
+                  Territórios, dirigentes e a preferência de cada dia
+                </span>
+              </span>
+              <span className={lista.seta} aria-hidden="true">
+                ›
+              </span>
+            </Link>
+          </li>
           {administrador && (
             <li>
               <Link to="/usuarios" className={lista.linha}>
