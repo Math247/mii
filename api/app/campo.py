@@ -195,7 +195,13 @@ def _rodada_ativa(cursor: psycopg.Cursor[Any], data: datetime.date) -> int:
     linha = cursor.fetchone()
     if linha is not None:
         return int(linha[0])
-    cursor.execute("INSERT INTO rodada (inicio) VALUES (%s) RETURNING id", (data,))
+    # Durante uma campanha, a rodada nova também é da campanha.
+    cursor.execute(
+        "INSERT INTO rodada (inicio, tipo) VALUES (%s,"
+        " CASE WHEN EXISTS (SELECT 1 FROM campanha WHERE estado = 'ativa')"
+        " THEN 'campanha' ELSE 'comum' END) RETURNING id",
+        (data,),
+    )
     nova = cursor.fetchone()
     if nova is None:  # não acontece com RETURNING, mas o tipo permite
         raise RuntimeError("o banco não devolveu a rodada criada")

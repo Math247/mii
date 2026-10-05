@@ -17,9 +17,10 @@ import datetime
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
+from pydantic_core import PydanticCustomError
 
-from . import campo
+from . import campanha, campo
 from .dependencias import ExigeAdministrador, ExigeCsrf, UsuarioAtual
 from .respostas import recusa
 from .territorios import NaoEDirigente, TerritorioInvalido
@@ -54,7 +55,17 @@ class AtribuicaoResposta(BaseModel):
     inicio: datetime.date
 
 
+class CampanhaResposta(BaseModel):
+    nome: str | None
+    inicio: datetime.date
+    fim_previsto: datetime.date
+    # A rodada comum que ficou em pausa (e quantos territórios já tinha).
+    pausada_desde: datetime.date | None
+    pausada_feitos: int | None
+
+
 class EstadoResposta(BaseModel):
+    campanha: CampanhaResposta | None
     rodada_id: int | None
     inicio: datetime.date | None
     feitos: list[FeitoResposta]
@@ -64,7 +75,17 @@ class EstadoResposta(BaseModel):
 @roteador.get("")
 def ver(_: UsuarioAtual) -> EstadoResposta:
     e = campo.estado()
+    c = campanha.atual()
     return EstadoResposta(
+        campanha=None
+        if c is None
+        else CampanhaResposta(
+            nome=c.nome,
+            inicio=c.inicio,
+            fim_previsto=c.fim_previsto,
+            pausada_desde=c.pausada_desde,
+            pausada_feitos=c.pausada_feitos,
+        ),
         rodada_id=e.rodada_id,
         inicio=e.inicio,
         feitos=[
@@ -178,3 +199,54 @@ def atribuir(
     except campo.DirigenteObrigatorio as erro:
         raise recusa("dirigente_obrigatorio") from erro
     return AtribuicaoFeita(avisos=r.avisos)
+
+
+# ---------------------------------------------------------------------
+# Campanha
+# ---------------------------------------------------------------------
+
+roteador_da_campanha = APIRouter(
+    prefix="/api/campanha", tags=["campo"], dependencies=[Depends(_sem_cache)]
+)
+
+
+class NovaCampanha(BaseModel):
+    inicio: Data
+    fim_previsto: Data
+    nome: str | None = Field(default=None, max_length=80)
+
+    @model_validator(mode="after")
+    def _fim_depois_do_inicio(self) -> "NovaCampanha":
+        if self.fim_previsto <= self.inicio:
+            raise PydanticCustomError(
+                "fim_antes_do_inicio", "o fim precisa ser depois do início"
+            )
+        # Um ou dois meses; folga até 4 para erro de digitação não virar ano.
+        if (self.fim_previsto - self.inicio).days > 125:
+            raise PydanticCustomError(
+                "campanha_longa_demais", "uma campanha dura um ou dois meses"
+            )
+        self.nome = (self.nome or "").strip() or None
+        return self
+
+
+@roteador_da_campanha.post("", status_code=status.HTTP_201_CREATED)
+def iniciar_campanha(dados: NovaCampanha, _: ExigeAdministrador, __: ExigeCsrf) -> None:
+    try:
+        campanha.iniciar(dados.inicio, dados.fim_previsto, dados.nome)
+    except campanha.CampanhaEmAndamento as erro:
+        raise recusa("campanha_em_andamento", status.HTTP_409_CONFLICT) from erro
+
+
+class EncerramentoDaCampanha(BaseModel):
+    data: Data
+
+
+@roteador_da_campanha.post("/encerrar", status_code=status.HTTP_204_NO_CONTENT)
+def encerrar_campanha(
+    dados: EncerramentoDaCampanha, _: ExigeAdministrador, __: ExigeCsrf
+) -> None:
+    try:
+        campanha.encerrar(dados.data)
+    except campanha.SemCampanha as erro:
+        raise recusa("sem_campanha", status.HTTP_409_CONFLICT) from erro
