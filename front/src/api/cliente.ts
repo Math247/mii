@@ -596,3 +596,37 @@ export async function aceitarConvite(dados: {
     body: JSON.stringify(dados),
   });
 }
+
+// ---------------------------------------------------------------------
+// Eventos da semana
+// ---------------------------------------------------------------------
+
+export type TipoDeEvento = "sem_reuniao" | "muda_dia" | "etiqueta";
+
+/** `semana` é sempre a quarta-feira; `dia` só quando a reunião muda de dia. */
+export type Evento = {
+  semana: string;
+  tipo: TipoDeEvento;
+  dia: string | null;
+  descricao: string | null;
+};
+
+export async function listarEventos(de: string, ate: string): Promise<Evento[]> {
+  const resposta = await pedir(`/api/eventos?de=${de}&ate=${ate}`);
+  return (await resposta.json()) as Evento[];
+}
+
+export async function gravarEvento(
+  semana: string,
+  dados: { tipo: TipoDeEvento; dia?: string | null; descricao?: string | null },
+): Promise<Evento> {
+  const resposta = await pedir(`/api/eventos/${semana}`, {
+    method: "PUT",
+    body: JSON.stringify(dados),
+  });
+  return (await resposta.json()) as Evento;
+}
+
+export async function apagarEvento(semana: string): Promise<void> {
+  await pedir(`/api/eventos/${semana}`, { method: "DELETE", body: "{}" });
+}

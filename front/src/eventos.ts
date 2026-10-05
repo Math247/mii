@@ -1,0 +1,62 @@
+import type { Evento } from "./api/cliente";
+
+/**
+ * Contas de semana com datas ISO (`aaaa-mm-dd`), feitas em UTC para o
+ * fuso do aparelho não deslocar o dia.
+ */
+
+function paraData(iso: string): Date {
+  return new Date(`${iso}T00:00:00Z`);
+}
+
+function paraIso(data: Date): string {
+  return data.toISOString().slice(0, 10);
+}
+
+export function somarDias(iso: string, dias: number): string {
+  const d = paraData(iso);
+  d.setUTCDate(d.getUTCDate() + dias);
+  return paraIso(d);
+}
+
+/** A quarta-feira da semana (segunda a domingo) em que a data cai. */
+export function quartaDaSemana(iso: string): string {
+  const dia = paraData(iso).getUTCDay(); // domingo = 0
+  const desdeSegunda = (dia + 6) % 7;
+  return somarDias(iso, 2 - desdeSegunda);
+}
+
+/** As quartas-feiras de um mês (`aaaa-mm`). */
+export function quartasDoMes(anoMes: string): string[] {
+  const quartas: string[] = [];
+  let dia = `${anoMes}-01`;
+  while (dia.startsWith(anoMes)) {
+    if (paraData(dia).getUTCDay() === 3) quartas.push(dia);
+    dia = somarDias(dia, 1);
+  }
+  return quartas;
+}
+
+export function somarMeses(anoMes: string, meses: number): string {
+  const [ano, mes] = anoMes.split("-").map(Number) as [number, number];
+  const d = new Date(Date.UTC(ano, mes - 1 + meses, 1));
+  return d.toISOString().slice(0, 7);
+}
+
+const DIAS = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
+
+export function diaDaSemana(iso: string): string {
+  return DIAS[paraData(iso).getUTCDay()] ?? "";
+}
+
+/** O que dizer de uma semana com evento. */
+export function textoDoEvento(e: Evento): string {
+  if (e.tipo === "sem_reuniao") return "Sem reunião";
+  if (e.tipo === "muda_dia" && e.dia) return `Reunião na ${diaDaSemana(e.dia)}`;
+  return e.descricao ?? "";
+}
+
+/** O dia em que a reunião acontece: a quarta, ou o dia do evento. */
+export function diaDaReuniao(quarta: string, e: Evento | undefined): string {
+  return e?.tipo === "muda_dia" && e.dia ? e.dia : quarta;
+}

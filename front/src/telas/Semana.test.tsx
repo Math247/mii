@@ -419,6 +419,7 @@ beforeEach(() => {
       if (endereco.pathname === "/api/no-mes") {
         return json(noMesFalso(endereco.searchParams.get("em") ?? ""));
       }
+      if (endereco.pathname === "/api/eventos") return json([]);
       if (endereco.pathname === "/api/ausentes") {
         const em = endereco.searchParams.get("em");
         return json(

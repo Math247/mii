@@ -21,6 +21,7 @@ from .config import config
 from .respostas import sobrecarregado
 from .rotas_ausencias import roteador as roteador_ausencias
 from .rotas_designacoes import roteador as roteador_designacoes
+from .rotas_eventos import roteador as roteador_eventos
 from .rotas_login import roteador as roteador_login
 from .rotas_partes import roteador as roteador_partes
 from .rotas_pessoas import roteador as roteador_pessoas
@@ -73,6 +74,7 @@ app.include_router(roteador_designacoes)
 app.include_router(roteador_rodizio)
 app.include_router(roteador_ausencias)
 app.include_router(roteador_usuarios)
+app.include_router(roteador_eventos)
 
 # Teto para o corpo de uma requisição. O maior corpo legítimo hoje é o
 # de uma sugestão com o máximo de 20 partes, 30 recusas e 40 ocupadas, que
