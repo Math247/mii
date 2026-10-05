@@ -222,9 +222,8 @@ export function Eventos({ podeAlterar }: { podeAlterar: boolean }) {
                     className={`${botoes.botao} ${botoes.secundario}`}
                     onClick={() => void remover(e)}
                   >
-                    Remover
+                    Remover{" "}
                     <span className={telas.soLeitor}>
-                      {" "}
                       evento de {dataCurta(e.semana)}
                     </span>
                   </button>

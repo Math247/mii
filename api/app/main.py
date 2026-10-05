@@ -6,6 +6,7 @@ Dockerfile significa "no módulo app.main, pegue o objeto chamado app".
 """
 
 import logging
+import re
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -24,6 +25,7 @@ from .rotas_campo import roteador as roteador_campo
 from .rotas_campo import roteador_da_campanha
 from .rotas_designacoes import roteador as roteador_designacoes
 from .rotas_eventos import roteador as roteador_eventos
+from .rotas_fotos import roteador as roteador_fotos
 from .rotas_login import roteador as roteador_login
 from .rotas_partes import roteador as roteador_partes
 from .rotas_pessoas import roteador as roteador_pessoas
@@ -80,6 +82,7 @@ app.include_router(roteador_usuarios)
 app.include_router(roteador_eventos)
 app.include_router(roteador_territorio)
 app.include_router(roteador_campo)
+app.include_router(roteador_fotos)
 app.include_router(roteador_da_campanha)
 
 # Teto para o corpo de uma requisição. O maior corpo legítimo hoje é o
@@ -91,6 +94,11 @@ app.include_router(roteador_da_campanha)
 # número, ou acrescentar um campo por parte, precisa conferir aquela conta
 # antes.
 TAMANHO_MAXIMO_DO_CORPO = 4096
+
+# As fotos dos territórios são a única exceção, e só nas rotas de envio:
+# até 3 MB. O corpo só é lido depois de a sessão e o CSRF serem conferidos.
+TAMANHO_MAXIMO_DA_FOTO = 3 * 1024 * 1024
+ROTA_DE_FOTO = re.compile(r"^/api/(territorios/\d+/foto|mapa-dos-territorios)$")
 
 
 @app.middleware("http")
@@ -143,7 +151,12 @@ async def limitar_tamanho_do_corpo(request: Request, seguir: Any) -> Any:
         except ValueError:
             tamanho = TAMANHO_MAXIMO_DO_CORPO + 1
 
-        if tamanho > TAMANHO_MAXIMO_DO_CORPO:
+        limite = (
+            TAMANHO_MAXIMO_DA_FOTO
+            if request.method == "PUT" and ROTA_DE_FOTO.match(request.url.path)
+            else TAMANHO_MAXIMO_DO_CORPO
+        )
+        if tamanho > limite:
             return JSONResponse(
                 status_code=status.HTTP_413_CONTENT_TOO_LARGE,
                 content={"detail": "corpo_grande_demais"},

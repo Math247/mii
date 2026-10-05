@@ -8,13 +8,16 @@ import {
   type EstadoDaRodada,
   encerrarCampanha,
   FalhaNaApi,
+  type FotosExistentes,
   iniciarCampanha,
   listarDiasDoCampo,
   listarDirigentes,
+  listarFotos,
   listarTerritorios,
   registrarFeito,
   type Territorio,
   type Troca,
+  urlDaFoto,
 } from "../api/cliente";
 import { hojeLocal } from "../ausencias";
 import { AbasDoTerritorio } from "../componentes/AbasDoTerritorio";
@@ -58,6 +61,10 @@ export function Rodada({ podeAlterar }: { podeAlterar: boolean }) {
   const [erro, setErro] = useState<string | null>(null);
   const [recado, setRecado] = useState<string | null>(null);
   const [precisam, setPrecisam] = useState<Precisa[]>([]);
+  const [fotos, setFotos] = useState<FotosExistentes>({
+    geral: false,
+    territorios: [],
+  });
 
   const carregar = useCallback(async () => {
     try {
@@ -73,6 +80,12 @@ export function Rodada({ podeAlterar }: { podeAlterar: boolean }) {
       setRodada(r);
     } catch {
       setErro("Não foi possível carregar a rodada.");
+    }
+    // As fotos são um complemento: se não carregarem, a rodada segue.
+    try {
+      setFotos(await listarFotos());
+    } catch {
+      setFotos({ geral: false, territorios: [] });
     }
   }, []);
 
@@ -282,6 +295,13 @@ export function Rodada({ podeAlterar }: { podeAlterar: boolean }) {
         <h2 id="situacao" className={telas.tituloDaSecao}>
           Situação dos territórios
         </h2>
+        {fotos.geral && (
+          <p className={telas.apoio}>
+            <a href={urlDaFoto("geral")} target="_blank" rel="noopener noreferrer">
+              Ver o mapa dos territórios
+            </a>
+          </p>
+        )}
         {territorios.length === 0 ? (
           <p className={telas.apoio}>Nenhum território cadastrado.</p>
         ) : (
@@ -303,6 +323,18 @@ export function Rodada({ podeAlterar }: { podeAlterar: boolean }) {
                       Território {t.numero}
                     </span>
                     <span className={lista.papel}>
+                      {fotos.territorios.includes(t.id) && (
+                        <a
+                          href={urlDaFoto(t.id)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          Ver a foto{" "}
+                          <span className={telas.soLeitor}>
+                            do território {t.numero}
+                          </span>
+                        </a>
+                      )}
                       {feito
                         ? `Feito em ${dataCurta(feito.data)} por ${nomeDe(feito.dirigente_id)}`
                         : maos.length > 0
@@ -352,9 +384,8 @@ function EmAndamento({
             className={`${botoes.botao} ${botoes.primario}`}
             onClick={() => void aoTerminar(data)}
           >
-            Terminou
+            Terminou{" "}
             <span className={telas.soLeitor}>
-              {" "}
               {titulo}, {apoio}
             </span>
           </button>
