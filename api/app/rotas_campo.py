@@ -48,7 +48,8 @@ class FeitoResposta(BaseModel):
 class AtribuicaoResposta(BaseModel):
     id: int
     territorio_id: int
-    dirigente_id: int
+    # Vazio: o território é do dia, de todos os dirigentes fixos dele.
+    dirigente_id: int | None
     dia_da_semana: int
     inicio: datetime.date
 
@@ -109,7 +110,7 @@ class NovoFeito(BaseModel):
 
 
 class Precisa(BaseModel):
-    dirigente_id: int
+    dirigente_id: int | None
     dia_da_semana: int
 
 
@@ -136,7 +137,8 @@ def feito(dados: NovoFeito, _: ExigeAdministrador, __: ExigeCsrf) -> FeitoRegist
             status_code=status.HTTP_409_CONFLICT,
             detail={
                 "codigo": "troca_pendente",
-                "com": erro.com,
+                "com_dirigente": erro.com_dirigente,
+                "com_dia": erro.com_dia,
                 "deixou": erro.deixou,
             },
             headers={"Cache-Control": "no-store"},
@@ -150,7 +152,8 @@ def feito(dados: NovoFeito, _: ExigeAdministrador, __: ExigeCsrf) -> FeitoRegist
 
 
 class NovaAtribuicao(BaseModel):
-    dirigente_id: int = Field(gt=0)
+    # Vazio nos dias com dirigente fixo: o território é do dia.
+    dirigente_id: int | None = Field(default=None, gt=0)
     dia_da_semana: Dia
     territorio_id: int = Field(gt=0)
     data: Data
@@ -172,4 +175,6 @@ def atribuir(
         raise recusa("territorio_invalido") from erro
     except NaoEDirigente as erro:
         raise recusa("nao_e_dirigente") from erro
+    except campo.DirigenteObrigatorio as erro:
+        raise recusa("dirigente_obrigatorio") from erro
     return AtribuicaoFeita(avisos=r.avisos)

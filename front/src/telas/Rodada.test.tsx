@@ -112,12 +112,47 @@ describe("a rodada", () => {
     });
   });
 
+  it("na terça, o território é do dia: não pede dirigente", async () => {
+    abrir();
+    const usuario = userEvent.setup();
+    await screen.findByText(/Nenhuma rodada/);
+    await usuario.selectOptions(screen.getByLabelText("Dia"), "Quarta");
+    expect(screen.queryByLabelText("Dirigente")).toBeNull();
+    expect(screen.getByText(/O território é do dia/)).toBeInTheDocument();
+    await usuario.selectOptions(
+      screen.getByLabelText("Território", { selector: "#dar-territorio" }),
+      "Território 7",
+    );
+    await usuario.click(screen.getByRole("button", { name: "Dar território" }));
+    const atribuicao = pedidos.find((p) => p.caminho === "/api/rodada/atribuicoes");
+    expect(atribuicao?.corpo).toMatchObject({ dia_da_semana: 3, territorio_id: 2 });
+    expect(atribuicao?.corpo?.dirigente_id ?? null).toBeNull();
+  });
+
+  it("fora de um dia com dirigente fixo, pede quem recebe", async () => {
+    abrir();
+    const usuario = userEvent.setup();
+    await screen.findByText(/Nenhuma rodada/);
+    await usuario.selectOptions(screen.getByLabelText("Dia"), "Sábado");
+    expect(screen.getByLabelText("Dirigente")).toBeInTheDocument();
+  });
+
   it("fez o de outro: pergunta a troca e repete o pedido com a escolha", async () => {
     let primeira = true;
     respostaDoFeito = () => {
       if (primeira) {
         primeira = false;
-        return json({ detail: { codigo: "troca_pendente", com: 11, deixou: 1 } }, 409);
+        return json(
+          {
+            detail: {
+              codigo: "troca_pendente",
+              com_dirigente: 11,
+              com_dia: 4,
+              deixou: 1,
+            },
+          },
+          409,
+        );
       }
       return json({ rodada_encerrada: false, precisam_de_territorio: [] }, 201);
     };

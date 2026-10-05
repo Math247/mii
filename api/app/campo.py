@@ -32,10 +32,15 @@ class TrocaPendente(Exception):
     A tela pergunta o que fazer e repete o pedido com a escolha.
     """
 
-    def __init__(self, com: int, deixou: int) -> None:
+    def __init__(self, com_dirigente: int | None, com_dia: int, deixou: int) -> None:
         super().__init__("troca pendente")
-        self.com = com
+        self.com_dirigente = com_dirigente
+        self.com_dia = com_dia
         self.deixou = deixou
+
+
+class DirigenteObrigatorio(ValueError):
+    """O dia não tem dirigente fixo: é preciso dizer quem recebe o território."""
 
 
 class TrocaInvalida(ValueError):
@@ -95,7 +100,8 @@ class Feito:
 class Atribuicao:
     id: int
     territorio_id: int
-    dirigente_id: int
+    # Vazio: o território é do dia, de todos os dirigentes fixos dele.
+    dirigente_id: int | None
     dia_da_semana: int
     inicio: datetime.date
 
@@ -138,7 +144,13 @@ def _abertas(cursor: psycopg.Cursor[Any], rodada_id: int) -> list[Atribuicao]:
         (rodada_id,),
     )
     return [
-        Atribuicao(int(f[0]), int(f[1]), int(f[2]), int(f[3]), f[4])
+        Atribuicao(
+            int(f[0]),
+            int(f[1]),
+            None if f[2] is None else int(f[2]),
+            int(f[3]),
+            f[4],
+        )
         for f in cursor.fetchall()
     ]
 
@@ -155,6 +167,12 @@ def _preferencias(cursor: psycopg.Cursor[Any], dia: int) -> list[int]:
         (dia,),
     )
     return [int(f[0]) for f in cursor.fetchall()]
+
+
+def _dia_compartilhado(cursor: psycopg.Cursor[Any], dia: int) -> bool:
+    """O dia tem dirigentes fixos: o território é do dia, e não de um deles."""
+    cursor.execute("SELECT 1 FROM dirigente_do_dia WHERE dia_da_semana = %s", (dia,))
+    return cursor.fetchone() is not None
 
 
 def _conferir_dirigente(cursor: psycopg.Cursor[Any], dirigente_id: int) -> None:
@@ -211,7 +229,8 @@ def propor(dia: int) -> tuple[int | None, str]:
 class ResultadoDoFeito:
     rodada_encerrada: bool = False
     # Quem ficou sem território e precisa de um novo: (dirigente, dia da semana).
-    precisam: list[tuple[int, int]] = field(default_factory=list)
+    # Dirigente vazio: o território do dia.
+    precisam: list[tuple[int | None, int]] = field(default_factory=list)
 
 
 def _fechar(
@@ -228,7 +247,7 @@ def _abrir(
     cursor: psycopg.Cursor[Any],
     rodada_id: int,
     territorio_id: int,
-    dirigente_id: int,
+    dirigente_id: int | None,
     dia: int,
     data: datetime.date,
 ) -> None:
@@ -265,19 +284,24 @@ def registrar_feito(
             raise JaFeito
 
         abertas = _abertas(cursor, rodada_id)
+        # O território do dia (sem dirigente) vale para todos os dirigentes
+        # dele; nos outros dias, é o do próprio dirigente.
         minha = next(
             (
                 a
                 for a in abertas
-                if a.dirigente_id == dirigente_id and a.dia_da_semana == dia
+                if a.dia_da_semana == dia
+                and (a.dirigente_id is None or a.dirigente_id == dirigente_id)
             ),
             None,
         )
+        # Quem mais tem este território em mãos (outro dia ou outro dirigente).
         alheia = next(
             (
                 a
                 for a in abertas
-                if a.territorio_id == territorio_id and a.dirigente_id != dirigente_id
+                if a.territorio_id == territorio_id
+                and (minha is None or a.id != minha.id)
             ),
             None,
         )
@@ -288,7 +312,9 @@ def registrar_feito(
             else None
         )
         if alheia is not None and deixada is not None and troca is None:
-            raise TrocaPendente(alheia.dirigente_id, deixada.territorio_id)
+            raise TrocaPendente(
+                alheia.dirigente_id, alheia.dia_da_semana, deixada.territorio_id
+            )
 
         cursor.execute(
             "INSERT INTO territorio_feito"
@@ -298,7 +324,7 @@ def registrar_feito(
 
         if minha is not None and deixada is None:
             _fechar(cursor, minha.id, data, "terminou")
-            resultado.precisam.append((dirigente_id, minha.dia_da_semana))
+            resultado.precisam.append((minha.dirigente_id, minha.dia_da_semana))
         if alheia is not None:
             if deixada is not None and troca == "outro_fica_com_o_meu":
                 _fechar(cursor, alheia.id, data, "trocada")
@@ -311,7 +337,7 @@ def registrar_feito(
                     alheia.dia_da_semana,
                     data,
                 )
-                resultado.precisam.append((dirigente_id, deixada.dia_da_semana))
+                resultado.precisam.append((deixada.dirigente_id, deixada.dia_da_semana))
             else:
                 motivo = "trocada" if deixada is not None else "terminou"
                 _fechar(cursor, alheia.id, data, motivo)
@@ -334,20 +360,37 @@ class ResultadoDaAtribuicao:
 
 
 def atribuir(
-    dirigente_id: int, dia: int, territorio_id: int, data: datetime.date
+    dirigente_id: int | None, dia: int, territorio_id: int, data: datetime.date
 ) -> ResultadoDaAtribuicao:
-    """Dá o território ao dirigente naquele dia, no lugar do que ele tinha."""
+    """Dá o território ao dia (se ele tem dirigentes fixos) ou ao dirigente.
+
+    Nos dias com dirigente fixo, como a terça, o território é **do dia**:
+    vale para todos os dirigentes dele, e o `dirigente_id` informado é
+    ignorado. Nos outros, como o fim de semana, é preciso dizer quem recebe.
+    Em ambos, substitui o que havia no lugar.
+    """
     resultado = ResultadoDaAtribuicao()
     with conexao() as conn, conn.cursor() as cursor:
         _conferir_territorio(cursor, territorio_id)
-        _conferir_dirigente(cursor, dirigente_id)
+        if _dia_compartilhado(cursor, dia):
+            dirigente_id = None
+        elif dirigente_id is None:
+            raise DirigenteObrigatorio
+        else:
+            _conferir_dirigente(cursor, dirigente_id)
         rodada_id = _rodada_ativa(cursor, data)
         feitos = {f.territorio_id for f in _feitos(cursor, rodada_id)}
         abertas = _abertas(cursor, rodada_id)
+        anterior = next(
+            (
+                a
+                for a in abertas
+                if a.dia_da_semana == dia and a.dirigente_id == dirigente_id
+            ),
+            None,
+        )
         em_maos = {
-            a.territorio_id
-            for a in abertas
-            if not (a.dirigente_id == dirigente_id and a.dia_da_semana == dia)
+            a.territorio_id for a in abertas if anterior is None or a.id != anterior.id
         }
         proposto, _ = proxima(
             _preferencias(cursor, dia), _ativos(cursor), feitos, em_maos
@@ -359,14 +402,6 @@ def atribuir(
         elif proposto is not None and proposto != territorio_id:
             resultado.avisos.append("fora_da_ordem")
 
-        anterior = next(
-            (
-                a
-                for a in abertas
-                if a.dirigente_id == dirigente_id and a.dia_da_semana == dia
-            ),
-            None,
-        )
         if anterior is not None:
             _fechar(cursor, anterior.id, data, "substituida")
         _abrir(cursor, rodada_id, territorio_id, dirigente_id, dia, data)

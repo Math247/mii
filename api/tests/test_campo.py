@@ -1,12 +1,13 @@
 """A rodada do campo: a regra pura e as rotas."""
 
 from collections.abc import Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
 
+from app import campo
 from app.banco import conexao
 from app.campo import proxima
 from app.csrf import CABECALHO
@@ -63,6 +64,9 @@ class Cenario:
     t: list[int]  # três territórios de teste
     a: int  # dirigentes de teste
     b: int
+    # Dias tratados como "território do dia" (com dirigente fixo). Vazio por
+    # padrão: a configuração real do banco não pode mudar o resultado.
+    compartilhados: set[int] = field(default_factory=set)
 
     def feito(
         self, territorio: int, quem: int, data: str = QUARTA, **extra: Any
@@ -76,7 +80,9 @@ class Cenario:
             "/api/rodada/feitos", json=corpo, headers=_csrf(self.cliente)
         )
 
-    def atribuir(self, quem: int, dia: int, territorio: int, data: str = QUARTA) -> Any:
+    def atribuir(
+        self, quem: int | None, dia: int, territorio: int, data: str = QUARTA
+    ) -> Any:
         corpo = {
             "dirigente_id": quem,
             "dia_da_semana": dia,
@@ -90,8 +96,8 @@ class Cenario:
     def estado(self) -> dict[str, Any]:
         return dict(self.cliente.get("/api/rodada").json())
 
-    def maos(self) -> dict[int, int]:
-        """territorio -> dirigente, só do que está em mãos."""
+    def maos(self) -> dict[int, int | None]:
+        """territorio -> dirigente (vazio: do dia), só do que está em mãos."""
         return {
             a["territorio_id"]: a["dirigente_id"] for a in self.estado()["atribuicoes"]
         }
@@ -99,7 +105,10 @@ class Cenario:
 
 @pytest.fixture
 def cenario(
-    cliente: TestClient, administrador: None, criadas: list[int]
+    cliente: TestClient,
+    administrador: None,
+    criadas: list[int],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> Iterator[Cenario]:
     with conexao() as conn, conn.cursor() as cursor:
         cursor.execute("SELECT coalesce(max(id), 0) FROM rodada")
@@ -124,7 +133,11 @@ def cenario(
         dirigentes.append(r.json()["id"])
         criadas.append(r.json()["id"])
 
-    yield Cenario(cliente, ids, dirigentes[0], dirigentes[1])
+    c = Cenario(cliente, ids, dirigentes[0], dirigentes[1])
+    monkeypatch.setattr(
+        campo, "_dia_compartilhado", lambda _cur, dia: dia in c.compartilhados
+    )
+    yield c
 
     # Antes de `criadas` apagar as pessoas: a rodada as referencia.
     with conexao() as conn, conn.cursor() as cursor:
@@ -191,7 +204,12 @@ def test_fez_outro_pergunta_a_troca(cenario: Cenario) -> None:
     r = cenario.feito(t2, cenario.a)  # A fez o de B
     assert r.status_code == 409
     detalhe = r.json()["detail"]
-    assert detalhe == {"codigo": "troca_pendente", "com": cenario.b, "deixou": t1}
+    assert detalhe == {
+        "codigo": "troca_pendente",
+        "com_dirigente": cenario.b,
+        "com_dia": 4,
+        "deixou": t1,
+    }
     # Nada foi gravado enquanto a pergunta não é respondida.
     assert not any(f["territorio_id"] == t2 for f in cenario.estado()["feitos"])
 
@@ -300,3 +318,46 @@ def test_ultimo_territorio_encerra_a_rodada(cenario: Cenario) -> None:
     assert r.json()["rodada_encerrada"] is True
     # A rodada fechou: não há mais rodada em andamento.
     assert cenario.estado()["rodada_id"] is None
+
+
+@pytest.mark.banco
+def test_na_terca_o_territorio_e_do_dia_e_nao_de_cada_dirigente(
+    cenario: Cenario,
+) -> None:
+    cenario.compartilhados = {3}
+    t1, t2, _ = cenario.t
+    cenario.atribuir(cenario.a, 3, t1)
+    # Sem dirigente: vale para todos os dirigentes do dia.
+    assert cenario.maos() == {t1: None}
+    # O outro dirigente da terça dá outro: substitui o do dia, não soma.
+    cenario.atribuir(cenario.b, 3, t2)
+    assert cenario.maos() == {t2: None}
+
+
+@pytest.mark.banco
+def test_o_dirigente_do_dia_termina_o_territorio_do_dia(cenario: Cenario) -> None:
+    cenario.compartilhados = {3}
+    t1, _, _ = cenario.t
+    cenario.atribuir(cenario.a, 3, t1)
+    r = cenario.feito(t1, cenario.b)  # quem dirigiu foi o outro da terça
+    assert r.status_code == 201
+    assert r.json()["precisam_de_territorio"] == [
+        {"dirigente_id": None, "dia_da_semana": 3}
+    ]
+    assert cenario.maos() == {}
+
+
+@pytest.mark.banco
+def test_dia_sem_dirigente_fixo_exige_quem_recebe(cenario: Cenario) -> None:
+    t1, _, _ = cenario.t
+    r = cenario.atribuir(None, 4, t1)  # a quinta não tem dirigente fixo
+    assert r.status_code == 422
+    assert r.json()["detail"] == "dirigente_obrigatorio"
+
+
+@pytest.mark.banco
+def test_no_fim_de_semana_cada_dirigente_tem_o_seu(cenario: Cenario) -> None:
+    t1, t2, _ = cenario.t
+    cenario.atribuir(cenario.a, 6, t1)
+    cenario.atribuir(cenario.b, 6, t2)
+    assert cenario.maos() == {t1: cenario.a, t2: cenario.b}
