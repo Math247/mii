@@ -585,9 +585,12 @@ function Formulario({
         ? { ...antes, atualizando: true }
         : { nome: "carregando" },
     );
-    // `em` é a própria data da reunião: é nela que se pergunta quem está
-    // ausente. Sem data, ninguém é marcado -- a tela não tem a pergunta.
-    buscarFila(sem, sem)
+    // A fila é sempre a do histórico inteiro (primeiro argumento nulo): ela
+    // depende do que foi salvo, e não da semana que a tela mostra. Com
+    // `sem`, navegar de uma semana gravada para outra mudaria a fila a
+    // cada clique. `em` é a data da reunião: é nela que se pergunta quem
+    // está ausente. Sem data, ninguém é marcado.
+    buscarFila(null, sem)
       .then(
         (lista) => vale && setFila({ nome: "pronta", fila: lista, atualizando: false }),
       )
@@ -672,7 +675,7 @@ function Formulario({
         ? { ...antes, atualizando: true }
         : { nome: "carregando" },
     );
-    buscarFilasDosIrmaos(sem, sem)
+    buscarFilasDosIrmaos(null, sem)
       .then(
         (filas) =>
           vale && setFilasDosIrmaos({ nome: "pronta", filas, atualizando: false }),
