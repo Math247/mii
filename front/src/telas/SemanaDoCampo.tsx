@@ -126,10 +126,18 @@ export function SemanaDoCampo({
     return (doRascunho ?? escolhida ?? salva ?? l.variantes[0]) as Saida;
   };
 
-  const vazios = lugares.filter(
-    (l) => !emMaosDoLugar(l) && !rascunhos[chaveDoLugar(l.dia, l.posicao)],
-  );
+  // O que o Preencher refaz: as saídas vazias e as que só têm uma proposta do Mii
+  // (que pode ter ficado velha, por exemplo depois de trocar a casa do domingo).
+  // O que o dono escolheu na mão fica, e é reservado.
+  const vazios = lugares.filter((l) => {
+    const rascunho = rascunhos[chaveDoLugar(l.dia, l.posicao)];
+    return !emMaosDoLugar(l) && (!rascunho || rascunho.origem === "proposto");
+  });
   const reservados = () => Object.values(rascunhos).map((r) => r.territorioId);
+  const reservadosPeloDono = () =>
+    Object.values(rascunhos)
+      .filter((r) => r.origem === "escolhido")
+      .map((r) => r.territorioId);
   const lugarDaSaida = (saidaId: number) =>
     lugares.find((l) => l.variantes.some((v) => v.id === saidaId));
   const chavesParaSalvar = lugares
@@ -157,14 +165,50 @@ export function SemanaDoCampo({
     });
   }
 
-  function trocarSaida(l: Lugar, saidaId: number) {
+  async function trocarSaida(l: Lugar, saidaId: number) {
     const chave = chaveDoLugar(l.dia, l.posicao);
     const salva = emMaosDoLugar(l);
+    const rascunho = rascunhos[chave];
     setEscolhidas((e) => ({ ...e, [chave]: saidaId }));
     setAvisos((a) => ({ ...a, [chave]: [] }));
+    if (rascunho?.origem === "proposto") {
+      // A proposta era para a outra casa, com a lista dela: propõe de novo, agora
+      // para a casa escolhida, e não deixa um território de fora do que ela usa.
+      setOcupado(true);
+      try {
+        const outros = Object.entries(rascunhos)
+          .filter(([c]) => c !== chave)
+          .map(([, r]) => r.territorioId);
+        const [nova] = await buscarPropostas([saidaId], outros);
+        setRascunhos((atuais) => {
+          const proximos = { ...atuais };
+          if (nova && nova.territorio_id !== null) {
+            proximos[chave] = {
+              saidaId,
+              territorioId: nova.territorio_id,
+              origem: "proposto",
+              motivo: nova.motivo,
+            };
+          } else {
+            delete proximos[chave];
+          }
+          return proximos;
+        });
+        destacar([chave]);
+      } catch {
+        setRascunhos((atuais) => {
+          const proximos = { ...atuais };
+          delete proximos[chave];
+          return proximos;
+        });
+        falhar("Não foi possível propor o território para esta saída: use Preencher.");
+      } finally {
+        setOcupado(false);
+      }
+      return;
+    }
     setRascunhos((atuais) => {
       const proximos = { ...atuais };
-      const rascunho = atuais[chave];
       if (rascunho) {
         proximos[chave] = { ...rascunho, saidaId };
       } else if (salva && salva.saida_id !== saidaId) {
@@ -188,7 +232,7 @@ export function SemanaDoCampo({
     try {
       const propostas = await buscarPropostas(
         vazios.map((l) => saidaDe(l).id),
-        reservados(),
+        reservadosPeloDono(),
       );
       const novos: Record<string, Rascunho> = {};
       const semLivre: string[] = [];
@@ -297,25 +341,24 @@ export function SemanaDoCampo({
     }
     setOcupado(true);
     try {
-      const r = await registrarFeito({
+      await registrarFeito({
         territorio_id: atribuicao.territorio_id,
         data,
         dirigente_id: quem,
         saida_id: atribuicao.saida_id ?? undefined,
       });
       const numeroTerminado = numeroDe(atribuicao.territorio_id);
-      // Quem ficou vazio: o lugar que terminou e os dos dias que o servidor diz
-      // que precisam de território (uma troca pode esvaziar outro), conforme o
-      // que está em mãos agora.
+      // Quem ficou vazio: as saídas que tinham território em mãos e já não têm
+      // (a que terminou, e a que uma troca esvaziou). Uma saída que já estava
+      // vazia antes, como a outra do domingo, não é tocada: o dono a preenche
+      // quando quiser.
       const fresco = await buscarCampo();
       await recarregar();
-      const diasVazios = new Set([
-        l.dia,
-        ...r.precisam_de_territorio.map((p) => p.dia_da_semana),
-      ]);
       const aProporLugares = lugares.filter(
         (x) =>
-          diasVazios.has(x.dia) &&
+          atribuicoes.some(
+            (a) => a.dia_da_semana === x.dia && a.posicao === x.posicao,
+          ) &&
           !fresco.atribuicoes.some(
             (a: Atribuicao) => a.dia_da_semana === x.dia && a.posicao === x.posicao,
           ) &&
@@ -461,7 +504,7 @@ export function SemanaDoCampo({
                           id={idDaSaida}
                           className={campos.campo}
                           value={saida.id}
-                          onChange={(e) => trocarSaida(l, Number(e.target.value))}
+                          onChange={(e) => void trocarSaida(l, Number(e.target.value))}
                           disabled={ocupado}
                         >
                           {l.variantes.map((v) => (

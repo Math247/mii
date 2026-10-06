@@ -390,6 +390,31 @@ describe("terminar um território", () => {
     expect(propostasPedidas()[0]?.getAll("saidas")).toEqual(["23"]);
   });
 
+  it("no domingo, terminar a saída 1 não propõe nada para a saída 2, que já estava vazia", async () => {
+    diasDoCampo = [DOMINGO];
+    campo = { ...SEM_NADA, atribuicoes: [atribuicao(2, 7, 1, 22)] };
+    respostaDoFeito = () => {
+      campo = { ...campo, atribuicoes: [] };
+      return json(
+        { precisam_de_territorio: [{ dirigente_id: null, dia_da_semana: 7 }] },
+        201,
+      );
+    };
+    abrir();
+    const usuario = userEvent.setup();
+    await usuario.selectOptions(
+      await screen.findByLabelText(/Quem dirigiu: Território 7, domingo 1/),
+      "Irmão Beta",
+    );
+    await usuario.click(
+      screen.getByRole("button", { name: /Terminou Território 7, domingo 1/ }),
+    );
+    await screen.findByText(/Proposto pelo Mii/);
+    // Só a saída 1 foi pedida, e só ela tem proposta: a saída 2 fica como estava.
+    expect(propostasPedidas()[0]?.getAll("saidas")).toEqual(["22"]);
+    expect(screen.getAllByText(/Proposto pelo Mii/)).toHaveLength(1);
+  });
+
   it("fez o de outro: pergunta a troca e repete o pedido com a escolha", async () => {
     let primeira = true;
     respostaDoFeito = () => {
@@ -594,6 +619,40 @@ describe("a semana do campo", () => {
     await usuario.click(screen.getByRole("button", { name: "Preencher" }));
     await screen.findByText(/Preenchi domingo 1 e domingo 2/);
     expect(propostasPedidas()[0]?.getAll("saidas")).toEqual(["22", "24"]);
+  });
+
+  it("trocar a casa de uma proposta do Mii propõe de novo para a casa escolhida", async () => {
+    diasDoCampo = [DOMINGO];
+    abrir();
+    const usuario = userEvent.setup();
+    await usuario.click(await screen.findByRole("button", { name: "Preencher" }));
+    await screen.findByText(/Preenchi domingo 1 e domingo 2/);
+    // A proposta saiu para a Casa A (a primeira). Trocar para a Casa B refaz.
+    await usuario.selectOptions(screen.getByLabelText("Saída de domingo 2"), "Casa B");
+    await vi.waitFor(() => expect(propostasPedidas()).toHaveLength(2));
+    expect(propostasPedidas()[1]?.getAll("saidas")).toEqual(["24"]);
+    // A nova proposta é do Mii, e não uma escolha do dono nem um território de fora.
+    expect(screen.getAllByText(/Proposto pelo Mii/)).toHaveLength(2);
+    // O território novo é o que a Casa B usa (o 7), e não o da Casa A (o 3).
+    expect(screen.getByLabelText("Território de domingo 2")).toHaveValue("2");
+  });
+
+  it("Preencher refaz as propostas do Mii e só reserva o que o dono escolheu", async () => {
+    diasDoCampo = [SABADO, DOMINGO];
+    abrir();
+    const usuario = userEvent.setup();
+    await usuario.selectOptions(
+      await screen.findByLabelText("Território de sábado"),
+      "Território 7",
+    );
+    await usuario.click(screen.getByRole("button", { name: "Preencher" }));
+    await screen.findByText(/Preenchi domingo 1 e domingo 2/);
+    await usuario.click(screen.getByRole("button", { name: "Preencher" }));
+    await vi.waitFor(() => expect(propostasPedidas()).toHaveLength(2));
+    const segunda = propostasPedidas()[1];
+    // As propostas do primeiro Preencher voltam a ser pedidas; só o do dono fica.
+    expect(segunda?.getAll("saidas")).toEqual(["22", "23"]);
+    expect(segunda?.getAll("reservados")).toEqual(["2"]);
   });
 
   it("Preencher mantém o que o dono já escolheu e o reserva", async () => {
