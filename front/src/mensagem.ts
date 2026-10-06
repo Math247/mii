@@ -7,8 +7,8 @@ export type LinhaDaMensagem = {
   data: string;
   /** Quem dirige; vazio quando ainda não se escolheu. */
   dirigente: string | null;
-  /** Com "@" (o dirigente fixo, marcado no grupo) ou sem (fim de semana). */
-  marcar: boolean;
+  /** A casa da saída, quando a saída tem opções (as casas do domingo). */
+  casa?: string | null;
   /** O número do território; vazio quando o dia ainda não tem um. */
   territorio: number | null;
 };
@@ -36,18 +36,22 @@ export function segundaDaSemana(iso: string): string {
  *     Os territórios da semana 28/09:
  *
  *     - Terça (@Dirigente) - 24
- *     - Sábado(Dirigente) - 21
+ *     - Sábado (@Dirigente) - 21
+ *     - Domingo (Casa, @Dirigente) - 22
  *
- * Nos dias do dirigente fixo, ele é marcado com "@" e há um espaço antes
- * do parêntese; nos outros (o fim de semana), o nome vai sem "@" e colado.
- * Sem dirigente escolhido, o parêntese some. Sem território, vai um traço.
+ * O dirigente é sempre marcado com "@", em qualquer dia, e há um espaço antes
+ * do parêntese. Na saída com casa, a casa vem antes do dirigente. Sem dirigente
+ * nem casa, o parêntese some. Sem território, vai um traço.
  */
 export function mensagemDeSegunda(segunda: string, linhas: LinhaDaMensagem[]): string {
   const cabecalho = `Os territórios da semana ${dataCurta(segunda).slice(0, 5)}:`;
   const corpo = linhas.map((l) => {
     const dia = nomeDoDia(l.data);
-    const quem =
-      l.dirigente === null ? "" : l.marcar ? ` (@${l.dirigente})` : `(${l.dirigente})`;
+    const partes = [
+      l.casa ?? null,
+      l.dirigente === null ? null : `@${l.dirigente}`,
+    ].filter((x): x is string => x !== null);
+    const quem = partes.length > 0 ? ` (${partes.join(", ")})` : "";
     return `- ${dia}${quem} - ${l.territorio ?? SEM_TERRITORIO}`;
   });
   return [cabecalho, "", ...corpo].join("\n");

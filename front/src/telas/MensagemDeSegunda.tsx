@@ -50,8 +50,8 @@ function sugerido(dia: DiaDoCampo): number | "" {
 
 /**
  * A mensagem de segunda: o texto que o dono manda no grupo com o território
- * de cada dia. O "@" do WhatsApp é feito por ele no grupo, ao colar; aqui o
- * nome vai escrito depois do "@" para facilitar a marcação.
+ * de cada dia. O dirigente vai escrito depois do "@" em todos os dias, para
+ * facilitar a marcação no grupo.
  *
  * Usa o que foi **salvo** na semana do campo, e não os rascunhos: uma mensagem
  * com um território que ninguém gravou seria um erro silencioso. Os dados vêm
@@ -60,7 +60,7 @@ function sugerido(dia: DiaDoCampo): number | "" {
  * Um dia com mais de uma saída (o domingo) tem uma linha por saída, e **cada
  * saída tem o seu "Quem dirige"**. Onde a saída tem variantes (as casas), o
  * parêntese leva o nome da casa e, se você escolheu quem dirige, o dirigente
- * depois dela; nas outras, só o dirigente.
+ * (com "@") depois dela; nas outras, só o dirigente.
  */
 export function MensagemDeSegunda({
   territorios,
@@ -128,11 +128,10 @@ export function MensagemDeSegunda({
       const nomeDaCasa = casa
         ? variantes.find((v) => v.id === a?.saida_id)?.nome
         : undefined;
-      const quem = [nomeDaCasa, nome].filter((x): x is string => Boolean(x));
       return {
         data,
-        dirigente: quem.length > 0 ? quem.join(", ") : null,
-        marcar: d.dirigentes.length > 0 && !casa,
+        dirigente: nome,
+        casa: nomeDaCasa ?? null,
         territorio: numeroDe(a?.territorio_id),
       };
     });
@@ -245,8 +244,8 @@ export function MensagemDeSegunda({
         </button>
       </div>
       <p className={campos.apoio}>
-        Saída sem território mostra um traço: dê o território na semana do campo. A
-        marcação com "@" é feita por você no WhatsApp, ao colar.
+        Saída sem território mostra um traço: dê o território na semana do campo. A O
+        "@" já vai no texto; ao colar no WhatsApp, é só escolher a pessoa.
       </p>
     </section>
   );
