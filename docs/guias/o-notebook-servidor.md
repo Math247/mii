@@ -623,6 +623,131 @@ systemctl is-enabled docker unattended-upgrades
 sudo ufw status
 ```
 
+## 9. O Mii no notebook, só na rede de casa
+
+Com o servidor pronto, falta pôr o Mii nele. Este passo ainda **não** usa a
+internet: o Mii roda no notebook e só é visto de dentro da sua casa, por um
+túnel dentro do SSH. A publicação (Cloudflare Tunnel) vem depois.
+
+**Levar o código: uma deploy key, só de leitura.** O repositório é privado,
+então o notebook precisa de permissão para lê-lo. O jeito mais seguro não é
+dar a ele a sua senha do GitHub, e sim uma chave que só serve para este
+repositório e só para ler. **No notebook:**
+
+```
+ssh-keygen -t ed25519 -f ~/.ssh/mii_deploy -C "mii-server deploy key" -N ""
+cat ~/.ssh/mii_deploy.pub
+```
+
+O segundo comando mostra a parte **pública**, que pode ser copiada à
+vontade. Nunca mostre nem copie o arquivo `mii_deploy` sem o `.pub`: é a
+privada. No GitHub, em `Math247/mii` → **Settings** → **Deploy keys** →
+**Add deploy key**, cole a linha inteira (do `ssh-ed25519` ao comentário
+final) e **deixe desmarcado** "Allow write access". Depois, no notebook:
+
+```
+printf 'Host github.com\n    IdentityFile ~/.ssh/mii_deploy\n    IdentitiesOnly yes\n' >> ~/.ssh/config
+chmod 600 ~/.ssh/config
+git clone git@github.com:Math247/mii.git ~/mii
+```
+
+Na primeira conexão o SSH pergunta se confia no GitHub. Compare a
+impressão digital ED25519 com a publicada na documentação do GitHub antes
+de responder `yes`.
+
+**Os segredos: o `.env` de produção.** Ele nasce do `.env.example`, e a
+senha do banco é gerada no próprio notebook, para nunca passar por chat,
+e-mail ou anotação:
+
+```
+cd ~/mii
+cp .env.example .env
+chmod 600 .env
+SENHA=$(openssl rand -base64 32 | tr -d '/+=')
+sed -i "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=$SENHA|; s|^MII_AMBIENTE=.*|MII_AMBIENTE=producao|" .env
+unset SENHA
+```
+
+O `tr` tira `/`, `+` e `=` porque esses caracteres atrapalham quando a senha
+vira parte de uma URL de conexão. Para conferir **sem mostrar a senha**:
+
+```
+grep -v '^#' .env | grep -v '^$' | sed 's/^\(POSTGRES_PASSWORD=\).*/\1<oculta>/'
+git status --short
+```
+
+O primeiro mostra as variáveis, com a senha como `<oculta>`; o segundo **não
+pode mostrar nada**. Se o `.env` aparecesse ali como arquivo novo, o
+`.gitignore` não o estaria cobrindo, e a senha iria para o Git no próximo
+commit. O `MII_PROXIES_CONFIAVEIS` fica **vazio** por enquanto: não há proxy
+na frente da API, e esse campo decide em quem o sistema acredita quando ele
+diz o endereço do visitante. Será preenchido quando o Cloudflare Tunnel
+entrar.
+
+**Subir, migrar e criar a primeira conta.** O repositório já tem o Compose
+de produção, que difere do de desenvolvimento no que importa: não monta o
+código por volume, a imagem é a verdade, e **não publica nenhuma porta**. O
+banco e a API só se alcançam por dentro da rede do Docker, e os dois voltam
+sozinhos (`restart: unless-stopped`) quando o notebook reinicia.
+
+```
+docker compose -f docker-compose.producao.yml up -d --build
+docker compose -f docker-compose.producao.yml ps
+```
+
+A primeira vez constrói a imagem (compila o front com Node e instala as
+dependências do Python) e leva alguns minutos. O `ps` tem de mostrar `db` e
+`app` como `healthy`; o `app` pode ficar `starting` por alguns segundos. A
+coluna `PORTS` mostra só `8000/tcp` e `5432/tcp`, sem endereço nenhum na
+frente, e é isso que prova que nada foi aberto para fora.
+
+O banco nasce vazio. A migração cria as tabelas, e o `alembic current` confere
+que está na versão mais recente:
+
+```
+docker compose -f docker-compose.producao.yml run --rm migracao
+docker compose -f docker-compose.producao.yml run --rm migracao alembic current
+```
+
+A saída do segundo termina com um identificador seguido de `(head)`. Por
+último, a conta de administrador. O comando pede e-mail, papel e senha **no
+teclado**, sem ecoar, e grava só o hash; a senha não passa por variável de
+ambiente nem por argumento, porque assim ficaria no histórico do shell:
+
+```
+docker compose -f docker-compose.producao.yml exec app python -m app.criar_usuario
+```
+
+**Ver o Mii: um túnel dentro do SSH.** Como nenhuma porta está publicada,
+o navegador não alcança a API direto. O túnel resolve sem abrir nada: o seu
+computador abre uma porta local, e o SSH leva o que chegar nela até o
+container. **No seu computador**, não no notebook:
+
+```
+IP=$(ssh mii-server "docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' mii-producao-app-1")
+ssh -N -L 8080:$IP:8000 mii-server
+```
+
+O primeiro comando pergunta ao Docker o endereço do container da API dentro
+da rede dele. O segundo fica rodando **sem imprimir nada**, e é assim
+mesmo; o túnel vive enquanto ele estiver aberto. Escolhi a porta `8080` no
+seu computador para não colidir com a `8000` do Mii de desenvolvimento.
+Abra **http://localhost:8080** e entre com a conta que você criou.
+
+**Por que `localhost` e não o IP do notebook:** o cookie de sessão é `Secure`,
+e o navegador só o aceita em HTTP puro nesse endereço. Com o IP do notebook
+ele seria recusado, o login pareceria funcionar e a sessão não seguraria.
+**O endereço do container muda** se a API for recriada; se o túnel parar
+depois de um novo `up`, repita os dois comandos.
+
+**Por que o túnel, e não abrir a porta:** o Docker não respeita o `ufw` para
+portas publicadas (seção 6). Publicar a `8000` deixaria o login do Mii, em
+HTTP puro, aberto para a rede inteira, e o firewall que você montou na seção
+8 não protegeria isso. Pelo túnel, o notebook continua com tudo fechado.
+
+**O banco ainda é de teste.** Nenhum dado real entra aqui antes do backup com
+a restauração testada (item 10 do roteiro, ADR 0009).
+
 ## Quando mudar de casa
 
 O dono vai se mudar na virada do ano, e a boa notícia é que o Mii quase
@@ -666,9 +791,8 @@ O que muda é só a rede **de dentro** de casa:
 Estes passos já são parte do item 8 do roteiro, e serão feitos junto,
 com o capítulo de cada um:
 
-1. **O Mii no notebook, só na rede de casa.** O Compose de produção, com o
-   FastAPI servindo o front, rodando no notebook e acessível pelo endereço
-   do passo 3.
+1. **O Mii no notebook, só na rede de casa.** Feito: é o passo 9 acima,
+   com o Compose de produção e o acesso por túnel SSH.
 2. **Um teste com Quick Tunnel.** A Cloudflare dá um endereço aleatório e
    temporário, sem domínio. Serve para ver o Mii pela internet uma vez,
    com dados de teste.
