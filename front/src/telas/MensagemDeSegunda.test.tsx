@@ -226,13 +226,20 @@ describe("a mensagem de segunda", () => {
     fireEvent.change(await screen.findByLabelText("Uma data da semana"), {
       target: { value: "2026-09-28" },
     });
+    // Cada saída do domingo tem o seu "Quem dirige".
     await usuario.selectOptions(
-      await screen.findByLabelText("Quem dirige no domingo"),
+      await screen.findByLabelText("Quem dirige no domingo 1"),
       "Irmão Alfa",
+    );
+    // Sem dirigente na saída 2, a linha leva só o nome da casa.
+    expect(await texto()).toContain("- Domingo(Casa Clarice) - 24");
+    await usuario.selectOptions(
+      screen.getByLabelText("Quem dirige no domingo 2"),
+      "Irmão Beta",
     );
     const m = await texto();
     expect(m).toContain("- Domingo(Irmão Alfa) - 21");
-    expect(m).toContain("- Domingo(Casa Clarice) - 24");
+    expect(m).toContain("- Domingo(Casa Clarice, Irmão Beta) - 24");
     // Domingo 1 vem antes do domingo 2.
     expect(m.indexOf("Irmão Alfa) - 21")).toBeLessThan(m.indexOf("Casa Clarice"));
   });
