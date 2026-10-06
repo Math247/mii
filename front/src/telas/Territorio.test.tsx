@@ -52,7 +52,6 @@ beforeEach(() => {
             dia_da_semana: d,
             ativo: d !== 1,
             dirigentes: [],
-            preferencias: [],
           })),
         );
       if (caminho.startsWith("/api/dias-do-campo/"))
@@ -144,51 +143,21 @@ describe("os dias de campo", () => {
     expect(pedidos.find((p) => p.metodo === "PUT")?.corpo).toEqual({
       ativo: true,
       dirigentes: [10],
-      preferencias: [],
     });
   });
 
-  it("diz ao lado do botão que salvou, e que a preferência é opcional", async () => {
+  it("diz ao lado do botão que salvou", async () => {
     abrir("dias");
     await screen.findByRole("heading", { name: "Terça" });
-    expect(
-      screen.getAllByText(/Territórios preferidos \(opcional\)/).length,
-    ).toBeGreaterThan(0);
     const usuario = userEvent.setup();
     await usuario.click(screen.getByRole("button", { name: "Salvar terça" }));
     expect(await screen.findByText("✓ Terça salvo.")).toBeInTheDocument();
   });
 
-  it("a ordem em que se marcam os territórios é a ordem de preferência", async () => {
+  it("não tem mais preferência de territórios: o que cada saída aceita mora em Saídas", async () => {
     abrir("dias");
     await screen.findByRole("heading", { name: "Terça" });
-    const usuario = userEvent.setup();
-    await usuario.click(screen.getAllByLabelText("Território 7")[0] as HTMLElement);
-    await usuario.click(screen.getAllByLabelText("Território 3")[0] as HTMLElement);
-
-    expect(screen.getByText(/1º/)).toHaveTextContent("1º");
-    await usuario.click(screen.getByRole("button", { name: "Salvar terça" }));
-    const gravacao = pedidos.find((p) => p.metodo === "PUT");
-    expect(gravacao?.caminho).toBe("/api/dias-do-campo/2");
-    expect(gravacao?.corpo).toEqual({
-      ativo: true,
-      dirigentes: [],
-      preferencias: [2, 1],
-    });
-  });
-
-  it("tirar uma etiqueta tira o território da preferência", async () => {
-    abrir("dias");
-    await screen.findByRole("heading", { name: "Terça" });
-    const usuario = userEvent.setup();
-    await usuario.click(screen.getAllByLabelText("Território 7")[0] as HTMLElement);
-    await usuario.click(screen.getByRole("button", { name: "Tirar Território 7" }));
-    await usuario.click(screen.getByRole("button", { name: "Salvar terça" }));
-    expect(pedidos.find((p) => p.metodo === "PUT")?.corpo).toEqual({
-      ativo: true,
-      dirigentes: [],
-      preferencias: [],
-    });
+    expect(screen.queryByText(/preferidos/i)).toBeNull();
   });
 });
 

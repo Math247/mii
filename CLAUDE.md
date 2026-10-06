@@ -407,21 +407,25 @@ usando antes os em branco). Spec em `docs/design-system.md`.
 
 O item 17, Mensagens, foi adiado pelo dono e está em "No radar".
 
-**Fase 6 — Território** *(V1 entregue em PRs, aguardando merge do #41 em
-diante; requisitos em docs/requisitos-do-territorio.md)*
-23. [x] Território, V1: só o campo de casa em casa.
-    - 23.1 Cadastro: territórios (número e cor em `#rrggbb`), marca de
-      dirigente no cadastro do irmão (que pode não ter parte da Escola),
-      dias de campo (os sete ligam e desligam) com dirigentes fixos e
-      preferência opcional em multiselect (#38, #39)
-    - 23.2 A rodada: o que foi feito e o que cada dirigente tem em mãos,
-      proposta do próximo (preferido do dia, senão o de menor número),
-      Terminou, Fez outro com a troca escolhida pelo dono, a rodada fecha
-      sozinha (#40)
-    - Território do dia (a terça, com dois dirigentes, usa o mesmo), campanha
-      (pausa a rodada, interrompe o que está em mãos e retoma depois) e a
-      mensagem de segunda no modelo do dono (#41)
-    - Fotos: uma por território e uma geral, no Postgres (#45)
+**Fase 6 — Território** *(sem rodada desde o ADR 0010, de 06/10/2026;
+requisitos em docs/requisitos-do-territorio.md)*
+23. [x] Território: só o campo de casa em casa.
+    - Cadastro: territórios (número e cor em `#rrggbb`), marca de dirigente no
+      cadastro do irmão, dias de campo (os sete ligam e desligam) com
+      dirigentes fixos, fotos (uma por território e uma geral, no Postgres)
+    - **Saídas do campo, como cadastro** (aba Saídas): dia da semana, posição
+      nele (domingo 1, domingo 2), nome e a lista de territórios que a saída
+      **não pode** ou **só pode** usar. Saídas no mesmo dia e posição são
+      variantes (as casas do domingo): o dono escolhe uma por semana. Nenhuma
+      regra de território mora no código
+    - **A fila**: não há rodada. Cada saída leva o território feito há mais
+      tempo entre os que aceita; a fila começa zerada. Preencher distribui na
+      ordem da semana, sem repetir; o dono escolhe o que quiser e o Mii só avisa
+      (`com_outro`, `fora_do_grupo`, `fora_da_ordem`)
+    - Campanha: não pausa nada e não tem regra de fila (os ainda não feitos
+      desde o início já vêm primeiro, por serem os mais antigos)
+    - A mensagem de segunda tem uma linha por saída; na saída com casas, o
+      parêntese leva o nome da casa
 
 **No radar** *(pedidos do dono, sem fase definida)*
 

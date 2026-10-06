@@ -33,7 +33,7 @@ export function FormularioFeito({
   numeroDe: (id: number) => number | string;
   nomeDe: (id: number) => string;
   titularDe: (id: number | null, dia: number) => string;
-  aoRegistrar: (r: { rodada_encerrada: boolean }) => void;
+  aoRegistrar: () => void;
   aoFalhar: (mensagem: string) => void;
 }) {
   const [territorio, setTerritorio] = useState("");
@@ -43,7 +43,8 @@ export function FormularioFeito({
 
   async function enviar(dados: TrocaPendente["dados"], troca?: Troca) {
     try {
-      aoRegistrar(await registrarFeito({ ...dados, troca }));
+      await registrarFeito({ ...dados, troca });
+      aoRegistrar();
       setPendente(null);
       setTerritorio("");
     } catch (falha) {
@@ -61,7 +62,7 @@ export function FormularioFeito({
       }
       aoFalhar(
         falha instanceof FalhaNaApi && falha.detalhe === "ja_feito"
-          ? "Este território já foi feito nesta rodada."
+          ? "Este território já foi registrado nesta data."
           : "Não foi possível registrar.",
       );
     }
@@ -83,8 +84,8 @@ export function FormularioFeito({
   return (
     <form className={telas.formularioDeFeito} onSubmit={submeter} noValidate>
       <p className={telas.apoio}>
-        Use quando um dirigente terminar um território, ou para lançar o que já foi
-        feito nesta rodada.
+        Use quando um dirigente terminar um território, ou para lançar um que já foi
+        feito. Ele vai para o fim da fila.
       </p>
       <label className={campos.rotulo} htmlFor="feito-territorio">
         Território

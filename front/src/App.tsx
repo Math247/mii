@@ -7,6 +7,7 @@ import { TelaDeConvite } from "./componentes/TelaDeConvite";
 import { TelaDeLogin } from "./componentes/TelaDeLogin";
 import { CadastroDePartes } from "./telas/CadastroDePartes";
 import { Campanha } from "./telas/Campanha";
+import { Campo } from "./telas/Campo";
 import { DiasDeCampo } from "./telas/DiasDeCampo";
 import { Eventos } from "./telas/Eventos";
 import { FormularioIrma } from "./telas/FormularioIrma";
@@ -17,7 +18,7 @@ import { Mes } from "./telas/Mes";
 import { NaoEncontrada } from "./telas/NaoEncontrada";
 import { PaginaIrma } from "./telas/PaginaIrma";
 import { RegistrarSemana } from "./telas/RegistrarSemana";
-import { Rodada } from "./telas/Rodada";
+import { Saidas } from "./telas/Saidas";
 import { Territorio } from "./telas/Territorio";
 import { Usuarios } from "./telas/Usuarios";
 
@@ -129,13 +130,14 @@ export function App() {
         <Route path="partes/:id/editar" element={<FormularioParte />} />
         <Route path="eventos" element={<Eventos podeAlterar={podeAlterar} />} />
         <Route path="mes" element={<Mes />} />
-        <Route path="territorio" element={<Rodada podeAlterar={podeAlterar} />} />
+        <Route path="territorio" element={<Campo podeAlterar={podeAlterar} />} />
         <Route path="campo" element={<Navigate to="/campo/territorios" replace />} />
         <Route
           path="campo/territorios"
           element={<Territorio podeAlterar={podeAlterar} />}
         />
         <Route path="campo/dias" element={<DiasDeCampo podeAlterar={podeAlterar} />} />
+        <Route path="campo/saidas" element={<Saidas podeAlterar={podeAlterar} />} />
         <Route path="campo/campanha" element={<Campanha podeAlterar={podeAlterar} />} />
         {/* Os endereços de antes da reorganização: quem os guardou continua chegando. */}
         <Route

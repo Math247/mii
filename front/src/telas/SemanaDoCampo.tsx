@@ -1,58 +1,68 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import {
+  type Atribuicao,
   atribuirTerritorio,
+  buscarCampo,
   buscarPropostas,
   type DiaDoCampo,
   type Dirigente,
-  type EstadoDaRodada,
+  type EstadoDoCampo,
   FalhaNaApi,
   type Proposta,
   registrarFeito,
+  type Saida,
   type Territorio,
 } from "../api/cliente";
 import { hojeLocal } from "../ausencias";
 import { IconeDeAtencao, IconeDeLapis } from "../componentes/IconesDaEtiqueta";
+import { dataCurta } from "../datas";
 import botoes from "../estilos/botoes.module.css";
 import campos from "../estilos/formulario.module.css";
 import { ultimaOcorrenciaDoDia } from "../eventos";
+import { aceita, chaveDoLugar, type Lugar, lugaresDoDia, nomeDoLugar } from "../saidas";
 import estilo from "./SemanaDoCampo.module.css";
 import telas from "./telas.module.css";
-import { AVISOS, DIAS } from "./useRodada";
+import { AVISOS, DIAS } from "./useCampo";
 
 type Motivo = Proposta["motivo"];
 
-/** O que o dono vê no dia antes de salvar: o que o Mii propôs ou o que ele escolheu. */
+/** O que o dono vê no lugar antes de salvar: o que o Mii propôs ou o que ele escolheu. */
 type Rascunho = {
+  saidaId: number;
   territorioId: number;
   origem: "proposto" | "escolhido";
   motivo?: Motivo;
 };
 
 const TEXTO_DO_MOTIVO: Record<Motivo, string> = {
-  preferido: "preferido do dia",
-  qualquer: "o de menor número",
-  todos_em_maos: "",
-  rodada_completa: "",
+  fila: "o feito há mais tempo",
+  sem_livre: "",
+  sem_permitidos: "",
 };
 
 type Props = {
   territorios: Territorio[];
   dirigentes: Dirigente[];
   dias: DiaDoCampo[];
-  rodada: EstadoDaRodada | null;
+  saidas: Saida[];
+  campo: EstadoDoCampo | null;
   podeAlterar: boolean;
-  /** Recarrega a rodada depois de gravar. */
+  /** Recarrega o campo depois de gravar. */
   recarregar: () => Promise<void>;
   anunciar: (mensagem: string) => void;
   falhar: (mensagem: string) => void;
 };
 
 /**
- * A semana do campo: um cartão por dia com campo, com o território que o dia
- * tem em mãos. O Mii **propõe** (Preencher, só nos dias vazios), o dono muda o
- * que quiser, e **nada é gravado até Salvar semana**. O território é do dia, e
- * não de um dirigente: quem dirigir naquele dia fica com ele até terminar.
+ * A semana do campo: um cartão por **lugar** da semana (terça; domingo 1;
+ * domingo 2), com o território que ele tem em mãos. O Mii **propõe** (Preencher,
+ * só nos lugares vazios), o dono muda o que quiser, e **nada é gravado até
+ * Salvar semana**. O território é do lugar, e não de um dirigente: quem dirigir
+ * ali fica com ele até terminar.
+ *
+ * Quando um lugar tem mais de uma saída cadastrada (as casas do domingo), o dono
+ * escolhe a de cada semana, e a escolha vale para o que o Mii propõe.
  *
  * O sistema propõe e sinaliza, e nunca bloqueia: qualquer território pode ser
  * escolhido, e o que o Mii sabe vai como sinal.
@@ -61,91 +71,158 @@ export function SemanaDoCampo({
   territorios,
   dirigentes,
   dias,
-  rodada,
+  saidas,
+  campo,
   podeAlterar,
   recarregar,
   anunciar,
   falhar,
 }: Props) {
-  const [rascunhos, setRascunhos] = useState<Record<number, Rascunho>>({});
-  // O que o servidor disse ao salvar cada dia (ja_feito, com_outro...).
-  const [avisos, setAvisos] = useState<Record<number, string[]>>({});
+  const [rascunhos, setRascunhos] = useState<Record<string, Rascunho>>({});
+  // A saída escolhida em cada lugar com mais de uma (as casas do domingo).
+  const [escolhidas, setEscolhidas] = useState<Record<string, number>>({});
+  // O que o servidor disse ao salvar cada lugar (com_outro, fora_do_grupo...).
+  const [avisos, setAvisos] = useState<Record<string, string[]>>({});
   const [ocupado, setOcupado] = useState(false);
-  const titulos = useRef<Record<number, HTMLHeadingElement | null>>({});
+  // Já salvou nesta tela: sem rascunho, o botão diz "Tudo salvo" em vez de "Nada
+  // para salvar", que parece que o salvamento foi ignorado.
+  const [tudoSalvo, setTudoSalvo] = useState(false);
+  // Os lugares que acabaram de mudar (Preencher, Terminou): o cartão pisca, para o
+  // olho achar onde foi.
+  const [destacados, setDestacados] = useState<string[]>([]);
+  const temporizador = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(temporizador.current), []);
+  function destacar(chaves: string[]) {
+    clearTimeout(temporizador.current);
+    setDestacados(chaves);
+    temporizador.current = setTimeout(() => setDestacados([]), 2600);
+  }
+  const titulos = useRef<Record<string, HTMLHeadingElement | null>>({});
 
   const diasComCampo = dias
     .filter((d) => d.ativo)
     .sort((a, b) => a.dia_da_semana - b.dia_da_semana);
-  const atribuicoes = rodada?.atribuicoes ?? [];
-  const feitos = new Set((rodada?.feitos ?? []).map((f) => f.territorio_id));
+  const lugares = diasComCampo.flatMap((d) => lugaresDoDia(saidas, d.dia_da_semana));
+  const atribuicoes = campo?.atribuicoes ?? [];
   const nomeDe = (id: number) => dirigentes.find((d) => d.id === id)?.nome ?? "—";
   const numeroDe = (id: number) => territorios.find((t) => t.id === id)?.numero ?? "?";
 
-  const emMaosDoDia = (dia: number) => atribuicoes.find((a) => a.dia_da_semana === dia);
-  /** Em que dia (diferente de `dia`) um território está em mãos. */
-  const emMaosEmOutroDia = (territorioId: number, dia: number) =>
-    atribuicoes.find((a) => a.territorio_id === territorioId && a.dia_da_semana !== dia)
-      ?.dia_da_semana;
+  const emMaosDoLugar = (l: Lugar) =>
+    atribuicoes.find((a) => a.dia_da_semana === l.dia && a.posicao === l.posicao);
+  /** Onde (um dia diferente do lugar, ou a outra saída do mesmo dia) o território está em mãos. */
+  const emMaosEmOutroLugar = (territorioId: number, l: Lugar) =>
+    atribuicoes.find(
+      (a) =>
+        a.territorio_id === territorioId &&
+        !(a.dia_da_semana === l.dia && a.posicao === l.posicao),
+    )?.dia_da_semana;
+  /** A saída que vale para o lugar: a escolhida, senão a que está em mãos, senão a primeira. */
+  const saidaDe = (l: Lugar): Saida => {
+    const chave = chaveDoLugar(l.dia, l.posicao);
+    const doRascunho = l.variantes.find((v) => v.id === rascunhos[chave]?.saidaId);
+    const escolhida = l.variantes.find((v) => v.id === escolhidas[chave]);
+    const salva = l.variantes.find((v) => v.id === emMaosDoLugar(l)?.saida_id);
+    // `variantes` nunca é vazio: o lugar só existe se tem uma saída.
+    return (doRascunho ?? escolhida ?? salva ?? l.variantes[0]) as Saida;
+  };
 
-  const diasVazios = diasComCampo
-    .map((d) => d.dia_da_semana)
-    .filter((dia) => !emMaosDoDia(dia) && !rascunhos[dia]);
+  const vazios = lugares.filter(
+    (l) => !emMaosDoLugar(l) && !rascunhos[chaveDoLugar(l.dia, l.posicao)],
+  );
   const reservados = () => Object.values(rascunhos).map((r) => r.territorioId);
-  const diasParaSalvar = Object.keys(rascunhos)
-    .map(Number)
-    .sort((a, b) => a - b);
+  const lugarDaSaida = (saidaId: number) =>
+    lugares.find((l) => l.variantes.some((v) => v.id === saidaId));
+  const chavesParaSalvar = lugares
+    .map((l) => chaveDoLugar(l.dia, l.posicao))
+    .filter((c) => rascunhos[c]);
 
-  function escolher(dia: number, valor: string) {
-    setAvisos((a) => ({ ...a, [dia]: [] }));
+  function escolher(l: Lugar, valor: string) {
+    const chave = chaveDoLugar(l.dia, l.posicao);
+    setAvisos((a) => ({ ...a, [chave]: [] }));
     setRascunhos((atuais) => {
       const proximos = { ...atuais };
       const id = Number(valor);
-      // Voltar ao território que o dia já tem não é uma mudança.
-      if (!valor || id === emMaosDoDia(dia)?.territorio_id) {
-        delete proximos[dia];
+      const salva = emMaosDoLugar(l);
+      // Voltar ao território e à saída que o lugar já tem não é uma mudança.
+      if (!valor || (id === salva?.territorio_id && saidaDe(l).id === salva.saida_id)) {
+        delete proximos[chave];
       } else {
-        proximos[dia] = { territorioId: id, origem: "escolhido" };
+        proximos[chave] = {
+          saidaId: saidaDe(l).id,
+          territorioId: id,
+          origem: "escolhido",
+        };
+      }
+      return proximos;
+    });
+  }
+
+  function trocarSaida(l: Lugar, saidaId: number) {
+    const chave = chaveDoLugar(l.dia, l.posicao);
+    const salva = emMaosDoLugar(l);
+    setEscolhidas((e) => ({ ...e, [chave]: saidaId }));
+    setAvisos((a) => ({ ...a, [chave]: [] }));
+    setRascunhos((atuais) => {
+      const proximos = { ...atuais };
+      const rascunho = atuais[chave];
+      if (rascunho) {
+        proximos[chave] = { ...rascunho, saidaId };
+      } else if (salva && salva.saida_id !== saidaId) {
+        // O território em mãos passa para a outra casa: é uma mudança a salvar.
+        proximos[chave] = {
+          saidaId,
+          territorioId: salva.territorio_id,
+          origem: "escolhido",
+        };
       }
       return proximos;
     });
   }
 
   async function preencher() {
-    if (diasVazios.length === 0) {
-      anunciar("Nenhum dia vazio: o território fica com o dia até terminar.");
+    if (vazios.length === 0) {
+      anunciar("Nenhuma saída vazia: o território fica com a saída até terminar.");
       return;
     }
     setOcupado(true);
     try {
-      const propostas = await buscarPropostas(diasVazios, reservados());
-      const novos: Record<number, Rascunho> = {};
+      const propostas = await buscarPropostas(
+        vazios.map((l) => saidaDe(l).id),
+        reservados(),
+      );
+      const novos: Record<string, Rascunho> = {};
+      const semLivre: string[] = [];
       for (const p of propostas) {
+        const l = lugarDaSaida(p.saida_id);
+        if (!l) continue;
+        const chave = chaveDoLugar(l.dia, l.posicao);
         if (p.territorio_id !== null) {
-          novos[p.dia_da_semana] = {
+          novos[chave] = {
+            saidaId: p.saida_id,
             territorioId: p.territorio_id,
             origem: "proposto",
             motivo: p.motivo,
           };
+        } else {
+          semLivre.push(nomeDeLugar(l));
         }
       }
-      const preenchidos = Object.keys(novos).length;
-      const semLivre = propostas.length - preenchidos;
+      const preenchidos = Object.keys(novos);
       setRascunhos((atuais) => ({ ...atuais, ...novos }));
-      setAvisos((a) => semOsDias(a, Object.keys(novos).map(Number)));
+      setAvisos((a) => semAsChaves(a, preenchidos));
+      destacar(preenchidos);
       anunciar(
-        `${
-          preenchidos === 0
-            ? "Não há território livre para propor."
-            : `Propus território para ${preenchidos} ${preenchidos === 1 ? "dia" : "dias"}.`
-        }${
-          semLivre > 0 && preenchidos > 0
-            ? ` Sem território livre para ${semLivre} ${semLivre === 1 ? "dia" : "dias"}.`
-            : ""
-        }`,
+        preenchidos.length === 0
+          ? "Não há território livre para propor."
+          : `Preenchi ${listaDeNomes(preenchidos.map(nomeDaChave))}. Revise e use Salvar semana.${
+              semLivre.length > 0
+                ? ` Sem território livre para ${listaDeNomes(semLivre)}.`
+                : ""
+            }`,
       );
-      const primeiro = Object.keys(novos)
-        .map(Number)
-        .sort((a, b) => a - b)[0];
+      const primeiro = lugares
+        .map((l) => chaveDoLugar(l.dia, l.posicao))
+        .find((c) => novos[c]);
       if (primeiro !== undefined) {
         // Depois de o React desenhar os rascunhos.
         setTimeout(() => titulos.current[primeiro]?.focus(), 0);
@@ -158,41 +235,47 @@ export function SemanaDoCampo({
   }
 
   async function salvar() {
-    if (diasParaSalvar.length === 0) return;
+    if (chavesParaSalvar.length === 0) return;
     setOcupado(true);
-    const salvos: number[] = [];
-    const avisosNovos: Record<number, string[]> = {};
+    const salvos: string[] = [];
+    const avisosNovos: Record<string, string[]> = {};
     try {
-      for (const dia of diasParaSalvar) {
-        const r = rascunhos[dia];
+      for (const chave of chavesParaSalvar) {
+        const r = rascunhos[chave];
         if (!r) continue;
         const resposta = await atribuirTerritorio({
-          dia_da_semana: dia,
+          saida_id: r.saidaId,
           territorio_id: r.territorioId,
           data: hojeLocal(),
         });
-        // O aviso "fora da ordem" compara com o que aquele dia, sozinho, receberia:
+        // O aviso "fora da ordem" compara com o que aquela saída, sozinha, receberia:
         // serve para sinalizar uma escolha do dono, e não o que o próprio Mii
-        // propôs, que saiu da conta do lote inteiro (a preferência de outro dia
-        // pode ter ficado com o território que o dia sozinho levaria).
-        avisosNovos[dia] = (resposta.avisos ?? []).filter(
+        // propôs, que saiu da conta do lote inteiro (uma saída anterior pode ter
+        // ficado com o território que esta sozinha levaria).
+        avisosNovos[chave] = (resposta.avisos ?? []).filter(
           (a) => !(r.origem === "proposto" && a === "fora_da_ordem"),
         );
-        salvos.push(dia);
+        salvos.push(chave);
       }
+      setTudoSalvo(true);
+      const comAviso = salvos.filter((c) => (avisosNovos[c] ?? []).length > 0);
       anunciar(
-        `Semana salva: ${salvos.length} ${salvos.length === 1 ? "dia" : "dias"}.`,
+        `Semana salva: ${listaDeNomes(salvos.map(nomeDaChave))}.${
+          comAviso.length > 0
+            ? ` Atenção em ${listaDeNomes(comAviso.map(nomeDaChave))}: veja o aviso no cartão.`
+            : ""
+        }`,
       );
     } catch {
       falhar(
         salvos.length > 0
-          ? `Não foi possível salvar todos os dias. Salvei ${salvos.length}; o resto continua como rascunho.`
+          ? `Não foi possível salvar tudo. Salvei ${salvos.length}; o resto continua como rascunho.`
           : "Não foi possível salvar a semana.",
       );
     } finally {
       setRascunhos((atuais) => {
         const resto = { ...atuais };
-        for (const dia of salvos) delete resto[dia];
+        for (const chave of salvos) delete resto[chave];
         return resto;
       });
       setAvisos((a) => ({ ...a, ...avisosNovos }));
@@ -201,12 +284,12 @@ export function SemanaDoCampo({
     }
   }
 
-  async function terminou(dia: number, data: string, escolhido?: number) {
-    const atribuicao = emMaosDoDia(dia);
+  async function terminou(l: Lugar, data: string, escolhido?: number) {
+    const atribuicao = emMaosDoLugar(l);
     if (!atribuicao) return;
     // Nos dias com dirigente fixo, registra-se o primeiro deles; nos outros
     // (o sábado e o domingo), quem dirigiu é dito aqui.
-    const fixos = diasComCampo.find((d) => d.dia_da_semana === dia)?.dirigentes ?? [];
+    const fixos = diasComCampo.find((d) => d.dia_da_semana === l.dia)?.dirigentes ?? [];
     const quem = atribuicao.dirigente_id ?? fixos[0] ?? escolhido;
     if (quem === undefined) {
       falhar("Escolha quem dirigiu.");
@@ -218,45 +301,92 @@ export function SemanaDoCampo({
         territorio_id: atribuicao.territorio_id,
         data,
         dirigente_id: quem,
+        saida_id: atribuicao.saida_id ?? undefined,
       });
-      anunciar(
-        r.rodada_encerrada
-          ? "Registrado. A rodada está completa: a próxima começa no próximo registro."
-          : "Registrado.",
-      );
+      const numeroTerminado = numeroDe(atribuicao.territorio_id);
+      // Quem ficou vazio: o lugar que terminou e os dos dias que o servidor diz
+      // que precisam de território (uma troca pode esvaziar outro), conforme o
+      // que está em mãos agora.
+      const fresco = await buscarCampo();
       await recarregar();
-      // O dia ficou vazio: o próximo vem como rascunho, para o dono revisar e
-      // salvar junto com o resto.
-      const vazios = r.precisam_de_territorio.map((p) => p.dia_da_semana);
-      setAvisos((a) => semOsDias(a, [dia, ...vazios]));
-      if (vazios.length > 0) {
-        const propostas = await buscarPropostas(vazios, reservados());
-        setRascunhos((atuais) => {
-          const proximos = { ...atuais };
+      const diasVazios = new Set([
+        l.dia,
+        ...r.precisam_de_territorio.map((p) => p.dia_da_semana),
+      ]);
+      const aProporLugares = lugares.filter(
+        (x) =>
+          diasVazios.has(x.dia) &&
+          !fresco.atribuicoes.some(
+            (a: Atribuicao) => a.dia_da_semana === x.dia && a.posicao === x.posicao,
+          ) &&
+          !rascunhos[chaveDoLugar(x.dia, x.posicao)],
+      );
+      const chaves = aProporLugares.map((x) => chaveDoLugar(x.dia, x.posicao));
+      setAvisos((a) => semAsChaves(a, [chaveDoLugar(l.dia, l.posicao), ...chaves]));
+      let depois = "";
+      if (aProporLugares.length > 0) {
+        try {
+          // O território que acabou de ser entregue não é proposto de volta: ele
+          // vai como *excluído*, e não reservado, porque segue livre.
+          const propostas = await buscarPropostas(
+            aProporLugares.map((x) => saidaDe(x).id),
+            reservados(),
+            [atribuicao.territorio_id],
+          );
+          const novos: Record<string, Rascunho> = {};
           for (const p of propostas) {
-            if (p.territorio_id !== null) {
-              proximos[p.dia_da_semana] = {
+            const x = lugarDaSaida(p.saida_id);
+            if (x && p.territorio_id !== null) {
+              novos[chaveDoLugar(x.dia, x.posicao)] = {
+                saidaId: p.saida_id,
                 territorioId: p.territorio_id,
                 origem: "proposto",
                 motivo: p.motivo,
               };
             }
           }
-          return proximos;
-        });
+          setRascunhos((atuais) => ({ ...atuais, ...novos }));
+          const comProposta = Object.keys(novos);
+          const semProposta = chaves.filter((c) => !comProposta.includes(c));
+          depois = [
+            ...comProposta.map(
+              (c) =>
+                ` Propus o território ${numeroDe(novos[c]?.territorioId ?? 0)} para ${nomeDaChave(c)}: revise e salve.`,
+            ),
+            semProposta.length > 0
+              ? ` ${listaDeNomes(semProposta.map(nomeDaChave))} ficou sem território: não há outro livre para propor.`
+              : "",
+          ].join("");
+          destacar([chaveDoLugar(l.dia, l.posicao), ...chaves]);
+        } catch {
+          depois = " Não consegui propor o próximo: use Preencher.";
+        }
       }
+      anunciar(
+        `Terminou: território ${numeroTerminado} de ${nomeDeLugar(l)} (${dataCurta(data)}).${depois}`,
+      );
     } catch (falha) {
-      falhar(motivoDeNaoRegistrar(falha, DIAS[dia - 1] ?? ""));
+      falhar(motivoDeNaoRegistrar(falha, DIAS[l.dia - 1] ?? ""));
     } finally {
       setOcupado(false);
     }
   }
 
-  if (rodada === null) {
+  /** "Domingo 2", ou "Terça": o nome do lugar, conforme quantos o dia tem. */
+  function nomeDeLugar(l: Lugar): string {
+    const quantos = lugares.filter((x) => x.dia === l.dia).length;
+    return nomeDoLugar(DIAS[l.dia - 1] ?? "", l, quantos).toLowerCase();
+  }
+  const nomeDaChave = (chave: string) => {
+    const l = lugares.find((x) => chaveDoLugar(x.dia, x.posicao) === chave);
+    return l ? nomeDeLugar(l) : chave;
+  };
+
+  if (campo === null) {
     return <p className={telas.apoio}>Carregando…</p>;
   }
 
-  const semEfeito = diasParaSalvar.length === 0;
+  const semEfeito = chavesParaSalvar.length === 0;
 
   return (
     <section className={telas.cartao} aria-labelledby="semana-do-campo">
@@ -264,9 +394,9 @@ export function SemanaDoCampo({
         Semana do campo
       </h2>
       <p className={telas.apoio}>
-        O território é do dia: quem dirigir nele fica com o território até terminar.
+        O território é da saída: quem dirigir nela fica com o território até terminar.
         {podeAlterar &&
-          " Preencher propõe território só para os dias vazios; nada é gravado até Salvar semana."}
+          " Preencher propõe território só para as saídas vazias; nada é gravado até Salvar semana."}
       </p>
 
       {diasComCampo.length === 0 ? (
@@ -278,118 +408,160 @@ export function SemanaDoCampo({
         <ul className={estilo.dias}>
           {diasComCampo.map((d) => {
             const dia = d.dia_da_semana;
-            const nome = DIAS[dia - 1] ?? "";
-            const salvo = emMaosDoDia(dia);
-            const rascunho = rascunhos[dia];
-            const idDoSelect = `semana-territorio-${dia}`;
-            const mostrado = rascunho?.territorioId ?? salvo?.territorio_id;
-            return (
-              <li key={dia} className={estilo.dia}>
-                <h3
-                  ref={(el) => {
-                    titulos.current[dia] = el;
-                  }}
-                  tabIndex={-1}
-                  className={estilo.tituloDoDia}
-                >
-                  {nome}
-                </h3>
-                <p className={telas.apoio}>
-                  {d.dirigentes.length > 0
-                    ? `Dirigentes: ${d.dirigentes.map(nomeDe).join(" e ")}`
-                    : "Quem dirigir pega o território do dia"}
-                </p>
-
-                {podeAlterar ? (
-                  <div>
-                    <label className={campos.rotulo} htmlFor={idDoSelect}>
-                      Território de {nome.toLowerCase()}
-                    </label>
-                    <select
-                      id={idDoSelect}
-                      className={campos.campo}
-                      value={mostrado ?? ""}
-                      onChange={(e) => escolher(dia, e.target.value)}
-                      disabled={ocupado}
-                    >
-                      {!salvo && <option value="">Sem território</option>}
-                      {territorios.map((t) => {
-                        const outro = emMaosEmOutroDia(t.id, dia);
-                        const sinal = feitos.has(t.id)
-                          ? ", já feito nesta rodada"
-                          : outro !== undefined
-                            ? `, em mãos ${em(outro)}`
-                            : "";
-                        return (
-                          <option key={t.id} value={t.id}>
-                            Território {t.numero}
-                            {sinal}
-                          </option>
-                        );
-                      })}
-                    </select>
-                  </div>
-                ) : (
-                  <p className={estilo.numeroEmMaos}>
-                    {salvo
-                      ? `Território ${numeroDe(salvo.territorio_id)}`
-                      : "Sem território em mãos"}
+            const nomeDoDia = DIAS[dia - 1] ?? "";
+            const doDia = lugares.filter((l) => l.dia === dia);
+            if (doDia.length === 0) {
+              return (
+                <li key={dia} className={estilo.dia}>
+                  <h3 className={estilo.tituloDoDia}>{nomeDoDia}</h3>
+                  <p className={telas.apoio}>
+                    Este dia ainda não tem saída cadastrada. Cadastre em{" "}
+                    <Link to="/campo/saidas">Saídas</Link>.
                   </p>
-                )}
-
-                <ul
-                  className={estilo.etiquetas}
-                  aria-label={`Situação de ${nome.toLowerCase()}`}
+                </li>
+              );
+            }
+            return doDia.map((l) => {
+              const chave = chaveDoLugar(l.dia, l.posicao);
+              const nome = nomeDeLugar(l);
+              const titulo = nomeDoLugar(nomeDoDia, l, doDia.length);
+              const salvo = emMaosDoLugar(l);
+              const rascunho = rascunhos[chave];
+              const saida = saidaDe(l);
+              const idDoSelect = `semana-territorio-${chave}`;
+              const idDaSaida = `semana-saida-${chave}`;
+              const mostrado = rascunho?.territorioId ?? salvo?.territorio_id;
+              return (
+                <li
+                  key={chave}
+                  className={`${estilo.dia} ${destacados.includes(chave) ? estilo.recemMudado : ""}`}
                 >
-                  {rascunho?.origem === "proposto" && (
-                    <li className={`${estilo.etiqueta} ${estilo.proposto}`}>
-                      Proposto pelo Mii
-                      {rascunho.motivo && TEXTO_DO_MOTIVO[rascunho.motivo]
-                        ? `: ${TEXTO_DO_MOTIVO[rascunho.motivo]}`
-                        : ""}
-                    </li>
-                  )}
-                  {rascunho?.origem === "escolhido" && (
-                    <li className={`${estilo.etiqueta} ${estilo.escolhido}`}>
-                      <IconeDeLapis />
-                      Escolhido por você
-                    </li>
-                  )}
-                  {!rascunho && salvo && (
-                    <li className={`${estilo.etiqueta} ${estilo.emMaos}`}>Em mãos</li>
-                  )}
-                  {!rascunho && !salvo && (
-                    <li className={estilo.etiqueta}>Sem território em mãos</li>
-                  )}
-                  {/* O aviso é do salvamento que o gerou: some quando o dia muda. */}
-                  {(!rascunho && salvo ? (avisos[dia] ?? []) : []).map((a) => (
-                    <li key={a} className={`${estilo.etiqueta} ${estilo.aviso}`}>
-                      <IconeDeAtencao />
-                      {AVISOS[a] ?? a}
-                    </li>
-                  ))}
-                </ul>
+                  <h3
+                    ref={(el) => {
+                      titulos.current[chave] = el;
+                    }}
+                    tabIndex={-1}
+                    className={estilo.tituloDoDia}
+                  >
+                    {titulo}
+                  </h3>
+                  <p className={telas.apoio}>
+                    {d.dirigentes.length > 0
+                      ? `Dirigentes: ${d.dirigentes.map(nomeDe).join(" e ")}`
+                      : "Quem dirigir pega o território"}
+                  </p>
 
-                {podeAlterar && salvo && !rascunho && (
-                  <Terminou
-                    dataInicial={ultimaOcorrenciaDoDia(dia, hojeLocal())}
-                    titulo={`Território ${numeroDe(salvo.territorio_id)}, ${nome.toLowerCase()}`}
-                    dirigentesParaEscolher={
-                      salvo.dirigente_id === null && d.dirigentes.length === 0
-                        ? dirigentes
-                        : undefined
-                    }
-                    ocupado={ocupado}
-                    aoTerminar={(data, quem) => terminou(dia, data, quem)}
-                  />
-                )}
-              </li>
-            );
+                  {l.variantes.length > 1 &&
+                    (podeAlterar ? (
+                      <div>
+                        <label className={campos.rotulo} htmlFor={idDaSaida}>
+                          Saída de {nome}
+                        </label>
+                        <select
+                          id={idDaSaida}
+                          className={campos.campo}
+                          value={saida.id}
+                          onChange={(e) => trocarSaida(l, Number(e.target.value))}
+                          disabled={ocupado}
+                        >
+                          {l.variantes.map((v) => (
+                            <option key={v.id} value={v.id}>
+                              {v.nome}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    ) : (
+                      <p className={telas.apoio}>{saida.nome}</p>
+                    ))}
+
+                  {podeAlterar ? (
+                    <div>
+                      <label className={campos.rotulo} htmlFor={idDoSelect}>
+                        Território de {nome}
+                      </label>
+                      <select
+                        id={idDoSelect}
+                        className={campos.campo}
+                        value={mostrado ?? ""}
+                        onChange={(e) => escolher(l, e.target.value)}
+                        disabled={ocupado}
+                      >
+                        {!salvo && <option value="">Sem território</option>}
+                        {territorios.map((t) => {
+                          const outro = emMaosEmOutroLugar(t.id, l);
+                          const sinais = [
+                            aceita(saida, t.id) ? "" : "fora do que esta saída usa",
+                            outro !== undefined ? `em mãos ${em(outro)}` : "",
+                          ].filter(Boolean);
+                          return (
+                            <option key={t.id} value={t.id}>
+                              Território {t.numero}
+                              {sinais.length > 0 ? `, ${sinais.join(", ")}` : ""}
+                            </option>
+                          );
+                        })}
+                      </select>
+                    </div>
+                  ) : (
+                    <p className={estilo.numeroEmMaos}>
+                      {salvo
+                        ? `Território ${numeroDe(salvo.territorio_id)}`
+                        : "Sem território em mãos"}
+                    </p>
+                  )}
+
+                  <ul className={estilo.etiquetas} aria-label={`Situação de ${nome}`}>
+                    {rascunho?.origem === "proposto" && (
+                      <li className={`${estilo.etiqueta} ${estilo.proposto}`}>
+                        Proposto pelo Mii
+                        {rascunho.motivo && TEXTO_DO_MOTIVO[rascunho.motivo]
+                          ? `: ${TEXTO_DO_MOTIVO[rascunho.motivo]}`
+                          : ""}
+                      </li>
+                    )}
+                    {rascunho?.origem === "escolhido" && (
+                      <li className={`${estilo.etiqueta} ${estilo.escolhido}`}>
+                        <IconeDeLapis />
+                        Escolhido por você
+                      </li>
+                    )}
+                    {!rascunho && salvo && (
+                      <li className={`${estilo.etiqueta} ${estilo.emMaos}`}>Em mãos</li>
+                    )}
+                    {!rascunho && !salvo && (
+                      <li className={estilo.etiqueta}>Sem território em mãos</li>
+                    )}
+                    {/* O aviso é do salvamento que o gerou: some quando o lugar muda. */}
+                    {(!rascunho && salvo ? (avisos[chave] ?? []) : []).map((a) => (
+                      <li key={a} className={`${estilo.etiqueta} ${estilo.aviso}`}>
+                        <IconeDeAtencao />
+                        {AVISOS[a] ?? a}
+                      </li>
+                    ))}
+                  </ul>
+
+                  {podeAlterar && salvo && !rascunho && (
+                    <Terminou
+                      dataInicial={ultimaOcorrenciaDoDia(dia, hojeLocal())}
+                      titulo={`Território ${numeroDe(salvo.territorio_id)}, ${nome}`}
+                      dirigentesParaEscolher={
+                        salvo.dirigente_id === null && d.dirigentes.length === 0
+                          ? dirigentes
+                          : undefined
+                      }
+                      ocupado={ocupado}
+                      aoTerminar={(data, quem) => terminou(l, data, quem)}
+                    />
+                  )}
+                </li>
+              );
+            });
           })}
         </ul>
       )}
 
-      {podeAlterar && diasComCampo.length > 0 && (
+      {podeAlterar && lugares.length > 0 && (
         <div className={estilo.botoes}>
           <button
             type="button"
@@ -407,7 +579,11 @@ export function SemanaDoCampo({
           >
             Salvar semana
           </button>
-          {semEfeito && <span className={telas.apoio}>Nada para salvar</span>}
+          {semEfeito && (
+            <span className={telas.apoio}>
+              {tudoSalvo ? "Tudo salvo" : "Nada para salvar"}
+            </span>
+          )}
         </div>
       )}
     </section>
@@ -417,26 +593,32 @@ export function SemanaDoCampo({
 /**
  * Por que o servidor não registrou o território como terminado. A recusa mais
  * provável é a data cair em outro dia da semana: o servidor entende que foi
- * feito, naquele dia, o território de outro dia, e pergunta uma troca.
+ * feito, naquele dia, o território de outra saída, e pergunta uma troca.
  */
 function motivoDeNaoRegistrar(falha: unknown, nomeDoDia: string): string {
   if (falha instanceof FalhaNaApi && falha.detalhe === "ja_feito") {
-    return "Este território já foi feito nesta rodada.";
+    return "Este território já foi registrado nesta data.";
   }
   if (falha instanceof FalhaNaApi && falha.detalhe === "troca_pendente") {
-    return `A data cai em outro dia da semana, e o Mii entendeu que foi feito o território de outro dia. Use uma data de ${nomeDoDia.toLowerCase()} ou, se foi mesmo outro território, o "Registrar território feito", abaixo.`;
+    return `A data cai em outro dia da semana, e o Mii entendeu que foi feito o território de outra saída. Use uma data de ${nomeDoDia.toLowerCase()} ou, se foi mesmo outro território, o "Registrar território feito", abaixo.`;
   }
   return "Não foi possível registrar.";
 }
 
-/** Os avisos sem os dos dias que mudaram: um aviso é do salvamento que o gerou. */
-function semOsDias(
-  avisos: Record<number, string[]>,
-  dias: number[],
-): Record<number, string[]> {
+/** Os avisos sem os dos lugares que mudaram: um aviso é do salvamento que o gerou. */
+function semAsChaves(
+  avisos: Record<string, string[]>,
+  chaves: string[],
+): Record<string, string[]> {
   const resto = { ...avisos };
-  for (const d of dias) delete resto[d];
+  for (const c of chaves) delete resto[c];
   return resto;
+}
+
+/** "terça, quarta e quinta": os nomes, para uma frase. */
+function listaDeNomes(nomes: string[]): string {
+  if (nomes.length <= 1) return nomes.join("");
+  return `${nomes.slice(0, -1).join(", ")} e ${nomes[nomes.length - 1]}`;
 }
 
 /** "na quinta", "no sábado": o dia em que um território está em mãos. */
@@ -452,7 +634,7 @@ function Terminou({
   ocupado,
   aoTerminar,
 }: {
-  /** A última vez que o dia aconteceu: onde um território do dia costuma terminar. */
+  /** A última vez que o dia aconteceu: onde um território costuma terminar. */
   dataInicial: string;
   titulo: string;
   /** Só nos dias sem dirigente fixo: quem dirigiu precisa ser dito aqui. */

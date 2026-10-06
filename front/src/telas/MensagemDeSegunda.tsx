@@ -1,10 +1,17 @@
 import { useMemo, useRef, useState } from "react";
-import type { DiaDoCampo, Dirigente, EstadoDaRodada, Territorio } from "../api/cliente";
+import type {
+  DiaDoCampo,
+  Dirigente,
+  EstadoDoCampo,
+  Saida,
+  Territorio,
+} from "../api/cliente";
 import { hojeLocal } from "../ausencias";
 import botoes from "../estilos/botoes.module.css";
 import campos from "../estilos/formulario.module.css";
 import { somarDias } from "../eventos";
 import { type LinhaDaMensagem, mensagemDeSegunda, segundaDaSemana } from "../mensagem";
+import { lugaresDoDia } from "../saidas";
 import telas from "./telas.module.css";
 
 const DIAS = ["segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo"];
@@ -49,20 +56,28 @@ function sugerido(dia: DiaDoCampo): number | "" {
  * Usa o que foi **salvo** na semana do campo, e não os rascunhos: uma mensagem
  * com um território que ninguém gravou seria um erro silencioso. Os dados vêm
  * da tela Território, e por isso o texto se atualiza sozinho ao salvar.
+ *
+ * Um dia com mais de uma saída (o domingo) tem uma linha por saída. Onde a saída
+ * tem variantes (as casas), o parêntese leva o nome da casa; nas outras, o do
+ * dirigente.
  */
 export function MensagemDeSegunda({
   territorios,
   dirigentes,
   dias: todosOsDias,
-  rodada,
+  saidas,
+  campo,
+  anunciar,
 }: {
   territorios: Territorio[];
   dirigentes: Dirigente[];
   dias: DiaDoCampo[];
-  rodada: EstadoDaRodada | null;
+  saidas: Saida[];
+  campo: EstadoDoCampo | null;
+  /** O aviso destacado da tela, para dizer que copiou. */
+  anunciar: (mensagem: string) => void;
 }) {
   const [erro, setErro] = useState<string | null>(null);
-  const [copiada, setCopiada] = useState(false);
   const [data, setData] = useState(hojeLocal());
   const [escolhas, setEscolhas] = useState<Record<number, number | "">>({});
   const dias = useMemo(() => todosOsDias.filter((x) => x.ativo), [todosOsDias]);
@@ -84,24 +99,44 @@ export function MensagemDeSegunda({
 
   const segunda = data ? segundaDaSemana(data) : segundaDaSemana(hojeLocal());
 
-  const linhas: LinhaDaMensagem[] = dias.map((d) => {
+  const linhas: LinhaDaMensagem[] = dias.flatMap((d) => {
     const escolhido = valorDe(d.dia_da_semana);
     const nome =
       escolhido === ""
         ? null
         : (dirigentes.find((x) => x.id === escolhido)?.nome ?? null);
-    const atribuicao = (rodada?.atribuicoes ?? []).find(
+    const doDia = (campo?.atribuicoes ?? []).filter(
       (a) =>
         a.dia_da_semana === d.dia_da_semana &&
         (a.dirigente_id === null || a.dirigente_id === escolhido),
     );
-    const territorio = territorios.find((t) => t.id === atribuicao?.territorio_id);
-    return {
-      data: somarDias(segunda, d.dia_da_semana - 1),
-      dirigente: nome,
-      marcar: d.dirigentes.length > 0,
-      territorio: territorio?.numero ?? null,
-    };
+    const data = somarDias(segunda, d.dia_da_semana - 1);
+    const numeroDe = (id: number | undefined) =>
+      territorios.find((t) => t.id === id)?.numero ?? null;
+    const lugares = lugaresDoDia(saidas, d.dia_da_semana);
+    // Sem saída cadastrada no dia (o que havia antes das saídas): uma linha só.
+    if (lugares.length === 0) {
+      return [
+        {
+          data,
+          dirigente: nome,
+          marcar: d.dirigentes.length > 0,
+          territorio: numeroDe(doDia[0]?.territorio_id),
+        },
+      ];
+    }
+    return lugares.map((l) => {
+      const a = doDia.find((x) => x.posicao === l.posicao);
+      const casa = l.variantes.length > 1;
+      return {
+        data,
+        dirigente: casa
+          ? (l.variantes.find((v) => v.id === a?.saida_id)?.nome ?? null)
+          : nome,
+        marcar: d.dirigentes.length > 0 && !casa,
+        territorio: numeroDe(a?.territorio_id),
+      };
+    });
   });
 
   const texto = mensagemDeSegunda(segunda, linhas);
@@ -115,7 +150,7 @@ export function MensagemDeSegunda({
           guardarUltimo(d.dia_da_semana, escolhido);
         }
       }
-      setCopiada(true);
+      anunciar("Mensagem copiada. É só colar no grupo.");
     } catch {
       setErro("Não foi possível copiar. Selecione o texto e copie à mão.");
     }
@@ -146,7 +181,6 @@ export function MensagemDeSegunda({
         value={data}
         onChange={(e) => {
           setData(e.target.value);
-          setCopiada(false);
         }}
       />
 
@@ -167,7 +201,6 @@ export function MensagemDeSegunda({
               className={campos.campo}
               value={valorDe(d.dia_da_semana)}
               onChange={(e) => {
-                setCopiada(false);
                 setEscolhas((atuais) => ({
                   ...atuais,
                   [d.dia_da_semana]:
@@ -205,12 +238,9 @@ export function MensagemDeSegunda({
         >
           Copiar mensagem
         </button>
-        <span role="status" className={telas.apoio}>
-          {copiada ? "✓ Copiada." : ""}
-        </span>
       </div>
       <p className={campos.apoio}>
-        Dia sem território mostra um traço: dê o território na semana do campo. A
+        Saída sem território mostra um traço: dê o território na semana do campo. A
         marcação com "@" é feita por você no WhatsApp, ao colar.
       </p>
     </section>

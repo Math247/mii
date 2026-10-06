@@ -28,14 +28,9 @@ beforeEach(() => {
       if (caminho === "/api/dias-do-campo") return json([]);
       if (caminho === "/api/fotos-dos-territorios")
         return json({ geral: false, territorios: [] });
-      if (caminho === "/api/rodada")
-        return json({
-          campanha: null,
-          rodada_id: null,
-          inicio: null,
-          feitos: [],
-          atribuicoes: [],
-        });
+      if (caminho === "/api/saidas-do-campo") return json([]);
+      if (caminho === "/api/campo")
+        return json({ campanha: null, atribuicoes: [], fila: [] });
       return json({}, 404);
     }),
   );
@@ -85,7 +80,7 @@ describe("o Cadastro do campo", () => {
       within(abas)
         .getAllByRole("link")
         .map((l) => l.textContent),
-    ).toEqual(["Territórios", "Dias de campo", "Campanha"]);
+    ).toEqual(["Territórios", "Dias de campo", "Saídas", "Campanha"]);
     expect(within(abas).getByRole("link", { name: "Dias de campo" })).toHaveAttribute(
       "aria-current",
       "page",
