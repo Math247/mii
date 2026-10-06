@@ -170,7 +170,13 @@ export function SemanaDoCampo({
           territorio_id: r.territorioId,
           data: hojeLocal(),
         });
-        avisosNovos[dia] = resposta.avisos;
+        // O aviso "fora da ordem" compara com o que aquele dia, sozinho, receberia:
+        // serve para sinalizar uma escolha do dono, e não o que o próprio Mii
+        // propôs, que saiu da conta do lote inteiro (a preferência de outro dia
+        // pode ter ficado com o território que o dia sozinho levaria).
+        avisosNovos[dia] = (resposta.avisos ?? []).filter(
+          (a) => !(r.origem === "proposto" && a === "fora_da_ordem"),
+        );
         salvos.push(dia);
       }
       anunciar(

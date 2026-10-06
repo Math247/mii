@@ -25,7 +25,8 @@ export const DIAS = [
 export const AVISOS: Record<string, string> = {
   ja_feito: "Este território já foi feito nesta rodada.",
   com_outro: "Este território está em mãos em outro dia.",
-  fora_da_ordem: "Este não é o território proposto pela rodada.",
+  fora_da_ordem:
+    "O Mii proporia outro território para este dia, pela ordem da rodada e pelas preferências.",
 };
 
 /**
