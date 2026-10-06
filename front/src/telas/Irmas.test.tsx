@@ -46,11 +46,20 @@ let recusarGravacao: boolean;
 let pedidos: { metodo: string; caminho: string; corpo: unknown }[];
 let usuario: UserEvent;
 
+// O que a API diz que vai junto ao apagar; cada teste troca o que precisar.
+let impacto: {
+  partes: number;
+  ausencias: number;
+  territorios_feitos: number;
+  dias_de_campo: number;
+};
+
 function json(corpo: unknown, status = 200) {
   return new Response(JSON.stringify(corpo), { status });
 }
 
 beforeEach(() => {
+  impacto = { partes: 0, ausencias: 0, territorios_feitos: 0, dias_de_campo: 0 };
   pessoas = [];
   papel = "administrador";
   falharLista = false;
@@ -115,10 +124,16 @@ beforeEach(() => {
       }
       if (caminho.startsWith("/api/semanas/")) return json({ partes: [] });
 
+      if (caminho.match(/^\/api\/pessoas\/\d+\/impacto$/)) return json(impacto);
+
       const porId = caminho.match(/^\/api\/pessoas\/(\d+)$/);
       if (porId) {
         const indice = pessoas.findIndex((p) => p.id === Number(porId[1]));
         if (indice === -1) return json({ detail: "pessoa_nao_encontrada" }, 404);
+        if (metodo === "DELETE") {
+          pessoas.splice(indice, 1);
+          return new Response(null, { status: 204 });
+        }
         if (metodo === "PUT") {
           pessoas[indice] = { ...pessoas[indice], ...corpo } as Pessoa;
         }
@@ -576,6 +591,64 @@ describe("a edição", () => {
     await waitFor(() => {
       expect(screen.getByText("Mostrar desativadas (1)")).toBeInTheDocument();
     });
+  });
+
+  it("apagar mostra o que vai junto, pede confirmação e só então apaga", async () => {
+    pessoas = [irma({ id: 8, nome: "Irmã Teta" })];
+    impacto = { partes: 3, ausencias: 1, territorios_feitos: 0, dias_de_campo: 0 };
+    await abrirEm("/irmas/8/editar");
+
+    await usuario.click(
+      await screen.findByRole("button", { name: "Apagar Irmã Teta" }),
+    );
+
+    const confirmacao = await screen.findByRole("alertdialog");
+    expect(confirmacao).toHaveTextContent("Apagar Irmã Teta de vez?");
+    expect(confirmacao).toHaveTextContent(
+      "Vão junto: 3 partes do histórico (a parte inteira sai, inclusive a da dupla); 1 ausência.",
+    );
+    expect(confirmacao).toHaveTextContent("Não dá para desfazer.");
+    // Nada foi apagado enquanto não confirma.
+    expect(pedidos.some((p) => p.metodo === "DELETE")).toBe(false);
+
+    await usuario.click(
+      within(confirmacao).getByRole("button", { name: "Sim, apagar Irmã Teta" }),
+    );
+
+    expect(
+      pedidos.find((p) => p.metodo === "DELETE" && p.caminho === "/api/pessoas/8"),
+    ).toBeDefined();
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Irmã Teta apagada, com tudo o que era dela.",
+    );
+    expect(screen.queryByText("Irmã Teta", { selector: "a, span" })).toBeNull();
+  });
+
+  it("cancelar a confirmação não apaga nada", async () => {
+    pessoas = [irma({ id: 8, nome: "Irmã Teta" })];
+    await abrirEm("/irmas/8/editar");
+    await usuario.click(
+      await screen.findByRole("button", { name: "Apagar Irmã Teta" }),
+    );
+    const confirmacao = await screen.findByRole("alertdialog");
+    await usuario.click(within(confirmacao).getByRole("button", { name: "Cancelar" }));
+
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(pedidos.some((p) => p.metodo === "DELETE")).toBe(false);
+    expect(
+      screen.getByRole("button", { name: "Apagar Irmã Teta" }),
+    ).toBeInTheDocument();
+  });
+
+  it("sem histórico, a confirmação diz que não há nada ligado ao cadastro", async () => {
+    pessoas = [irma({ id: 8, nome: "Irmã Teta" })];
+    await abrirEm("/irmas/8/editar");
+    await usuario.click(
+      await screen.findByRole("button", { name: "Apagar Irmã Teta" }),
+    );
+    expect(await screen.findByRole("alertdialog")).toHaveTextContent(
+      "Não há histórico, ausência nem campo ligados ao cadastro.",
+    );
   });
 
   it("reativa uma desativada, e ela volta para a lista de ativas", async () => {

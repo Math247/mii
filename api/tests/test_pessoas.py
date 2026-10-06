@@ -226,13 +226,16 @@ def test_toda_rota_que_grava_exige_papel_e_csrf() -> None:
     } <= conferidas
 
 
-def test_nao_existe_rota_de_apagar(
+def test_apagar_uma_pessoa_tem_rota_e_o_resto_esta_em_test_apagar_pessoa(
     cliente: TestClient, administrador: None, pessoa: dict[str, Any]
 ) -> None:
-    """Pessoa se desativa. Apagar deixaria o histórico apontando para o nada."""
+    """Apagar existe (decisão do dono), e leva junto o que é da pessoa.
+
+    Os casos com histórico, as ausências e o campo estão em `test_apagar_pessoa`.
+    """
     resposta = cliente.delete(f"/api/pessoas/{pessoa['id']}", headers=_csrf(cliente))
 
-    assert resposta.status_code == 405
+    assert resposta.status_code == 204
 
 
 # ---------------------------------------------------------------------

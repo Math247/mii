@@ -280,6 +280,73 @@ def atualizar(
         return _buscar(cursor, pessoa_id)
 
 
+@dataclass(frozen=True)
+class Impacto:
+    """O que some junto com uma pessoa, para a confirmação dizer antes de apagar."""
+
+    partes: int
+    ausencias: int
+    territorios_feitos: int
+    dias_de_campo: int
+
+
+def impacto(pessoa_id: int) -> Impacto | None:
+    """O que `apagar` levaria junto, ou `None` se a pessoa não existe."""
+    with conexao() as conn, conn.cursor() as cursor:
+        cursor.execute("SELECT 1 FROM pessoa WHERE id = %s", (pessoa_id,))
+        if cursor.fetchone() is None:
+            return None
+        cursor.execute(
+            "SELECT"
+            " (SELECT count(*) FROM designacao"
+            "   WHERE principal_id = %(id)s OR ajudante_id = %(id)s),"
+            " (SELECT count(*) FROM ausencia WHERE pessoa_id = %(id)s),"
+            " (SELECT count(*) FROM territorio_feito WHERE dirigente_id = %(id)s),"
+            " (SELECT count(*) FROM dirigente_do_dia WHERE pessoa_id = %(id)s)",
+            {"id": pessoa_id},
+        )
+        linha = cursor.fetchone()
+        if linha is None:  # não acontece: o SELECT sempre devolve uma linha
+            raise RuntimeError("o banco não devolveu a contagem")
+        return Impacto(*(int(x) for x in linha))
+
+
+# O que aponta para a pessoa com RESTRICT e sai antes dela. As ausências e as
+# partes que ela pode fazer saem sozinhas (CASCADE). As designações e o histórico
+# importado têm um único arquivo que os escreve (há testes que garantem isso), e
+# é ele que os apaga: `designacoes` e `importar_notion`. Cada comando leva só o `id`.
+_DEPENDENTES = (
+    "DELETE FROM territorio_feito WHERE dirigente_id = %(id)s",
+    "DELETE FROM atribuicao WHERE dirigente_id = %(id)s",
+    "DELETE FROM dirigente_do_dia WHERE pessoa_id = %(id)s",
+)
+
+
+def apagar(pessoa_id: int) -> bool:
+    """Apaga a pessoa **e tudo o que é dela**, numa transação só.
+
+    Leva as partes em que ela aparece (inclusive a da dupla: a parte inteira sai
+    do histórico), o histórico importado, o que ela dirigiu no campo, as
+    ausências e as marcas de dirigente fixo. É decisão do dono, e a tela confirma
+    com a contagem antes. As chaves estrangeiras seguem RESTRICT: quem fala direto
+    com o banco continua sem poder apagar uma pessoa com histórico. Devolve `False`
+    se a pessoa não existe.
+    """
+    with conexao() as conn, conn.cursor() as cursor:
+        cursor.execute("SELECT 1 FROM pessoa WHERE id = %s FOR UPDATE", (pessoa_id,))
+        if cursor.fetchone() is None:
+            return False
+        # Importação local: o importador usa `pessoas`, e o contrário daria laço.
+        from . import designacoes, importar_notion
+
+        designacoes.apagar_da_pessoa(cursor, pessoa_id)
+        importar_notion.apagar_da_pessoa(cursor, pessoa_id)
+        for comando in _DEPENDENTES:
+            cursor.execute(comando, {"id": pessoa_id})
+        cursor.execute("DELETE FROM pessoa WHERE id = %s", (pessoa_id,))
+        return True
+
+
 def _buscar(cursor: psycopg.Cursor[Any], pessoa_id: int) -> Pessoa | None:
     """A leitura de uma pessoa, no cursor de quem chamou.
 

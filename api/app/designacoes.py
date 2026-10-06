@@ -361,3 +361,16 @@ def _conferir(cursor: psycopg.Cursor[Any], partes: Sequence[Parte]) -> set[int]:
         elif grupo[p.ajudante_id] != "irma":
             raise ParteIncoerente("ajudante_de_outro_grupo")
     return {i for i, e_primeira in primeira.items() if e_primeira}
+
+
+def apagar_da_pessoa(cursor: psycopg.Cursor[Any], pessoa_id: int) -> None:
+    """Tira do histórico as partes em que a pessoa aparece, quando ela é apagada.
+
+    A parte inteira sai, inclusive a da dupla dela: a designação é uma linha só
+    (principal e ajudante), e sem uma das duas ela não existe. Quem chama é
+    `pessoas.apagar`, na mesma transação.
+    """
+    cursor.execute(
+        "DELETE FROM designacao WHERE principal_id = %(id)s OR ajudante_id = %(id)s",
+        {"id": pessoa_id},
+    )

@@ -1,11 +1,14 @@
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router";
 import {
+  apagarPessoa,
   atualizarPessoa,
+  buscarImpactoDeApagar,
   buscarPessoa,
   cadastrarPessoa,
   FalhaNaApi,
   type Grupo,
+  type ImpactoDeApagar,
   listarPessoas,
   listarTiposDeParte,
   type Pessoa,
@@ -189,6 +192,8 @@ function Preenchimento({
   const [erroPartes, setErroPartes] = useState<string | null>(null);
   const [erroGeral, setErroGeral] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
+  // O que vai junto, mostrado na confirmação de apagar. Vazio: não está confirmando.
+  const [impacto, setImpacto] = useState<ImpactoDeApagar | null>(null);
 
   const campoNome = useRef<HTMLInputElement>(null);
   const grupo = useRef<HTMLFieldSetElement>(null);
@@ -364,6 +369,36 @@ function Preenchimento({
           };
       // `replace`: o voltar do navegador não deve reabrir o formulário
       // com os dados de antes de salvar.
+      navegar(textos.base, { replace: true, state: recado });
+    } catch (erro) {
+      setEnviando(false);
+      setErroGeral(mensagemDe(erro));
+    }
+  }
+
+  /** Pergunta ao servidor o que vai junto, e só então pede a confirmação. */
+  async function pedirConfirmacaoDeApagar() {
+    if (!pessoa || enviando) return;
+    setErroGeral(null);
+    setEnviando(true);
+    try {
+      setImpacto(await buscarImpactoDeApagar(pessoa.id));
+    } catch (erro) {
+      setErroGeral(mensagemDe(erro));
+    } finally {
+      setEnviando(false);
+    }
+  }
+
+  async function apagar() {
+    if (!pessoa || enviando) return;
+    setErroGeral(null);
+    setEnviando(true);
+    try {
+      await apagarPessoa(pessoa.id);
+      const recado: RecadoParaALista = {
+        aviso: `${pessoa.nome} ${irmao ? "apagado" : "apagada"}, com tudo o que era ${irmao ? "dele" : "dela"}.`,
+      };
       navegar(textos.base, { replace: true, state: recado });
     } catch (erro) {
       setEnviando(false);
@@ -613,8 +648,81 @@ function Preenchimento({
           )}
         </section>
       )}
+
+      {editando && (
+        <section className={estilo.ativacao} aria-labelledby="titulo-apagar">
+          <h2 id="titulo-apagar" className={telas.tituloDoCartao}>
+            Apagar
+          </h2>
+          {impacto === null ? (
+            <>
+              <p className={telas.apoio}>
+                Apagar tira {irmao ? "o irmão" : "a irmã"} do Mii de vez, com tudo o que
+                é {irmao ? "dele" : "dela"}. Desativar mantém o histórico; apagar não.
+                Não dá para desfazer.
+              </p>
+              <button
+                type="button"
+                className={`${botoes.botao} ${botoes.perigo}`}
+                disabled={enviando}
+                onClick={() => void pedirConfirmacaoDeApagar()}
+              >
+                Apagar {pessoa.nome}
+              </button>
+            </>
+          ) : (
+            <div role="alertdialog" aria-labelledby="titulo-confirmar-apagar">
+              <p id="titulo-confirmar-apagar" className={telas.tituloDoCartao}>
+                Apagar {pessoa.nome} de vez?
+              </p>
+              <p className={telas.apoio}>
+                {resumoDoImpacto(impacto)} Não dá para desfazer.
+              </p>
+              <div className={botoes.acoes}>
+                <button
+                  type="button"
+                  className={`${botoes.botao} ${botoes.perigoForte}`}
+                  disabled={enviando}
+                  onClick={() => void apagar()}
+                >
+                  Sim, apagar {pessoa.nome}
+                </button>
+                <button
+                  type="button"
+                  className={`${botoes.botao} ${botoes.secundario}`}
+                  disabled={enviando}
+                  onClick={() => setImpacto(null)}
+                >
+                  Cancelar
+                </button>
+              </div>
+            </div>
+          )}
+        </section>
+      )}
     </>
   );
+}
+
+/** O que vai junto, em palavras, só com o que existe. */
+function resumoDoImpacto(i: ImpactoDeApagar): string {
+  const itens = [
+    i.partes > 0
+      ? `${i.partes} ${i.partes === 1 ? "parte" : "partes"} do histórico (a parte inteira sai, inclusive a da dupla)`
+      : null,
+    i.ausencias > 0
+      ? `${i.ausencias} ${i.ausencias === 1 ? "ausência" : "ausências"}`
+      : null,
+    i.territorios_feitos > 0
+      ? `${i.territorios_feitos} ${i.territorios_feitos === 1 ? "território feito" : "territórios feitos"} no campo`
+      : null,
+    i.dias_de_campo > 0
+      ? `a marca de dirigente fixo em ${i.dias_de_campo} ${i.dias_de_campo === 1 ? "dia" : "dias"} de campo`
+      : null,
+  ].filter((x): x is string => x !== null);
+  if (itens.length === 0)
+    return "Não há histórico, ausência nem campo ligados ao cadastro.";
+  return `Vão junto: ${itens.join("; ")}.`;
 }
 
 function mensagemDe(erro: unknown): string {
