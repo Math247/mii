@@ -1164,6 +1164,46 @@ conseguir entrar por uns quinze minutos; quem já está logado continua.
   **transparência de certificado**, que avisa por e-mail quando alguém emite um
   certificado para o domínio.
 
+## Subir uma versão nova
+
+A cada versão do Mii que chega à `main`, o servidor se atualiza **à mão**. A ordem
+importa, e a parte que mais engana é a migração: a imagem da `migracao` é
+construída à parte, e o `up --build` **não** a reconstrui. Sem o `build`, ela roda
+com as migrações de antes do `git pull`, o `upgrade head` não encontra nada novo e
+termina **sem erro**, e a tabela nova não nasce. Foi assim que a versão do campo
+sem rodada (07/10/2026) subiu com o banco ainda na versão anterior, e o erro só
+apareceu na tela, como "Não foi possível carregar os dias de campo".
+
+No servidor (`ssh mii-server`), na pasta `~/mii`:
+
+```
+# 1. Um backup antes de mexer, e conferir que terminou bem.
+sudo systemctl start mii-backup.service
+journalctl -u mii-backup.service -n 15 --no-pager
+
+# 2. O código novo.
+git switch main && git pull
+git log --oneline -1
+
+# 3. A migração, com a imagem reconstruída ANTES de rodar.
+docker compose -f docker-compose.producao.yml build migracao
+docker compose -f docker-compose.producao.yml run --rm migracao
+docker compose -f docker-compose.producao.yml run --rm migracao alembic current
+
+# 4. Só então a API e o front novos.
+docker compose -f docker-compose.producao.yml up -d --build
+docker compose -f docker-compose.producao.yml ps
+```
+
+O `alembic current` tem de terminar com o identificador da migração mais nova,
+seguido de `(head)`. Se ele mostrar o de antes, a imagem ficou velha: rode o
+`build migracao` de novo. A migração vem **antes** do `up`, porque a API nova
+consulta tabelas que a velha não conhece. Depois, recarregue a página com
+Ctrl+Shift+R, para o navegador pegar o front novo.
+
+Se algo falhar, não use `alembic downgrade` com dados novos gravados: ele apaga o
+que foi gravado no modelo novo. O backup do passo 1 é a volta.
+
 ## Quando mudar de casa
 
 O dono vai se mudar na virada do ano, e a boa notícia é que o Mii quase
