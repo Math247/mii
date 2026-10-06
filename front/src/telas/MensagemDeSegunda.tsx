@@ -11,7 +11,7 @@ import botoes from "../estilos/botoes.module.css";
 import campos from "../estilos/formulario.module.css";
 import { somarDias } from "../eventos";
 import { type LinhaDaMensagem, mensagemDeSegunda, segundaDaSemana } from "../mensagem";
-import { lugaresDoDia } from "../saidas";
+import { chaveDoLugar, lugaresDoDia } from "../saidas";
 import telas from "./telas.module.css";
 
 const DIAS = ["segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo"];
@@ -57,9 +57,10 @@ function sugerido(dia: DiaDoCampo): number | "" {
  * com um território que ninguém gravou seria um erro silencioso. Os dados vêm
  * da tela Território, e por isso o texto se atualiza sozinho ao salvar.
  *
- * Um dia com mais de uma saída (o domingo) tem uma linha por saída. Onde a saída
- * tem variantes (as casas), o parêntese leva o nome da casa; nas outras, o do
- * dirigente.
+ * Um dia com mais de uma saída (o domingo) tem uma linha por saída, e **cada
+ * saída tem o seu "Quem dirige"**. Onde a saída tem variantes (as casas), o
+ * parêntese leva o nome da casa e, se você escolheu quem dirige, o dirigente
+ * depois dela; nas outras, só o dirigente.
  */
 export function MensagemDeSegunda({
   territorios,
@@ -79,7 +80,8 @@ export function MensagemDeSegunda({
 }) {
   const [erro, setErro] = useState<string | null>(null);
   const [data, setData] = useState(hojeLocal());
-  const [escolhas, setEscolhas] = useState<Record<number, number | "">>({});
+  // Quem dirige cada saída, pela chave do lugar (dia e posição).
+  const [escolhas, setEscolhas] = useState<Record<string, number | "">>({});
   const dias = useMemo(() => todosOsDias.filter((x) => x.ativo), [todosOsDias]);
 
   // A sugestão de quem dirige é calculada **uma vez**, na primeira vez que os
@@ -94,45 +96,42 @@ export function MensagemDeSegunda({
       dias.map((d) => [d.dia_da_semana, sugerido(d)]),
     );
   }
-  const valorDe = (dia: number): number | "" =>
-    escolhas[dia] ?? sugestoes.current[dia] ?? "";
+  const valorDe = (dia: number, posicao: number): number | "" =>
+    escolhas[chaveDoLugar(dia, posicao)] ?? sugestoes.current[dia] ?? "";
+  /** As saídas de cada dia; o dia sem saída cadastrada conta como uma só. */
+  const posicoesDe = (dia: number): number[] => {
+    const lugares = lugaresDoDia(saidas, dia);
+    return lugares.length === 0 ? [1] : lugares.map((l) => l.posicao);
+  };
 
   const segunda = data ? segundaDaSemana(data) : segundaDaSemana(hojeLocal());
 
   const linhas: LinhaDaMensagem[] = dias.flatMap((d) => {
-    const escolhido = valorDe(d.dia_da_semana);
-    const nome =
-      escolhido === ""
-        ? null
-        : (dirigentes.find((x) => x.id === escolhido)?.nome ?? null);
-    const doDia = (campo?.atribuicoes ?? []).filter(
-      (a) =>
-        a.dia_da_semana === d.dia_da_semana &&
-        (a.dirigente_id === null || a.dirigente_id === escolhido),
-    );
     const data = somarDias(segunda, d.dia_da_semana - 1);
     const numeroDe = (id: number | undefined) =>
       territorios.find((t) => t.id === id)?.numero ?? null;
     const lugares = lugaresDoDia(saidas, d.dia_da_semana);
-    // Sem saída cadastrada no dia (o que havia antes das saídas): uma linha só.
-    if (lugares.length === 0) {
-      return [
-        {
-          data,
-          dirigente: nome,
-          marcar: d.dirigentes.length > 0,
-          territorio: numeroDe(doDia[0]?.territorio_id),
-        },
-      ];
-    }
-    return lugares.map((l) => {
-      const a = doDia.find((x) => x.posicao === l.posicao);
-      const casa = l.variantes.length > 1;
+    return posicoesDe(d.dia_da_semana).map((posicao) => {
+      const escolhido = valorDe(d.dia_da_semana, posicao);
+      const nome =
+        escolhido === ""
+          ? null
+          : (dirigentes.find((x) => x.id === escolhido)?.nome ?? null);
+      const a = (campo?.atribuicoes ?? []).find(
+        (x) =>
+          x.dia_da_semana === d.dia_da_semana &&
+          x.posicao === posicao &&
+          (x.dirigente_id === null || x.dirigente_id === escolhido),
+      );
+      const variantes = lugares.find((l) => l.posicao === posicao)?.variantes ?? [];
+      const casa = variantes.length > 1;
+      const nomeDaCasa = casa
+        ? variantes.find((v) => v.id === a?.saida_id)?.nome
+        : undefined;
+      const quem = [nomeDaCasa, nome].filter((x): x is string => Boolean(x));
       return {
         data,
-        dirigente: casa
-          ? (l.variantes.find((v) => v.id === a?.saida_id)?.nome ?? null)
-          : nome,
+        dirigente: quem.length > 0 ? quem.join(", ") : null,
         marcar: d.dirigentes.length > 0 && !casa,
         territorio: numeroDe(a?.territorio_id),
       };
@@ -145,7 +144,8 @@ export function MensagemDeSegunda({
     try {
       await navigator.clipboard.writeText(texto);
       for (const d of dias) {
-        const escolhido = valorDe(d.dia_da_semana);
+        // Num dia de dois dirigentes que se alternam, vale o da primeira saída.
+        const escolhido = valorDe(d.dia_da_semana, posicoesDe(d.dia_da_semana)[0] ?? 1);
         if (d.dirigentes.length > 1 && typeof escolhido === "number") {
           guardarUltimo(d.dia_da_semana, escolhido);
         }
@@ -191,32 +191,37 @@ export function MensagemDeSegunda({
             : dirigentes;
         const nomeDoDia = DIAS[d.dia_da_semana - 1] ?? "";
         if (opcoes.length <= 1 && d.dirigentes.length > 0) return null;
-        return (
-          <div key={d.dia_da_semana} className={campos.grupo}>
-            <label className={campos.rotulo} htmlFor={`quem-${d.dia_da_semana}`}>
-              Quem dirige {d.dia_da_semana >= 6 ? "no" : "na"} {nomeDoDia}
-            </label>
-            <select
-              id={`quem-${d.dia_da_semana}`}
-              className={campos.campo}
-              value={valorDe(d.dia_da_semana)}
-              onChange={(e) => {
-                setEscolhas((atuais) => ({
-                  ...atuais,
-                  [d.dia_da_semana]:
-                    e.target.value === "" ? "" : Number(e.target.value),
-                }));
-              }}
-            >
-              <option value="">Ninguém</option>
-              {opcoes.map((x) => (
-                <option key={x.id} value={x.id}>
-                  {x.nome}
-                </option>
-              ))}
-            </select>
-          </div>
-        );
+        const posicoes = posicoesDe(d.dia_da_semana);
+        return posicoes.map((posicao) => {
+          const chave = chaveDoLugar(d.dia_da_semana, posicao);
+          const nomeDoLugar =
+            posicoes.length > 1 ? `${nomeDoDia} ${posicao}` : nomeDoDia;
+          return (
+            <div key={chave} className={campos.grupo}>
+              <label className={campos.rotulo} htmlFor={`quem-${chave}`}>
+                Quem dirige {d.dia_da_semana >= 6 ? "no" : "na"} {nomeDoLugar}
+              </label>
+              <select
+                id={`quem-${chave}`}
+                className={campos.campo}
+                value={valorDe(d.dia_da_semana, posicao)}
+                onChange={(e) => {
+                  setEscolhas((atuais) => ({
+                    ...atuais,
+                    [chave]: e.target.value === "" ? "" : Number(e.target.value),
+                  }));
+                }}
+              >
+                <option value="">Ninguém</option>
+                {opcoes.map((x) => (
+                  <option key={x.id} value={x.id}>
+                    {x.nome}
+                  </option>
+                ))}
+              </select>
+            </div>
+          );
+        });
       })}
 
       <label className={campos.rotulo} htmlFor="mensagem-texto">
