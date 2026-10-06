@@ -18,7 +18,6 @@ import { Mes } from "./telas/Mes";
 import { NaoEncontrada } from "./telas/NaoEncontrada";
 import { PaginaIrma } from "./telas/PaginaIrma";
 import { RegistrarSemana } from "./telas/RegistrarSemana";
-import { Saidas } from "./telas/Saidas";
 import { Territorio } from "./telas/Territorio";
 import { Usuarios } from "./telas/Usuarios";
 
@@ -137,7 +136,7 @@ export function App() {
           element={<Territorio podeAlterar={podeAlterar} />}
         />
         <Route path="campo/dias" element={<DiasDeCampo podeAlterar={podeAlterar} />} />
-        <Route path="campo/saidas" element={<Saidas podeAlterar={podeAlterar} />} />
+        <Route path="campo/saidas" element={<Navigate to="/campo/dias" replace />} />
         <Route path="campo/campanha" element={<Campanha podeAlterar={podeAlterar} />} />
         {/* Os endereços de antes da reorganização: quem os guardou continua chegando. */}
         <Route

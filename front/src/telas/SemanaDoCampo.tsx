@@ -416,7 +416,7 @@ export function SemanaDoCampo({
                   <h3 className={estilo.tituloDoDia}>{nomeDoDia}</h3>
                   <p className={telas.apoio}>
                     Este dia ainda não tem saída cadastrada. Cadastre em{" "}
-                    <Link to="/campo/saidas">Saídas</Link>.
+                    <Link to="/campo/dias">Dias de campo</Link>.
                   </p>
                 </li>
               );

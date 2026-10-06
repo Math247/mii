@@ -80,7 +80,7 @@ describe("o Cadastro do campo", () => {
       within(abas)
         .getAllByRole("link")
         .map((l) => l.textContent),
-    ).toEqual(["Territórios", "Dias de campo", "Saídas", "Campanha"]);
+    ).toEqual(["Territórios", "Dias de campo", "Campanha"]);
     expect(within(abas).getByRole("link", { name: "Dias de campo" })).toHaveAttribute(
       "aria-current",
       "page",
@@ -130,6 +130,15 @@ describe("os endereços de antes da reorganização", () => {
     await abrirEm(antigo);
     const abas = await screen.findByRole("navigation", { name: "Cadastro do campo" });
     expect(within(abas).getByRole("link", { name: aba })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+  });
+
+  it("/campo/saidas leva a Dias de campo, onde as saídas moram", async () => {
+    await abrirEm("/campo/saidas");
+    const abas = await screen.findByRole("navigation", { name: "Cadastro do campo" });
+    expect(within(abas).getByRole("link", { name: "Dias de campo" })).toHaveAttribute(
       "aria-current",
       "page",
     );

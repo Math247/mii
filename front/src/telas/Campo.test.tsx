@@ -480,9 +480,9 @@ describe("a semana do campo", () => {
     diasDoCampo = [{ dia_da_semana: 5, ativo: true, dirigentes: [] }];
     abrir();
     expect(await screen.findByRole("heading", { name: "Sexta" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Saídas" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Dias de campo" })).toHaveAttribute(
       "href",
-      "/campo/saidas",
+      "/campo/dias",
     );
     expect(screen.queryByRole("button", { name: "Preencher" })).toBeNull();
   });

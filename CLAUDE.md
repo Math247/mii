@@ -413,7 +413,7 @@ requisitos em docs/requisitos-do-territorio.md)*
     - Cadastro: territórios (número e cor em `#rrggbb`), marca de dirigente no
       cadastro do irmão, dias de campo (os sete ligam e desligam) com
       dirigentes fixos, fotos (uma por território e uma geral, no Postgres)
-    - **Saídas do campo, como cadastro** (aba Saídas): dia da semana, posição
+    - **Saídas do campo, como cadastro** (dentro de cada dia, na aba Dias de campo): dia da semana, posição
       nele (domingo 1, domingo 2), nome e a lista de territórios que a saída
       **não pode** ou **só pode** usar. Saídas no mesmo dia e posição são
       variantes (as casas do domingo): o dono escolhe uma por semana. Nenhuma
