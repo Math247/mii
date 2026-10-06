@@ -1021,12 +1021,19 @@ journalctl -u mii-backup.service -n 15 --no-pager
 Se o aviso em si falhar (sem internet, por exemplo), o script só escreve uma
 linha de aviso: o backup não é derrubado por causa do monitoramento.
 
-**O que ainda não existe:**
+**A limpeza do Drive.** No fim, depois de o envio de hoje ser conferido, o
+script apaga do Drive os `mii_*.dump.age` com mais de **30 dias** (mude com
+`MII_DIAS_NO_DRIVE`, um número de dias). Por rodar só depois da conferência, o
+backup de hoje sempre existe; arquivos com outro nome ficam intocados. O
+apagamento é definitivo, sem lixeira, porque a lixeira do Drive continua
+ocupando espaço. Para ver o que seria apagado antes de confiar, **no servidor**:
+`rclone delete mii-drive:mii-backups --min-age 30d --include 'mii_*.dump.age' --dry-run`
+(o `--dry-run` só lista). Com o prazo de 30 dias, o Drive guarda um mês de
+pontos de restauração, e o aviso do healthchecks cobre o resto.
 
-- **Aviso de falha: feito, falta só ligar** (veja o passo abaixo).
-- **Limpeza do Drive.** Os arquivos se acumulam, um por dia. Com o espaço que
-  há, não é urgente, mas vale uma regra (os últimos 30 dias, por exemplo)
-  decidida olhando o que existe.
+**O que ainda não existe no backup:** nada do que foi planejado. Resta o
+travamento do disco, que não é do script: se o servidor reiniciar, espera a
+senha do disco, e é aí que o aviso por silêncio do healthchecks faz falta.
 
 **O teste de adulteração, feito.** Com uma chave descartável, um arquivo de
 150 KB cifrado, e uma cópia alterada de cada jeito, o `age -d` abriu o intacto
