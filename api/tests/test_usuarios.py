@@ -78,6 +78,27 @@ def test_convite_cria_conta_com_o_papel_e_so_serve_uma_vez(
     assert sobra is not None and sobra[0] == 0
 
 
+def test_convite_de_territorio_cria_conta_que_altera_so_o_campo(
+    cliente: TestClient, administrador: None
+) -> None:
+    token = _convidar(cliente, "territorio")
+    cliente.cookies.clear()
+    assert _aceitar(cliente, token).status_code == 204
+    with conexao() as conn, conn.cursor() as cursor:
+        cursor.execute("SELECT papel FROM usuario WHERE email = %s", (EMAIL_NOVO,))
+        linha = cursor.fetchone()
+    assert linha is not None and linha[0] == "territorio"
+
+    # E o papel vale de verdade: entra, passa na permissão do campo (422, o
+    # corpo vazio é que reprova) e é barrado na reunião (403).
+    cliente.post("/api/login", json={"email": EMAIL_NOVO, "senha": SENHA_NOVA})
+    cabecalhos = _csrf(cliente)
+    assert (
+        cliente.post("/api/territorios", json={}, headers=cabecalhos).status_code == 422
+    )
+    assert cliente.post("/api/pessoas", json={}, headers=cabecalhos).status_code == 403
+
+
 def test_a_conta_nova_consegue_entrar(cliente: TestClient, administrador: None) -> None:
     token = _convidar(cliente)
     cliente.cookies.clear()

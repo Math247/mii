@@ -29,6 +29,7 @@ import { App } from "./App";
  */
 
 let logado: boolean;
+let papel: string;
 let rolarParaOTopo: ReturnType<typeof vi.fn>;
 let usuario: UserEvent;
 
@@ -42,6 +43,7 @@ function CapturaNavegacao() {
 
 beforeEach(() => {
   logado = true;
+  papel = "administrador";
   usuario = userEvent.setup();
 
   // O jsdom não implementa rolagem. Um espião no lugar dela cala o aviso
@@ -54,15 +56,20 @@ beforeEach(() => {
     vi.fn(async (caminho: string) => {
       if (caminho === "/api/eu") {
         return logado
-          ? new Response(
-              JSON.stringify({ nome: "Pessoa de Teste", papel: "administrador" }),
-            )
+          ? new Response(JSON.stringify({ nome: "Pessoa de Teste", papel }))
           : new Response("{}", { status: 401 });
       }
       // A tela de Irmãs busca a lista ao abrir. Uma lista vazia basta
       // aqui: estes testes são da navegação, não do cadastro.
       if (caminho === "/api/pessoas") {
         return new Response("[]");
+      }
+      // As telas do campo, só o bastante para abrir.
+      if (caminho === "/api/territorios") {
+        return new Response("[]");
+      }
+      if (caminho === "/api/fotos-dos-territorios") {
+        return new Response(JSON.stringify({ territorios: [], mapa: false }));
       }
       if (caminho === "/api/logout") {
         logado = false;
@@ -239,5 +246,38 @@ describe("sair", () => {
     // A aba não pode continuar dizendo "Irmãs · Mii" na tela de login. O
     // título é trocado num efeito, depois do desenho: é preciso esperá-lo.
     await waitFor(() => expect(document.title).toBe("Entrar · Mii"));
+  });
+});
+
+describe("o papel de território", () => {
+  it("altera o campo, e só vê a reunião e a administração de usuários some", async () => {
+    papel = "territorio";
+
+    // O campo: o formulário de cadastro aparece.
+    const menu = await abrirEm("/campo/territorios");
+    expect(
+      await screen.findByRole("button", { name: "Cadastrar território" }),
+    ).toBeInTheDocument();
+    expect(menu.queryByRole("link", { name: "Usuários" })).not.toBeInTheDocument();
+
+    // A reunião: a lista abre, mas sem o caminho para cadastrar.
+    await usuario.click(menu.getByRole("link", { name: "Irmãs" }));
+    await screen.findByRole("heading", { name: "Irmãs" });
+    expect(screen.queryByRole("link", { name: /Cadastrar/ })).not.toBeInTheDocument();
+  });
+
+  it("o administrador altera os dois lados", async () => {
+    // O controle: o mesmo caminho do teste acima, com o outro papel, tem de
+    // mostrar o que lá some. Sem ele, um seletor errado faria o teste de cima
+    // passar sem provar nada.
+    const menu = await abrirEm("/campo/territorios");
+    expect(
+      await screen.findByRole("button", { name: "Cadastrar território" }),
+    ).toBeInTheDocument();
+    expect(menu.getByRole("link", { name: "Usuários" })).toBeInTheDocument();
+
+    await usuario.click(menu.getByRole("link", { name: "Irmãs" }));
+    await screen.findByRole("heading", { name: "Irmãs" });
+    expect(screen.getByRole("link", { name: /Cadastrar/ })).toBeInTheDocument();
   });
 });

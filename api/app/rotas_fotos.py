@@ -17,7 +17,7 @@ from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel
 
 from . import fotos
-from .dependencias import ExigeAdministrador, ExigeCsrf, UsuarioAtual
+from .dependencias import ExigeCsrf, ExigeEscritaDoTerritorio, UsuarioAtual
 from .respostas import recusa
 
 
@@ -98,7 +98,7 @@ def ver(territorio_id: Id, _: UsuarioAtual) -> Response:
     dependencies=_json,
 )
 async def enviar(
-    territorio_id: Id, request: Request, _: ExigeAdministrador, __: ExigeCsrf
+    territorio_id: Id, request: Request, _: ExigeEscritaDoTerritorio, __: ExigeCsrf
 ) -> None:
     await _receber(territorio_id, request)
 
@@ -108,7 +108,7 @@ async def enviar(
     status_code=status.HTTP_204_NO_CONTENT,
     dependencies=_json,
 )
-def tirar(territorio_id: Id, _: ExigeAdministrador, __: ExigeCsrf) -> None:
+def tirar(territorio_id: Id, _: ExigeEscritaDoTerritorio, __: ExigeCsrf) -> None:
     if not fotos.apagar(territorio_id):
         raise recusa("sem_foto", status.HTTP_404_NOT_FOUND)
 
@@ -121,13 +121,15 @@ def ver_mapa(_: UsuarioAtual) -> Response:
 @roteador.put(
     "/mapa-dos-territorios", status_code=status.HTTP_204_NO_CONTENT, dependencies=_json
 )
-async def enviar_mapa(request: Request, _: ExigeAdministrador, __: ExigeCsrf) -> None:
+async def enviar_mapa(
+    request: Request, _: ExigeEscritaDoTerritorio, __: ExigeCsrf
+) -> None:
     await _receber(None, request)
 
 
 @roteador.delete(
     "/mapa-dos-territorios", status_code=status.HTTP_204_NO_CONTENT, dependencies=_json
 )
-def tirar_mapa(_: ExigeAdministrador, __: ExigeCsrf) -> None:
+def tirar_mapa(_: ExigeEscritaDoTerritorio, __: ExigeCsrf) -> None:
     if not fotos.apagar(None):
         raise recusa("sem_foto", status.HTTP_404_NOT_FOUND)

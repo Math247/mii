@@ -18,7 +18,7 @@ from pydantic import BaseModel, Field, field_validator
 from pydantic_core import PydanticCustomError
 
 from . import territorios
-from .dependencias import ExigeAdministrador, ExigeCsrf, UsuarioAtual
+from .dependencias import ExigeCsrf, ExigeEscritaDoTerritorio, UsuarioAtual
 from .respostas import recusa
 
 
@@ -70,7 +70,7 @@ def listar(_: UsuarioAtual) -> list[TerritorioResposta]:
 
 @roteador.post("/territorios", status_code=status.HTTP_201_CREATED)
 def criar(
-    dados: DadosDoTerritorio, _: ExigeAdministrador, __: ExigeCsrf
+    dados: DadosDoTerritorio, _: ExigeEscritaDoTerritorio, __: ExigeCsrf
 ) -> TerritorioResposta:
     try:
         return _territorio(territorios.criar_territorio(dados.numero, dados.cor))
@@ -80,7 +80,10 @@ def criar(
 
 @roteador.put("/territorios/{territorio_id}")
 def editar(
-    territorio_id: Id, dados: TerritorioEditado, _: ExigeAdministrador, __: ExigeCsrf
+    territorio_id: Id,
+    dados: TerritorioEditado,
+    _: ExigeEscritaDoTerritorio,
+    __: ExigeCsrf,
 ) -> TerritorioResposta:
     try:
         return _territorio(
@@ -136,7 +139,7 @@ def listar_dias(_: UsuarioAtual) -> list[DiaResposta]:
 
 @roteador.put("/dias-do-campo/{dia}")
 def gravar_dia(
-    dia: Id, dados: DadosDoDia, _: ExigeAdministrador, __: ExigeCsrf
+    dia: Id, dados: DadosDoDia, _: ExigeEscritaDoTerritorio, __: ExigeCsrf
 ) -> DiaResposta:
     if dia not in territorios.DIAS_DO_CAMPO:
         raise recusa("dia_invalido")
@@ -207,7 +210,7 @@ def listar_saidas(_: UsuarioAtual) -> list[SaidaResposta]:
 
 @roteador.post("/saidas-do-campo", status_code=status.HTTP_201_CREATED)
 def criar_saida(
-    dados: DadosDaSaida, _: ExigeAdministrador, __: ExigeCsrf
+    dados: DadosDaSaida, _: ExigeEscritaDoTerritorio, __: ExigeCsrf
 ) -> SaidaResposta:
     try:
         return _saida(
@@ -227,7 +230,7 @@ def criar_saida(
 
 @roteador.put("/saidas-do-campo/{saida_id}")
 def editar_saida(
-    saida_id: Id, dados: SaidaEditada, _: ExigeAdministrador, __: ExigeCsrf
+    saida_id: Id, dados: SaidaEditada, _: ExigeEscritaDoTerritorio, __: ExigeCsrf
 ) -> SaidaResposta:
     try:
         return _saida(

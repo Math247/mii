@@ -1,7 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
 import { Navigate, Route, Routes } from "react-router";
 import estilo from "./App.module.css";
-import { PAPEL_ADMINISTRADOR, quemSouEu, sair, type Usuario } from "./api/cliente";
+import {
+  PAPEL_ADMINISTRADOR,
+  PAPEL_TERRITORIO,
+  quemSouEu,
+  sair,
+  type Usuario,
+} from "./api/cliente";
 import { Estrutura } from "./componentes/Estrutura";
 import { TelaDeConvite } from "./componentes/TelaDeConvite";
 import { TelaDeLogin } from "./componentes/TelaDeLogin";
@@ -100,16 +106,28 @@ export function App() {
   // Quem só consulta vê as telas, mas não as ações de alterar. O servidor
   // recusa a gravação de qualquer jeito; esconder aqui é para não oferecer
   // um caminho que termina em erro.
-  const podeAlterar = estado.usuario.papel === PAPEL_ADMINISTRADOR;
+  //
+  // São duas permissões, e não uma: os irmãos do território alteram o campo
+  // e só veem a reunião. Cada tela recebe a que vale para ela. As duas listam
+  // o papel que PODE, e não o que não pode, como o servidor: um papel novo
+  // nasce sem poder nenhum.
+  const ehAdministrador = estado.usuario.papel === PAPEL_ADMINISTRADOR;
+  const podeAlterar = ehAdministrador;
+  const podeAlterarOCampo =
+    ehAdministrador || estado.usuario.papel === PAPEL_TERRITORIO;
 
   return (
     <Routes>
-      <Route element={<Estrutura aoSair={encerrar} administrador={podeAlterar} />}>
+      <Route element={<Estrutura aoSair={encerrar} administrador={ehAdministrador} />}>
         <Route
           index
-          element={<Inicio nome={estado.usuario.nome} administrador={podeAlterar} />}
+          element={
+            <Inicio nome={estado.usuario.nome} administrador={ehAdministrador} />
+          }
         />
-        {podeAlterar && <Route path="usuarios" element={<Usuarios podeAlterar />} />}
+        {ehAdministrador && (
+          <Route path="usuarios" element={<Usuarios podeAlterar />} />
+        )}
         <Route path="irmas" element={<Irmas podeAlterar={podeAlterar} />} />
         <Route path="irmas/nova" element={<FormularioIrma />} />
         <Route path="irmas/:id" element={<PaginaIrma podeAlterar={podeAlterar} />} />
@@ -129,15 +147,21 @@ export function App() {
         <Route path="partes/:id/editar" element={<FormularioParte />} />
         <Route path="eventos" element={<Eventos podeAlterar={podeAlterar} />} />
         <Route path="mes" element={<Mes />} />
-        <Route path="territorio" element={<Campo podeAlterar={podeAlterar} />} />
+        <Route path="territorio" element={<Campo podeAlterar={podeAlterarOCampo} />} />
         <Route path="campo" element={<Navigate to="/campo/territorios" replace />} />
         <Route
           path="campo/territorios"
-          element={<Territorio podeAlterar={podeAlterar} />}
+          element={<Territorio podeAlterar={podeAlterarOCampo} />}
         />
-        <Route path="campo/dias" element={<DiasDeCampo podeAlterar={podeAlterar} />} />
+        <Route
+          path="campo/dias"
+          element={<DiasDeCampo podeAlterar={podeAlterarOCampo} />}
+        />
         <Route path="campo/saidas" element={<Navigate to="/campo/dias" replace />} />
-        <Route path="campo/campanha" element={<Campanha podeAlterar={podeAlterar} />} />
+        <Route
+          path="campo/campanha"
+          element={<Campanha podeAlterar={podeAlterarOCampo} />}
+        />
         {/* Os endereços de antes da reorganização: quem os guardou continua chegando. */}
         <Route
           path="territorio/cadastro"

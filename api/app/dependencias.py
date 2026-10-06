@@ -79,6 +79,12 @@ def exigir_csrf(request: Request) -> None:
 
 
 PAPEL_ADMINISTRADOR = "administrador"
+PAPEL_TERRITORIO = "territorio"
+
+# Quem pode ALTERAR o campo: o administrador e os irmãos do território.
+# Uma lista do que pode, e não do que não pode, pelo mesmo motivo do
+# `exigir_administrador`: um papel novo nasce sem poder nenhum.
+PAPEIS_QUE_ALTERAM_O_TERRITORIO = frozenset({PAPEL_ADMINISTRADOR, PAPEL_TERRITORIO})
 
 
 def exigir_administrador(
@@ -107,6 +113,27 @@ def exigir_administrador(
     return usuario
 
 
+def exigir_escrita_do_territorio(
+    usuario: Annotated[Autenticado, Depends(usuario_atual)],
+) -> Autenticado:
+    """Exige que quem está logado possa alterar **o território**.
+
+    O papel `territorio` existe para os irmãos que cuidam do campo: gravam
+    nas telas de território, e só leem as da reunião, que continuam atrás
+    de `exigir_administrador`. As duas exigências são separadas de
+    propósito, e cada rota que grava declara qual delas vale -- uma rota
+    esquecida não fica aberta, porque o teste estrutural reprova a que não
+    declara nenhuma.
+    """
+    if usuario.papel not in PAPEIS_QUE_ALTERAM_O_TERRITORIO:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="sem_permissao",
+            headers={"Cache-Control": "no-store"},
+        )
+    return usuario
+
+
 def _nao_autenticado() -> HTTPException:
     """A recusa padrão de quem não tem sessão válida.
 
@@ -126,3 +153,4 @@ def _nao_autenticado() -> HTTPException:
 UsuarioAtual = Annotated[Autenticado, Depends(usuario_atual)]
 ExigeCsrf = Annotated[None, Depends(exigir_csrf)]
 ExigeAdministrador = Annotated[Autenticado, Depends(exigir_administrador)]
+ExigeEscritaDoTerritorio = Annotated[Autenticado, Depends(exigir_escrita_do_territorio)]

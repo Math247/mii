@@ -5,6 +5,7 @@ import {
   gerarConvite,
   listarUsuarios,
   PAPEL_ADMINISTRADOR,
+  PAPEL_TERRITORIO,
   type UsuarioDaLista,
 } from "../api/cliente";
 import { Cabecalho } from "../componentes/Cabecalho";
@@ -15,8 +16,12 @@ import estilo from "./telas.module.css";
 
 const ROTULO_DO_PAPEL: Record<string, string> = {
   administrador: "Acesso a tudo",
+  territorio: "Território: altera o campo, vê o resto",
   consulta: "Só consulta",
 };
+
+/** Os papéis, na ordem em que aparecem nas listas de escolha. */
+const PAPEIS = [PAPEL_ADMINISTRADOR, PAPEL_TERRITORIO, "consulta"];
 
 /**
  * Administração de usuários e convites. Só o administrador chega aqui.
@@ -98,9 +103,9 @@ export function Usuarios({ podeAlterar }: { podeAlterar: boolean }) {
             Convidar alguém
           </h2>
           <p className={estilo.apoio}>
-            O link vale por 7 dias e só serve uma vez. Mande pelo WhatsApp. Por
-            enquanto, quem vai usar o Mii com você entra com acesso a tudo; mais adiante
-            dá para limitar a cada pessoa o que ela usa.
+            O link vale por 7 dias e só serve uma vez. Mande pelo WhatsApp. Quem cuida
+            do território escolhe o acesso "Território": altera o campo e só vê a
+            reunião.
           </p>
           <label className={campos.rotulo} htmlFor="papel-do-convite">
             Acesso
@@ -111,10 +116,11 @@ export function Usuarios({ podeAlterar }: { podeAlterar: boolean }) {
             value={papelDoConvite}
             onChange={(e) => setPapelDoConvite(e.target.value)}
           >
-            <option value={PAPEL_ADMINISTRADOR}>
-              {ROTULO_DO_PAPEL[PAPEL_ADMINISTRADOR]}
-            </option>
-            <option value="consulta">{ROTULO_DO_PAPEL.consulta}</option>
+            {PAPEIS.map((papel) => (
+              <option key={papel} value={papel}>
+                {ROTULO_DO_PAPEL[papel]}
+              </option>
+            ))}
           </select>
           <div className={botoes.acoes}>
             <button
@@ -175,22 +181,18 @@ export function Usuarios({ podeAlterar }: { podeAlterar: boolean }) {
                 </span>
                 {podeAlterar && (
                   <span className={botoes.acoes}>
-                    <button
-                      type="button"
-                      className={`${botoes.botao} ${botoes.secundario}`}
-                      onClick={() =>
-                        void mudar(u, {
-                          papel:
-                            u.papel === PAPEL_ADMINISTRADOR
-                              ? "consulta"
-                              : PAPEL_ADMINISTRADOR,
-                        })
-                      }
+                    <select
+                      className={campos.campo}
+                      aria-label={`Acesso de ${u.nome}`}
+                      value={u.papel}
+                      onChange={(e) => void mudar(u, { papel: e.target.value })}
                     >
-                      {u.papel === PAPEL_ADMINISTRADOR
-                        ? "Passar para só consulta"
-                        : "Dar acesso a tudo"}
-                    </button>
+                      {PAPEIS.map((papel) => (
+                        <option key={papel} value={papel}>
+                          {ROTULO_DO_PAPEL[papel]}
+                        </option>
+                      ))}
+                    </select>
                     <button
                       type="button"
                       className={`${botoes.botao} ${botoes.secundario}`}
