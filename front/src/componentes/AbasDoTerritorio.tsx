@@ -8,6 +8,12 @@ export function AbasDoTerritorio() {
       <NavLink to="/territorio" end className={telas.aba}>
         Rodada
       </NavLink>
+      <NavLink to="/territorio/lancamentos" className={telas.aba}>
+        Lançamentos
+      </NavLink>
+      <NavLink to="/territorio/campanha" className={telas.aba}>
+        Campanha
+      </NavLink>
       <NavLink to="/territorio/cadastro" className={telas.aba}>
         Territórios
       </NavLink>
