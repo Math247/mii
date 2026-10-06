@@ -5,8 +5,10 @@ from collections.abc import Iterator
 import pytest
 from fastapi.testclient import TestClient
 
+from app import convites
 from app.banco import conexao
 from app.csrf import CABECALHO
+from app.seguranca import gerar_hash
 from app.sessoes import COOKIE_CSRF
 
 pytestmark = pytest.mark.banco
@@ -176,12 +178,12 @@ def test_token_falso_nao_paga_argon2(
     cliente: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     chamadas: list[str] = []
-    from app import convites
 
-    original = convites.gerar_hash
-    monkeypatch.setattr(
-        convites, "gerar_hash", lambda senha: chamadas.append(senha) or original(senha)
-    )
+    def espiao(senha: str) -> str:
+        chamadas.append(senha)
+        return gerar_hash(senha)
+
+    monkeypatch.setattr(convites, "gerar_hash", espiao)
     assert _aceitar(cliente, "token-inventado").status_code == 404
     assert chamadas == []
 
