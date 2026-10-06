@@ -228,7 +228,7 @@ function FormularioDaSaida({
         onChange={(e) => mudar({ nome: e.target.value })}
       />
 
-      <fieldset className={campos.grupo} disabled={!podeAlterar}>
+      <fieldset className={telas.opcoesDaSaida} disabled={!podeAlterar}>
         <legend className={campos.rotulo}>Quais territórios esta saída usa</legend>
         <label>
           <input
@@ -239,7 +239,6 @@ function FormularioDaSaida({
           />{" "}
           Todos, menos os que eu marcar
         </label>
-        <br />
         <label>
           <input
             type="radio"
