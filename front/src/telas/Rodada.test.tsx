@@ -96,8 +96,30 @@ beforeEach(() => {
       if (caminho.startsWith("/api/rodada/proposta"))
         return json({ territorio_id: 2, motivo: "preferido" });
       if (caminho === "/api/rodada/feitos") return respostaDoFeito();
-      if (caminho === "/api/rodada/atribuicoes")
+      if (caminho === "/api/rodada/atribuicoes") {
+        // Como o servidor: dar um território ao dia o põe em mãos, no lugar do
+        // que havia, e a tela o vê ao recarregar a rodada.
+        const atual = rodada as {
+          rodada_id: number | null;
+          atribuicoes: { dia_da_semana: number }[];
+        };
+        const dia = corpo?.dia_da_semana;
+        rodada = {
+          ...atual,
+          rodada_id: atual.rodada_id ?? 1,
+          atribuicoes: [
+            ...atual.atribuicoes.filter((a) => a.dia_da_semana !== dia),
+            {
+              id: 100 + atual.atribuicoes.length,
+              territorio_id: corpo?.territorio_id,
+              dirigente_id: null,
+              dia_da_semana: dia,
+              inicio: "2026-10-05",
+            },
+          ],
+        };
         return json({ avisos: avisosDaAtribuicao(corpo) }, 201);
+      }
       if (caminho === "/api/campanha") return json({}, 201);
       if (caminho === "/api/campanha/encerrar")
         return new Response(null, { status: 204 });
@@ -518,6 +540,37 @@ describe("a semana do campo", () => {
     expect(
       await screen.findByText(/O Mii proporia outro território/),
     ).toBeInTheDocument();
+  });
+
+  it("o aviso de um salvamento não fica depois que o dia muda", async () => {
+    // O dia 3 tem o território 1; o dono o troca pelo 2, e o servidor avisa.
+    rodada = COM_ATRIBUICAO;
+    avisosDaAtribuicao = () => ["ja_feito"];
+    abrir();
+    const usuario = userEvent.setup();
+    await usuario.selectOptions(
+      await screen.findByLabelText("Território de quarta"),
+      "Território 7",
+    );
+    await usuario.click(screen.getByRole("button", { name: "Salvar semana" }));
+    expect(
+      await screen.findByText("Este território já foi feito nesta rodada."),
+    ).toBeInTheDocument();
+
+    // O dia termina e fica vazio: o aviso do território de antes não é mais verdade.
+    respostaDoFeito = () => {
+      rodada = { ...(COM_ATRIBUICAO as object), atribuicoes: [] };
+      return json(
+        {
+          rodada_encerrada: false,
+          precisam_de_territorio: [{ dirigente_id: null, dia_da_semana: 3 }],
+        },
+        201,
+      );
+    };
+    await usuario.click(await screen.findByRole("button", { name: /Terminou/ }));
+    await screen.findByText(/Proposto pelo Mii/);
+    expect(screen.queryByText("Este território já foi feito nesta rodada.")).toBeNull();
   });
 
   it("sem rascunho, Salvar semana fica sem efeito e diz por quê", async () => {

@@ -131,6 +131,7 @@ export function SemanaDoCampo({
       const preenchidos = Object.keys(novos).length;
       const semLivre = propostas.length - preenchidos;
       setRascunhos((atuais) => ({ ...atuais, ...novos }));
+      setAvisos((a) => semOsDias(a, Object.keys(novos).map(Number)));
       anunciar(
         `${
           preenchidos === 0
@@ -227,6 +228,7 @@ export function SemanaDoCampo({
       // O dia ficou vazio: o próximo vem como rascunho, para o dono revisar e
       // salvar junto com o resto.
       const vazios = r.precisam_de_territorio.map((p) => p.dia_da_semana);
+      setAvisos((a) => semOsDias(a, [dia, ...vazios]));
       if (vazios.length > 0) {
         const propostas = await buscarPropostas(vazios, reservados());
         setRascunhos((atuais) => {
@@ -359,7 +361,8 @@ export function SemanaDoCampo({
                   {!rascunho && !salvo && (
                     <li className={estilo.etiqueta}>Sem território em mãos</li>
                   )}
-                  {(avisos[dia] ?? []).map((a) => (
+                  {/* O aviso é do salvamento que o gerou: some quando o dia muda. */}
+                  {(!rascunho && salvo ? (avisos[dia] ?? []) : []).map((a) => (
                     <li key={a} className={`${estilo.etiqueta} ${estilo.aviso}`}>
                       <IconeDeAtencao />
                       {AVISOS[a] ?? a}
@@ -424,6 +427,16 @@ function motivoDeNaoRegistrar(falha: unknown, nomeDoDia: string): string {
     return `A data cai em outro dia da semana, e o Mii entendeu que foi feito o território de outro dia. Use uma data de ${nomeDoDia.toLowerCase()} ou, se foi mesmo outro território, o "Registrar território feito", abaixo.`;
   }
   return "Não foi possível registrar.";
+}
+
+/** Os avisos sem os dos dias que mudaram: um aviso é do salvamento que o gerou. */
+function semOsDias(
+  avisos: Record<number, string[]>,
+  dias: number[],
+): Record<number, string[]> {
+  const resto = { ...avisos };
+  for (const d of dias) delete resto[d];
+  return resto;
 }
 
 /** "na quinta", "no sábado": o dia em que um território está em mãos. */
