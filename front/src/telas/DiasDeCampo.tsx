@@ -9,7 +9,7 @@ import {
   listarTerritorios,
   type Territorio,
 } from "../api/cliente";
-import { AbasDoTerritorio } from "../componentes/AbasDoTerritorio";
+import { AbasDoCampo } from "../componentes/AbasDoCampo";
 import { Cabecalho } from "../componentes/Cabecalho";
 import { MultiSelecao } from "../componentes/MultiSelecao";
 import botoes from "../estilos/botoes.module.css";
@@ -71,8 +71,8 @@ export function DiasDeCampo({ podeAlterar }: { podeAlterar: boolean }) {
 
   return (
     <>
-      <Cabecalho titulo="Território" aba="Dias de campo" />
-      <AbasDoTerritorio />
+      <Cabecalho titulo="Cadastro do campo" aba="Dias de campo" />
+      <AbasDoCampo />
       {erro !== null && (
         <p role="alert" className={campos.erro}>
           {erro}

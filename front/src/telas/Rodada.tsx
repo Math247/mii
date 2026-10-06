@@ -1,10 +1,11 @@
 import { Link } from "react-router";
 import { type Territorio, urlDaFoto } from "../api/cliente";
-import { AbasDoTerritorio } from "../componentes/AbasDoTerritorio";
 import { Cabecalho } from "../componentes/Cabecalho";
 import { dataCurta } from "../datas";
 import campos from "../estilos/formulario.module.css";
+import { FormularioFeito } from "./formulariosDaRodada";
 import lista from "./Irmas.module.css";
+import { MensagemDeSegunda } from "./MensagemDeSegunda";
 import { SemanaDoCampo } from "./SemanaDoCampo";
 import telas from "./telas.module.css";
 import { useRodada } from "./useRodada";
@@ -36,12 +37,16 @@ export function Rodada({ podeAlterar }: { podeAlterar: boolean }) {
     fotos,
     erro,
     recado,
+    todosOsTerritorios,
     setErro,
     setRecado,
     carregar,
     nomeDe,
+    numeroDe,
+    titularDe,
     feitos,
     emMaos,
+    depoisDeRegistrar,
   } = useRodada();
 
   const total = territorios.length;
@@ -58,7 +63,6 @@ export function Rodada({ podeAlterar }: { podeAlterar: boolean }) {
   return (
     <>
       <Cabecalho titulo="Território" aba="Rodada" />
-      <AbasDoTerritorio />
       {erro !== null && (
         <p role="alert" className={campos.erro}>
           {erro}
@@ -77,8 +81,7 @@ export function Rodada({ podeAlterar }: { podeAlterar: boolean }) {
         ) : rodada.rodada_id === null ? (
           <p className={telas.apoio}>
             Nenhuma rodada em andamento. Ela começa quando você registrar o primeiro
-            território feito ou der o primeiro a um dirigente, na aba{" "}
-            <Link to="/territorio/lancamentos">Lançamentos</Link>.
+            território feito ou der o primeiro a um dia, na semana do campo, abaixo.
           </p>
         ) : (
           <p className={telas.apoio}>
@@ -147,7 +150,7 @@ export function Rodada({ podeAlterar }: { podeAlterar: boolean }) {
             Há uma campanha em andamento
             {rodada.campanha.nome ? ` (${rodada.campanha.nome})` : ""}: a rodada abaixo
             é a da campanha, e a rodada comum está em pausa.{" "}
-            <Link to="/territorio/campanha">Ver a campanha</Link>
+            <Link to="/campo/campanha">Ver a campanha</Link>
           </p>
         </section>
       )}
@@ -165,6 +168,28 @@ export function Rodada({ podeAlterar }: { podeAlterar: boolean }) {
         }}
         falhar={setErro}
       />
+
+      <MensagemDeSegunda
+        territorios={todosOsTerritorios}
+        dirigentes={dirigentes}
+        dias={dias}
+        rodada={rodada}
+      />
+
+      {podeAlterar && (
+        <details className={`${telas.cartao} ${telas.recolhido}`}>
+          <summary>Registrar território feito</summary>
+          <FormularioFeito
+            territorios={territorios.filter((t) => !feitos.has(t.id))}
+            dirigentes={dirigentes}
+            numeroDe={numeroDe}
+            nomeDe={nomeDe}
+            titularDe={titularDe}
+            aoRegistrar={depoisDeRegistrar}
+            aoFalhar={setErro}
+          />
+        </details>
+      )}
 
       {fotos.geral && (
         <p className={telas.apoio}>

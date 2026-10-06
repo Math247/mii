@@ -1,7 +1,5 @@
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useState } from "react";
 import {
-  buscarProposta,
-  type DiaDoCampo,
   type Dirigente,
   FalhaNaApi,
   registrarFeito,
@@ -12,108 +10,14 @@ import { hojeLocal } from "../ausencias";
 import botoes from "../estilos/botoes.module.css";
 import campos from "../estilos/formulario.module.css";
 import telas from "./telas.module.css";
-import { DIAS, type Precisa } from "./useRodada";
 
 type TrocaPendente = {
   dados: { territorio_id: number; data: string; dirigente_id: number };
-  // Quem tem o território feito: um dirigente, ou o dia (sem dirigente).
+  // Quem tem o território feito: um dirigente (dados antigos), ou o dia.
   comDirigente: number | null;
   comDia: number;
   deixou: number;
 };
-
-export function Proposto({
-  precisa,
-  nome,
-  territorios,
-  aoDar,
-  aoDispensar,
-}: {
-  precisa: Precisa;
-  nome: string;
-  territorios: Territorio[];
-  aoDar: (territorioId: number) => Promise<void>;
-  aoDispensar: () => void;
-}) {
-  const [proposto, setProposto] = useState<number | null>(null);
-  const [motivo, setMotivo] = useState<string | null>(null);
-  const [escolhido, setEscolhido] = useState("");
-
-  useEffect(() => {
-    let atual = true;
-    buscarProposta(precisa.dia_da_semana)
-      .then((p) => {
-        if (!atual) return;
-        setProposto(p.territorio_id);
-        setMotivo(p.motivo);
-        setEscolhido(p.territorio_id === null ? "" : String(p.territorio_id));
-      })
-      .catch(() => {});
-    return () => {
-      atual = false;
-    };
-  }, [precisa.dia_da_semana]);
-
-  const dia = DIAS[precisa.dia_da_semana - 1]?.toLowerCase();
-  const numero = territorios.find((t) => t.id === proposto)?.numero;
-  const porque =
-    motivo === "preferido"
-      ? `é o preferido de ${dia} que ainda falta`
-      : motivo === "qualquer"
-        ? "é o de menor número que falta"
-        : motivo === "rodada_completa"
-          ? "a rodada está completa"
-          : motivo === "todos_em_maos"
-            ? "os que faltam já estão com outros dirigentes"
-            : "";
-
-  return (
-    <section className={telas.cartao} aria-label={`Próximo território de ${nome}`}>
-      <h2 className={telas.tituloDoCartao}>{nome} precisa de um território</h2>
-      <p className={telas.apoio}>
-        {proposto === null
-          ? `Sem proposta: ${porque}.`
-          : `Proposta: território ${numero ?? proposto}, porque ${porque}.`}
-      </p>
-      <label
-        className={campos.rotulo}
-        htmlFor={`escolha-${precisa.dirigente_id ?? "dia"}-${precisa.dia_da_semana}`}
-      >
-        Território
-      </label>
-      <select
-        id={`escolha-${precisa.dirigente_id ?? "dia"}-${precisa.dia_da_semana}`}
-        className={campos.campo}
-        value={escolhido}
-        onChange={(e) => setEscolhido(e.target.value)}
-      >
-        <option value="">Escolha</option>
-        {territorios.map((t) => (
-          <option key={t.id} value={t.id}>
-            Território {t.numero}
-          </option>
-        ))}
-      </select>
-      <div className={botoes.acoes}>
-        <button
-          type="button"
-          className={`${botoes.botao} ${botoes.primario}`}
-          disabled={escolhido === ""}
-          onClick={() => void aoDar(Number(escolhido))}
-        >
-          Dar este território
-        </button>
-        <button
-          type="button"
-          className={`${botoes.botao} ${botoes.secundario}`}
-          onClick={aoDispensar}
-        >
-          Agora não
-        </button>
-      </div>
-    </section>
-  );
-}
 
 export function FormularioFeito({
   territorios,
@@ -129,10 +33,7 @@ export function FormularioFeito({
   numeroDe: (id: number) => number | string;
   nomeDe: (id: number) => string;
   titularDe: (id: number | null, dia: number) => string;
-  aoRegistrar: (r: {
-    rodada_encerrada: boolean;
-    precisam_de_territorio: Precisa[];
-  }) => void;
+  aoRegistrar: (r: { rodada_encerrada: boolean }) => void;
   aoFalhar: (mensagem: string) => void;
 }) {
   const [territorio, setTerritorio] = useState("");
@@ -180,8 +81,7 @@ export function FormularioFeito({
   }
 
   return (
-    <form className={telas.cartao} onSubmit={submeter} noValidate>
-      <h2 className={telas.tituloDoCartao}>Registrar território feito</h2>
+    <form className={telas.formularioDeFeito} onSubmit={submeter} noValidate>
       <p className={telas.apoio}>
         Use quando um dirigente terminar um território, ou para lançar o que já foi
         feito nesta rodada.
@@ -270,87 +170,6 @@ export function FormularioFeito({
           </div>
         </div>
       )}
-    </form>
-  );
-}
-
-export function FormularioAtribuir({
-  territorios,
-  dias,
-  aoAtribuir,
-}: {
-  territorios: Territorio[];
-  dias: DiaDoCampo[];
-  aoAtribuir: (p: Precisa, territorioId: number) => Promise<void>;
-}) {
-  const [dia, setDia] = useState("");
-  const [territorio, setTerritorio] = useState("");
-
-  // O território é do dia, e não de um dirigente: quem dirigir naquele dia
-  // fica com ele até terminar. Só se oferecem os dias em que há campo.
-  const diasComCampo = dias.filter((d) => d.ativo);
-
-  return (
-    <form
-      className={telas.cartao}
-      noValidate
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (!dia || !territorio) return;
-        void aoAtribuir(
-          { dirigente_id: null, dia_da_semana: Number(dia) },
-          Number(territorio),
-        );
-      }}
-    >
-      <h2 className={telas.tituloDoCartao}>Dar um território</h2>
-      <p className={telas.apoio}>
-        O território é do dia: quem dirigir nele fica com o território até terminar. Dá
-        o território no lugar do que havia. O Mii avisa se ele já foi feito, se está com
-        outro dia ou se não é o proposto.
-      </p>
-      <label className={campos.rotulo} htmlFor="dar-dia">
-        Dia
-      </label>
-      <select
-        id="dar-dia"
-        className={campos.campo}
-        value={dia}
-        onChange={(e) => setDia(e.target.value)}
-      >
-        <option value="">Escolha</option>
-        {diasComCampo.map((d) => (
-          <option key={d.dia_da_semana} value={d.dia_da_semana}>
-            {DIAS[d.dia_da_semana - 1]}
-          </option>
-        ))}
-      </select>
-      {diasComCampo.length === 0 && (
-        <p className={campos.apoio}>
-          Nenhum dia tem campo ainda. Ligue os dias na aba Dias de campo.
-        </p>
-      )}
-      <label className={campos.rotulo} htmlFor="dar-territorio">
-        Território
-      </label>
-      <select
-        id="dar-territorio"
-        className={campos.campo}
-        value={territorio}
-        onChange={(e) => setTerritorio(e.target.value)}
-      >
-        <option value="">Escolha</option>
-        {territorios.map((t) => (
-          <option key={t.id} value={t.id}>
-            Território {t.numero}
-          </option>
-        ))}
-      </select>
-      <div className={botoes.acoes}>
-        <button type="submit" className={`${botoes.botao} ${botoes.primario}`}>
-          Dar território
-        </button>
-      </div>
     </form>
   );
 }

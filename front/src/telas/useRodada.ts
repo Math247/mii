@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
 import {
-  atribuirTerritorio,
   buscarRodada,
   type DiaDoCampo,
   type Dirigente,
@@ -12,7 +11,6 @@ import {
   listarTerritorios,
   type Territorio,
 } from "../api/cliente";
-import { hojeLocal } from "../ausencias";
 
 export const DIAS = [
   "Segunda",
@@ -31,25 +29,20 @@ export const AVISOS: Record<string, string> = {
 };
 
 /**
- * Quem ficou sem território e precisa de um novo. O território é do dia: o
- * dirigente só vem preenchido em dados antigos, de antes dessa regra.
- */
-export type Precisa = { dirigente_id: number | null; dia_da_semana: number };
-
-/**
- * O estado da rodada e as ações que as telas da aba Território repartem:
- * a Rodada (visão geral, Terminou) e os Lançamentos (registrar feito, dar
- * um território). Carrega tudo de uma vez, e cada tela recarrega depois de
- * agir.
+ * O estado da rodada que a tela Território reparte entre os seus cartões (a
+ * semana do campo, a mensagem de segunda, o registro de um território feito).
+ * Carrega tudo de uma vez, e cada cartão recarrega depois de agir.
  */
 export function useRodada() {
   const [territorios, setTerritorios] = useState<Territorio[]>([]);
+  // Com os fora de uso: a mensagem de segunda ainda precisa do número de um
+  // território que saiu de uso com o dia em mãos.
+  const [todosOsTerritorios, setTodosOsTerritorios] = useState<Territorio[]>([]);
   const [dirigentes, setDirigentes] = useState<Dirigente[]>([]);
   const [dias, setDias] = useState<DiaDoCampo[]>([]);
   const [rodada, setRodada] = useState<EstadoDaRodada | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [recado, setRecado] = useState<string | null>(null);
-  const [precisam, setPrecisam] = useState<Precisa[]>([]);
   const [fotos, setFotos] = useState<FotosExistentes>({
     geral: false,
     territorios: [],
@@ -64,6 +57,7 @@ export function useRodada() {
         buscarRodada(),
       ]);
       setTerritorios(t.filter((x) => x.ativo));
+      setTodosOsTerritorios(t);
       setDirigentes(d.filter((x) => x.dirigente));
       setDias(di);
       setRodada(r);
@@ -83,8 +77,9 @@ export function useRodada() {
   }, [carregar]);
 
   const nomeDe = (id: number) => dirigentes.find((d) => d.id === id)?.nome ?? "—";
-  // Quem tem um território em mãos: o dirigente, ou o dia (a terça tem
-  // dois dirigentes que usam o mesmo território).
+  const numeroDe = (id: number) => territorios.find((t) => t.id === id)?.numero ?? "?";
+  // Quem tem um território em mãos: o dirigente (dados antigos) ou o dia, com os
+  // dirigentes fixos dele (a terça tem dois que usam o mesmo território).
   const titularDe = (id: number | null, dia: number) => {
     if (id !== null) return nomeDe(id);
     const nomes = (dias.find((d) => d.dia_da_semana === dia)?.dirigentes ?? []).map(
@@ -92,49 +87,23 @@ export function useRodada() {
     );
     return `${DIAS[dia - 1]}${nomes.length ? ` (${nomes.join(" e ")})` : ""}`;
   };
-  const numeroDe = (id: number) => territorios.find((t) => t.id === id)?.numero ?? "?";
 
   const feitos = new Map((rodada?.feitos ?? []).map((f) => [f.territorio_id, f]));
   const emMaos = rodada?.atribuicoes ?? [];
 
-  function depoisDeRegistrar(r: {
-    rodada_encerrada: boolean;
-    precisam_de_territorio: Precisa[];
-  }) {
+  function depoisDeRegistrar(r: { rodada_encerrada: boolean }) {
     setErro(null);
     setRecado(
       r.rodada_encerrada
         ? "Registrado. A rodada está completa: a próxima começa no próximo registro."
-        : "Registrado.",
+        : "Registrado. Use Preencher na semana do campo para propor o território dos dias que ficaram vazios.",
     );
-    setPrecisam(r.precisam_de_territorio);
     void carregar();
-  }
-
-  async function darTerritorio(p: Precisa, territorioId: number) {
-    setErro(null);
-    try {
-      const r = await atribuirTerritorio({
-        dia_da_semana: p.dia_da_semana,
-        territorio_id: territorioId,
-        data: hojeLocal(),
-      });
-      setRecado(
-        `Território ${numeroDe(territorioId)} dado a ${titularDe(p.dirigente_id, p.dia_da_semana)}.${
-          r.avisos.length
-            ? ` Atenção: ${r.avisos.map((a) => AVISOS[a] ?? a).join(" ")}`
-            : ""
-        }`,
-      );
-      setPrecisam((atuais) => atuais.filter((x) => x !== p));
-      await carregar();
-    } catch {
-      setErro("Não foi possível dar o território.");
-    }
   }
 
   return {
     territorios,
+    todosOsTerritorios,
     dirigentes,
     dias,
     rodada,
@@ -143,15 +112,12 @@ export function useRodada() {
     recado,
     setErro,
     setRecado,
-    precisam,
-    setPrecisam,
     carregar,
     nomeDe,
-    titularDe,
     numeroDe,
+    titularDe,
     feitos,
     emMaos,
     depoisDeRegistrar,
-    darTerritorio,
   };
 }

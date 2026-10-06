@@ -2,15 +2,41 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { Mensagem } from "./Mensagem";
+import { Rodada } from "./Rodada";
 
-const json = (corpo: unknown) => new Response(JSON.stringify(corpo), { status: 200 });
+const json = (corpo: unknown, status = 200) =>
+  new Response(JSON.stringify(corpo), { status });
+
+type Atribuicao = {
+  id: number;
+  territorio_id: number;
+  dirigente_id: number | null;
+  dia_da_semana: number;
+  inicio: string;
+};
+let atribuicoes: Atribuicao[];
 
 beforeEach(() => {
   window.localStorage.clear();
+  atribuicoes = [
+    {
+      id: 1,
+      territorio_id: 1,
+      dirigente_id: null,
+      dia_da_semana: 2,
+      inicio: "2026-09-29",
+    },
+    {
+      id: 2,
+      territorio_id: 2,
+      dirigente_id: 12,
+      dia_da_semana: 6,
+      inicio: "2026-10-03",
+    },
+  ];
   vi.stubGlobal(
     "fetch",
-    vi.fn(async (caminho: string) => {
+    vi.fn(async (caminho: string, opcoes: RequestInit = {}) => {
       if (caminho === "/api/territorios")
         return json([
           { id: 1, numero: 24, cor: null, ativo: true },
@@ -28,29 +54,29 @@ beforeEach(() => {
           { dia_da_semana: 2, ativo: true, dirigentes: [10, 11], preferencias: [] },
           { dia_da_semana: 6, ativo: true, dirigentes: [], preferencias: [] },
         ]);
+      if (caminho === "/api/fotos-dos-territorios")
+        return json({ geral: false, territorios: [] });
       if (caminho === "/api/rodada")
         return json({
           campanha: null,
           rodada_id: 1,
           inicio: "2026-09-01",
           feitos: [],
-          atribuicoes: [
-            {
-              id: 1,
-              territorio_id: 1,
-              dirigente_id: null,
-              dia_da_semana: 2,
-              inicio: "2026-09-29",
-            },
-            {
-              id: 2,
-              territorio_id: 2,
-              dirigente_id: 12,
-              dia_da_semana: 6,
-              inicio: "2026-10-03",
-            },
-          ],
+          atribuicoes,
         });
+      if (caminho === "/api/rodada/atribuicoes") {
+        // Salvar a semana troca o território do dia no servidor.
+        const corpo = JSON.parse(String(opcoes.body)) as {
+          dia_da_semana: number;
+          territorio_id: number;
+        };
+        atribuicoes = atribuicoes.map((a) =>
+          a.dia_da_semana === corpo.dia_da_semana
+            ? { ...a, territorio_id: corpo.territorio_id }
+            : a,
+        );
+        return json({ avisos: [] }, 201);
+      }
       return json({});
     }),
   );
@@ -63,7 +89,7 @@ afterEach(() => {
 function abrir() {
   render(
     <MemoryRouter>
-      <Mensagem />
+      <Rodada podeAlterar />
     </MemoryRouter>,
   );
 }
@@ -113,5 +139,33 @@ describe("a mensagem de segunda", () => {
     expect(escrever).toHaveBeenCalledOnce();
     expect(await screen.findByText("✓ Copiada.")).toBeInTheDocument();
     expect(window.localStorage.getItem("mii.mensagem.ultimo.2")).toBe("10");
+    // Copiar não faz o seletor girar para o outro dirigente: a alternância só
+    // vale na próxima vez que a mensagem é aberta.
+    expect(screen.getByLabelText("Quem dirige na terça")).toHaveValue("10");
+  });
+
+  it("usa o que foi salvo, e não o rascunho da semana", async () => {
+    abrir();
+    const usuario = userEvent.setup();
+    expect(await texto()).toContain("- Terça (@Irmão Alfa) - 24");
+    // O dono escolhe outro território na terça, sem salvar: a mensagem não muda.
+    await usuario.selectOptions(
+      await screen.findByLabelText("Território de terça"),
+      "Território 21, em mãos no sábado",
+    );
+    expect(await texto()).toContain("- Terça (@Irmão Alfa) - 24");
+    expect(await texto()).not.toContain("- Terça (@Irmão Alfa) - 21");
+  });
+
+  it("depois de Salvar semana, a mensagem passa a usar o território novo", async () => {
+    abrir();
+    const usuario = userEvent.setup();
+    await usuario.selectOptions(
+      await screen.findByLabelText("Território de terça"),
+      "Território 21, em mãos no sábado",
+    );
+    await usuario.click(screen.getByRole("button", { name: "Salvar semana" }));
+    await screen.findByText("Semana salva: 1 dia.");
+    expect(await texto()).toContain("- Terça (@Irmão Alfa) - 21");
   });
 });

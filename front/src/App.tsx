@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Route, Routes } from "react-router";
+import { Navigate, Route, Routes } from "react-router";
 import estilo from "./App.module.css";
 import { PAPEL_ADMINISTRADOR, quemSouEu, sair, type Usuario } from "./api/cliente";
 import { Estrutura } from "./componentes/Estrutura";
@@ -13,8 +13,6 @@ import { FormularioIrma } from "./telas/FormularioIrma";
 import { FormularioParte } from "./telas/FormularioParte";
 import { Inicio } from "./telas/Inicio";
 import { Irmas } from "./telas/Irmas";
-import { Lancamentos } from "./telas/Lancamentos";
-import { Mensagem } from "./telas/Mensagem";
 import { Mes } from "./telas/Mes";
 import { NaoEncontrada } from "./telas/NaoEncontrada";
 import { PaginaIrma } from "./telas/PaginaIrma";
@@ -132,22 +130,30 @@ export function App() {
         <Route path="eventos" element={<Eventos podeAlterar={podeAlterar} />} />
         <Route path="mes" element={<Mes />} />
         <Route path="territorio" element={<Rodada podeAlterar={podeAlterar} />} />
+        <Route path="campo" element={<Navigate to="/campo/territorios" replace />} />
         <Route
-          path="territorio/cadastro"
+          path="campo/territorios"
           element={<Territorio podeAlterar={podeAlterar} />}
         />
+        <Route path="campo/dias" element={<DiasDeCampo podeAlterar={podeAlterar} />} />
+        <Route path="campo/campanha" element={<Campanha podeAlterar={podeAlterar} />} />
+        {/* Os endereços de antes da reorganização: quem os guardou continua chegando. */}
+        <Route
+          path="territorio/cadastro"
+          element={<Navigate to="/campo/territorios" replace />}
+        />
+        <Route path="territorio/dias" element={<Navigate to="/campo/dias" replace />} />
         <Route
           path="territorio/campanha"
-          element={<Campanha podeAlterar={podeAlterar} />}
+          element={<Navigate to="/campo/campanha" replace />}
         />
         <Route
           path="territorio/lancamentos"
-          element={<Lancamentos podeAlterar={podeAlterar} />}
+          element={<Navigate to="/territorio" replace />}
         />
-        <Route path="territorio/mensagem" element={<Mensagem />} />
         <Route
-          path="territorio/dias"
-          element={<DiasDeCampo podeAlterar={podeAlterar} />}
+          path="territorio/mensagem"
+          element={<Navigate to="/territorio" replace />}
         />
         <Route path="semana" element={<RegistrarSemana podeAlterar={podeAlterar} />} />
         <Route path="*" element={<NaoEncontrada />} />

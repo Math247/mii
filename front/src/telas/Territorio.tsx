@@ -9,7 +9,7 @@ import {
   type Territorio as TerritorioDaApi,
   urlDaFoto,
 } from "../api/cliente";
-import { AbasDoTerritorio } from "../componentes/AbasDoTerritorio";
+import { AbasDoCampo } from "../componentes/AbasDoCampo";
 import { Cabecalho } from "../componentes/Cabecalho";
 import { CampoDeFoto } from "../componentes/CampoDeFoto";
 import botoes from "../estilos/botoes.module.css";
@@ -72,8 +72,8 @@ export function Territorio({ podeAlterar }: { podeAlterar: boolean }) {
 
   return (
     <>
-      <Cabecalho titulo="Território" />
-      <AbasDoTerritorio />
+      <Cabecalho titulo="Cadastro do campo" aba="Territórios" />
+      <AbasDoCampo />
       {erro !== null && (
         <p role="alert" className={campos.erro}>
           {erro}
