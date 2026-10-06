@@ -241,3 +241,11 @@ o outro recebe o próximo proposto. O 3 conta como feito nos dois casos.
 - **Mensagem de segunda:** aba própria no Território. Monta o texto no modelo
   do dono a partir do território de cada dia. Nos dias com dois dirigentes,
   sugere o que não dirigiu na última mensagem copiada (lembrado no aparelho).
+
+## As abas do Território (06/10/2026)
+
+Rodada (visão geral: contagem e mosaico por estado, em andamento com o botão
+Terminou, e o que falta e o que foi feito), Lançamentos (registrar um
+território feito e dar um território a um dia ou dirigente: servem para
+começar a rodada, lançar o que já foi feito e corrigir), Campanha, Territórios
+(cadastro e fotos), Dias de campo e Mensagem.

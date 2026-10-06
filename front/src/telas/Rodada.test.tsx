@@ -2,6 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { Lancamentos } from "./Lancamentos";
 import { Rodada } from "./Rodada";
 
 type Pedido = { metodo: string; caminho: string; corpo?: Record<string, unknown> };
@@ -86,6 +87,14 @@ function abrir() {
   );
 }
 
+function abrirLancamentos() {
+  render(
+    <MemoryRouter>
+      <Lancamentos podeAlterar />
+    </MemoryRouter>,
+  );
+}
+
 describe("a rodada", () => {
   it("sem rodada em andamento, explica como ela começa", async () => {
     abrir();
@@ -122,28 +131,53 @@ describe("a rodada", () => {
     });
   });
 
-  it("iniciar uma campanha pede confirmação e manda o fim pela duração", async () => {
+  it("a visão geral conta feitos, em andamento e faltam, e mostra um quadrado por território", async () => {
+    rodada = {
+      campanha: null,
+      rodada_id: 1,
+      inicio: "2026-10-01",
+      feitos: [{ territorio_id: 2, data: "2026-10-02", dirigente_id: 10 }],
+      atribuicoes: [
+        {
+          id: 1,
+          territorio_id: 1,
+          dirigente_id: 10,
+          dia_da_semana: 3,
+          inicio: "2026-10-01",
+        },
+      ],
+    };
     abrir();
-    const usuario = userEvent.setup();
-    await screen.findByText(/Nenhuma rodada/);
-    await usuario.clear(screen.getByLabelText("Início"));
-    await usuario.type(screen.getByLabelText("Início"), "2026-10-06");
-    await usuario.selectOptions(screen.getByLabelText("Duração"), "Dois meses");
-    await usuario.click(screen.getByRole("button", { name: "Iniciar campanha" }));
-    // Ainda não chamou a API: falta a confirmação.
-    expect(pedidos.some((p) => p.caminho === "/api/campanha")).toBe(false);
-    await usuario.click(
-      screen.getByRole("button", { name: "Sim, iniciar a campanha" }),
-    );
-    const criacao = pedidos.find((p) => p.caminho === "/api/campanha");
-    expect(criacao?.corpo).toEqual({
-      inicio: "2026-10-06",
-      fim_previsto: "2026-12-06",
-      nome: null,
+    const contagens = await screen.findByRole("list", {
+      name: "Quantos territórios em cada situação",
     });
+    expect(contagens).toHaveTextContent(/1 feitos/);
+    expect(contagens).toHaveTextContent(/1 em andamento/);
+    expect(contagens).toHaveTextContent(/0 faltam/);
+    const mosaico = screen.getByRole("list", { name: "Mapa da rodada" });
+    expect(within(mosaico).getByText("Território 3: em andamento")).toBeInTheDocument();
+    expect(within(mosaico).getByText("Território 7: feito")).toBeInTheDocument();
   });
 
-  it("com campanha em andamento mostra o aviso e a rodada pausada, e permite encerrar", async () => {
+  it("agrupa o que falta e o que foi feito, com quem e quando", async () => {
+    rodada = {
+      campanha: null,
+      rodada_id: 1,
+      inicio: "2026-10-01",
+      feitos: [{ territorio_id: 2, data: "2026-10-02", dirigente_id: 10 }],
+      atribuicoes: [],
+    };
+    abrir();
+    const feitos = await screen.findByRole("heading", { name: "Feitos" });
+    expect(feitos).toBeInTheDocument();
+    expect(
+      await screen.findByText("Feito em 02/10/2026 por Irmão Alfa"),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Faltam" })).toBeInTheDocument();
+    expect(screen.getByText("Ainda não foi feito nesta rodada")).toBeInTheDocument();
+  });
+
+  it("com campanha em andamento, avisa e leva à aba Campanha", async () => {
     rodada = {
       ...SEM_RODADA,
       rodada_id: 9,
@@ -158,20 +192,21 @@ describe("a rodada", () => {
     };
     abrir();
     expect(
-      await screen.findByRole("heading", { name: "Campanha: Memorial" }),
+      await screen.findByText(/Há uma campanha em andamento \(Memorial\)/),
     ).toBeInTheDocument();
-    expect(screen.getByText(/12 territórios feitos/)).toBeInTheDocument();
-    // Com campanha em andamento, não se inicia outra.
+    expect(screen.getByRole("link", { name: "Ver a campanha" })).toHaveAttribute(
+      "href",
+      "/territorio/campanha",
+    );
+    // Quem inicia e encerra é a aba Campanha.
     expect(screen.queryByRole("button", { name: "Iniciar campanha" })).toBeNull();
-    const usuario = userEvent.setup();
-    await usuario.click(screen.getByRole("button", { name: "Encerrar campanha" }));
-    expect(pedidos.some((p) => p.caminho === "/api/campanha/encerrar")).toBe(true);
+    expect(screen.queryByRole("button", { name: "Encerrar campanha" })).toBeNull();
   });
 
   it("na terça, o território é do dia: não pede dirigente", async () => {
-    abrir();
+    abrirLancamentos();
     const usuario = userEvent.setup();
-    await screen.findByText(/Nenhuma rodada/);
+    await screen.findByRole("heading", { name: "Dar um território" });
     await usuario.selectOptions(screen.getByLabelText("Dia"), "Quarta");
     expect(screen.queryByLabelText("Dirigente")).toBeNull();
     expect(screen.getByText(/O território é do dia/)).toBeInTheDocument();
@@ -186,9 +221,9 @@ describe("a rodada", () => {
   });
 
   it("fora de um dia com dirigente fixo, pede quem recebe", async () => {
-    abrir();
+    abrirLancamentos();
     const usuario = userEvent.setup();
-    await screen.findByText(/Nenhuma rodada/);
+    await screen.findByRole("heading", { name: "Dar um território" });
     await usuario.selectOptions(screen.getByLabelText("Dia"), "Sábado");
     expect(screen.getByLabelText("Dirigente")).toBeInTheDocument();
   });
@@ -212,9 +247,9 @@ describe("a rodada", () => {
       }
       return json({ rodada_encerrada: false, precisam_de_territorio: [] }, 201);
     };
-    abrir();
+    abrirLancamentos();
     const usuario = userEvent.setup();
-    await screen.findByText(/Nenhuma rodada/);
+    await screen.findByRole("heading", { name: "Dar um território" });
     await usuario.selectOptions(
       screen.getByLabelText("Território", { selector: "#feito-territorio" }),
       "Território 7",

@@ -6,12 +6,14 @@ import { Estrutura } from "./componentes/Estrutura";
 import { TelaDeConvite } from "./componentes/TelaDeConvite";
 import { TelaDeLogin } from "./componentes/TelaDeLogin";
 import { CadastroDePartes } from "./telas/CadastroDePartes";
+import { Campanha } from "./telas/Campanha";
 import { DiasDeCampo } from "./telas/DiasDeCampo";
 import { Eventos } from "./telas/Eventos";
 import { FormularioIrma } from "./telas/FormularioIrma";
 import { FormularioParte } from "./telas/FormularioParte";
 import { Inicio } from "./telas/Inicio";
 import { Irmas } from "./telas/Irmas";
+import { Lancamentos } from "./telas/Lancamentos";
 import { Mensagem } from "./telas/Mensagem";
 import { Mes } from "./telas/Mes";
 import { NaoEncontrada } from "./telas/NaoEncontrada";
@@ -133,6 +135,14 @@ export function App() {
         <Route
           path="territorio/cadastro"
           element={<Territorio podeAlterar={podeAlterar} />}
+        />
+        <Route
+          path="territorio/campanha"
+          element={<Campanha podeAlterar={podeAlterar} />}
+        />
+        <Route
+          path="territorio/lancamentos"
+          element={<Lancamentos podeAlterar={podeAlterar} />}
         />
         <Route path="territorio/mensagem" element={<Mensagem />} />
         <Route
