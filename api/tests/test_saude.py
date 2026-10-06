@@ -42,7 +42,7 @@ def test_pronto_responde_quando_o_banco_esta_de_pe(cliente: TestClient) -> None:
     resposta = cliente.get("/saude/pronto")
 
     assert resposta.status_code == 200
-    assert "PostgreSQL" in resposta.json()["banco"]
+    assert resposta.json() == {"status": "ok"}
 
 
 def test_pronto_devolve_503_quando_o_banco_falha(
