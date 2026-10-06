@@ -1,21 +1,13 @@
-import { useState } from "react";
 import { Link } from "react-router";
-import {
-  type Dirigente,
-  registrarFeito,
-  type Territorio,
-  urlDaFoto,
-} from "../api/cliente";
-import { hojeLocal } from "../ausencias";
+import { type Territorio, urlDaFoto } from "../api/cliente";
 import { AbasDoTerritorio } from "../componentes/AbasDoTerritorio";
 import { Cabecalho } from "../componentes/Cabecalho";
 import { dataCurta } from "../datas";
-import botoes from "../estilos/botoes.module.css";
 import campos from "../estilos/formulario.module.css";
-import { Proposto } from "./formulariosDaRodada";
 import lista from "./Irmas.module.css";
+import { SemanaDoCampo } from "./SemanaDoCampo";
 import telas from "./telas.module.css";
-import { DIAS, useRodada } from "./useRodada";
+import { useRodada } from "./useRodada";
 
 // O que cada quadrado do mapa quer dizer, na ordem em que a rodada anda.
 const LEGENDA = [
@@ -31,10 +23,9 @@ const TEXTO_DO_ESTADO = {
 } as const;
 
 /**
- * A rodada do campo: o que já foi feito, quem tem o quê em mãos, e o que
- * falta. O Mii propõe o próximo território de quem acabou de terminar o
- * seu (o primeiro preferido do dia que falta); o dono aceita ou escolhe
- * outro. O sistema propõe e sinaliza, e nunca bloqueia.
+ * A rodada do campo: o que já foi feito, o que cada dia tem em mãos (a semana
+ * do campo) e o que falta. O Mii propõe o território de cada dia vazio; o dono
+ * aceita ou escolhe outro. O sistema propõe e sinaliza, e nunca bloqueia.
  */
 export function Rodada({ podeAlterar }: { podeAlterar: boolean }) {
   const {
@@ -46,15 +37,11 @@ export function Rodada({ podeAlterar }: { podeAlterar: boolean }) {
     erro,
     recado,
     setErro,
-    precisam,
-    setPrecisam,
+    setRecado,
+    carregar,
     nomeDe,
-    titularDe,
-    numeroDe,
     feitos,
     emMaos,
-    depoisDeRegistrar,
-    darTerritorio,
   } = useRodada();
 
   const total = territorios.length;
@@ -154,18 +141,6 @@ export function Rodada({ podeAlterar }: { podeAlterar: boolean }) {
         )}
       </section>
 
-      {podeAlterar &&
-        precisam.map((p) => (
-          <Proposto
-            key={`${p.dirigente_id ?? "dia"}-${p.dia_da_semana}`}
-            precisa={p}
-            nome={titularDe(p.dirigente_id, p.dia_da_semana)}
-            territorios={territorios.filter((t) => !feitos.has(t.id))}
-            aoDar={(id) => darTerritorio(p, id)}
-            aoDispensar={() => setPrecisam((a) => a.filter((x) => x !== p))}
-          />
-        ))}
-
       {rodada?.campanha && (
         <section className={telas.cartao} aria-label="Campanha em andamento">
           <p className={telas.apoio}>
@@ -177,63 +152,19 @@ export function Rodada({ podeAlterar }: { podeAlterar: boolean }) {
         </section>
       )}
 
-      <section className={telas.secao} aria-labelledby="andamento">
-        <h2 id="andamento" className={telas.tituloDaSecao}>
-          Em andamento
-        </h2>
-        {emMaos.length === 0 ? (
-          <p className={telas.apoio}>Nenhum dirigente com território em mãos.</p>
-        ) : (
-          <ul className={lista.lista}>
-            {emMaos.map((a) => (
-              <EmAndamento
-                key={a.id}
-                titulo={`Território ${numeroDe(a.territorio_id)}`}
-                apoio={
-                  a.dirigente_id !== null
-                    ? `${nomeDe(a.dirigente_id)} · ${DIAS[a.dia_da_semana - 1]}`
-                    : `Território do dia · ${titularDe(null, a.dia_da_semana)}`
-                }
-                podeAlterar={podeAlterar}
-                // O território é do dia. Nos dias com dirigente fixo, quem
-                // terminou é um deles (registra-se o primeiro); nos outros, o
-                // sábado e o domingo, quem dirigiu vem de fora e se escolhe aqui.
-                dirigentesParaEscolher={
-                  a.dirigente_id === null &&
-                  !(
-                    dias.find((d) => d.dia_da_semana === a.dia_da_semana)?.dirigentes
-                      .length ?? 0
-                  )
-                    ? dirigentes
-                    : undefined
-                }
-                aoTerminar={async (data, escolhido) => {
-                  const quem =
-                    a.dirigente_id ??
-                    dias.find((d) => d.dia_da_semana === a.dia_da_semana)
-                      ?.dirigentes[0] ??
-                    escolhido;
-                  if (quem === undefined) {
-                    setErro("Escolha quem dirigiu.");
-                    return;
-                  }
-                  try {
-                    depoisDeRegistrar(
-                      await registrarFeito({
-                        territorio_id: a.territorio_id,
-                        data,
-                        dirigente_id: quem,
-                      }),
-                    );
-                  } catch {
-                    setErro("Não foi possível registrar.");
-                  }
-                }}
-              />
-            ))}
-          </ul>
-        )}
-      </section>
+      <SemanaDoCampo
+        territorios={territorios}
+        dirigentes={dirigentes}
+        dias={dias}
+        rodada={rodada}
+        podeAlterar={podeAlterar}
+        recarregar={carregar}
+        anunciar={(m) => {
+          setErro(null);
+          setRecado(m);
+        }}
+        falhar={setErro}
+      />
 
       {fotos.geral && (
         <p className={telas.apoio}>
@@ -298,68 +229,6 @@ export function Rodada({ podeAlterar }: { podeAlterar: boolean }) {
         )}
       </section>
     </>
-  );
-}
-
-function EmAndamento({
-  titulo,
-  apoio,
-  podeAlterar,
-  dirigentesParaEscolher,
-  aoTerminar,
-}: {
-  titulo: string;
-  apoio: string;
-  podeAlterar: boolean;
-  /** Só nos dias sem dirigente fixo: quem dirigiu precisa ser dito aqui. */
-  dirigentesParaEscolher?: Dirigente[];
-  aoTerminar: (data: string, dirigenteId?: number) => Promise<void>;
-}) {
-  const [data, setData] = useState(hojeLocal());
-  const [quem, setQuem] = useState("");
-  return (
-    <li className={lista.linha}>
-      <span className={lista.texto}>
-        <span className={lista.nome}>{titulo}</span>
-        <span className={lista.papel}>{apoio}</span>
-      </span>
-      {podeAlterar && (
-        <span className={botoes.acoes}>
-          {dirigentesParaEscolher && (
-            <select
-              className={campos.campo}
-              value={quem}
-              onChange={(e) => setQuem(e.target.value)}
-              aria-label={`Quem dirigiu: ${titulo}, ${apoio}`}
-            >
-              <option value="">Quem dirigiu</option>
-              {dirigentesParaEscolher.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.nome}
-                </option>
-              ))}
-            </select>
-          )}
-          <input
-            type="date"
-            className={campos.campo}
-            value={data}
-            onChange={(e) => setData(e.target.value)}
-            aria-label={`Data em que terminou: ${titulo}, ${apoio}`}
-          />
-          <button
-            type="button"
-            className={`${botoes.botao} ${botoes.primario}`}
-            onClick={() => void aoTerminar(data, quem ? Number(quem) : undefined)}
-          >
-            Terminou{" "}
-            <span className={telas.soLeitor}>
-              {titulo}, {apoio}
-            </span>
-          </button>
-        </span>
-      )}
-    </li>
   );
 }
 
