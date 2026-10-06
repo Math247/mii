@@ -13,15 +13,13 @@ import { DIAS, useCampo } from "./useCampo";
 
 // O que cada quadrado do mosaico quer dizer.
 const LEGENDA = [
-  { estado: "feito", texto: "Já foi feito" },
   { estado: "andamento", texto: "Está em mãos de uma saída agora" },
-  { estado: "falta", texto: "Nunca foi feito" },
+  { estado: "livre", texto: "Livre" },
 ] as const;
 
 const TEXTO_DO_ESTADO = {
-  feito: "já foi feito",
   andamento: "em mãos agora",
-  falta: "nunca foi feito",
+  livre: "livre",
 } as const;
 
 /**
@@ -53,9 +51,11 @@ export function Campo({ podeAlterar }: { podeAlterar: boolean }) {
   const porId = new Map(territorios.map((t) => [t.id, t]));
   const fila = (campo?.fila ?? []).filter((n) => porId.has(n.territorio_id));
   // Os já cobertos desde o início da campanha: a fila já os põe por último.
-  const estadoDe = (n: { ultima_vez: string | null; em_maos_no_dia: number | null }) =>
-    n.em_maos_no_dia !== null ? "andamento" : n.ultima_vez ? "feito" : "falta";
-  const contagem = { andamento: 0, feito: 0, falta: 0 };
+  // Dois estados só: não há ciclo, então "já feito" não diz nada depois da
+  // primeira volta. A informação que vale é a posição na fila e a data da lista.
+  const estadoDe = (n: { em_maos_no_dia: number | null }) =>
+    n.em_maos_no_dia !== null ? "andamento" : "livre";
+  const contagem = { andamento: 0, livre: 0 };
   for (const n of fila) contagem[estadoDe(n)]++;
   const cobertosNaCampanha = campo?.campanha
     ? fila.filter(
@@ -91,11 +91,7 @@ export function Campo({ podeAlterar }: { podeAlterar: boolean }) {
                 <span className={telas.numeroGrande}>{contagem.andamento}</span> em mãos
               </li>
               <li>
-                <span className={telas.numeroGrande}>{contagem.feito}</span> já feitos
-              </li>
-              <li>
-                <span className={telas.numeroGrande}>{contagem.falta}</span> nunca
-                feitos
+                <span className={telas.numeroGrande}>{contagem.livre}</span> livres
               </li>
             </ul>
             <ol className={telas.mosaico} aria-label="Mapa da fila">

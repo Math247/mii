@@ -237,20 +237,20 @@ describe("a fila dos territórios", () => {
     const mosaico = await screen.findByRole("list", { name: "Mapa da fila" });
     const quadrados = within(mosaico).getAllByRole("listitem");
     // O primeiro quadrado é o próximo da fila.
-    expect(quadrados[0]).toHaveTextContent("Território 7: nunca foi feito");
+    expect(quadrados[0]).toHaveTextContent("Território 7: livre");
     expect(quadrados[1]).toHaveTextContent("Território 3: em mãos agora");
     const contagens = screen.getByRole("list", {
       name: "Quantos territórios em cada situação",
     });
     expect(contagens).toHaveTextContent(/1 em mãos/);
-    expect(contagens).toHaveTextContent(/0 já feitos/);
-    expect(contagens).toHaveTextContent(/1 nunca feitos/);
+    expect(contagens).toHaveTextContent(/1 livres/);
   });
 
-  it("um território feito e que não está em mãos aparece como já feito", async () => {
+  it("não há estado de já feito: um território feito e fora das mãos é só livre", async () => {
     abrir();
     const mosaico = await screen.findByRole("list", { name: "Mapa da fila" });
-    expect(within(mosaico).getByText("Território 3: já foi feito")).toBeInTheDocument();
+    expect(within(mosaico).getByText("Território 3: livre")).toBeInTheDocument();
+    expect(within(mosaico).queryByText(/já foi feito/)).toBeNull();
   });
 
   it("a legenda diz com palavras o que cada quadrado quer dizer", async () => {
@@ -262,7 +262,7 @@ describe("a fila dos territórios", () => {
       within(legenda)
         .getAllByRole("listitem")
         .map((i) => i.textContent),
-    ).toEqual(["Já foi feito", "Está em mãos de uma saída agora", "Nunca foi feito"]);
+    ).toEqual(["Está em mãos de uma saída agora", "Livre"]);
   });
 
   it("não fala mais de rodada", async () => {
