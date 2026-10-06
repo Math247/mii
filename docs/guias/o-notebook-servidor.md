@@ -363,10 +363,58 @@ login do Mii, levada ao extremo.
 funcionar é o jeito clássico de se trancar para fora. Sem senha e sem
 chave, o SSH não deixa ninguém entrar, e aí só com o teclado do notebook.
 
+**Um atalho: `ssh mii-server`.** Digitar usuário e IP toda vez cansa, e o
+SSH deixa dar um nome à conexão. **No seu computador**, o ideal é guardar
+esse nome num arquivo só do Mii, e não no `~/.ssh/config` principal, que
+pode ter conexões de outros assuntos (o trabalho, por exemplo) e não deve
+ser aberto nem mostrado numa sessão do Mii:
+
+```
+mkdir -p ~/.ssh/config.d
+nano ~/.ssh/config.d/mii
+```
+
+Com este conteúdo (troque o usuário e o IP pelos seus):
+
+```
+Host mii-server
+    HostName 192.168.0.25
+    User voce
+    IdentityFile ~/.ssh/id_ed25519
+```
+
+E, no **começo** do `~/.ssh/config`, uma linha que manda o SSH ler essa
+pasta:
+
+```
+Include config.d/*
+```
+
+Ajuste as permissões e confira como o SSH enxerga o atalho, sem conectar:
+
+```
+chmod 700 ~/.ssh/config.d && chmod 600 ~/.ssh/config ~/.ssh/config.d/mii
+ssh -G mii-server | grep -E '^(user|hostname|identityfile) '
+```
+
+As três linhas têm de mostrar o seu usuário, o IP e a chave. Depois é só
+`ssh mii-server`.
+
+**A armadilha que apareceu aqui:** o `Include` precisa vir **antes** de
+qualquer `Host *`. Vale a mesma regra do `sshd`: **o primeiro valor que o
+SSH encontra para cada opção é o que vale**. Se o `~/.ssh/config` tiver um
+`Host *` com `User` lá em cima (comum em quem já usa SSH para outros
+servidores), esse usuário ganha do `User` do atalho, e a conexão tenta
+entrar com o usuário errado, sem nenhum aviso de que o atalho foi
+ignorado. O `ssh -G` acima é o que pega isso: ele mostra o valor que
+realmente vai ser usado.
+
 ## 5. Não dormir, e não desligar ao fechar a tampa
 
 Um notebook dorme ao fechar a tampa, e um servidor que dorme não responde.
-Quem decide é o `systemd-logind`. **No notebook:**
+Foi exatamente o que aconteceu no primeiro teste: o SSH funcionava com a
+tampa aberta, e ao fechá-la o notebook suspendeu e a conexão deixou de
+achar o servidor. Quem decide é o `systemd-logind`. **No notebook:**
 
 ```
 sudo mkdir -p /etc/systemd/logind.conf.d
@@ -396,6 +444,26 @@ systemctl is-enabled suspend.target
 O primeiro mostra as três linhas com `ignore`; o segundo responde
 `masked`. E a prova de verdade: **feche a tampa** com a sessão SSH aberta,
 espere dois minutos, e digite qualquer coisa nela. Tem de responder.
+
+**E se a ideia for deixar a tampa aberta, mas a tela apagada?** Tela acesa
+o tempo todo gasta energia e esquenta à toa. Dá para apagar a luz de fundo
+pelo sistema, **no notebook**:
+
+```
+ls /sys/class/backlight/
+echo 0 | sudo tee /sys/class/backlight/*/brightness
+```
+
+Em alguns modelos o `0` ainda deixa uma luz fraca; nesses, tente
+`echo 1 | sudo tee /sys/class/backlight/*/bl_power`. O servidor continua
+rodando normalmente, só a tela apaga. **Esse ajuste some quando o
+notebook reinicia**: depois de um reinício, repita o comando por SSH. Para
+acender de novo, escreva de volta o valor que a tela tinha (o máximo está em
+`/sys/class/backlight/*/max_brightness`). Outras saídas, se o `0` não
+funcionar no seu modelo: as teclas de brilho do teclado, ou o parâmetro
+`consoleblank=60` no GRUB (`/etc/default/grub`, depois `sudo update-grub`),
+que apaga o console após 60 segundos, embora em alguns notebooks a luz de
+fundo continue acesa.
 
 **Se a BIOS tiver** uma opção de ligar sozinho quando a energia volta (o
 nome varia: "AC Power Recovery", "Power On AC"), ligue-a. Muitos
