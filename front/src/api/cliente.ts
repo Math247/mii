@@ -328,6 +328,24 @@ export async function atualizarPessoa(
   return (await resposta.json()) as Pessoa;
 }
 
+/** O que some junto com a pessoa quando ela é apagada. */
+export type ImpactoDeApagar = {
+  partes: number;
+  ausencias: number;
+  territorios_feitos: number;
+  dias_de_campo: number;
+};
+
+export async function buscarImpactoDeApagar(id: number): Promise<ImpactoDeApagar> {
+  const resposta = await pedir(`/api/pessoas/${id}/impacto`);
+  return (await resposta.json()) as ImpactoDeApagar;
+}
+
+/** Apaga a pessoa e tudo o que é dela. Não se desfaz. */
+export async function apagarPessoa(id: number): Promise<void> {
+  await pedir(`/api/pessoas/${id}`, { method: "DELETE", body: "{}" });
+}
+
 // ---------------------------------------------------------------------
 // Semanas e histórico
 // ---------------------------------------------------------------------

@@ -66,6 +66,20 @@
   background: var(--cor-primaria-suave);
 }
 
+/* O que não se desfaz (apagar): a cor de erro, contorno para chegar e cheio
+   para confirmar. O contraste vem do par erro / fundo-do-erro, que já vale nos
+   dois temas. */
+.perigo {
+  background: transparent;
+  color: var(--cor-erro);
+  border-color: var(--cor-erro);
+}
+
+.perigoForte {
+  background: var(--cor-erro);
+  color: var(--cor-erro-fundo);
+}
+
 /* O hover só existe onde existe mouse. No celular, o toque disparava o
    :hover e o deixava grudado até o próximo toque em outro lugar. */
 @media (hover: hover) {

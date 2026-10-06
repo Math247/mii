@@ -641,3 +641,20 @@ def main(argv: Sequence[str] | None = None) -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
+
+def apagar_da_pessoa(cursor: psycopg.Cursor[Any], pessoa_id: int) -> None:
+    """Tira da carga do Notion o que é da pessoa, quando ela é apagada.
+
+    Quem chama é `pessoas.apagar`, na mesma transação. O histórico importado só é
+    escrito por este arquivo; apagar a pessoa é a única outra escrita, e mora aqui.
+    """
+    cursor.execute(
+        "DELETE FROM historico_importado_par"
+        " WHERE principal_id = %(id)s OR ajudante_id = %(id)s",
+        {"id": pessoa_id},
+    )
+    cursor.execute(
+        "DELETE FROM historico_importado_contagem WHERE pessoa_id = %(id)s",
+        {"id": pessoa_id},
+    )

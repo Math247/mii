@@ -10,8 +10,9 @@ e cada uma declara na assinatura o que exige:
 - gravar: papel de administrador (`ExigeAdministrador`) **e** token de
   CSRF (`ExigeCsrf`).
 
-Não existe rota de apagar. Pessoa se desativa, com `ativa: false` no
-`PUT`; o histórico que vai apontar para ela não pode ficar órfão.
+Pessoa se **desativa** (`ativa: false` no `PUT`) ou se **apaga** (`DELETE`). Apagar
+leva junto tudo o que é dela (partes, ausências, o que dirigiu): o dono decidiu
+assim, e a tela confirma com a contagem que vem de `GET .../impacto`.
 
 As respostas levam `Cache-Control: no-store`, porque carregam nomes de
 pessoas -- dado de terceiro. Sem isso, um proxy ou o cache do navegador
@@ -276,3 +277,31 @@ def atualizar(
     if pessoa is None:
         raise _nao_encontrada()
     return _resposta(pessoa)
+
+
+class ImpactoResposta(BaseModel):
+    """O que some junto com a pessoa, para a tela confirmar antes de apagar."""
+
+    partes: int
+    ausencias: int
+    territorios_feitos: int
+    dias_de_campo: int
+
+
+@roteador.get("/pessoas/{pessoa_id}/impacto")
+def impacto(pessoa_id: int, _: ExigeAdministrador) -> ImpactoResposta:
+    achado = pessoas.impacto(pessoa_id)
+    if achado is None:
+        raise _nao_encontrada()
+    return ImpactoResposta(
+        partes=achado.partes,
+        ausencias=achado.ausencias,
+        territorios_feitos=achado.territorios_feitos,
+        dias_de_campo=achado.dias_de_campo,
+    )
+
+
+@roteador.delete("/pessoas/{pessoa_id}", status_code=status.HTTP_204_NO_CONTENT)
+def apagar(pessoa_id: int, _: ExigeAdministrador, __: ExigeCsrf) -> None:
+    if not pessoas.apagar(pessoa_id):
+        raise _nao_encontrada()
