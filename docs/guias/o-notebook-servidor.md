@@ -971,12 +971,17 @@ pasta onde ele caiu:
 umask 077
 read -rs -p "Cole a AGE-SECRET-KEY e dê Enter: " CHAVE; echo
 printf '%s\n' "$CHAVE" > chave-temporaria.txt; unset CHAVE
-docker run --rm -v "$PWD":/w alpine sh -c 'apk add --no-cache age >/dev/null && age -d -i /w/chave-temporaria.txt -o /w/restaurado.dump /w/NOME-DO-ARQUIVO.dump.age'
+docker run --rm -v "$PWD":/w alpine sh -c 'apk add --no-cache age >/dev/null && age -d -i /w/chave-temporaria.txt -o /w/restaurado.dump.parcial /w/NOME-DO-ARQUIVO.dump.age && mv /w/restaurado.dump.parcial /w/restaurado.dump'
 ```
 
 O `read -rs` não mostra a chave nem a deixa no histórico do shell. O arquivo
 restaurado é **menor** que o cifrado, uns 200 bytes: o `age` acrescenta
-cabeçalho e assinatura. Depois, no repositório, com o banco de
+cabeçalho e assinatura. **O nome `.parcial` e o `&&` não são enfeite:** o `age`
+autentica o arquivo em blocos de 64 KB e vai gravando o que já verificou,
+então, se um bloco adiante estiver adulterado, ele falha **depois** de deixar
+no disco o começo bom. Só o `mv` depois de um `age` bem-sucedido dá ao arquivo
+o nome de backup; um `restaurado.dump` que existe é, por construção, um que
+passou inteiro. Depois, no repositório, com o banco de
 desenvolvimento no ar:
 
 ```
@@ -996,8 +1001,15 @@ depois**: a chave temporária, o `.dump` restaurado e o `.age` baixado.
 - **Limpeza do Drive.** Os arquivos se acumulam, um por dia. Com o espaço que
   há, não é urgente, mas vale uma regra (os últimos 30 dias, por exemplo)
   decidida olhando o que existe.
-- **O teste de adulteração.** O `age` promete recusar um arquivo trocado. Falta
-  provar: alterar um byte do `.age` e ver o `age -d` falhar.
+
+**O teste de adulteração, feito.** Com uma chave descartável, um arquivo de
+150 KB cifrado, e uma cópia alterada de cada jeito, o `age -d` abriu o intacto
+e **recusou** os outros quatro, todos com código de saída 1: um byte trocado no
+meio e no final (`failed to decrypt and authenticate payload chunk, file may
+be corrupted or tampered with`), o arquivo cortado, e a chave errada (`no
+identity matched any of the recipients`). O achado é o do parágrafo acima: no
+byte trocado no meio ele deixou 64 KB abertos no disco antes de falhar. Por
+isso o código de saída e o nome `.parcial` importam.
 
 **Uma limitação a saber:** quem invadir o servidor consegue apagar os
 backups do Drive (o token está lá). O `drive.file` impede que ele alcance o
@@ -1055,7 +1067,7 @@ com o capítulo de cada um:
    `MII_PROXIES_CONFIAVEIS`, ainda não foi feito.
 3. **O backup, com a restauração testada** (item 10). Feito: é o passo 11
    acima, com a cópia criptografada no Drive e a restauração provada a partir
-   dele. Faltam o aviso de falha, a limpeza do Drive e o teste de adulteração.
+   dele. Faltam o aviso de falha e a limpeza do Drive.
 4. **O domínio e o Tunnel definitivo.** Com o domínio escolhido e no DNS
    da Cloudflare, o `cloudflared` vira um serviço do sistema, e o Mii
    ganha o endereço que não muda.
