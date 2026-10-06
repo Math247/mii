@@ -1184,6 +1184,83 @@ do túnel estaria caindo no mesmo balde, e qualquer pessoa trancaria o Mii para
 todos errando dez vezes. Enquanto o teste vale, o computador usado fica sem
 conseguir entrar por uns quinze minutos; quem já está logado continua.
 
+## Vigiar o site
+
+O backup já avisa quando falha. Falta avisar quando o **Mii cai**. O
+`scripts/vigiar-site.sh` pede `https://miiracle.com.br/saude/pronto` a cada 5
+minutos, pelo mesmo caminho do usuário (DNS, Cloudflare, túnel, API e banco), e
+avisa um segundo *check* do healthchecks.io. Ele exige o JSON `"status":"ok"`, e
+não só o código 200, porque o front devolve 200 para qualquer caminho: uma API
+morta com o front de pé passaria batida. São duas tentativas, com 15 segundos
+de pausa, antes de dar o site como fora.
+
+O alerta chega de dois jeitos. Se a conferência falha, o script avisa `/fail` na
+hora. Se o **servidor** cai, perde a internet ou o timer para, ninguém avisa
+nada, e o healthchecks alerta pela **falta** do sinal. Um script que morreu não
+consegue contar que morreu, e é por isso que o vigia roda no servidor e a
+campainha mora fora dele.
+
+**1. No navegador (healthchecks.io):** crie um segundo check, `mii-site`, com
+**Period** de 5 minutos e **Grace Time** de 10 minutos. Copie a *ping URL*.
+
+**2. No servidor:** guarde-a ao lado da outra, fora do repositório, e teste:
+
+```
+cd ~/mii && git pull
+umask 077
+read -r -p "Cole a ping URL do mii-site e dê Enter: " URL
+printf '%s\n' "$URL" > ~/mii-dados/site.ping-url; unset URL
+scripts/vigiar-site.sh
+```
+
+Tem de imprimir `Site no ar: https://miiracle.com.br/saude/pronto`, e o check
+fica verde.
+
+**3. Agendar, no servidor** (troque `SEU-USUARIO`):
+
+```
+sudo tee /etc/systemd/system/mii-vigia.service <<'EOF'
+[Unit]
+Description=Vigiar o Mii no endereco publico
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=SEU-USUARIO
+ExecStart=/home/SEU-USUARIO/mii/scripts/vigiar-site.sh
+EOF
+sudo tee /etc/systemd/system/mii-vigia.timer <<'EOF'
+[Unit]
+Description=Vigiar o Mii a cada 5 minutos
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=5min
+
+[Install]
+WantedBy=timers.target
+EOF
+sudo systemctl daemon-reload
+sudo systemctl start mii-vigia.service
+journalctl -u mii-vigia.service -n 5 --no-pager
+sudo systemctl enable --now mii-vigia.timer
+systemctl list-timers mii-vigia.timer --no-pager
+```
+
+O `OnUnitActiveSec` conta 5 minutos a partir da **última execução**, e o
+`OnBootSec` faz a primeira vir 2 minutos depois do boot, sem esperar.
+
+**Prove os dois alertas.** O de falha: `curl -fsS "$(cat ~/mii-dados/site.ping-url)/fail"`
+deixa o check vermelho e manda e-mail; na próxima execução do timer ele volta ao
+verde. O de silêncio: `sudo systemctl stop mii-vigia.timer`, espere passar o
+prazo (cerca de 15 minutos), confira o e-mail e religue com
+`sudo systemctl start mii-vigia.timer`.
+
+**O que isto não vê.** O vigia roda dentro de casa, então enxerga o site como o
+servidor o enxerga. Um problema só da internet de fora (um provedor que não
+resolve o domínio, por exemplo) passaria. Para esse caso seria preciso um
+monitor externo, e por ora não vale o custo de mais um serviço.
+
 **O que ainda falta depois de estar no ar:**
 
 - **O DNSSEC**, por último. Um registro DS errado no Registro.br faz o domínio
