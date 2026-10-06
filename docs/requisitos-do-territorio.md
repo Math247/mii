@@ -255,8 +255,9 @@ saída.
   lista à parte. Um irmão de campo não precisa participar da Escola, então
   quem é dirigente pode ficar sem nenhuma parte.
 - **A mensagem de segunda** (parte futura) segue este modelo, que o dono
-  manda no grupo. Em dias de semana o dirigente é marcado com "@"; no fim de
-  semana, não:
+  manda no grupo. O dirigente é marcado com "@" em todos os dias (ajuste de
+  06/10/2026: antes o fim de semana ia sem "@"). Na saída com casa, a casa vem
+  antes do dirigente, como em `Domingo (Casa, @Dirigente) - 22`:
 
       Os territórios da semana 28/09:
 
@@ -264,8 +265,8 @@ saída.
       - Quarta (@Dirigente) - 25
       - Quinta (@Dirigente) - 11
       - Sexta (@Dirigente) - 13
-      - Sábado(Dirigente) - 21
-      - Domingo(Dirigente) - 22
+      - Sábado (@Dirigente) - 21
+      - Domingo (@Dirigente) - 22
 
   A data do cabeçalho é a segunda-feira da semana. Só entram os dias que
   têm campo (aqui, de terça a domingo).

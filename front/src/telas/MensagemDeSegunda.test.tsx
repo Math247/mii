@@ -142,7 +142,7 @@ describe("a mensagem de segunda", () => {
     const m = await texto();
     expect(m).toContain("Os territórios da semana 28/09:");
     expect(m).toContain("- Terça (@Irmão Alfa) - 24"); // território do dia
-    expect(m).toContain("- Sábado(Irmão Gama) - 21"); // por dirigente, sem @
+    expect(m).toContain("- Sábado (@Irmão Gama) - 21"); // com @ em todos os dias
     expect(m).not.toContain("Segunda"); // dia sem campo não entra
   });
 
@@ -232,15 +232,15 @@ describe("a mensagem de segunda", () => {
       "Irmão Alfa",
     );
     // Sem dirigente na saída 2, a linha leva só o nome da casa.
-    expect(await texto()).toContain("- Domingo(Casa Clarice) - 24");
+    expect(await texto()).toContain("- Domingo (Casa Clarice) - 24");
     await usuario.selectOptions(
       screen.getByLabelText("Quem dirige no domingo 2"),
       "Irmão Beta",
     );
     const m = await texto();
-    expect(m).toContain("- Domingo(Irmão Alfa) - 21");
-    expect(m).toContain("- Domingo(Casa Clarice, Irmão Beta) - 24");
+    expect(m).toContain("- Domingo (@Irmão Alfa) - 21");
+    expect(m).toContain("- Domingo (Casa Clarice, @Irmão Beta) - 24");
     // Domingo 1 vem antes do domingo 2.
-    expect(m.indexOf("Irmão Alfa) - 21")).toBeLessThan(m.indexOf("Casa Clarice"));
+    expect(m.indexOf("@Irmão Alfa) - 21")).toBeLessThan(m.indexOf("Casa Clarice"));
   });
 });
