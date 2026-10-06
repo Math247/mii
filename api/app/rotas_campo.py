@@ -123,6 +123,40 @@ def proposta(
     )
 
 
+class PropostaDoDia(BaseModel):
+    dia_da_semana: int
+    territorio_id: int | None
+    motivo: Literal["preferido", "qualquer", "todos_em_maos", "rodada_completa"]
+
+
+class PropostasResposta(BaseModel):
+    propostas: list[PropostaDoDia]
+
+
+@roteador.get("/propostas")
+def propostas(
+    _: UsuarioAtual,
+    dias: Annotated[list[Dia], Query(min_length=1, max_length=7)],
+    reservados: Annotated[
+        list[Annotated[int, Field(gt=0)]] | None, Query(max_length=7)
+    ] = None,
+) -> PropostasResposta:
+    """Um território para cada dia vazio pedido, sem repetir (o Preencher).
+
+    `dias` repete o parâmetro (`?dias=6&dias=7`). O que o dono já escolheu e não
+    salvou vai em `reservados`. Os dias que já têm território em mãos **não
+    aparecem** na resposta: o território fica com o dia até terminar.
+    """
+    return PropostasResposta(
+        propostas=[
+            PropostaDoDia(dia_da_semana=dia, territorio_id=territorio_id, motivo=motivo)
+            for dia, territorio_id, motivo in campo.propor_varios(
+                dias, reservados or ()
+            )
+        ]
+    )
+
+
 class NovoFeito(BaseModel):
     territorio_id: int = Field(gt=0)
     data: Data

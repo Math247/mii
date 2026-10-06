@@ -6826,8 +6826,9 @@ andamento continua aparecendo como aviso na tela Território.
 
 #### O que o servidor passa a oferecer
 
-`GET /api/rodada/propostas?dias=6,7&reservados=3,9`: propõe um território para
-**cada** um dos dias pedidos, sem repetir.
+`GET /api/rodada/propostas?dias=6&dias=7&reservados=3&reservados=9` (o
+parâmetro se repete): propõe um território para **cada** um dos dias pedidos,
+sem repetir.
 
 - `dias`: os dias a preencher. O servidor **descarta** os que já têm território
   em mãos (a regra "o território fica até terminar" vive nele, e não só na tela).
@@ -6839,8 +6840,10 @@ andamento continua aparecendo como aviso na tela Território.
   primeiro **preferido do dia** que ainda esteja livre; depois, os dias que
   sobraram recebem o livre de **menor número**. Sem livre, o motivo é
   `todos_em_maos` ou `rodada_completa`, como na proposta de um dia só.
-- Resposta: uma lista com `dia_da_semana`, `territorio_id` (ou nulo) e
-  `motivo`, só para os dias que ele aceitou.
+- Resposta: `{"propostas": [...]}`, cada uma com `dia_da_semana`,
+  `territorio_id` (ou nulo) e `motivo`, na ordem da semana e só para os dias que
+  ele aceitou. Pedido sem `dias`, com dia fora de 1 a 7 ou com mais de sete dias
+  é `422`. Quem só consulta também pode ler: a rota não grava nada.
 
 A decisão de lógica nova é essa, e vai com testes: sem repetir território entre
 os dias, preferência antes de menor número, dia que já tem território
