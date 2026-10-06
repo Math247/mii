@@ -8,8 +8,10 @@ from fastapi.testclient import TestClient
 from app import convites
 from app.banco import conexao
 from app.csrf import CABECALHO
+from app.dependencias import PAPEL_ADMINISTRADOR, PAPEL_TERRITORIO
 from app.seguranca import gerar_hash
 from app.sessoes import COOKIE_CSRF
+from app.usuarios import PAPEIS
 
 pytestmark = pytest.mark.banco
 
@@ -253,3 +255,27 @@ def test_reativar_nao_ressuscita_a_sessao_antiga(
     for nome, valor in cookies_da_nova.items():
         cliente.cookies.set(nome, valor)
     assert cliente.get("/api/eu").status_code == 401
+
+
+def test_os_papeis_do_python_sao_os_que_o_banco_aceita() -> None:
+    """A lista do Python e o CHECK do banco são as duas pontas da mesma regra.
+
+    Se um papel entrasse numa e não na outra, a API aceitaria o que o banco
+    recusa (erro 500) ou o contrário. Aqui as duas são lidas e comparadas,
+    nas duas tabelas que guardam papel.
+    """
+    assert set(PAPEIS) == {"administrador", "consulta", "territorio"}
+    assert {PAPEL_ADMINISTRADOR, PAPEL_TERRITORIO} <= set(PAPEIS)
+    with conexao() as conn, conn.cursor() as cursor:
+        for restricao in ("usuario_papel_check", "convite_papel_check"):
+            cursor.execute(
+                "SELECT pg_get_constraintdef(oid) FROM pg_constraint"
+                " WHERE conname = %s",
+                (restricao,),
+            )
+            linha = cursor.fetchone()
+            assert linha is not None, restricao
+            aceitos = {p for p in PAPEIS if f"'{p}'" in linha[0]}
+            assert aceitos == set(PAPEIS), restricao
+            # E nenhum a mais no banco: conta as aspas simples de valores.
+            assert linha[0].count("'") // 2 == len(PAPEIS), restricao
