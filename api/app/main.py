@@ -301,7 +301,7 @@ def pronto() -> dict[str, str]:
     Devolver 503 (Service Unavailable) é o jeito de dizer isso em HTTP.
     """
     try:
-        versao = versao_do_banco()
+        versao_do_banco()
     except Exception as erro:
         # A mensagem original pode conter a URL de conexão, e a URL
         # contém a senha. Por isso ela não é repassada para quem chamou:
@@ -311,7 +311,10 @@ def pronto() -> dict[str, str]:
             detail=f"banco indisponível ({type(erro).__name__})",
         ) from erro
 
-    return {"status": "ok", "banco": versao}
+    # A versão do banco não sai na resposta: o endereço é público, e a versão
+    # exata do PostgreSQL só ajuda quem procura vulnerabilidade conhecida. O
+    # que importa a quem vigia é o `status`; a consulta já provou a conexão.
+    return {"status": "ok"}
 
 
 def servir_o_front(aplicacao: FastAPI, pasta: Path) -> None:
