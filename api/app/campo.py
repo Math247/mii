@@ -2,8 +2,9 @@
 
 Duas camadas, como no rodízio das designações:
 
-- `proxima`: a regra de decisão, **pura** -- recebe listas e devolve o
-  território proposto. Não fala com o banco, e por isso se testa sem ele.
+- `proxima` e `propostas_para`: a regra de decisão, **pura** -- recebe listas
+  e devolve o território proposto. Não fala com o banco, e por isso se testa
+  sem ele.
 - o resto: leitura e escrita, numa transação por operação.
 
 O que falta numa rodada é **derivado**: guarda-se o que foi feito, e o
@@ -12,7 +13,7 @@ pode dar a um dirigente qualquer território, e o Mii só avisa.
 """
 
 import datetime
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -78,6 +79,68 @@ def proxima(
     if pendentes:
         return None, "todos_em_maos"
     return None, "rodada_completa"
+
+
+def propostas_para(
+    dias: Sequence[int],
+    preferencias: Mapping[int, Sequence[int]],
+    ativos: Sequence[int],
+    feitos: set[int],
+    em_maos: set[int],
+    reservados: set[int],
+) -> list[tuple[int, int | None, str]]:
+    """Um território para **cada** dia pedido, sem repetir nenhum.
+
+    É a `proxima` aplicada a vários dias de uma vez, e a diferença importa:
+    pedir um dia por vez devolveria o **mesmo** território a dois dias vazios,
+    porque nenhum dos dois sabe do outro. Aqui, o que um dia leva sai da lista
+    dos livres antes de o próximo escolher.
+
+    **Duas passadas**, e a ordem entre elas é a regra:
+
+    1. cada dia, na ordem da semana, leva o primeiro **preferido dele** que
+       ainda esteja livre;
+    2. os dias que ficaram sem levam, na ordem da semana, o livre de **menor
+       número**.
+
+    Se fosse dia a dia, de segunda a domingo, cada um com a regra inteira, a
+    segunda levaria o território que o sábado preferia, só por vir antes. Com
+    duas passadas, os preferidos são todos atendidos primeiro, e o de menor
+    número só sobra para quem não tinha preferido livre. Se dois dias preferem
+    o mesmo território, vale a ordem da semana: o mais cedo leva.
+
+    Livres são os `ativos` que não foram feitos, que ninguém tem em mãos e que
+    o dono ainda não reservou (um rascunho dele). Sem livre para um dia, o
+    motivo é o da `proxima`: `todos_em_maos` ou `rodada_completa`.
+
+    Devolve `(dia, território ou None, motivo)`, na ordem da semana, uma vez
+    por dia pedido (dia repetido na entrada conta uma vez só).
+    """
+    ordem = sorted(set(dias))
+    pendentes = [t for t in ativos if t not in feitos]
+    livres = [t for t in pendentes if t not in em_maos and t not in reservados]
+    restantes = set(livres)
+
+    escolhidos: dict[int, tuple[int, str]] = {}
+    for dia in ordem:
+        for t in preferencias.get(dia, ()):
+            if t in restantes:
+                escolhidos[dia] = (t, "preferido")
+                restantes.discard(t)
+                break
+    for dia in ordem:
+        if dia in escolhidos:
+            continue
+        proximo = next((t for t in livres if t in restantes), None)
+        if proximo is not None:
+            escolhidos[dia] = (proximo, "qualquer")
+            restantes.discard(proximo)
+
+    sem_livre = "todos_em_maos" if pendentes else "rodada_completa"
+    return [
+        (dia, *escolhidos[dia]) if dia in escolhidos else (dia, None, sem_livre)
+        for dia in ordem
+    ]
 
 
 # ---------------------------------------------------------------------
@@ -216,6 +279,37 @@ def propor(dia: int) -> tuple[int | None, str]:
             feitos = {f.territorio_id for f in _feitos(cursor, int(linha[0]))}
             em_maos = {a.territorio_id for a in _abertas(cursor, int(linha[0]))}
         return proxima(_preferencias(cursor, dia), _ativos(cursor), feitos, em_maos)
+
+
+def propor_varios(
+    dias: Sequence[int], reservados: Sequence[int] = ()
+) -> list[tuple[int, int | None, str]]:
+    """Os territórios a propor para vários dias vazios, de uma vez.
+
+    **Só os dias vazios.** O território fica com o dia até terminar, e essa
+    regra mora aqui, e não só na tela: um dia que já tem território em mãos é
+    descartado do resultado, mesmo que venha no pedido. `reservados` são os
+    territórios que o dono já escolheu e ainda não salvou, e não voltam a ser
+    propostos. Não grava nada.
+    """
+    with conexao() as conn, conn.cursor() as cursor:
+        cursor.execute("SELECT id FROM rodada WHERE estado = 'ativa'")
+        linha = cursor.fetchone()
+        feitos: set[int] = set()
+        abertas: list[Atribuicao] = []
+        if linha is not None:
+            feitos = {f.territorio_id for f in _feitos(cursor, int(linha[0]))}
+            abertas = _abertas(cursor, int(linha[0]))
+        ocupados = {a.dia_da_semana for a in abertas}
+        vazios = sorted({d for d in dias if d not in ocupados})
+        return propostas_para(
+            vazios,
+            {d: _preferencias(cursor, d) for d in vazios},
+            _ativos(cursor),
+            feitos,
+            {a.territorio_id for a in abertas},
+            set(reservados),
+        )
 
 
 # ---------------------------------------------------------------------
