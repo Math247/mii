@@ -518,6 +518,73 @@ describe("a semana do campo", () => {
     expect(screen.getByText("Nada para salvar")).toBeInTheDocument();
   });
 
+  it("o Terminou começa na última vez que o dia aconteceu, e não em hoje", async () => {
+    // Hoje é quarta (2026-10-07). O território da terça termina na terça: com a
+    // data de hoje, o servidor entenderia outro território feito na quarta.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 9, 7, 12, 0, 0));
+    try {
+      diasDoCampo = [
+        { dia_da_semana: 2, ativo: true, dirigentes: [10], preferencias: [] },
+        QUARTA_FIXA,
+      ];
+      rodada = {
+        campanha: null,
+        rodada_id: 1,
+        inicio: "2026-10-01",
+        feitos: [],
+        atribuicoes: [
+          {
+            id: 1,
+            territorio_id: 1,
+            dirigente_id: null,
+            dia_da_semana: 2,
+            inicio: "2026-10-01",
+          },
+          {
+            id: 2,
+            territorio_id: 2,
+            dirigente_id: null,
+            dia_da_semana: 3,
+            inicio: "2026-10-01",
+          },
+        ],
+      };
+      abrir();
+      expect(
+        await screen.findByLabelText(/Data em que terminou: Território 3, terça/),
+      ).toHaveValue("2026-10-06");
+      expect(
+        screen.getByLabelText(/Data em que terminou: Território 7, quarta/),
+      ).toHaveValue("2026-10-07");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("se a data cai em outro dia da semana, explica em vez do erro genérico", async () => {
+    rodada = COM_ATRIBUICAO;
+    respostaDoFeito = () =>
+      json(
+        {
+          detail: {
+            codigo: "troca_pendente",
+            com_dirigente: null,
+            com_dia: 4,
+            deixou: 1,
+          },
+        },
+        409,
+      );
+    abrir();
+    const usuario = userEvent.setup();
+    await usuario.click(await screen.findByRole("button", { name: /Terminou/ }));
+    expect(
+      await screen.findByText(/A data cai em outro dia da semana/),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Não foi possível registrar.")).toBeNull();
+  });
+
   it("um dia com rascunho não mostra o Terminou: o salvo ainda não é o que vale", async () => {
     rodada = COM_ATRIBUICAO;
     abrir();
