@@ -226,6 +226,13 @@ def mundo(monkeypatch: pytest.MonkeyPatch) -> Iterator[Mundo]:
     monkeypatch.setattr(campanha, "conexao", conexao_isolada)
     with conn.cursor() as cur:
         cur.execute("DELETE FROM campanha")
+        # O índice de "uma aberta por dia" vale para o banco todo, não por rodada:
+        # o que o dono tem em mãos de verdade (a semana dele) bateria no que o
+        # teste dá aos mesmos dias. Tudo isto é desfeito no fim.
+        cur.execute(
+            "UPDATE atribuicao SET fim = inicio, motivo_do_fim = 'interrompida'"
+            " WHERE fim IS NULL"
+        )
         cur.execute(
             "UPDATE rodada SET estado = 'encerrada', pausada_como = NULL,"
             " fim = COALESCE(fim, inicio)"
