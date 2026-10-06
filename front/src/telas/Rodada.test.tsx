@@ -492,6 +492,34 @@ describe("a semana do campo", () => {
     ).toBeInTheDocument();
   });
 
+  it("o que o Mii propôs não vem com o aviso de fora da ordem ao salvar", async () => {
+    diasDoCampo = [SABADO];
+    // O servidor compara com o que o dia sozinho receberia, e diz "fora da ordem".
+    avisosDaAtribuicao = () => ["fora_da_ordem"];
+    abrir();
+    const usuario = userEvent.setup();
+    await usuario.click(await screen.findByRole("button", { name: "Preencher" }));
+    await screen.findByText(/Proposto pelo Mii/);
+    await usuario.click(screen.getByRole("button", { name: "Salvar semana" }));
+    await screen.findByText("Semana salva: 1 dia.");
+    expect(screen.queryByText(/O Mii proporia outro território/)).toBeNull();
+  });
+
+  it("o que o dono escolheu na mão continua levando o aviso de fora da ordem", async () => {
+    diasDoCampo = [SABADO];
+    avisosDaAtribuicao = () => ["fora_da_ordem"];
+    abrir();
+    const usuario = userEvent.setup();
+    await usuario.selectOptions(
+      await screen.findByLabelText("Território de sábado"),
+      "Território 7",
+    );
+    await usuario.click(screen.getByRole("button", { name: "Salvar semana" }));
+    expect(
+      await screen.findByText(/O Mii proporia outro território/),
+    ).toBeInTheDocument();
+  });
+
   it("sem rascunho, Salvar semana fica sem efeito e diz por quê", async () => {
     diasDoCampo = [SABADO];
     abrir();
