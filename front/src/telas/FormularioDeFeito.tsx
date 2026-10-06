@@ -84,8 +84,10 @@ export function FormularioFeito({
   return (
     <form className={telas.formularioDeFeito} onSubmit={submeter} noValidate>
       <p className={telas.apoio}>
-        Use quando um dirigente terminar um território, ou para lançar um que já foi
-        feito. Ele vai para o fim da fila.
+        Para o que não passou pela semana do campo: um território que ninguém tinha em
+        mãos, ou um dirigente que fez outro território em vez do que recebeu. Para o
+        caso comum, use o "Terminou" no cartão da saída. O território registrado aqui
+        vai para o fim da fila.
       </p>
       <label className={campos.rotulo} htmlFor="feito-territorio">
         Território
