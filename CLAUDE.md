@@ -372,8 +372,8 @@ o ADR 0007. O preparo do notebook está em docs/guias/o-notebook-servidor.md)*
         envia ao Drive pessoal, todo dia, por um timer do systemd. A
         restauração foi provada a partir do Drive. O `age` recusa arquivo
         adulterado, cortado ou aberto com a chave errada (testado). O aviso de
-        falha (healthchecks.io, ao fim do script) está no código, falta ligá-lo
-        no servidor; falta a limpeza do Drive.
+        falha (healthchecks.io, ao fim do script) está no ar; a limpeza do Drive
+        (30 dias, definitiva, só depois do envio conferido) está no código.
 
 **Fase 5 — O produto** *(requisitos em docs/requisitos-do-piloto.md)*
 11. [x] A navegação entre as telas (React Router, ADR 0008)

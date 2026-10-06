@@ -23,9 +23,13 @@
 # O arquivo cifrado é autenticado: se alguém o trocar no Drive, o `age`
 # recusa abri-lo antes de o `pg_restore` ver qualquer byte.
 #
-# Depois de tudo certo, os arquivos locais com mais de 7 dias são apagados.
-# O Drive não é limpo por aqui, de propósito: apagar lá é uma decisão que
-# merece ser tomada olhando o que existe.
+# Depois de tudo certo, os arquivos locais com mais de 7 dias são apagados, e
+# os do Drive com mais de `MII_DIAS_NO_DRIVE` dias (30, se não for dito outra
+# coisa). A limpeza do Drive só roda DEPOIS do envio de hoje ser conferido:
+# o `set -e` para antes se algo falhou, então nunca se apaga o passado sem ter
+# o presente garantido. Só mexe em `mii_*.dump.age`; qualquer outra coisa na
+# pasta é deixada em paz. O apagamento é definitivo (sem lixeira): a lixeira
+# do Drive continua contando no espaço, e o objetivo aqui é justamente liberá-lo.
 #
 # AVISO. Se existir o arquivo `backup.ping-url` (ao lado da chave pública) ou
 # a variável `MII_URL_DE_PING`, o script avisa o healthchecks.io ao terminar:
@@ -44,6 +48,10 @@ cd "$raiz"
 pasta="${MII_PASTA_DE_BACKUP:-$(dirname "$raiz")/mii-dados/backups}"
 chave="${MII_CHAVE_PUBLICA_AGE:-$(dirname "$raiz")/mii-dados/backup.age.pub}"
 remoto="${MII_REMOTO_DE_BACKUP:-mii-drive:mii-backups}"
+dias_no_drive="${MII_DIAS_NO_DRIVE:-30}"
+# Um valor que não é número positivo viraria "apague tudo" ou erro obscuro.
+[[ "$dias_no_drive" =~ ^[1-9][0-9]*$ ]] \
+  || { echo "MII_DIAS_NO_DRIVE deve ser um número de dias: $dias_no_drive" >&2; exit 1; }
 arquivo_do_ping="${MII_ARQUIVO_DO_PING:-$(dirname "$raiz")/mii-dados/backup.ping-url}"
 
 url_de_ping="${MII_URL_DE_PING:-}"
@@ -111,3 +119,8 @@ echo "Enviado e conferido: $remoto/$nome"
 
 # Só chega aqui se tudo deu certo (o `set -e` para antes).
 find "$pasta" -maxdepth 1 -name 'mii_*' -mtime +7 -delete
+
+# Limpeza do Drive: só os backups cifrados mais velhos que o prazo.
+rclone delete "$remoto" --min-age "${dias_no_drive}d" --include 'mii_*.dump.age' \
+  --drive-use-trash=false
+echo "Drive limpo: nada com mais de $dias_no_drive dias."
