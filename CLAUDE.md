@@ -347,11 +347,14 @@ o ADR 0007. O preparo do notebook está em docs/guias/o-notebook-servidor.md)*
 8. [ ] Hospedagem, deploy e ambientes no notebook
 9. [ ] Observabilidade, cabeçalhos de segurança, rate limit, varredura de
        dependências
-10. [ ] Backup com restauração testada — **pré-requisito** para os dados
+10. [x] Backup com restauração testada — **pré-requisito** para os dados
         reais irem para o notebook, e não o último passo (ADR 0009).
-        A parte local está feita (`scripts/backup.sh`, que restaura cada
-        backup num banco temporário, também na esteira); falta a cópia
-        fora de casa.
+        `scripts/backup.sh` restaura cada backup num banco temporário
+        (também na esteira); `scripts/backup-para-fora.sh` o criptografa
+        com `age`, chave pública no servidor e privada só com o dono, e o
+        envia ao Drive pessoal, todo dia, por um timer do systemd. A
+        restauração foi provada a partir do Drive. Faltam o aviso de
+        falha, a limpeza do Drive e o teste de adulteração.
 
 **Fase 5 — O produto** *(requisitos em docs/requisitos-do-piloto.md)*
 11. [x] A navegação entre as telas (React Router, ADR 0008)

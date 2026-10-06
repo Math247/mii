@@ -815,6 +815,196 @@ também fosse bloqueado, o `X-Forwarded-For` não estaria sendo lido, e todo o
 tráfego do túnel cairia no mesmo balde. É o erro que o `rede.py` descreve
 como o que "funciona nos testes e só falha no ataque".
 
+## 11. O backup, fora de casa
+
+O `scripts/backup.sh` gera um backup e prova que ele restaura, mas o arquivo
+fica no mesmo notebook que o banco: se o SSD morrer, os dois somem juntos.
+Por isso o ADR 0009 faz da cópia fora de casa uma **condição** para os dados
+reais irem para o notebook. Aqui o destino é um Google Drive pessoal.
+
+**Três regras que desenham tudo o que segue** (o capítulo 10 do caderno tem
+o porquê):
+
+- **Criptografar antes de sair.** A criptografia do disco do notebook não
+  acompanha o arquivo que sai dele. O backup tem os nomes das irmãs, e o Drive
+  só pode ver um arquivo embaralhado.
+- **Chave pública no servidor, privada longe dele.** Com o `age`, o servidor
+  guarda só a chave que **fecha** o cadeado. Quem invadir o servidor não lê os
+  backups que já saíram. O `age` também é autenticado: um arquivo trocado no
+  Drive é recusado antes de o `pg_restore` ver qualquer byte.
+- **Conta pessoal, nunca a da empresa**, e com acesso só a uma pasta.
+
+**A chave: no seu computador, sem instalar nada.** Um container descartável
+gera o par, e **nada é gravado em disco**:
+
+```
+docker run --rm alpine sh -c 'apk add --no-cache age >/dev/null && age-keygen'
+```
+
+A saída tem uma linha `# public key: age1...` (pública) e uma linha
+`AGE-SECRET-KEY-1...` (a privada). **Guarde a privada agora**, num gerenciador
+de senhas e em uma segunda cópia fora da nuvem do mesmo Gmail do Drive (papel,
+por exemplo): uma chave guardada ao lado do backup que ela abre é um cadeado
+com a chave pendurada, e uma cópia só some junto com o celular. Se você
+perdê-la, **os backups não abrem nunca mais**. Antes de qualquer backup
+existir, perder a chave não custa nada: basta gerar outra.
+
+**No notebook servidor**, instale as duas ferramentas e guarde só a pública:
+
+```
+sudo apt install -y age rclone
+mkdir -p ~/mii-dados && chmod 700 ~/mii-dados
+echo 'age1...a-sua-chave-publica' > ~/mii-dados/backup.age.pub
+```
+
+**Autorizar o Drive.** O `rclone` precisa de um navegador para o login, e o
+servidor não tem. Então a autorização é feita no seu computador, e só o
+resultado vai para o servidor. Dois terminais abertos ao mesmo tempo. **No
+servidor:**
+
+```
+rclone config
+```
+
+Responda: `n` (novo), nome `mii-drive`, tipo `drive`, `client_id` e
+`client_secret` em branco, **`scope`: `drive.file`** (arquivos criados pelo
+próprio `rclone`; **não** o acesso total), `service_account_file` em branco,
+"advanced config" `n`, "use web browser" **`n`**. O servidor imprime um
+comando `rclone authorize "drive" "eyJ..."` e fica esperando. O trecho entre
+aspas depois de `"drive"` não é segredo, e precisa estar lá: sem ele, o token
+sairia com acesso total ao Drive, ao contrário do que foi escolhido.
+
+**No seu computador**, em outro terminal, com o texto que o servidor mostrou:
+
+```
+docker run --rm -it --network host rclone/rclone authorize "drive" "TEXTO-DO-SERVIDOR" --auth-no-open-browser
+```
+
+Ele imprime um endereço `http://127.0.0.1:53682/auth?...`. Abra no navegador
+**com o Gmail pessoal** (aba anônima, se o navegador estiver logado numa
+conta de trabalho) e aceite. O terminal então imprime um texto que começa em
+`{"access_token":...`: **ele é a credencial do seu Drive**, e vai do terminal do
+computador para o do servidor, sem passar por nenhum outro lugar. Cole-o no
+prompt que o servidor está esperando, responda `n` a "Shared Drive", `y` para
+guardar e `q` para sair. Para conferir, **no servidor**:
+
+```
+rclone mkdir mii-drive:mii-backups
+rclone lsd mii-drive:
+ls -l ~/.config/rclone/rclone.conf
+```
+
+O `lsd` tem de listar `mii-backups`, e o arquivo de configuração tem de ser
+`-rw-------`. Esse arquivo guarda o token: quem o tem acessa a pasta do
+backup, e o `drive.file` limita o estrago a ela.
+
+**O script.** O `scripts/backup-para-fora.sh` faz, nesta ordem, parando na
+primeira falha: o `backup.sh` (que restaura num banco temporário), a
+criptografia com a chave pública, o envio e a conferência no Drive pelo MD5.
+Só depois apaga os arquivos locais com mais de sete dias, e nunca apaga nada no
+Drive. Ele recusa uma chave **privada** no lugar da pública. No servidor, o
+Compose de produção é indicado por `COMPOSE_FILE`, porque os scripts de backup
+chamam `docker compose` sem `-f` e, sem isso, falariam com o banco de
+desenvolvimento:
+
+```
+COMPOSE_FILE=docker-compose.producao.yml scripts/backup-para-fora.sh
+```
+
+Tem de terminar com `Enviado e conferido: mii-drive:mii-backups/mii_....dump.age`.
+
+**Agendar: um timer do systemd.** São dois arquivos: o `.service` diz o que
+rodar, e o `.timer` diz quando. **No servidor** (troque `SEU-USUARIO`):
+
+```
+sudo tee /etc/systemd/system/mii-backup.service <<'EOF'
+[Unit]
+Description=Backup do Mii para fora de casa
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+User=SEU-USUARIO
+WorkingDirectory=/home/SEU-USUARIO/mii
+Environment=COMPOSE_FILE=docker-compose.producao.yml
+ExecStart=/home/SEU-USUARIO/mii/scripts/backup-para-fora.sh
+EOF
+sudo systemctl daemon-reload
+sudo systemctl start mii-backup.service
+journalctl -u mii-backup.service -n 25 --no-pager
+```
+
+O `User=` faz o backup rodar como você, e não como root: ele usa o seu
+`rclone.conf` e o seu grupo `docker`. **Teste o serviço antes de agendar**:
+já ter dado certo na sua mão não prova que dá certo sob o systemd, sem o seu
+terminal. O fim do log tem de trazer `Enviado e conferido` e
+`Finished mii-backup.service`. Só então o timer:
+
+```
+sudo tee /etc/systemd/system/mii-backup.timer <<'EOF'
+[Unit]
+Description=Backup diario do Mii
+
+[Timer]
+OnCalendar=*-*-* 03:30:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+EOF
+sudo systemctl daemon-reload
+sudo systemctl enable --now mii-backup.timer
+systemctl list-timers mii-backup.timer --no-pager
+```
+
+O `Persistent=true` faz o backup perdido por uma queda de energia rodar assim
+que o notebook voltar. O servidor está em **UTC**: 03:30 ali é meia-noite e
+meia em Brasília.
+
+**A prova que vale: restaurar a partir do Drive**, no seu computador, e não
+no servidor, para a chave privada nunca ir para lá. Baixe pelo navegador o
+`.dump.age` mais recente (a pasta `mii-backups` aparece no seu Drive) e, na
+pasta onde ele caiu:
+
+```
+umask 077
+read -rs -p "Cole a AGE-SECRET-KEY e dê Enter: " CHAVE; echo
+printf '%s\n' "$CHAVE" > chave-temporaria.txt; unset CHAVE
+docker run --rm -v "$PWD":/w alpine sh -c 'apk add --no-cache age >/dev/null && age -d -i /w/chave-temporaria.txt -o /w/restaurado.dump /w/NOME-DO-ARQUIVO.dump.age'
+```
+
+O `read -rs` não mostra a chave nem a deixa no histórico do shell. O arquivo
+restaurado é **menor** que o cifrado, uns 200 bytes: o `age` acrescenta
+cabeçalho e assinatura. Depois, no repositório, com o banco de
+desenvolvimento no ar:
+
+```
+scripts/conferir-backup.sh ~/Downloads/restaurado.dump
+```
+
+Ele restaura num banco temporário, com outro nome, e o apaga no fim; a saída
+tem só nomes de tabela e números. Tem de terminar com `Conferido: o backup
+restaura`, com a versão das migrações igual à do servidor. **Apague tudo
+depois**: a chave temporária, o `.dump` restaurado e o `.age` baixado.
+
+**O que ainda não existe:**
+
+- **Aviso de falha.** Se o backup falhar numa madrugada, ninguém é avisado: o
+  systemd só registra o erro. Até haver observabilidade (item 9 do roteiro),
+  confira de vez em quando com `journalctl -u mii-backup.service -n 20`.
+- **Limpeza do Drive.** Os arquivos se acumulam, um por dia. Com o espaço que
+  há, não é urgente, mas vale uma regra (os últimos 30 dias, por exemplo)
+  decidida olhando o que existe.
+- **O teste de adulteração.** O `age` promete recusar um arquivo trocado. Falta
+  provar: alterar um byte do `.age` e ver o `age -d` falhar.
+
+**Uma limitação a saber:** quem invadir o servidor consegue apagar os
+backups do Drive (o token está lá). O `drive.file` impede que ele alcance o
+resto do Drive, mas não que apague a própria pasta. O Drive guarda as versões
+apagadas por um tempo, e um backup manual de vez em quando num pendrive é a
+segunda linha de defesa.
+
 ## Quando mudar de casa
 
 O dono vai se mudar na virada do ano, e a boa notícia é que o Mii quase
@@ -863,8 +1053,9 @@ com o capítulo de cada um:
 2. **Um teste com Quick Tunnel.** Feito: é o passo 10 acima. O teste do
    limite de tentativas pelo túnel, que fecha a conferência do
    `MII_PROXIES_CONFIAVEIS`, ainda não foi feito.
-3. **O backup, com a restauração testada** (item 10). É a condição para os
-   dados reais irem para o notebook.
+3. **O backup, com a restauração testada** (item 10). Feito: é o passo 11
+   acima, com a cópia criptografada no Drive e a restauração provada a partir
+   dele. Faltam o aviso de falha, a limpeza do Drive e o teste de adulteração.
 4. **O domínio e o Tunnel definitivo.** Com o domínio escolhido e no DNS
    da Cloudflare, o `cloudflared` vira um serviço do sistema, e o Mii
    ganha o endereço que não muda.
