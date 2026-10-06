@@ -13,11 +13,13 @@
 #     docker compose -f docker-compose.producao.yml up -d --build
 # Migrar (depois do primeiro up, e a cada versao com migracao nova):
 #     docker compose -f docker-compose.producao.yml run --rm migracao
-# Teste com endereco publico temporario (Quick Tunnel, sem conta):
-#     docker compose -f docker-compose.producao.yml --profile tunel up -d
-#     docker compose -f docker-compose.producao.yml logs tunel   # mostra a URL
-# Com o tunel no ar, o .env precisa de MII_PROXIES_CONFIAVEIS=172.30.0.10/32
-# (o endereco fixo do tunel, abaixo); sem o tunel, a variavel fica vazia.
+# O tunel (Cloudflare Tunnel) sobe junto com o resto e le o token de um
+# arquivo a parte, `.env.tunel`, que nunca vai para o Git:
+#     umask 077
+#     read -rs -p "Token: " T; echo
+#     printf 'TUNNEL_TOKEN=%s\n' "$T" > .env.tunel; unset T
+# Crie o arquivo ANTES de subir. Com o tunel no ar, o .env precisa de
+# MII_PROXIES_CONFIAVEIS=172.30.0.10/32 (o endereco fixo do tunel, abaixo).
 # ---------------------------------------------------------------------
 name: mii-producao
 
@@ -68,11 +70,25 @@ services:
       retries: 10
       start_period: 10s
 
-  # Quick Tunnel: endereco https temporario, sem conta, so para testar.
-  # O tunel definitivo (com dominio) substitui este bloco depois.
+  # O Cloudflare Tunnel definitivo, com o dominio. O proprio cloudflared abre
+  # a conexao de dentro para fora; o endereco publico e para onde ele leva
+  # (miiracle.com.br -> http://app:8000) ficam configurados no painel da
+  # Cloudflare, e o token abaixo e o que o identifica la.
   tunel:
-    image: cloudflare/cloudflared:latest
-    command: tunnel --no-autoupdate --url http://app:8000
+    # Versao fixa, e nao `latest`: um deploy que traz sozinho uma versao
+    # nova do unico caminho de entrada do sistema e uma surpresa que ninguem
+    # pediu. Trocar e uma decisao, num commit.
+    image: cloudflare/cloudflared:2026.10.0
+    command: tunnel --no-autoupdate run
+    # So o token, e so aqui. O `.env` do `app` e carregado inteiro no
+    # container da API; se o token morasse la, quem tomasse a API poderia
+    # montar um tunel proprio e receber o trafego do dominio. Com
+    # `required: false`, a falta do arquivo nao derruba os outros comandos
+    # do Compose (os scripts de backup passam por aqui): o cloudflared
+    # falha sozinho, com mensagem clara no log.
+    env_file:
+      - path: .env.tunel
+        required: false
     restart: unless-stopped
     depends_on:
       app:
@@ -85,7 +101,6 @@ services:
     networks:
       default:
         ipv4_address: 172.30.0.10
-    profiles: ["tunel"]
 
 # A faixa e declarada para o endereco do tunel poder ser fixo. Se ela
 # colidir com outra rede do Docker (o `docker network create` reclama
