@@ -86,7 +86,7 @@ export function SaidasDoDia({
   ].sort((a, b) => a - b);
 
   return (
-    <section aria-label={`Saídas de ${nome}`}>
+    <section aria-label={`Saídas de ${nome}`} className={telas.divisoria}>
       <h4 className={telas.tituloDoCartao}>Saídas de {nome}</h4>
       {posicoes.length === 0 && (
         <p className={telas.apoio}>Nenhuma saída cadastrada neste dia.</p>
@@ -95,7 +95,7 @@ export function SaidasDoDia({
         const opcoes = saidas.filter((s) => s.posicao === posicao);
         const abertos = rascunhos.filter((r) => r.posicao === posicao);
         return (
-          <div key={posicao}>
+          <div key={posicao} className={telas.grupoDeSaida}>
             <h5 className={telas.tituloDoCartao}>Saída {posicao}</h5>
             {opcoes.length + abertos.length > 1 && (
               <p className={telas.apoio}>
@@ -213,7 +213,7 @@ function FormularioDaSaida({
   const proibe = dados.modo === "todos_menos";
 
   return (
-    <form className={telas.cartao} onSubmit={salvar} noValidate>
+    <form className={telas.subcartao} onSubmit={salvar} noValidate>
       <h6 className={telas.tituloDoCartao}>{inicial ? inicial.nome : titulo}</h6>
 
       <label className={campos.rotulo} htmlFor={`${idBase}-nome`}>
