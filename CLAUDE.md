@@ -353,8 +353,10 @@ o ADR 0007. O preparo do notebook está em docs/guias/o-notebook-servidor.md)*
        gratuito; o único custo é o domínio), com os dados reais. Falta,
        antes de ser a única cópia, o DNSSEC, o teste de reinício do
        servidor e o primeiro backup automático conferido. O deploy ainda é
-       manual (`git pull` e `docker compose -f docker-compose.producao.yml
-       up -d --build`)
+       manual: `git pull`, `build migracao`, a migração e só então
+       `up -d --build` (o roteiro completo está em "Subir uma versão nova",
+       em docs/guias/o-notebook-servidor.md; o `up --build` não reconstrói a
+       imagem da migração)
 9. [ ] Observabilidade, cabeçalhos de segurança, rate limit, varredura de
        dependências. **Feitos:** os cabeçalhos de segurança (CSP estrito,
        HSTS, nosniff, X-Frame-Options, Referrer-Policy, Permissions-Policy)

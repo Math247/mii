@@ -11,8 +11,13 @@
 #
 # Subir:
 #     docker compose -f docker-compose.producao.yml up -d --build
-# Migrar (depois do primeiro up, e a cada versao com migracao nova):
+# Migrar (depois do primeiro up, e a cada versao com migracao nova). ATENCAO: a
+# imagem da `migracao` e construida a parte, e o `up --build` NAO a reconstrui.
+# Sem o `build`, ela roda com as migracoes de antes do `git pull`: o `upgrade
+# head` nao acha nada novo e termina sem erro, e a tabela nova nao nasce.
+#     docker compose -f docker-compose.producao.yml build migracao
 #     docker compose -f docker-compose.producao.yml run --rm migracao
+#     docker compose -f docker-compose.producao.yml run --rm migracao alembic current
 # O tunel (Cloudflare Tunnel) sobe junto com o resto e le o token de um
 # arquivo a parte, `.env.tunel`, que nunca vai para o Git:
 #     umask 077
