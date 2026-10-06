@@ -158,6 +158,105 @@
   border-radius: var(--raio-2);
 }
 
+/* A visão geral da fila: três números e um mosaico com um quadrado por
+   território, na ordem da fila. O estado nunca é só cor: há marca (✓ e ●) e texto para o
+   leitor de tela. */
+.contagens {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--esp-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.numeroGrande {
+  font-size: var(--fs-400);
+  font-weight: var(--peso-forte);
+}
+
+.mosaico {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--esp-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ladrilho {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  font-weight: var(--peso-medio);
+  border: 1px solid var(--cor-borda);
+  border-bottom: 4px solid var(--cor-borda);
+  border-radius: var(--raio-2);
+}
+
+.ladrilho_feito {
+  background: var(--cor-primaria-suave);
+  color: var(--cor-primaria-texto);
+}
+
+.ladrilho_feito::after {
+  content: "✓";
+  position: absolute;
+  top: 0;
+  right: 0.2rem;
+  font-size: var(--fs-100);
+}
+
+.ladrilho_andamento {
+  color: var(--cor-primaria-texto);
+  border-color: var(--cor-primaria-texto);
+}
+
+.ladrilho_andamento::after {
+  content: "●";
+  position: absolute;
+  top: 0;
+  right: 0.2rem;
+  font-size: var(--fs-100);
+}
+
+/* A legenda do mapa: os mesmos quadrados, menores, cada um com o que
+   significa. Em linha quando cabe, e um embaixo do outro quando não. */
+.legendaDoMapa {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--esp-2) var(--esp-4);
+  margin: var(--esp-3) 0 var(--esp-2);
+  padding: 0;
+  list-style: none;
+}
+
+.legendaDoMapa li {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-2);
+  color: var(--cor-texto);
+}
+
+.ladrilhoDeLegenda {
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-bottom-width: 3px;
+}
+
+.ladrilhoDeLegenda::after {
+  right: 0.1rem;
+  font-size: 0.6rem;
+}
+
+.ladrilho_falta {
+  color: var(--cor-texto-suave);
+  border-style: dashed;
+}
+
 /* O "Registrar território feito" dentro do <details> da tela Território: os
    campos em coluna, sem cartão próprio (o <details> é o cartão). */
 .formularioDeFeito {
