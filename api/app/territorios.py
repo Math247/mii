@@ -2,7 +2,9 @@
 
 from collections.abc import Sequence
 from dataclasses import dataclass
+from typing import Any
 
+import psycopg
 from psycopg import errors
 
 from .banco import conexao
@@ -39,6 +41,31 @@ class Dirigente:
     id: int
     nome: str
     dirigente: bool
+
+
+MODOS = ("todos_menos", "somente")
+
+
+class SaidaRepetida(Exception):
+    """Já existe uma saída com este dia, posição e nome."""
+
+
+@dataclass(frozen=True)
+class Saida:
+    """Uma saída do campo e os territórios que ela aceita, como dado.
+
+    `modo` diz como ler `territorios`: `todos_menos` (todos os ativos, menos os da
+    lista) ou `somente` (só os da lista). Saídas no mesmo dia e posição são
+    variantes (a casa do domingo, por exemplo), e o dono escolhe uma por semana.
+    """
+
+    id: int
+    dia_da_semana: int
+    posicao: int
+    nome: str
+    modo: str
+    ativa: bool
+    territorios: list[int]
 
 
 @dataclass(frozen=True)
@@ -146,7 +173,8 @@ def gravar_dia(
     """Liga ou desliga o dia e troca os dirigentes e a preferência, de uma vez.
 
     Mais de um dirigente num dia é normal (dois que se alternam a cada
-    semana). Quem alterna é decidido na rodada; aqui só se diz quem dirige.
+    semana). Quem dirige em cada semana é decisão de quem monta o campo; aqui só
+    se diz quem dirige.
     """
     if len(set(preferencias)) != len(preferencias):
         raise TerritorioInvalido
@@ -194,3 +222,108 @@ def gravar_dia(
                 (dia, posicao, territorio_id),
             )
     return Dia(dia, ativo, list(dirigentes), list(preferencias))
+
+
+def _saidas(
+    cursor: psycopg.Cursor[Any], ids: Sequence[int] | None = None
+) -> list[Saida]:
+    """As saídas do campo, na ordem da semana, com a lista de cada uma."""
+    cursor.execute(
+        "SELECT id, dia_da_semana, posicao, nome, modo, ativa FROM saida_de_campo"
+        " WHERE %s::bigint[] IS NULL OR id = ANY(%s)"
+        " ORDER BY dia_da_semana, posicao, nome, id",
+        (None if ids is None else list(ids),) * 2,
+    )
+    linhas = cursor.fetchall()
+    cursor.execute(
+        "SELECT saida_id, territorio_id FROM saida_territorio ORDER BY territorio_id"
+    )
+    listas: dict[int, list[int]] = {}
+    for saida_id, territorio_id in cursor.fetchall():
+        listas.setdefault(int(saida_id), []).append(int(territorio_id))
+    return [
+        Saida(
+            int(f[0]),
+            int(f[1]),
+            int(f[2]),
+            str(f[3]),
+            str(f[4]),
+            bool(f[5]),
+            listas.get(int(f[0]), []),
+        )
+        for f in linhas
+    ]
+
+
+def listar_saidas() -> list[Saida]:
+    with conexao() as conn, conn.cursor() as cursor:
+        return _saidas(cursor)
+
+
+def _conferir_lista(cursor: psycopg.Cursor[Any], lista: Sequence[int]) -> None:
+    """A lista só tem territórios que existem, sem repetir."""
+    if len(set(lista)) != len(lista):
+        raise TerritorioInvalido
+    if lista:
+        cursor.execute(
+            "SELECT count(*) FROM territorio WHERE id = ANY(%s)", (list(lista),)
+        )
+        contagem = cursor.fetchone()
+        if contagem is None or int(contagem[0]) != len(lista):
+            raise TerritorioInvalido
+
+
+def _gravar_lista(
+    cursor: psycopg.Cursor[Any], saida_id: int, lista: Sequence[int]
+) -> None:
+    cursor.execute("DELETE FROM saida_territorio WHERE saida_id = %s", (saida_id,))
+    for territorio_id in lista:
+        cursor.execute(
+            "INSERT INTO saida_territorio (saida_id, territorio_id) VALUES (%s, %s)",
+            (saida_id, territorio_id),
+        )
+
+
+def criar_saida(
+    dia: int, posicao: int, nome: str, modo: str, lista: Sequence[int]
+) -> Saida:
+    try:
+        with conexao() as conn, conn.cursor() as cursor:
+            _conferir_lista(cursor, lista)
+            cursor.execute(
+                "INSERT INTO saida_de_campo (dia_da_semana, posicao, nome, modo)"
+                " VALUES (%s, %s, %s, %s) RETURNING id",
+                (dia, posicao, nome, modo),
+            )
+            linha = cursor.fetchone()
+            if linha is None:  # não acontece com RETURNING, mas o tipo permite
+                raise RuntimeError("o banco não devolveu a saída criada")
+            _gravar_lista(cursor, int(linha[0]), lista)
+            return _saidas(cursor, [int(linha[0])])[0]
+    except errors.UniqueViolation as erro:
+        raise SaidaRepetida from erro
+
+
+def atualizar_saida(
+    saida_id: int,
+    dia: int,
+    posicao: int,
+    nome: str,
+    modo: str,
+    ativa: bool,
+    lista: Sequence[int],
+) -> Saida:
+    try:
+        with conexao() as conn, conn.cursor() as cursor:
+            _conferir_lista(cursor, lista)
+            cursor.execute(
+                "UPDATE saida_de_campo SET dia_da_semana = %s, posicao = %s,"
+                " nome = %s, modo = %s, ativa = %s WHERE id = %s RETURNING id",
+                (dia, posicao, nome, modo, ativa, saida_id),
+            )
+            if cursor.fetchone() is None:
+                raise NaoEncontrado
+            _gravar_lista(cursor, saida_id, lista)
+            return _saidas(cursor, [saida_id])[0]
+    except errors.UniqueViolation as erro:
+        raise SaidaRepetida from erro

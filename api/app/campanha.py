@@ -1,15 +1,11 @@
-"""A campanha: pausa a rodada comum e abre uma própria.
+"""A campanha: um período em que o campo trabalha em outro ritmo.
 
-Quando começa, a rodada em andamento **pausa** e os territórios que os
-dirigentes tinham em mãos são **interrompidos** (voltam a ser pendentes da
-rodada que pausou). Uma rodada nova, do tipo campanha, começa do zero, com
-a mesma regra de dia e de preferência. Quando a campanha acaba, a rodada
-dela se encerra e a pausada **volta de onde parou**; o que foi feito nela
-antes continua feito.
-
-Se havia também uma rodada **concluindo** (a anterior, que só esperava os
-últimos territórios), as duas pausam e as duas voltam como estavam: a campanha
-não sobrepõe rodadas, e a sobreposição é só da rodada comum.
+A campanha **não pausa nada** e **não tem regra de fila própria** (ADR 0010). Os
+territórios ainda não feitos desde o início dela já vêm primeiro, porque a fila é
+do feito há mais tempo ao feito há menos, e quem não foi feito desde o início foi
+feito antes, ou nunca. O que está em mãos continua em mãos, e acabando a campanha
+não há nada a desfazer. Aqui só se guarda quando ela começou e acabou, para a
+tela dizer quantos territórios já foram cobertos desde o início.
 
 O dono encerra a campanha. Se a data prevista passa, a tela avisa, mas
 nada acontece sozinho: encerrar mexe em dados, e uma leitura não deve
@@ -20,7 +16,6 @@ import datetime
 from dataclasses import dataclass
 
 from .banco import conexao
-from .campo import _abertas, _fechar, _feitos
 
 
 class CampanhaEmAndamento(Exception):
@@ -37,23 +32,17 @@ class Campanha:
     nome: str | None
     inicio: datetime.date
     fim_previsto: datetime.date
-    # A rodada comum que ficou pausada, e quantos territórios ela já tinha.
-    pausada_desde: datetime.date | None
-    pausada_feitos: int | None
 
 
 def atual() -> Campanha | None:
     with conexao() as conn, conn.cursor() as cursor:
         cursor.execute(
-            "SELECT c.id, c.nome, c.inicio, c.fim_previsto, c.rodada_pausada_id,"
-            " r.inicio FROM campanha c LEFT JOIN rodada r ON r.id = c.rodada_pausada_id"
-            " WHERE c.estado = 'ativa'"
+            "SELECT id, nome, inicio, fim_previsto FROM campanha WHERE estado = 'ativa'"
         )
         linha = cursor.fetchone()
         if linha is None:
             return None
-        feitos = None if linha[4] is None else len(_feitos(cursor, int(linha[4])))
-        return Campanha(int(linha[0]), linha[1], linha[2], linha[3], linha[5], feitos)
+        return Campanha(int(linha[0]), linha[1], linha[2], linha[3])
 
 
 def iniciar(
@@ -64,57 +53,17 @@ def iniciar(
         if cursor.fetchone() is not None:
             raise CampanhaEmAndamento
         cursor.execute(
-            "SELECT id, estado FROM rodada WHERE estado IN ('ativa', 'concluindo')"
-            " FOR UPDATE"
-        )
-        pausada: int | None = None
-        for id_, estado_ in cursor.fetchall():
-            for a in _abertas(cursor, int(id_)):
-                _fechar(cursor, a.id, inicio, "interrompida")
-            # Lembra como estava, para voltar assim.
-            cursor.execute(
-                "UPDATE rodada SET estado = 'pausada', pausada_como = %s WHERE id = %s",
-                (estado_, int(id_)),
-            )
-            if estado_ == "ativa":
-                pausada = int(id_)
-        cursor.execute(
-            "INSERT INTO campanha (nome, inicio, fim_previsto, rodada_pausada_id)"
-            " VALUES (%s, %s, %s, %s)",
-            (nome, inicio, fim_previsto, pausada),
-        )
-        cursor.execute(
-            "INSERT INTO rodada (inicio, tipo) VALUES (%s, 'campanha')", (inicio,)
+            "INSERT INTO campanha (nome, inicio, fim_previsto) VALUES (%s, %s, %s)",
+            (nome, inicio, fim_previsto),
         )
 
 
 def encerrar(data: datetime.date) -> None:
     with conexao() as conn, conn.cursor() as cursor:
         cursor.execute(
-            "SELECT id, rodada_pausada_id FROM campanha"
-            " WHERE estado = 'ativa' FOR UPDATE"
-        )
-        linha = cursor.fetchone()
-        if linha is None:
-            raise SemCampanha
-        cursor.execute("SELECT id FROM rodada WHERE estado = 'ativa' FOR UPDATE")
-        da_campanha = cursor.fetchone()
-        if da_campanha is not None:
-            for a in _abertas(cursor, int(da_campanha[0])):
-                _fechar(cursor, a.id, data, "interrompida")
-            cursor.execute(
-                "UPDATE rodada SET estado = 'encerrada', fim = GREATEST(%s, inicio)"
-                " WHERE id = %s",
-                (data, int(da_campanha[0])),
-            )
-        # Cada uma volta como estava: a que estava ativa, ativa; a que estava
-        # concluindo, concluindo. A da campanha já saiu de `ativa` acima.
-        cursor.execute(
-            "UPDATE rodada SET estado = pausada_como, pausada_como = NULL"
-            " WHERE estado = 'pausada'"
-        )
-        cursor.execute(
             "UPDATE campanha SET estado = 'encerrada', fim = GREATEST(%s, inicio)"
-            " WHERE id = %s",
-            (data, int(linha[0])),
+            " WHERE estado = 'ativa'",
+            (data,),
         )
+        if cursor.rowcount == 0:
+            raise SemCampanha

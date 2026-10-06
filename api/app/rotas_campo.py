@@ -1,15 +1,15 @@
-"""As rotas da rodada do campo.
+"""As rotas do campo: a fila dos territórios e o que cada saída tem em mãos.
 
-- `GET /api/rodada`: a rodada em andamento (ou nenhuma), o que foi feito e o
-  que cada dirigente tem em mãos. Qualquer sessão.
-- `GET /api/rodada/proposta?dia=`: o território proposto para quem dirige
-  naquele dia da semana (1 = segunda ... 7 = domingo).
-- `POST /api/rodada/feitos`: o dirigente terminou um território.
-- `POST /api/rodada/atribuicoes`: dá um território a um dirigente.
+- `GET /api/campo`: o que está em mãos e a fila dos territórios, do feito há
+  mais tempo ao feito há menos. Qualquer sessão.
+- `GET /api/campo/proposta?saida=`: o território proposto para uma saída.
+- `GET /api/campo/propostas?saidas=`: um para cada saída vazia (o Preencher).
+- `POST /api/campo/feitos`: o dirigente terminou um território.
+- `POST /api/campo/atribuicoes`: dá um território a uma saída.
 
 Gravar: administrador e CSRF. Nada vai para cache. O sistema propõe e
 sinaliza; as recusas (`409`) são só para o que não faz sentido (território
-já feito na rodada) ou para uma pergunta que a tela precisa fazer (a
+já registrado na data) ou para uma pergunta que a tela precisa fazer (a
 troca).
 """
 
@@ -31,58 +31,46 @@ def _sem_cache(resposta: Response) -> None:
 
 
 roteador = APIRouter(
-    prefix="/api/rodada", tags=["campo"], dependencies=[Depends(_sem_cache)]
+    prefix="/api/campo", tags=["campo"], dependencies=[Depends(_sem_cache)]
 )
 
 PRIMEIRA_DATA = datetime.date(2000, 1, 1)
 ULTIMA_DATA = datetime.date(2100, 12, 31)
 Data = Annotated[datetime.date, Field(ge=PRIMEIRA_DATA, le=ULTIMA_DATA)]
-Dia = Annotated[int, Field(ge=1, le=7)]
-
-
-class FeitoResposta(BaseModel):
-    territorio_id: int
-    data: datetime.date
-    dirigente_id: int
 
 
 class AtribuicaoResposta(BaseModel):
     id: int
     territorio_id: int
-    # Vazio: o território é do dia, de quem dirigir nele.
+    # Vazio: o território é da saída, de quem dirigir nela.
     dirigente_id: int | None
     dia_da_semana: int
+    posicao: int
+    # Vazio nas de antes de a saída virar cadastro.
+    saida_id: int | None
     inicio: datetime.date
-    # Veio da rodada que está concluindo: o "terminou" conta nela.
-    da_rodada_anterior: bool
 
 
-class ConcluindoResposta(BaseModel):
-    """A rodada anterior, que só espera os últimos territórios serem feitos."""
-
-    rodada_id: int
-    inicio: datetime.date
-    feitos: int
-    faltam: list[int]
+class NaFilaResposta(BaseModel):
+    territorio_id: int
+    # Vazio: nunca foi feito.
+    ultima_vez: datetime.date | None
+    # O dia da semana em que está em mãos agora, se está.
+    em_maos_no_dia: int | None
 
 
 class CampanhaResposta(BaseModel):
     nome: str | None
     inicio: datetime.date
     fim_previsto: datetime.date
-    # A rodada comum que ficou em pausa (e quantos territórios já tinha).
-    pausada_desde: datetime.date | None
-    pausada_feitos: int | None
 
 
 class EstadoResposta(BaseModel):
     campanha: CampanhaResposta | None
-    rodada_id: int | None
-    inicio: datetime.date | None
-    feitos: list[FeitoResposta]
-    # Tudo o que está em mãos: da rodada ativa e da que está concluindo.
+    # Tudo o que está em mãos agora.
     atribuicoes: list[AtribuicaoResposta]
-    concluindo: ConcluindoResposta | None
+    # Todos os territórios ativos, do feito há mais tempo ao feito há menos.
+    fila: list[NaFilaResposta]
 
 
 @roteador.get("")
@@ -93,97 +81,85 @@ def ver(_: UsuarioAtual) -> EstadoResposta:
         campanha=None
         if c is None
         else CampanhaResposta(
-            nome=c.nome,
-            inicio=c.inicio,
-            fim_previsto=c.fim_previsto,
-            pausada_desde=c.pausada_desde,
-            pausada_feitos=c.pausada_feitos,
+            nome=c.nome, inicio=c.inicio, fim_previsto=c.fim_previsto
         ),
-        rodada_id=e.rodada_id,
-        inicio=e.inicio,
-        feitos=[
-            FeitoResposta(
-                territorio_id=f.territorio_id, data=f.data, dirigente_id=f.dirigente_id
-            )
-            for f in e.feitos
-        ],
         atribuicoes=[
             AtribuicaoResposta(
                 id=a.id,
                 territorio_id=a.territorio_id,
                 dirigente_id=a.dirigente_id,
                 dia_da_semana=a.dia_da_semana,
+                posicao=a.posicao,
+                saida_id=a.saida_id,
                 inicio=a.inicio,
-                da_rodada_anterior=a.rodada_id != e.rodada_id,
             )
             for a in e.atribuicoes
         ],
-        concluindo=None
-        if e.concluindo is None
-        else ConcluindoResposta(
-            rodada_id=e.concluindo.rodada_id,
-            inicio=e.concluindo.inicio,
-            feitos=e.concluindo.feitos,
-            faltam=e.concluindo.faltam,
-        ),
+        fila=[
+            NaFilaResposta(
+                territorio_id=n.territorio_id,
+                ultima_vez=n.ultima_vez,
+                em_maos_no_dia=n.em_maos_no_dia,
+            )
+            for n in e.fila
+        ],
     )
+
+
+MotivoDaProposta = campo.Motivo
 
 
 class PropostaResposta(BaseModel):
     territorio_id: int | None
-    motivo: Literal[
-        "preferido", "qualquer", "proxima_rodada", "todos_em_maos", "rodada_completa"
-    ]
+    motivo: MotivoDaProposta
 
 
 @roteador.get("/proposta")
-def proposta(
-    _: UsuarioAtual, dia: Annotated[int, Query(ge=1, le=7)]
-) -> PropostaResposta:
-    territorio_id, motivo = campo.propor(dia)
-    return PropostaResposta(
-        territorio_id=territorio_id,
-        motivo=motivo,
-    )
+def proposta(_: UsuarioAtual, saida: Annotated[int, Query(gt=0)]) -> PropostaResposta:
+    try:
+        territorio_id, motivo = campo.propor(saida)
+    except campo.SaidaInvalida as erro:
+        raise recusa("saida_invalida") from erro
+    return PropostaResposta(territorio_id=territorio_id, motivo=motivo)
 
 
-class PropostaDoDia(BaseModel):
-    dia_da_semana: int
+class PropostaDaSaida(BaseModel):
+    saida_id: int
     territorio_id: int | None
-    motivo: Literal[
-        "preferido", "qualquer", "proxima_rodada", "todos_em_maos", "rodada_completa"
-    ]
+    motivo: MotivoDaProposta
 
 
 class PropostasResposta(BaseModel):
-    propostas: list[PropostaDoDia]
+    propostas: list[PropostaDaSaida]
 
 
 @roteador.get("/propostas")
 def propostas(
     _: UsuarioAtual,
-    dias: Annotated[list[Dia], Query(min_length=1, max_length=7)],
+    saidas: Annotated[
+        list[Annotated[int, Field(gt=0)]], Query(min_length=1, max_length=20)
+    ],
     reservados: Annotated[
-        list[Annotated[int, Field(gt=0)]] | None, Query(max_length=7)
+        list[Annotated[int, Field(gt=0)]] | None, Query(max_length=40)
     ] = None,
     excluidos: Annotated[
-        list[Annotated[int, Field(gt=0)]] | None, Query(max_length=7)
+        list[Annotated[int, Field(gt=0)]] | None, Query(max_length=40)
     ] = None,
 ) -> PropostasResposta:
-    """Um território para cada dia vazio pedido, sem repetir (o Preencher).
+    """Um território para cada saída vazia pedida, sem repetir (o Preencher).
 
-    `dias` repete o parâmetro (`?dias=6&dias=7`). O que o dono já escolheu e não
-    salvou vai em `reservados` (vai gastar um livre); o que não se quer propor
-    agora, como o território que um dia acabou de entregar, vai em `excluidos`
-    (continua livre, e por isso não libera a rodada seguinte). Os dias que já
-    têm território em mãos **não aparecem** na resposta: o território fica com o
-    dia até terminar.
+    `saidas` repete o parâmetro (`?saidas=3&saidas=5`). O que o dono já escolheu e
+    não salvou vai em `reservados`; o que não se quer propor agora, como o
+    território que uma saída acabou de entregar, vai em `excluidos`. As saídas
+    cujo lugar (dia e posição) já tem território em mãos **não aparecem** na
+    resposta: o território fica com a saída até terminar. Duas variantes do mesmo
+    lugar (as casas do domingo): vale a primeira do pedido.
     """
     return PropostasResposta(
         propostas=[
-            PropostaDoDia(dia_da_semana=dia, territorio_id=territorio_id, motivo=motivo)
-            for dia, territorio_id, motivo in campo.propor_varios(
-                dias, reservados or (), excluidos or ()
+            PropostaDaSaida(saida_id=saida, territorio_id=territorio_id, motivo=motivo)
+            for saida, territorio_id, motivo in campo.propor_varios(
+                saidas, reservados or (), excluidos or ()
             )
         ]
     )
@@ -194,6 +170,8 @@ class NovoFeito(BaseModel):
     data: Data
     dirigente_id: int = Field(gt=0)
     troca: Literal["outro_fica_com_o_meu", "eu_fico_com_o_meu"] | None = None
+    # De qual saída o dirigente é; só importa no dia com mais de uma (o domingo).
+    saida_id: int | None = Field(default=None, gt=0)
 
 
 class Precisa(BaseModel):
@@ -202,10 +180,6 @@ class Precisa(BaseModel):
 
 
 class FeitoRegistrado(BaseModel):
-    # A rodada ativa fechou: a próxima começa no próximo registro.
-    rodada_encerrada: bool
-    # A que estava concluindo fechou; a ativa segue.
-    rodada_anterior_encerrada: bool
     precisam_de_territorio: list[Precisa]
 
 
@@ -213,8 +187,14 @@ class FeitoRegistrado(BaseModel):
 def feito(dados: NovoFeito, _: ExigeAdministrador, __: ExigeCsrf) -> FeitoRegistrado:
     try:
         r = campo.registrar_feito(
-            dados.territorio_id, dados.data, dados.dirigente_id, dados.troca
+            dados.territorio_id,
+            dados.data,
+            dados.dirigente_id,
+            dados.troca,
+            dados.saida_id,
         )
+    except campo.SaidaInvalida as erro:
+        raise recusa("saida_invalida") from erro
     except TerritorioInvalido as erro:
         raise recusa("territorio_invalido") from erro
     except NaoEDirigente as erro:
@@ -234,8 +214,6 @@ def feito(dados: NovoFeito, _: ExigeAdministrador, __: ExigeCsrf) -> FeitoRegist
             headers={"Cache-Control": "no-store"},
         ) from erro
     return FeitoRegistrado(
-        rodada_encerrada=r.rodada_encerrada,
-        rodada_anterior_encerrada=r.anterior_encerrada,
         precisam_de_territorio=[
             Precisa(dirigente_id=d, dia_da_semana=dia) for d, dia in r.precisam
         ],
@@ -243,8 +221,8 @@ def feito(dados: NovoFeito, _: ExigeAdministrador, __: ExigeCsrf) -> FeitoRegist
 
 
 class NovaAtribuicao(BaseModel):
-    # Sem dirigente: o território é sempre do dia (de quem dirigir nele).
-    dia_da_semana: Dia
+    # Sem dirigente: o território é sempre da saída (de quem dirigir nela).
+    saida_id: int = Field(gt=0)
     territorio_id: int = Field(gt=0)
     data: Data
 
@@ -258,9 +236,11 @@ def atribuir(
     dados: NovaAtribuicao, _: ExigeAdministrador, __: ExigeCsrf
 ) -> AtribuicaoFeita:
     try:
-        r = campo.atribuir(dados.dia_da_semana, dados.territorio_id, dados.data)
+        r = campo.atribuir(dados.saida_id, dados.territorio_id, dados.data)
     except TerritorioInvalido as erro:
         raise recusa("territorio_invalido") from erro
+    except campo.SaidaInvalida as erro:
+        raise recusa("saida_invalida") from erro
     return AtribuicaoFeita(avisos=r.avisos)
 
 
