@@ -192,6 +192,32 @@ o território **do dia** até fechá-lo. Consequências, já no código:
 - A troca ("fez o de outro") passa a falar de **dias**: o território de
   quinta, e não o de um dirigente.
 
+## Resolvida em 06/10/2026 (2): a rodada seguinte não espera
+
+O dono pediu que, **quando os territórios livres da rodada acabam, a próxima
+rodada já comece**, mesmo que a anterior ainda tenha territórios em mãos: se a
+terça e a quarta ainda têm os últimos da rodada 3, os outros dias já entram na
+rodada 4. As respostas dele, e o que o servidor passou a fazer:
+
+- **Quando a rodada nova nasce:** no instante em que um dia vazio pede território
+  e a rodada ativa não tem livre, **mas só ao salvar**. Propor (o Preencher) não
+  grava nada; quem faz a rodada virar é salvar um território que já foi feito na
+  atual, quando ela não tem livre.
+- **A anterior fica "concluindo":** ninguém mais recebe território dela, o que
+  está em mãos continua, e cada "terminou" conta **na rodada de onde o território
+  saiu**. Ela fecha sozinha quando o último pendente é feito, ou quando ninguém
+  mais tem em mãos o que falta (para não ficar aberta para sempre). Há no máximo
+  uma concluindo por vez.
+- **O que a rodada nova propõe:** a regra de sempre (preferência do dia primeiro),
+  e depois **o feito há mais tempo**, no lugar do menor número. Quem nunca foi
+  feito vai antes de todos, e o empate fica com o menor número. A data de cada
+  território é a do último feito em **qualquer** rodada. Vale em todas as rodadas,
+  não só na nova: sem nenhum histórico, a ordem continua sendo a dos números.
+- **Só a rodada comum.** A campanha é um ciclo só e não sobrepõe. Se uma campanha
+  começa com uma rodada concluindo, as duas pausam e as duas voltam como estavam.
+- **O resumo** mostra a rodada ativa, com a anterior à parte, como "concluindo",
+  e quantos territórios faltam para fechar.
+
 ## Ajustes do dono em 05/10/2026
 
 - **Cor do território:** deixa de ser texto livre e passa a ser escolhida
