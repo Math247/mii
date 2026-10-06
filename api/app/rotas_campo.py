@@ -173,8 +173,7 @@ def feito(dados: NovoFeito, _: ExigeAdministrador, __: ExigeCsrf) -> FeitoRegist
 
 
 class NovaAtribuicao(BaseModel):
-    # Vazio nos dias com dirigente fixo: o território é do dia.
-    dirigente_id: int | None = Field(default=None, gt=0)
+    # Sem dirigente: o território é sempre do dia (de quem dirigir nele).
     dia_da_semana: Dia
     territorio_id: int = Field(gt=0)
     data: Data
@@ -189,15 +188,9 @@ def atribuir(
     dados: NovaAtribuicao, _: ExigeAdministrador, __: ExigeCsrf
 ) -> AtribuicaoFeita:
     try:
-        r = campo.atribuir(
-            dados.dirigente_id, dados.dia_da_semana, dados.territorio_id, dados.data
-        )
+        r = campo.atribuir(dados.dia_da_semana, dados.territorio_id, dados.data)
     except TerritorioInvalido as erro:
         raise recusa("territorio_invalido") from erro
-    except NaoEDirigente as erro:
-        raise recusa("nao_e_dirigente") from erro
-    except campo.DirigenteObrigatorio as erro:
-        raise recusa("dirigente_obrigatorio") from erro
     return AtribuicaoFeita(avisos=r.avisos)
 
 

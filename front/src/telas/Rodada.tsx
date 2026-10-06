@@ -1,6 +1,11 @@
 import { useState } from "react";
 import { Link } from "react-router";
-import { registrarFeito, type Territorio, urlDaFoto } from "../api/cliente";
+import {
+  type Dirigente,
+  registrarFeito,
+  type Territorio,
+  urlDaFoto,
+} from "../api/cliente";
 import { hojeLocal } from "../ausencias";
 import { AbasDoTerritorio } from "../componentes/AbasDoTerritorio";
 import { Cabecalho } from "../componentes/Cabecalho";
@@ -34,6 +39,7 @@ const TEXTO_DO_ESTADO = {
 export function Rodada({ podeAlterar }: { podeAlterar: boolean }) {
   const {
     territorios,
+    dirigentes,
     dias,
     rodada,
     fotos,
@@ -189,15 +195,26 @@ export function Rodada({ podeAlterar }: { podeAlterar: boolean }) {
                     : `Território do dia · ${titularDe(null, a.dia_da_semana)}`
                 }
                 podeAlterar={podeAlterar}
-                aoTerminar={async (data) => {
-                  // No território do dia, quem terminou é qualquer um dos
-                  // dirigentes do dia; registra-se o primeiro.
+                // O território é do dia. Nos dias com dirigente fixo, quem
+                // terminou é um deles (registra-se o primeiro); nos outros, o
+                // sábado e o domingo, quem dirigiu vem de fora e se escolhe aqui.
+                dirigentesParaEscolher={
+                  a.dirigente_id === null &&
+                  !(
+                    dias.find((d) => d.dia_da_semana === a.dia_da_semana)?.dirigentes
+                      .length ?? 0
+                  )
+                    ? dirigentes
+                    : undefined
+                }
+                aoTerminar={async (data, escolhido) => {
                   const quem =
                     a.dirigente_id ??
                     dias.find((d) => d.dia_da_semana === a.dia_da_semana)
-                      ?.dirigentes[0];
+                      ?.dirigentes[0] ??
+                    escolhido;
                   if (quem === undefined) {
-                    setErro("Este dia não tem dirigente cadastrado.");
+                    setErro("Escolha quem dirigiu.");
                     return;
                   }
                   try {
@@ -288,14 +305,18 @@ function EmAndamento({
   titulo,
   apoio,
   podeAlterar,
+  dirigentesParaEscolher,
   aoTerminar,
 }: {
   titulo: string;
   apoio: string;
   podeAlterar: boolean;
-  aoTerminar: (data: string) => Promise<void>;
+  /** Só nos dias sem dirigente fixo: quem dirigiu precisa ser dito aqui. */
+  dirigentesParaEscolher?: Dirigente[];
+  aoTerminar: (data: string, dirigenteId?: number) => Promise<void>;
 }) {
   const [data, setData] = useState(hojeLocal());
+  const [quem, setQuem] = useState("");
   return (
     <li className={lista.linha}>
       <span className={lista.texto}>
@@ -304,6 +325,21 @@ function EmAndamento({
       </span>
       {podeAlterar && (
         <span className={botoes.acoes}>
+          {dirigentesParaEscolher && (
+            <select
+              className={campos.campo}
+              value={quem}
+              onChange={(e) => setQuem(e.target.value)}
+              aria-label={`Quem dirigiu: ${titulo}, ${apoio}`}
+            >
+              <option value="">Quem dirigiu</option>
+              {dirigentesParaEscolher.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.nome}
+                </option>
+              ))}
+            </select>
+          )}
           <input
             type="date"
             className={campos.campo}
@@ -314,7 +350,7 @@ function EmAndamento({
           <button
             type="button"
             className={`${botoes.botao} ${botoes.primario}`}
-            onClick={() => void aoTerminar(data)}
+            onClick={() => void aoTerminar(data, quem ? Number(quem) : undefined)}
           >
             Terminou{" "}
             <span className={telas.soLeitor}>
