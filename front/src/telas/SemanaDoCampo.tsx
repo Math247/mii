@@ -262,7 +262,7 @@ export function SemanaDoCampo({
       {diasComCampo.length === 0 ? (
         <p className={telas.apoio}>
           Nenhum dia tem campo ainda. Ligue os dias em{" "}
-          <Link to="/territorio/dias">Dias de campo</Link>.
+          <Link to="/campo/dias">Dias de campo</Link>.
         </p>
       ) : (
         <ul className={estilo.dias}>

@@ -2,7 +2,6 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { Lancamentos } from "./Lancamentos";
 import { Rodada } from "./Rodada";
 
 type Pedido = { metodo: string; caminho: string; corpo?: Record<string, unknown> };
@@ -115,14 +114,6 @@ function abrir() {
   render(
     <MemoryRouter>
       <Rodada podeAlterar />
-    </MemoryRouter>,
-  );
-}
-
-function abrirLancamentos() {
-  render(
-    <MemoryRouter>
-      <Lancamentos podeAlterar />
     </MemoryRouter>,
   );
 }
@@ -247,51 +238,11 @@ describe("a rodada", () => {
     ).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Ver a campanha" })).toHaveAttribute(
       "href",
-      "/territorio/campanha",
+      "/campo/campanha",
     );
     // Quem inicia e encerra é a aba Campanha.
     expect(screen.queryByRole("button", { name: "Iniciar campanha" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Encerrar campanha" })).toBeNull();
-  });
-
-  it("o território é do dia: o formulário não pede dirigente em dia nenhum", async () => {
-    diasDoCampo = [
-      QUARTA_FIXA,
-      { dia_da_semana: 6, ativo: true, dirigentes: [], preferencias: [] },
-    ];
-    abrirLancamentos();
-    const usuario = userEvent.setup();
-    await screen.findByRole("heading", { name: "Dar um território" });
-    expect(screen.queryByLabelText("Dirigente")).toBeNull();
-    for (const [dia, numero] of [
-      ["Quarta", 3],
-      ["Sábado", 6],
-    ] as const) {
-      await usuario.selectOptions(screen.getByLabelText("Dia"), dia);
-      expect(screen.queryByLabelText("Dirigente")).toBeNull();
-      await usuario.selectOptions(
-        screen.getByLabelText("Território", { selector: "#dar-territorio" }),
-        "Território 7",
-      );
-      await usuario.click(screen.getByRole("button", { name: "Dar território" }));
-      const dados = pedidos
-        .filter((p) => p.caminho === "/api/rodada/atribuicoes")
-        .at(-1)?.corpo;
-      expect(dados).toMatchObject({ dia_da_semana: numero, territorio_id: 2 });
-      expect(dados).not.toHaveProperty("dirigente_id");
-    }
-  });
-
-  it("só oferece os dias em que há campo", async () => {
-    diasDoCampo = [
-      QUARTA_FIXA,
-      { dia_da_semana: 1, ativo: false, dirigentes: [], preferencias: [] },
-    ];
-    abrirLancamentos();
-    await screen.findByRole("heading", { name: "Dar um território" });
-    const dia = screen.getByLabelText("Dia");
-    expect(within(dia).getByRole("option", { name: "Quarta" })).toBeInTheDocument();
-    expect(within(dia).queryByRole("option", { name: "Segunda" })).toBeNull();
   });
 
   it("no sábado, quem terminou o território do dia é dito ao terminar", async () => {
@@ -367,9 +318,9 @@ describe("a rodada", () => {
       }
       return json({ rodada_encerrada: false, precisam_de_territorio: [] }, 201);
     };
-    abrirLancamentos();
+    abrir();
     const usuario = userEvent.setup();
-    await screen.findByRole("heading", { name: "Dar um território" });
+    await usuario.click(await screen.findByText("Registrar território feito"));
     await usuario.selectOptions(
       screen.getByLabelText("Território", { selector: "#feito-territorio" }),
       "Território 7",
@@ -419,7 +370,7 @@ describe("a semana do campo", () => {
     diasDoCampo = [];
     abrir();
     const link = await screen.findByRole("link", { name: "Dias de campo" });
-    expect(link).toHaveAttribute("href", "/territorio/dias");
+    expect(link).toHaveAttribute("href", "/campo/dias");
   });
 
   it("o seletor sinaliza o que o Mii sabe e deixa escolher qualquer um", async () => {
@@ -591,5 +542,54 @@ describe("a semana do campo", () => {
     expect(screen.queryByRole("button", { name: "Salvar semana" })).toBeNull();
     expect(screen.queryByRole("button", { name: /Terminou/ })).toBeNull();
     expect(screen.queryByLabelText("Território de quarta")).toBeNull();
+  });
+});
+
+describe("a tela Território, numa tela só", () => {
+  it("não tem abas: a semana, a mensagem e o registro ficam na mesma tela", async () => {
+    abrir();
+    await screen.findByRole("heading", { name: "Semana do campo" });
+    expect(screen.queryByRole("navigation", { name: "Território" })).toBeNull();
+    expect(
+      screen.getByRole("heading", { name: "Mensagem de segunda" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Registrar território feito")).toBeInTheDocument();
+  });
+
+  it("o registro de um território feito começa recolhido", async () => {
+    abrir();
+    await screen.findByRole("heading", { name: "Semana do campo" });
+    const resumo = screen.getByText("Registrar território feito");
+    expect(resumo.closest("details")).not.toHaveAttribute("open");
+    await userEvent.setup().click(resumo);
+    expect(resumo.closest("details")).toHaveAttribute("open");
+    expect(screen.getByLabelText("Quem fez")).toBeVisible();
+  });
+
+  it("quem só consulta não vê o registro de um território feito, mas vê a mensagem", async () => {
+    render(
+      <MemoryRouter>
+        <Rodada podeAlterar={false} />
+      </MemoryRouter>,
+    );
+    expect(
+      await screen.findByRole("heading", { name: "Mensagem de segunda" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Registrar território feito")).toBeNull();
+  });
+
+  it("registrar um feito pelo formulário avisa para usar o Preencher nos dias vazios", async () => {
+    abrir();
+    const usuario = userEvent.setup();
+    await usuario.click(await screen.findByText("Registrar território feito"));
+    await usuario.selectOptions(
+      screen.getByLabelText("Território", { selector: "#feito-territorio" }),
+      "Território 7",
+    );
+    await usuario.selectOptions(screen.getByLabelText("Quem fez"), "Irmão Alfa");
+    await usuario.click(screen.getByRole("button", { name: "Registrar" }));
+    expect(
+      await screen.findByText(/Use Preencher na semana do campo/),
+    ).toBeInTheDocument();
   });
 });

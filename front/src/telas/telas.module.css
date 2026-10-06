@@ -256,3 +256,22 @@
   color: var(--cor-texto-suave);
   border-style: dashed;
 }
+
+/* O "Registrar território feito" dentro do <details> da tela Território: os
+   campos em coluna, sem cartão próprio (o <details> é o cartão). */
+.formularioDeFeito {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-3);
+}
+
+.recolhido > summary {
+  cursor: pointer;
+  font-size: var(--fs-300);
+  font-weight: var(--peso-forte);
+  line-height: var(--lh-apertada);
+}
+
+.recolhido[open] > summary {
+  margin-bottom: var(--esp-4);
+}

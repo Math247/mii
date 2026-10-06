@@ -6,7 +6,7 @@ import {
   iniciarCampanha,
 } from "../api/cliente";
 import { hojeLocal } from "../ausencias";
-import { AbasDoTerritorio } from "../componentes/AbasDoTerritorio";
+import { AbasDoCampo } from "../componentes/AbasDoCampo";
 import { Cabecalho } from "../componentes/Cabecalho";
 import { dataCurta } from "../datas";
 import botoes from "../estilos/botoes.module.css";
@@ -38,8 +38,8 @@ export function Campanha({ podeAlterar }: { podeAlterar: boolean }) {
 
   return (
     <>
-      <Cabecalho titulo="Território" aba="Campanha" />
-      <AbasDoTerritorio />
+      <Cabecalho titulo="Cadastro do campo" aba="Campanha" />
+      <AbasDoCampo />
       {erro !== null && (
         <p role="alert" className={campos.erro}>
           {erro}

@@ -211,6 +211,7 @@ describe("a navegação", () => {
       "Registrar semana",
       "Território",
       "Cadastro de partes",
+      "Cadastro do campo",
       "Eventos",
       "Usuários",
     ]);

@@ -119,6 +119,17 @@ const ITENS: Item[] = [
     ),
   },
   {
+    para: "/campo",
+    rotulo: "Cadastro do campo",
+    soNaLateral: true,
+    icone: (
+      <>
+        <path d="M3.5 6.5 9 4l6 2.5 5.5-2.5v13L15 20l-6-2.5L3.5 20z" />
+        <path d="M9 4v13.5M15 6.5V20" />
+      </>
+    ),
+  },
+  {
     para: "/eventos",
     rotulo: "Eventos",
     soNaLateral: true,
