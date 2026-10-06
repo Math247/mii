@@ -107,18 +107,24 @@
 
 /* As abas do Território: dois links lado a lado, o da tela atual em
    destaque. */
+/* Uma fila só: se as abas não cabem na largura, a fila rola para o lado, em
+   vez de a última cair para uma segunda linha. */
 .abas {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--esp-2);
+  flex-wrap: nowrap;
+  gap: var(--esp-1);
   margin: 0 0 var(--esp-4);
+  overflow-x: auto;
+  scrollbar-width: thin;
 }
 
 .aba {
   display: inline-flex;
+  flex: none;
   align-items: center;
   min-height: var(--toque-min);
-  padding: 0 var(--esp-4);
+  padding: 0 var(--esp-3);
+  white-space: nowrap;
   color: var(--cor-texto-suave);
   font-weight: var(--peso-medio);
   text-decoration: none;
