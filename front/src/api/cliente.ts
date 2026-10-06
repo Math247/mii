@@ -780,8 +780,7 @@ export async function registrarFeito(dados: {
 }
 
 export async function atribuirTerritorio(dados: {
-  /** Omitido nos dias com dirigente fixo: o território é do dia. */
-  dirigente_id?: number | null;
+  /** O território é sempre do dia: quem dirigir nele fica com ele até terminar. */
   dia_da_semana: number;
   territorio_id: number;
   data: string;

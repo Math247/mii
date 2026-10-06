@@ -70,7 +70,6 @@ def isolado(
 
     monkeypatch.setattr(campo, "conexao", conexao_isolada)
     monkeypatch.setattr(campanha, "conexao", conexao_isolada)
-    monkeypatch.setattr(campo, "_dia_compartilhado", lambda _cur, _dia: False)
     yield mundo
     # Antes de `mundo` apagar os territórios: a transação os referencia.
     conn.rollback()
@@ -92,11 +91,10 @@ def _feito(cliente: TestClient, territorio: int, quem: int, data: str = QUARTA) 
     )
 
 
-def _dar(cliente: TestClient, quem: int, dia: int, territorio: int) -> Any:
+def _dar(cliente: TestClient, dia: int, territorio: int) -> Any:
     return cliente.post(
         "/api/rodada/atribuicoes",
         json={
-            "dirigente_id": quem,
             "dia_da_semana": dia,
             "territorio_id": territorio,
             "data": QUARTA,
@@ -124,7 +122,7 @@ def test_a_campanha_pausa_a_rodada_e_abre_a_sua(
 ) -> None:
     t1, t2, _ = isolado["t"]
     _feito(cliente, t1, isolado["a"])
-    _dar(cliente, isolado["a"], 4, t2)
+    _dar(cliente, 4, t2)
 
     assert _iniciar(cliente).status_code == 201
 
@@ -141,7 +139,7 @@ def test_ao_encerrar_a_rodada_pausada_volta_de_onde_parou(
 ) -> None:
     t1, t2, t3 = isolado["t"]
     _feito(cliente, t1, isolado["a"])
-    _dar(cliente, isolado["a"], 4, t2)
+    _dar(cliente, 4, t2)
     _iniciar(cliente)
     _feito(cliente, t3, isolado["b"], QUINTA)  # feito durante a campanha
 

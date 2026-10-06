@@ -276,23 +276,19 @@ export function FormularioFeito({
 
 export function FormularioAtribuir({
   territorios,
-  dirigentes,
   dias,
   aoAtribuir,
 }: {
   territorios: Territorio[];
-  dirigentes: Dirigente[];
   dias: DiaDoCampo[];
   aoAtribuir: (p: Precisa, territorioId: number) => Promise<void>;
 }) {
-  const [dirigente, setDirigente] = useState("");
   const [dia, setDia] = useState("");
   const [territorio, setTerritorio] = useState("");
 
-  // Num dia com dirigentes fixos (a terça, por exemplo), o território é do
-  // dia e vale para todos eles: não se escolhe dirigente.
-  const doDia = dias.find((d) => d.dia_da_semana === Number(dia));
-  const compartilhado = (doDia?.dirigentes.length ?? 0) > 0;
+  // O território é do dia, e não de um dirigente: quem dirigir naquele dia
+  // fica com ele até terminar. Só se oferecem os dias em que há campo.
+  const diasComCampo = dias.filter((d) => d.ativo);
 
   return (
     <form
@@ -300,20 +296,18 @@ export function FormularioAtribuir({
       noValidate
       onSubmit={(e) => {
         e.preventDefault();
-        if (!dia || !territorio || (!compartilhado && !dirigente)) return;
+        if (!dia || !territorio) return;
         void aoAtribuir(
-          {
-            dirigente_id: compartilhado ? null : Number(dirigente),
-            dia_da_semana: Number(dia),
-          },
+          { dirigente_id: null, dia_da_semana: Number(dia) },
           Number(territorio),
         );
       }}
     >
       <h2 className={telas.tituloDoCartao}>Dar um território</h2>
       <p className={telas.apoio}>
-        Dá um território ao dia, no lugar do que havia. O Mii avisa se ele já foi feito,
-        se está com outro ou se não é o proposto.
+        O território é do dia: quem dirigir nele fica com o território até terminar. Dá
+        o território no lugar do que havia. O Mii avisa se ele já foi feito, se está com
+        outro dia ou se não é o proposto.
       </p>
       <label className={campos.rotulo} htmlFor="dar-dia">
         Dia
@@ -325,37 +319,17 @@ export function FormularioAtribuir({
         onChange={(e) => setDia(e.target.value)}
       >
         <option value="">Escolha</option>
-        {DIAS.map((nome, i) => (
-          <option key={nome} value={i + 1}>
-            {nome}
+        {diasComCampo.map((d) => (
+          <option key={d.dia_da_semana} value={d.dia_da_semana}>
+            {DIAS[d.dia_da_semana - 1]}
           </option>
         ))}
       </select>
-      {dia !== "" &&
-        (compartilhado ? (
-          <p className={campos.apoio}>
-            O território é do dia: vale para todos os dirigentes dele.
-          </p>
-        ) : (
-          <>
-            <label className={campos.rotulo} htmlFor="dar-dirigente">
-              Dirigente
-            </label>
-            <select
-              id="dar-dirigente"
-              className={campos.campo}
-              value={dirigente}
-              onChange={(e) => setDirigente(e.target.value)}
-            >
-              <option value="">Escolha</option>
-              {dirigentes.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.nome}
-                </option>
-              ))}
-            </select>
-          </>
-        ))}
+      {diasComCampo.length === 0 && (
+        <p className={campos.apoio}>
+          Nenhum dia tem campo ainda. Ligue os dias na aba Dias de campo.
+        </p>
+      )}
       <label className={campos.rotulo} htmlFor="dar-territorio">
         Território
       </label>

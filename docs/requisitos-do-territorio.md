@@ -174,6 +174,24 @@ e o dono toca na que quiser: (a) o outro dirigente fica com o 2 que sobrou, e
 quem fez o 3 recebe o próximo proposto; ou (b) o primeiro continua com o 2, e
 o outro recebe o próximo proposto. O 3 conta como feito nos dois casos.
 
+## Resolvida em 06/10/2026
+
+**O território é do dia, em todos os dias, e não do dirigente.** Antes, só
+nos dias com dirigente fixo (a terça, por exemplo) o território valia para o
+dia; no sábado e no domingo ele ficava **com o dirigente que o recebia**. O
+dono corrigiu: mesmo que outra pessoa dirija no sábado e no domingo, ela pega
+o território **do dia** até fechá-lo. Consequências, já no código:
+
+- Dar um território pede só o **dia** e o **território**. O dirigente deixou de
+  ser perguntado, e só os dias em que há campo (Dias de campo) são oferecidos.
+- Um dia nunca fica com dois territórios em mãos: dar outro substitui o que
+  havia, inclusive atribuições antigas de dirigente (de antes da regra).
+- Quem terminou é dito **ao registrar o feito**. Nos dias com dirigente fixo, o
+  Mii registra o primeiro deles; nos outros (o fim de semana), o "Terminou"
+  pergunta quem dirigiu.
+- A troca ("fez o de outro") passa a falar de **dias**: o território de
+  quinta, e não o de um dirigente.
+
 ## Ajustes do dono em 05/10/2026
 
 - **Cor do território:** deixa de ser texto livre e passa a ser escolhida

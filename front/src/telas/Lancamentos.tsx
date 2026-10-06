@@ -75,7 +75,6 @@ export function Lancamentos({ podeAlterar }: { podeAlterar: boolean }) {
           />
           <FormularioAtribuir
             territorios={territorios}
-            dirigentes={dirigentes}
             dias={dias}
             aoAtribuir={(p, territorioId) => darTerritorio(p, territorioId)}
           />

@@ -26,11 +26,14 @@ export const DIAS = [
 
 export const AVISOS: Record<string, string> = {
   ja_feito: "Este território já foi feito nesta rodada.",
-  com_outro: "Este território está com outro dirigente.",
+  com_outro: "Este território está em mãos em outro dia.",
   fora_da_ordem: "Este não é o território proposto pela rodada.",
 };
 
-/** Quem ficou sem território e precisa de um novo (vazio: o território do dia). */
+/**
+ * Quem ficou sem território e precisa de um novo. O território é do dia: o
+ * dirigente só vem preenchido em dados antigos, de antes dessa regra.
+ */
 export type Precisa = { dirigente_id: number | null; dia_da_semana: number };
 
 /**
@@ -112,7 +115,6 @@ export function useRodada() {
     setErro(null);
     try {
       const r = await atribuirTerritorio({
-        dirigente_id: p.dirigente_id,
         dia_da_semana: p.dia_da_semana,
         territorio_id: territorioId,
         data: hojeLocal(),
