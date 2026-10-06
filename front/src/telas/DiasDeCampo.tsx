@@ -93,7 +93,10 @@ export function DiasDeCampo({ podeAlterar }: { podeAlterar: boolean }) {
         {dias.map((d) => {
           const doDia = saidas.filter((s) => s.dia_da_semana === d.dia_da_semana);
           return (
-            <div key={d.dia_da_semana}>
+            <div key={d.dia_da_semana} className={telas.cartao}>
+              <h3 className={telas.tituloDoCartao}>
+                {DIAS[d.dia_da_semana - 1] ?? ""}
+              </h3>
               <FormularioDoDia
                 dia={d}
                 dirigentes={dirigentes}
@@ -150,8 +153,7 @@ function FormularioDoDia({
   }
 
   return (
-    <form className={telas.cartao} onSubmit={salvar} noValidate>
-      <h3 className={telas.tituloDoCartao}>{nomeDoDia}</h3>
+    <form className={telas.formularioPlano} onSubmit={salvar} noValidate>
       <label>
         <input
           type="checkbox"
