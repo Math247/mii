@@ -117,7 +117,11 @@ Python local é 3.7 e ficou deliberadamente de fora).
 | CI/CD      | GitHub Actions                             |
 
 **Restrição que vale para tudo: só ferramenta gratuita.** Hospedagem,
-banco em produção e pipeline precisam caber em plano gratuito.
+banco em produção e pipeline precisam caber em plano gratuito. **Há uma
+exceção, decidida pelo dono em 06/10/2026: o domínio** (`miiracle.com.br`,
+Registro.br, cerca de R$ 40 por ano), que o Cloudflare Tunnel exige para ter
+um endereço permanente. O resto continua gratuito: o notebook em casa, o
+plano Free da Cloudflare e o Drive pessoal do backup.
 
 ### Front e backend separados, mesma origem
 
@@ -344,9 +348,20 @@ recebeu o papel no Salão do Reino.
 **Fase 4 — Produção** *(decisão no ADR 0009: um notebook em casa, com
 Ubuntu Server e Docker Compose, exposto pelo Cloudflare Tunnel; substitui
 o ADR 0007. O preparo do notebook está em docs/guias/o-notebook-servidor.md)*
-8. [ ] Hospedagem, deploy e ambientes no notebook
+8. [x] Hospedagem, deploy e ambientes no notebook: o Mii está no ar em
+       `miiracle.com.br` (Registro.br, DNS e Cloudflare Tunnel, plano
+       gratuito; o único custo é o domínio), com os dados reais. Falta,
+       antes de ser a única cópia, o DNSSEC, o teste de reinício do
+       servidor e o primeiro backup automático conferido. O deploy ainda é
+       manual (`git pull` e `docker compose -f docker-compose.producao.yml
+       up -d --build`)
 9. [ ] Observabilidade, cabeçalhos de segurança, rate limit, varredura de
-       dependências
+       dependências. **Feitos:** os cabeçalhos de segurança (CSP estrito,
+       HSTS, nosniff, X-Frame-Options, Referrer-Policy, Permissions-Policy)
+       em `api/app/cabecalhos.py`, a documentação interativa fechada fora
+       do desenvolvimento, e o rate limit do login provado atrás do túnel.
+       **Faltam:** observabilidade (inclui avisar quando o backup falhar) e
+       a varredura de dependências
 10. [x] Backup com restauração testada — **pré-requisito** para os dados
         reais irem para o notebook, e não o último passo (ADR 0009).
         `scripts/backup.sh` restaura cada backup num banco temporário
