@@ -751,6 +751,29 @@ export type Proposta = {
   motivo: "preferido" | "qualquer" | "todos_em_maos" | "rodada_completa";
 };
 
+export type PropostaDoDia = {
+  dia_da_semana: number;
+  /** Nulo: não há território livre para este dia (veja `motivo`). */
+  territorio_id: number | null;
+  motivo: Proposta["motivo"];
+};
+
+/**
+ * Um território para cada dia vazio pedido, sem repetir (o Preencher). O
+ * servidor descarta o dia que já tem território em mãos. `reservados` são os
+ * que o dono já escolheu e ainda não salvou.
+ */
+export async function buscarPropostas(
+  dias: number[],
+  reservados: number[] = [],
+): Promise<PropostaDoDia[]> {
+  const parametros = new URLSearchParams();
+  for (const d of dias) parametros.append("dias", String(d));
+  for (const r of reservados) parametros.append("reservados", String(r));
+  const resposta = await pedir(`/api/rodada/propostas?${parametros.toString()}`);
+  return ((await resposta.json()) as { propostas: PropostaDoDia[] }).propostas;
+}
+
 export type Troca = "outro_fica_com_o_meu" | "eu_fico_com_o_meu";
 
 export type FeitoRegistrado = {
