@@ -1346,43 +1346,50 @@ de backup local, que o script de backup já limpa depois de 7 dias.
 
 ## Subir uma versão nova
 
-A cada versão do Mii que chega à `main`, o servidor se atualiza **à mão**. A ordem
-importa, e a parte que mais engana é a migração: a imagem da `migracao` é
-construída à parte, e o `up --build` **não** a reconstrui. Sem o `build`, ela roda
-com as migrações de antes do `git pull`, o `upgrade head` não encontra nada novo e
-termina **sem erro**, e a tabela nova não nasce. Foi assim que a versão do campo
-sem rodada (07/10/2026) subiu com o banco ainda na versão anterior, e o erro só
-apareceu na tela, como "Não foi possível carregar os dias de campo".
-
-No servidor (`ssh mii-server`), na pasta `~/mii`:
+A cada versão do Mii que chega à `main`, o servidor se atualiza com **um
+comando**, que faz tudo na ordem certa. No servidor (`ssh mii-server`), ou do
+notebook de trabalho, sem guardar nada nele:
 
 ```
-# 1. Um backup antes de mexer, e conferir que terminou bem.
-sudo systemctl start mii-backup.service
-journalctl -u mii-backup.service -n 15 --no-pager
-
-# 2. O código novo.
-git switch main && git pull
-git log --oneline -1
-
-# 3. A migração, com a imagem reconstruída ANTES de rodar.
-docker compose -f docker-compose.producao.yml build migracao
-docker compose -f docker-compose.producao.yml run --rm migracao
-docker compose -f docker-compose.producao.yml run --rm migracao alembic current
-
-# 4. Só então a API e o front novos.
-docker compose -f docker-compose.producao.yml up -d --build
-docker compose -f docker-compose.producao.yml ps
+ssh mii-server '~/mii/scripts/deploy.sh --sim'
 ```
 
-O `alembic current` tem de terminar com o identificador da migração mais nova,
-seguido de `(head)`. Se ele mostrar o de antes, a imagem ficou velha: rode o
-`build migracao` de novo. A migração vem **antes** do `up`, porque a API nova
-consulta tabelas que a velha não conhece. Depois, recarregue a página com
-Ctrl+Shift+R, para o navegador pegar o front novo.
+Sem o `--sim`, e com terminal, ele **pergunta** antes de aplicar uma migração
+nova. Sem terminal (como no `ssh` acima) e com migração por aplicar, ele se recusa
+a seguir sem o `--sim`, para uma migração nunca ser aplicada às cegas.
 
-Se algo falhar, não use `alembic downgrade` com dados novos gravados: ele apaga o
-que foi gravado no modelo novo. O backup do passo 1 é a volta.
+O que ele faz, e o motivo de cada passo:
+
+1. **Confere** que o servidor está na `main` e sem alteração local.
+2. **Faz o backup, conferido, antes de mexer em qualquer coisa**, e para tudo se
+   falhar. O backup é a única volta de uma migração. Roda direto, e não por
+   `systemctl`, porque o `sudo` não funciona num `ssh` sem terminal.
+3. **`git pull --ff-only`**: só avança, nunca mistura. Em seguida o script se
+   re-executa: o `pull` pode trocar o próprio arquivo, e o bash lê um script aos
+   poucos.
+4. **Reconstrói a imagem da migração.** O `up --build` **não** a reconstrói, e sem
+   isto o `upgrade head` roda as migrações de antes do `pull`, não acha nada novo e
+   termina **sem erro**: a tabela nova nunca nasce. Foi assim que a versão do campo
+   sem rodada (07/10/2026) subiu com o banco ainda na versão anterior, e o erro só
+   apareceu na tela, como "Não foi possível carregar os dias de campo".
+5. **Aplica a migração** e exige que o banco termine no `(head)`. A migração vem
+   **antes** do `up`, porque a API nova consulta tabelas que a velha não conhecia.
+6. **Sobe a API e o front**, espera o app ficar saudável e pede `/saude/pronto`
+   pelo **endereço público**, o caminho que o usuário faz.
+
+Termina com `DEPLOY OK`, o commit, a versão do banco e o nome do backup de antes.
+Se parar no meio, a mensagem `DEPLOY INTERROMPIDO` diz por quê. Depois, recarregue a
+página com Ctrl+Shift+R, para o navegador pegar o front novo.
+
+**Se algo falhar depois de a migração rodar**, não use `alembic downgrade` com
+dados novos gravados: ele apaga o que foi gravado no modelo novo. O backup que o
+script imprimiu é a volta.
+
+**À mão**, se um dia o script não servir, os mesmos passos são: o backup
+(`scripts/backup-para-fora.sh`, com `COMPOSE_FILE=docker-compose.producao.yml`),
+`git pull`, `docker compose -f docker-compose.producao.yml build migracao`,
+`run --rm migracao`, `run --rm migracao alembic current` (tem de terminar em
+`(head)`) e só então `up -d --build`.
 
 ## Quando mudar de casa
 

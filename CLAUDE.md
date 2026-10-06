@@ -353,10 +353,11 @@ o ADR 0007. O preparo do notebook está em docs/guias/o-notebook-servidor.md)*
        gratuito; o único custo é o domínio), com os dados reais. O DNSSEC
        está ativo e o teste de reinício do servidor foi feito (06/10/2026).
        Falta, antes de ser a única cópia, o primeiro backup automático
-       conferido. O deploy ainda é
-       manual: `git pull`, `build migracao`, a migração e só então
-       `up -d --build` (o roteiro completo está em "Subir uma versão nova",
-       em docs/guias/o-notebook-servidor.md; o `up --build` não reconstrói a
+       conferido. O deploy é
+       um comando, `scripts/deploy.sh` (backup, `git pull`, `build migracao`,
+       migração e só então `up -d --build`, com conferência pelo endereço
+       público; o roteiro e o porquê estão em "Subir uma versão nova", em
+       docs/guias/o-notebook-servidor.md; o `up --build` não reconstrói a
        imagem da migração)
 9. [x] Observabilidade, cabeçalhos de segurança, rate limit, varredura de
        dependências. **Feitos:** os cabeçalhos de segurança (CSP estrito,
