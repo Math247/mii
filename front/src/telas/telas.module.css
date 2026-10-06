@@ -222,6 +222,36 @@
   font-size: var(--fs-100);
 }
 
+/* A legenda do mapa: os mesmos quadrados, menores, cada um com o que
+   significa. Em linha quando cabe, e um embaixo do outro quando não. */
+.legendaDoMapa {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--esp-2) var(--esp-4);
+  margin: var(--esp-3) 0 var(--esp-2);
+  padding: 0;
+  list-style: none;
+}
+
+.legendaDoMapa li {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-2);
+  color: var(--cor-texto);
+}
+
+.ladrilhoDeLegenda {
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-bottom-width: 3px;
+}
+
+.ladrilhoDeLegenda::after {
+  right: 0.1rem;
+  font-size: 0.6rem;
+}
+
 .ladrilho_falta {
   color: var(--cor-texto-suave);
   border-style: dashed;
