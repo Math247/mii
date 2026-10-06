@@ -65,11 +65,41 @@ async def ciclo_de_vida(_: FastAPI) -> AsyncIterator[None]:
         fechar_pool()
 
 
+def enderecos_da_documentacao(ambiente: str) -> dict[str, str | None]:
+    """Onde ficam `/docs`, `/redoc` e o esquema, ou `None` para fechá-los.
+
+    O Swagger é ferramenta de desenvolvimento, e por padrão o FastAPI o
+    deixa aberto em qualquer lugar. Em produção isso entrega, a quem
+    acessar o endereço público, a lista completa de rotas, os campos que
+    cada uma aceita e um botão "Try it out" para chamá-las. Não é uma
+    brecha por si, mas é o mapa que um atacante levaria horas para
+    montar.
+
+    **Só o ambiente `desenvolvimento` as abre.** A lista é de quem pode, e
+    não de quem não pode: um `MII_AMBIENTE` esquecido, vazio ou digitado
+    com erro ("producão") cai no lado fechado, e o erro aparece como um
+    `/docs` que não abre no desenvolvimento, que se nota na hora, e não
+    como um mapa público em produção, que ninguém nota.
+    """
+    if ambiente == "desenvolvimento":
+        return {
+            "docs_url": "/docs",
+            "redoc_url": "/redoc",
+            "openapi_url": "/openapi.json",
+        }
+    return {"docs_url": None, "redoc_url": None, "openapi_url": None}
+
+
+_documentacao = enderecos_da_documentacao(config.ambiente)
+
 app = FastAPI(
     title="Mii",
     description="Sistema para montar a escala de duplas.",
     version="0.1.0",
     lifespan=ciclo_de_vida,
+    docs_url=_documentacao["docs_url"],
+    redoc_url=_documentacao["redoc_url"],
+    openapi_url=_documentacao["openapi_url"],
 )
 
 app.include_router(roteador_login)
