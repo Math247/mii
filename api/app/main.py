@@ -18,6 +18,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from psycopg_pool import PoolTimeout
 
 from .banco import abrir_pool, fechar_pool, versao_do_banco
+from .cabecalhos import instalar_cabecalhos
 from .config import config
 from .respostas import sobrecarregado
 from .rotas_ausencias import roteador as roteador_ausencias
@@ -195,6 +196,12 @@ async def limitar_tamanho_do_corpo(request: Request, seguir: Any) -> Any:
 
     resposta: Any = await seguir(request)
     return resposta
+
+
+# Depois do limite de corpo, e não antes: o último middleware registrado é
+# o mais externo, e é ele que precisa enxergar também o 413 e o 411 que o
+# anterior devolve sozinho.
+instalar_cabecalhos(app)
 
 
 @app.exception_handler(PoolTimeout)
