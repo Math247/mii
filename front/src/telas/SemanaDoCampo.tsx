@@ -6,6 +6,7 @@ import {
   type DiaDoCampo,
   type Dirigente,
   type EstadoDaRodada,
+  FalhaNaApi,
   type Proposta,
   registrarFeito,
   type Territorio,
@@ -14,6 +15,7 @@ import { hojeLocal } from "../ausencias";
 import { IconeDeAtencao, IconeDeLapis } from "../componentes/IconesDaEtiqueta";
 import botoes from "../estilos/botoes.module.css";
 import campos from "../estilos/formulario.module.css";
+import { ultimaOcorrenciaDoDia } from "../eventos";
 import estilo from "./SemanaDoCampo.module.css";
 import telas from "./telas.module.css";
 import { AVISOS, DIAS } from "./useRodada";
@@ -235,8 +237,8 @@ export function SemanaDoCampo({
           return proximos;
         });
       }
-    } catch {
-      falhar("Não foi possível registrar.");
+    } catch (falha) {
+      falhar(motivoDeNaoRegistrar(falha, DIAS[dia - 1] ?? ""));
     } finally {
       setOcupado(false);
     }
@@ -361,6 +363,7 @@ export function SemanaDoCampo({
 
                 {podeAlterar && salvo && !rascunho && (
                   <Terminou
+                    dataInicial={ultimaOcorrenciaDoDia(dia, hojeLocal())}
                     titulo={`Território ${numeroDe(salvo.territorio_id)}, ${nome.toLowerCase()}`}
                     dirigentesParaEscolher={
                       salvo.dirigente_id === null && d.dirigentes.length === 0
@@ -402,6 +405,21 @@ export function SemanaDoCampo({
   );
 }
 
+/**
+ * Por que o servidor não registrou o território como terminado. A recusa mais
+ * provável é a data cair em outro dia da semana: o servidor entende que foi
+ * feito, naquele dia, o território de outro dia, e pergunta uma troca.
+ */
+function motivoDeNaoRegistrar(falha: unknown, nomeDoDia: string): string {
+  if (falha instanceof FalhaNaApi && falha.detalhe === "ja_feito") {
+    return "Este território já foi feito nesta rodada.";
+  }
+  if (falha instanceof FalhaNaApi && falha.detalhe === "troca_pendente") {
+    return `A data cai em outro dia da semana, e o Mii entendeu que foi feito o território de outro dia. Use uma data de ${nomeDoDia.toLowerCase()} ou, se foi mesmo outro território, o "Registrar território feito", abaixo.`;
+  }
+  return "Não foi possível registrar.";
+}
+
 /** "na quinta", "no sábado": o dia em que um território está em mãos. */
 function em(dia: number): string {
   const nome = DIAS[dia - 1]?.toLowerCase() ?? "";
@@ -409,18 +427,21 @@ function em(dia: number): string {
 }
 
 function Terminou({
+  dataInicial,
   titulo,
   dirigentesParaEscolher,
   ocupado,
   aoTerminar,
 }: {
+  /** A última vez que o dia aconteceu: onde um território do dia costuma terminar. */
+  dataInicial: string;
   titulo: string;
   /** Só nos dias sem dirigente fixo: quem dirigiu precisa ser dito aqui. */
   dirigentesParaEscolher?: Dirigente[];
   ocupado: boolean;
   aoTerminar: (data: string, dirigenteId?: number) => Promise<void>;
 }) {
-  const [data, setData] = useState(hojeLocal());
+  const [data, setData] = useState(dataInicial);
   const [quem, setQuem] = useState("");
   return (
     <div className={estilo.terminou}>
