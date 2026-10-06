@@ -70,87 +70,145 @@ function abrir(podeAlterar = true) {
 
 const gravacoes = () => pedidos.filter((p) => p.metodo !== "GET");
 
+/** A seção de um dia da semana. */
+async function doDia(nome: string): Promise<HTMLElement> {
+  const titulo = await screen.findByRole("heading", { name: nome, level: 2 });
+  return titulo.closest("section") as HTMLElement;
+}
+
 describe("o cadastro das saídas", () => {
-  it("lista cada saída com o dia, a posição e o que ela aceita", async () => {
+  it("mostra cada dia com as suas saídas e as opções de cada uma", async () => {
     abrir();
+    const domingo = await doDia("Domingo");
     expect(
-      await screen.findByRole("heading", { name: "Domingo 2: Casa Clarice" }),
+      within(domingo).getByRole("heading", { name: "Saída 2" }),
     ).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Terça 1: Terça" })).toBeInTheDocument();
-    // A casa só aceita o território 3; a terça aceita todos, menos o 7.
-    // O rótulo muda com o modo, e cada um aparece tantas vezes quanto o
-    // componente o repete (rótulo e botão que abre a lista).
-    const usa = screen.getAllByText("Territórios que esta saída usa");
-    const naoUsa = screen.getAllByText("Territórios que esta saída não usa");
-    // A casa é "só"; a terça e o formulário de uma saída nova são "todos, menos".
-    expect(naoUsa).toHaveLength(usa.length * 2);
+    expect(
+      within(domingo).getByRole("heading", { name: "Casa Clarice" }),
+    ).toBeInTheDocument();
+    const terca = await doDia("Terça");
+    expect(within(terca).getByRole("heading", { name: "Saída 1" })).toBeInTheDocument();
+    // Um dia sem saída diz isso, e não mostra número nenhum para escolher.
+    expect(
+      within(await doDia("Segunda")).getByText("Nenhuma saída cadastrada neste dia."),
+    ).toBeInTheDocument();
+    expect(screen.queryByLabelText("Posição no dia")).toBeNull();
   });
 
   it("só oferece os territórios em uso", async () => {
     abrir();
-    await screen.findByRole("heading", { name: "Domingo 2: Casa Clarice" });
+    await doDia("Domingo");
     expect(screen.queryByLabelText("Território 9")).toBeNull();
     expect(screen.getAllByLabelText("Território 3").length).toBeGreaterThan(0);
   });
 
-  it("cadastra uma saída que só pode usar os territórios marcados", async () => {
+  it("acrescentar a primeira saída de um dia cadastra a saída 1, só com os marcados", async () => {
     abrir();
     const usuario = userEvent.setup();
-    const nova = (await screen.findByRole("heading", { name: "Nova saída" })).closest(
-      "section",
-    ) as HTMLElement;
-    await usuario.selectOptions(
-      within(nova).getByLabelText("Dia da semana"),
-      "Domingo",
+    const segunda = await doDia("Segunda");
+    await usuario.click(
+      within(segunda).getByRole("button", { name: "Acrescentar saída em segunda" }),
     );
-    await usuario.selectOptions(within(nova).getByLabelText("Posição no dia"), "2");
-    await usuario.type(within(nova).getByLabelText("Nome"), "Casa Sadi");
-    await usuario.click(within(nova).getByLabelText("Só os que eu marcar"));
-    await usuario.click(within(nova).getByLabelText("Território 7"));
-    await usuario.click(within(nova).getByRole("button", { name: "Cadastrar saída" }));
+    expect(
+      within(segunda).getByRole("heading", { name: "Saída 1" }),
+    ).toBeInTheDocument();
+    await usuario.type(within(segunda).getByLabelText("Nome"), "Segunda de teste");
+    await usuario.click(within(segunda).getByLabelText("Só os que eu marcar"));
+    await usuario.click(within(segunda).getByLabelText("Território 7"));
+    await usuario.click(within(segunda).getByRole("button", { name: "Cadastrar" }));
 
     expect(gravacoes()[0]).toMatchObject({
       metodo: "POST",
       caminho: "/api/saidas-do-campo",
       corpo: {
-        dia_da_semana: 7,
-        posicao: 2,
-        nome: "Casa Sadi",
+        dia_da_semana: 1,
+        posicao: 1,
+        nome: "Segunda de teste",
         modo: "somente",
         territorios: [2],
       },
     });
-    expect(await within(nova).findByText("✓ Salvo.")).toBeInTheDocument();
   });
 
-  it("cadastra uma saída que não pode usar os territórios marcados", async () => {
+  it("acrescentar outra saída num dia que já tem uma usa a posição seguinte", async () => {
     abrir();
     const usuario = userEvent.setup();
-    const nova = (await screen.findByRole("heading", { name: "Nova saída" })).closest(
-      "section",
-    ) as HTMLElement;
-    await usuario.type(within(nova).getByLabelText("Nome"), "Quarta a sexta");
-    await usuario.click(within(nova).getByLabelText("Território 3"));
-    await usuario.click(within(nova).getByRole("button", { name: "Cadastrar saída" }));
+    const terca = await doDia("Terça");
+    await usuario.click(
+      within(terca).getByRole("button", { name: "Acrescentar saída em terça" }),
+    );
+    expect(within(terca).getByRole("heading", { name: "Saída 2" })).toBeInTheDocument();
+    await usuario.type(
+      within(terca).getByLabelText("Nome", { selector: "#saida-nova-1-nome" }),
+      "Segunda saída",
+    );
+    await usuario.click(within(terca).getByRole("button", { name: "Cadastrar" }));
+    expect(gravacoes()[0]?.corpo).toMatchObject({ dia_da_semana: 2, posicao: 2 });
+  });
+
+  it("outra opção de uma saída fica na mesma saída, como a casa do domingo", async () => {
+    abrir();
+    const usuario = userEvent.setup();
+    const domingo = await doDia("Domingo");
+    await usuario.click(
+      within(domingo).getByRole("button", {
+        name: "Outra opção para a saída 2 de domingo",
+      }),
+    );
+    expect(
+      within(domingo).getByText(/Esta saída tem mais de uma opção/),
+    ).toBeInTheDocument();
+    await usuario.type(
+      within(domingo).getByLabelText("Nome", { selector: "#saida-nova-1-nome" }),
+      "Casa Sadi",
+    );
+    await usuario.click(
+      within(domingo).getByLabelText("Só os que eu marcar", {
+        selector: "[name='saida-nova-1-modo']",
+      }),
+    );
+    await usuario.click(
+      within(domingo).getAllByLabelText("Território 7")[1] as HTMLElement,
+    );
+    await usuario.click(within(domingo).getByRole("button", { name: "Cadastrar" }));
     expect(gravacoes()[0]?.corpo).toMatchObject({
-      modo: "todos_menos",
-      territorios: [1],
+      dia_da_semana: 7,
+      posicao: 2,
+      nome: "Casa Sadi",
+      modo: "somente",
+      territorios: [2],
     });
+  });
+
+  it("uma saída nova pode ser cancelada sem gravar nada", async () => {
+    abrir();
+    const usuario = userEvent.setup();
+    const segunda = await doDia("Segunda");
+    await usuario.click(
+      within(segunda).getByRole("button", { name: "Acrescentar saída em segunda" }),
+    );
+    await usuario.click(within(segunda).getByRole("button", { name: "Cancelar" }));
+    expect(within(segunda).queryByRole("heading", { name: "Saída 1" })).toBeNull();
+    expect(gravacoes()).toHaveLength(0);
   });
 
   it("sem nome, não cadastra", async () => {
     abrir();
     const usuario = userEvent.setup();
-    await usuario.click(await screen.findByRole("button", { name: "Cadastrar saída" }));
+    const segunda = await doDia("Segunda");
+    await usuario.click(
+      within(segunda).getByRole("button", { name: "Acrescentar saída em segunda" }),
+    );
+    await usuario.click(within(segunda).getByRole("button", { name: "Cadastrar" }));
     expect(gravacoes()).toHaveLength(0);
   });
 
-  it("editar uma saída manda a lista nova e se ela está em uso", async () => {
+  it("editar uma saída manda a lista nova e se ela está em uso, no mesmo dia e posição", async () => {
     abrir();
     const usuario = userEvent.setup();
-    const casa = (
-      await screen.findByRole("heading", { name: "Domingo 2: Casa Clarice" })
-    ).closest("form") as HTMLElement;
+    const casa = (await screen.findByRole("heading", { name: "Casa Clarice" })).closest(
+      "form",
+    ) as HTMLElement;
     await usuario.click(within(casa).getByLabelText("Território 7"));
     await usuario.click(within(casa).getByLabelText("Em uso"));
     await usuario.click(
@@ -168,26 +226,29 @@ describe("o cadastro das saídas", () => {
         ativa: false,
       },
     });
+    expect(await within(casa).findByText("✓ Salvo.")).toBeInTheDocument();
   });
 
-  it("uma saída repetida mostra o motivo", async () => {
+  it("uma opção repetida mostra o motivo", async () => {
     respostaDaGravacao = () => json({ detail: "saida_repetida" }, 409);
     abrir();
     const usuario = userEvent.setup();
-    const nova = (await screen.findByRole("heading", { name: "Nova saída" })).closest(
-      "section",
-    ) as HTMLElement;
-    await usuario.type(within(nova).getByLabelText("Nome"), "Casa Clarice");
-    await usuario.click(within(nova).getByRole("button", { name: "Cadastrar saída" }));
+    const segunda = await doDia("Segunda");
+    await usuario.click(
+      within(segunda).getByRole("button", { name: "Acrescentar saída em segunda" }),
+    );
+    await usuario.type(within(segunda).getByLabelText("Nome"), "Repetida");
+    await usuario.click(within(segunda).getByRole("button", { name: "Cadastrar" }));
     expect(
-      await screen.findByText("Já existe uma saída com este dia, posição e nome."),
+      await screen.findByText("Já existe uma opção com este nome nesta saída."),
     ).toBeInTheDocument();
   });
 
   it("quem só consulta vê as saídas e nenhum controle", async () => {
     abrir(false);
-    await screen.findByRole("heading", { name: "Domingo 2: Casa Clarice" });
-    expect(screen.queryByRole("button", { name: /Salvar|Cadastrar/ })).toBeNull();
-    expect(screen.queryByRole("heading", { name: "Nova saída" })).toBeNull();
+    await screen.findByRole("heading", { name: "Casa Clarice" });
+    expect(
+      screen.queryByRole("button", { name: /Salvar|Cadastrar|Acrescentar|Outra/ }),
+    ).toBeNull();
   });
 });

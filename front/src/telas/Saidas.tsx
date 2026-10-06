@@ -1,4 +1,4 @@
-import { type FormEvent, useCallback, useEffect, useState } from "react";
+import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import {
   atualizarSaida,
   criarSaida,
@@ -19,34 +19,31 @@ import telas from "./telas.module.css";
 const DIAS = ["Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo"];
 
 type Dados = {
-  dia_da_semana: number;
-  posicao: number;
   nome: string;
   modo: ModoDaSaida;
   territorios: number[];
 };
 
-const NOVA: Dados = {
-  dia_da_semana: 2,
-  posicao: 1,
-  nome: "",
-  modo: "todos_menos",
-  territorios: [],
-};
+const NOVA: Dados = { nome: "", modo: "todos_menos", territorios: [] };
+
+/** Um formulário em branco aberto num dia: uma saída nova, ou outra opção de uma saída. */
+type Rascunho = { chave: number; dia: number; posicao: number };
 
 /**
- * As saídas do campo: o dia da semana, a posição nele (domingo 1, domingo 2) e
- * os territórios que a saída **não pode** usar ou **só pode** usar. É daqui que
- * o Mii tira o grupo de territórios de cada saída, e nada disso está escrito no
- * código: mudou a regra do campo, muda-se o cadastro.
+ * As saídas do campo, dia a dia. Cada dia tem **quantas saídas** você disser
+ * (o domingo tem duas), e cada saída diz quais territórios **não pode** ou **só
+ * pode** usar. É daqui que o Mii tira o grupo de territórios de cada saída, e
+ * nada disso está escrito no código: mudou a regra do campo, muda-se o cadastro.
  *
- * Saídas no mesmo dia e posição são variantes (as casas do domingo): o dono
- * escolhe uma por semana na semana do campo.
+ * Uma saída pode ter mais de uma **opção** (as casas do domingo 2): o dono
+ * escolhe a de cada semana na semana do campo, e o território é da saída.
  */
 export function Saidas({ podeAlterar }: { podeAlterar: boolean }) {
   const [saidas, setSaidas] = useState<Saida[]>([]);
   const [territorios, setTerritorios] = useState<Territorio[]>([]);
   const [erro, setErro] = useState<string | null>(null);
+  const [rascunhos, setRascunhos] = useState<Rascunho[]>([]);
+  const proximaChave = useRef(0);
 
   const carregar = useCallback(async () => {
     try {
@@ -72,7 +69,7 @@ export function Saidas({ podeAlterar }: { podeAlterar: boolean }) {
     } catch (falha) {
       setErro(
         falha instanceof FalhaNaApi && falha.detalhe === "saida_repetida"
-          ? "Já existe uma saída com este dia, posição e nome."
+          ? "Já existe uma opção com este nome nesta saída."
           : falha instanceof FalhaNaApi && falha.motivo === "invalido"
             ? "Confira os dados da saída."
             : "Não foi possível salvar.",
@@ -80,6 +77,14 @@ export function Saidas({ podeAlterar }: { podeAlterar: boolean }) {
       return false;
     }
   }
+
+  function abrirRascunho(dia: number, posicao: number) {
+    proximaChave.current += 1;
+    setRascunhos((r) => [...r, { chave: proximaChave.current, dia, posicao }]);
+  }
+
+  const fecharRascunho = (chave: number) =>
+    setRascunhos((r) => r.filter((x) => x.chave !== chave));
 
   return (
     <>
@@ -91,64 +96,133 @@ export function Saidas({ podeAlterar }: { podeAlterar: boolean }) {
         </p>
       )}
 
-      <section className={telas.secao} aria-labelledby="saidas">
-        <h2 id="saidas" className={telas.tituloDaSecao}>
-          Saídas do campo
-        </h2>
-        <p className={telas.apoio}>
-          Cada saída diz quais territórios aceita: todos, menos os que você marcar, ou
-          só os que você marcar. Duas saídas no mesmo dia e na mesma posição são opções
-          entre si (as casas do domingo): você escolhe a de cada semana.
-        </p>
-        {saidas.length === 0 && (
-          <p className={telas.apoio}>Nenhuma saída cadastrada ainda.</p>
-        )}
-        {saidas.map((s) => (
-          <FormularioDaSaida
-            key={`${s.id}-${s.nome}-${s.modo}-${s.dia_da_semana}-${s.posicao}-${s.ativa}-${s.territorios.join(",")}`}
-            inicial={s}
-            territorios={territorios}
-            podeAlterar={podeAlterar}
-            aoSalvar={(dados, ativa) =>
-              tentar(() => atualizarSaida(s.id, { ...dados, ativa }))
-            }
-          />
-        ))}
-      </section>
+      <p className={telas.apoio}>
+        Cada dia tem as saídas que você cadastrar, e cada saída diz quais territórios
+        usa: todos, menos os que você marcar, ou só os que você marcar. Uma saída pode
+        ter mais de uma opção (as casas do domingo): você escolhe a de cada semana.
+      </p>
 
-      {podeAlterar && (
-        <section className={telas.secao} aria-labelledby="nova-saida">
-          <h2 id="nova-saida" className={telas.tituloDaSecao}>
-            Nova saída
-          </h2>
-          <FormularioDaSaida
-            inicial={null}
-            territorios={territorios}
-            podeAlterar
-            aoSalvar={(dados) => tentar(() => criarSaida(dados))}
-          />
-        </section>
-      )}
+      {DIAS.map((nomeDoDia, i) => {
+        const dia = i + 1;
+        const doDia = saidas.filter((s) => s.dia_da_semana === dia);
+        const posicoes = [
+          ...new Set([
+            ...doDia.map((s) => s.posicao),
+            ...rascunhos.filter((r) => r.dia === dia).map((r) => r.posicao),
+          ]),
+        ].sort((a, b) => a - b);
+        return (
+          <section key={dia} className={telas.secao} aria-labelledby={`dia-${dia}`}>
+            <h2 id={`dia-${dia}`} className={telas.tituloDaSecao}>
+              {nomeDoDia}
+            </h2>
+            {posicoes.length === 0 && (
+              <p className={telas.apoio}>Nenhuma saída cadastrada neste dia.</p>
+            )}
+            {posicoes.map((posicao) => {
+              const opcoes = doDia.filter((s) => s.posicao === posicao);
+              const abertos = rascunhos.filter(
+                (r) => r.dia === dia && r.posicao === posicao,
+              );
+              return (
+                <div key={posicao}>
+                  <h3 className={telas.tituloDoCartao}>Saída {posicao}</h3>
+                  {opcoes.length + abertos.length > 1 && (
+                    <p className={telas.apoio}>
+                      Esta saída tem mais de uma opção: você escolhe a de cada semana.
+                    </p>
+                  )}
+                  {opcoes.map((s) => (
+                    <FormularioDaSaida
+                      key={`${s.id}-${s.nome}-${s.modo}-${s.ativa}-${s.territorios.join(",")}`}
+                      inicial={s}
+                      idBase={`saida-${s.id}`}
+                      territorios={territorios}
+                      podeAlterar={podeAlterar}
+                      aoSalvar={(dados, ativa) =>
+                        tentar(() =>
+                          atualizarSaida(s.id, {
+                            ...dados,
+                            dia_da_semana: dia,
+                            posicao,
+                            ativa,
+                          }),
+                        )
+                      }
+                    />
+                  ))}
+                  {abertos.map((r) => (
+                    <FormularioDaSaida
+                      key={r.chave}
+                      inicial={null}
+                      idBase={`saida-nova-${r.chave}`}
+                      titulo={opcoes.length > 0 ? "Outra opção" : "Nova saída"}
+                      territorios={territorios}
+                      podeAlterar
+                      aoSalvar={async (dados) => {
+                        const deu = await tentar(() =>
+                          criarSaida({ ...dados, dia_da_semana: dia, posicao }),
+                        );
+                        if (deu) fecharRascunho(r.chave);
+                        return deu;
+                      }}
+                      aoCancelar={() => fecharRascunho(r.chave)}
+                    />
+                  ))}
+                  {podeAlterar && opcoes.length > 0 && (
+                    <div className={botoes.acoes}>
+                      <button
+                        type="button"
+                        className={`${botoes.botao} ${botoes.secundario}`}
+                        onClick={() => abrirRascunho(dia, posicao)}
+                      >
+                        Outra opção para a saída {posicao} de {nomeDoDia.toLowerCase()}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+            {podeAlterar && (
+              <div className={botoes.acoes}>
+                <button
+                  type="button"
+                  className={`${botoes.botao} ${botoes.secundario}`}
+                  onClick={() =>
+                    abrirRascunho(dia, posicoes.length ? Math.max(...posicoes) + 1 : 1)
+                  }
+                >
+                  Acrescentar saída em {nomeDoDia.toLowerCase()}
+                </button>
+              </div>
+            )}
+          </section>
+        );
+      })}
     </>
   );
 }
 
 function FormularioDaSaida({
   inicial,
+  idBase,
+  titulo,
   territorios,
   podeAlterar,
   aoSalvar,
+  aoCancelar,
 }: {
-  /** Vazio: uma saída nova. */
+  /** Vazio: uma saída ou uma opção nova. */
   inicial: Saida | null;
+  idBase: string;
+  titulo?: string;
   territorios: Territorio[];
   podeAlterar: boolean;
   aoSalvar: (dados: Dados, ativa: boolean) => Promise<boolean>;
+  aoCancelar?: () => void;
 }) {
   const base: Dados = inicial ?? NOVA;
   const [dados, setDados] = useState<Dados>({
-    dia_da_semana: base.dia_da_semana,
-    posicao: base.posicao,
     nome: base.nome,
     modo: base.modo,
     territorios: base.territorios,
@@ -156,7 +230,6 @@ function FormularioDaSaida({
   const [ativa, setAtiva] = useState(inicial?.ativa ?? true);
   // O aviso mora ao lado do botão que o pediu. Some quando o cartão é editado.
   const [salvo, setSalvo] = useState(false);
-  const idBase = `saida-${inicial?.id ?? "nova"}`;
 
   function mudar(parcial: Partial<Dados>) {
     setSalvo(false);
@@ -167,60 +240,14 @@ function FormularioDaSaida({
     evento.preventDefault();
     setSalvo(false);
     if (!dados.nome.trim()) return;
-    const deu = await aoSalvar({ ...dados, nome: dados.nome.trim() }, ativa);
-    setSalvo(deu);
-    if (deu && inicial === null) {
-      setDados(NOVA);
-    }
+    setSalvo(await aoSalvar({ ...dados, nome: dados.nome.trim() }, ativa));
   }
 
   const proibe = dados.modo === "todos_menos";
 
   return (
     <form className={telas.cartao} onSubmit={salvar} noValidate>
-      <h3 className={telas.tituloDoCartao}>
-        {inicial
-          ? `${DIAS[inicial.dia_da_semana - 1]} ${inicial.posicao}: ${inicial.nome}`
-          : "Cadastrar uma saída"}
-      </h3>
-
-      <label className={campos.rotulo} htmlFor={`${idBase}-dia`}>
-        Dia da semana
-      </label>
-      <select
-        id={`${idBase}-dia`}
-        className={campos.campo}
-        value={dados.dia_da_semana}
-        disabled={!podeAlterar}
-        onChange={(e) => mudar({ dia_da_semana: Number(e.target.value) })}
-      >
-        {DIAS.map((nome, i) => (
-          <option key={nome} value={i + 1}>
-            {nome}
-          </option>
-        ))}
-      </select>
-
-      <label className={campos.rotulo} htmlFor={`${idBase}-posicao`}>
-        Posição no dia
-      </label>
-      <select
-        id={`${idBase}-posicao`}
-        className={campos.campo}
-        value={dados.posicao}
-        disabled={!podeAlterar}
-        onChange={(e) => mudar({ posicao: Number(e.target.value) })}
-      >
-        {[1, 2, 3].map((n) => (
-          <option key={n} value={n}>
-            {n === 1 ? "1 (a primeira saída do dia)" : n}
-          </option>
-        ))}
-      </select>
-      <p className={campos.apoio}>
-        Domingo 1 e domingo 2 são duas saídas no mesmo dia. Para as opções de uma mesma
-        saída (as casas), use a mesma posição e nomes diferentes.
-      </p>
+      <h4 className={telas.tituloDoCartao}>{inicial ? inicial.nome : titulo}</h4>
 
       <label className={campos.rotulo} htmlFor={`${idBase}-nome`}>
         Nome
@@ -298,8 +325,17 @@ function FormularioDaSaida({
       {podeAlterar && (
         <div className={botoes.acoes}>
           <button type="submit" className={`${botoes.botao} ${botoes.primario}`}>
-            {inicial ? `Salvar ${inicial.nome}` : "Cadastrar saída"}
+            {inicial ? `Salvar ${inicial.nome}` : "Cadastrar"}
           </button>
+          {aoCancelar && (
+            <button
+              type="button"
+              className={`${botoes.botao} ${botoes.secundario}`}
+              onClick={aoCancelar}
+            >
+              Cancelar
+            </button>
+          )}
           <span role="status" className={telas.apoio}>
             {salvo ? "✓ Salvo." : ""}
           </span>
