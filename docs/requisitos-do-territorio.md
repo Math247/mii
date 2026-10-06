@@ -218,6 +218,31 @@ rodada 4. As respostas dele, e o que o servidor passou a fazer:
 - **O resumo** mostra a rodada ativa, com a anterior à parte, como "concluindo",
   e quantos territórios faltam para fechar.
 
+## Resolvida em 06/10/2026 (3): sai a rodada
+
+Depois de usar a rodada, o dono conversou com a pessoa que vai usar o sistema no
+campo e trouxe a regra de verdade, que **não é um ciclo** (o raciocínio inteiro
+está no [ADR 0010](adr/0010-territorio-fila-por-saida-sem-rodada.md)):
+
+- cada **saída** (terça, quarta, quinta, sexta, sábado, domingo 1 e domingo 2) tem
+  um **grupo de territórios permitidos**, e dentro dele vai **o feito há mais
+  tempo**;
+- terça a sexta não usam 1, 2, 3, 4, 7, 15, 16, 18, 20, 21 nem 26, 27, 28; o
+  sábado usa qualquer um, menos 26, 27, 28; o domingo 1 usa 26, 27 e 28 (e pode
+  receber outros para variar, mas só esses três são propostos); o domingo 2 usa, na
+  casa X, 3, 6, 7, 9 e 14 a 22, e na casa Y, 1 a 14, 23 a 25 e 29 a 31;
+- **a casa do domingo 2 é escolhida pelo dono a cada semana**;
+- são **31** territórios;
+- a **campanha** não pausa nada: durante ela, os ainda não feitos desde o início
+  vêm primeiro;
+- **não há histórico de partida**: quando o dono começar a usar, tudo vale "nunca
+  feito".
+
+Isso **substitui** o que o levantamento dizia da rodada (a seção "Rodada", a
+campanha pausando a rodada e o "Histórico das rodadas") e as decisões de 06/10
+sobre a rodada concluindo. A preferência por dia vira o grupo de territórios da
+saída.
+
 ## Ajustes do dono em 05/10/2026
 
 - **Cor do território:** deixa de ser texto livre e passa a ser escolhida
