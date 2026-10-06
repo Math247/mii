@@ -61,6 +61,7 @@ arquitetura de rede, de linguagem. O nome de uma variável, não.
 | [0007](0007-hospedagem-render-e-neon.md) | Hospedagem no Render, banco no Neon | Substituída pela 0009 |
 | [0008](0008-react-router-no-modo-declarativo.md) | React Router, no modo declarativo | Aceita |
 | [0009](0009-hospedagem-no-notebook-com-cloudflare-tunnel.md) | Hospedagem num notebook em casa, exposto pelo Cloudflare Tunnel | Aceita, implementação a começar |
+| [0010](0010-territorio-fila-por-saida-sem-rodada.md) | Território: uma fila contínua, por saída, no lugar de rodadas | Aceita |
 
 O ADR 0007 registrou uma decisão **tomada e ainda não implementada**, e
 isso foi deliberado. A pesquisa que a sustenta — preços, limites de planos

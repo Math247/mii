@@ -7867,6 +7867,8 @@ Hourglass continua sendo onde a designação fica registrada e impressa.
 
 ### 15. A semana do campo (06/10/2026)
 
+> **Parcialmente substituída em 06/10/2026** pela entrada 16: a rodada saiu.
+
 Desenho em "Território: a semana do campo". As escolhas abaixo são de
 **como**, e foram minhas; **as cinco primeiras mudam o que o dono vai sentir**.
 
@@ -7892,6 +7894,26 @@ Desenho em "Território: a semana do campo". As escolhas abaixo são de
 2. **O desempate entre dias com a mesma preferência.** Se o sábado e o
    domingo preferem o mesmo território, vale a **ordem da semana**: o sábado
    leva, e o domingo recebe o próximo preferido ou o de menor número.
+
+### 16. A semana do campo sem rodada (06/10/2026)
+
+Substitui, na entrada 15, tudo o que fala da rodada: "já feito nesta rodada",
+as duas passadas de preferência e o resumo com o progresso. O que não fala de
+rodada continua valendo (uma tela só, rascunho até Salvar, a mensagem usa o
+salvo). A decisão e o porquê estão no
+[ADR 0010](adr/0010-territorio-fila-por-saida-sem-rodada.md).
+
+| Decisão | Escolha | Alternativa |
+| ------- | ------- | ----------- |
+| **O domingo tem dois cartões** | **"Domingo, saída 1" e "Domingo, saída 2"**, cada um com o seu território e o seu "Terminou"; os outros dias seguem com um | Um cartão com dois campos — o "Terminou" e os avisos ficariam ambíguos |
+| **A casa é escolhida na tela** | **Um seletor "Casa X / Casa Y" no cartão da saída 2**, que vale para a semana; trocar de casa **refaz a proposta** se ela ainda for rascunho | Guardar a casa em configuração — o dono a muda a cada semana, e uma configuração escondida seria esquecida |
+| **O resumo vira a fila** | **"Fila dos territórios"**: do feito há mais tempo ao mais recente, cada um com a data da última vez e, se for o caso, o dia em que está em mãos. Nunca feitos primeiro. Some o "6 de 8" e a legenda de rodada | Manter os contadores — não há mais ciclo para contar |
+| **Sinais, não bloqueio** | O seletor continua aceitando qualquer território; o sinal ao lado do número passa a ser `fora do grupo desta saída`, `em mãos na quinta` ou `o Mii proporia o 9, feito há mais tempo` | Esconder do seletor o que não é do grupo — o dono não poderia variar o domingo 1 nem cobrir uma saída |
+| **A mensagem de segunda tem duas linhas de domingo** | **Saída 1 e saída 2**, cada uma com o seu território (a confirmar com o dono: a redação exata do modelo dele) | Uma linha só, com os dois números — a pessoa não saberia qual é de qual |
+| **As regras são dados, e a tela é a última peça** | Os grupos nascem de uma carga inicial; uma tela **Saídas** no Cadastro do campo, para editá-los, vem **depois**, num pedido à parte | Fazer a tela de edição junto — dobra o trabalho antes de o dono usar a fila uma vez |
+
+**Para o dono confirmar:** como ele quer a mensagem de segunda com duas saídas no
+domingo.
 
 ---
 
