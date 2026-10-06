@@ -151,6 +151,54 @@ def test_o_lote_sem_pode_adiantar_nao_cruza_para_a_proxima() -> None:
     assert r == [(QUINTA, None, "todos_em_maos")]
 
 
+def test_o_excluido_nao_e_proposto_e_nao_libera_a_proxima_rodada() -> None:
+    """O que um dia acabou de entregar continua livre: ninguém vai gastá-lo."""
+    # Resta só o 4 na atual, e ele é o excluído: o dia fica sem proposta, em vez
+    # de começar a rodada seguinte com um livre ainda na atual.
+    r = propostas_para(
+        [QUINTA],
+        {},
+        ATIVOS,
+        {1, 2},
+        {3},
+        set(),
+        {1: _d(20), 2: _d(5)},
+        pode_adiantar=True,
+        excluidos={4},
+    )
+    assert r == [(QUINTA, None, "todos_em_maos")]
+
+
+def test_o_excluido_tambem_nao_e_proposto_da_proxima_rodada() -> None:
+    r = propostas_para(
+        [QUINTA],
+        {},
+        ATIVOS,
+        {1, 2},
+        {3, 4},
+        set(),
+        {1: _d(20), 2: _d(5)},
+        pode_adiantar=True,
+        excluidos={2},
+    )
+    assert r == [(QUINTA, 1, "proxima_rodada")]
+
+
+def test_o_reservado_pelo_dono_continua_liberando_a_proxima_rodada() -> None:
+    """Diferente do excluído: o reservado vai ser salvo e gastar o livre da atual."""
+    r = propostas_para(
+        [QUINTA],
+        {},
+        ATIVOS,
+        {1, 2},
+        {3},
+        {4},
+        {1: _d(20), 2: _d(5)},
+        pode_adiantar=True,
+    )
+    assert r == [(QUINTA, 2, "proxima_rodada")]
+
+
 def test_o_lote_ordena_pelo_feito_ha_mais_tempo_dentro_da_rodada() -> None:
     r = propostas_para(
         [QUARTA, QUINTA],
@@ -226,6 +274,13 @@ def mundo(monkeypatch: pytest.MonkeyPatch) -> Iterator[Mundo]:
     monkeypatch.setattr(campanha, "conexao", conexao_isolada)
     with conn.cursor() as cur:
         cur.execute("DELETE FROM campanha")
+        # O índice de "uma aberta por dia" vale para o banco todo, não por rodada:
+        # o que o dono tem em mãos de verdade (a semana dele) bateria no que o
+        # teste dá aos mesmos dias. Tudo isto é desfeito no fim.
+        cur.execute(
+            "UPDATE atribuicao SET fim = inicio, motivo_do_fim = 'interrompida'"
+            " WHERE fim IS NULL"
+        )
         cur.execute(
             "UPDATE rodada SET estado = 'encerrada', pausada_como = NULL,"
             " fim = COALESCE(fim, inicio)"
@@ -363,6 +418,73 @@ def test_a_anterior_fecha_se_ninguem_mais_tem_em_maos_o_que_falta(mundo: Mundo) 
     campo.atribuir(QUARTA, t1, _dia(QUARTA))
     assert mundo.estado_de(antiga) == "encerrada"
     assert campo.estado().concluindo is None
+
+
+@pytest.mark.banco
+def test_terminar_um_territorio_que_a_rodada_ja_tem_como_feito_libera_o_dia(
+    mundo: Mundo,
+) -> None:
+    """O dia que o segura (escolha do dono, com o aviso de já feito) não trava."""
+    t0, t1, _t2, _t3 = mundo.t
+    campo.registrar_feito(t0, _dia(1), mundo.dirigente)
+    r = campo.atribuir(QUARTA, t0, _dia(QUARTA))
+    assert "ja_feito" in r.avisos
+    res = campo.registrar_feito(t0, _dia(QUARTA), mundo.dirigente)
+    assert res.precisam == [(None, QUARTA)]
+    # O dia foi liberado, e o feito não foi contado duas vezes.
+    assert campo.estado().atribuicoes == []
+    with mundo.conn.cursor() as cur:
+        cur.execute(
+            "SELECT count(*) FROM territorio_feito WHERE territorio_id = %s", (t0,)
+        )
+        assert cur.fetchone() == (1,)
+    # Registrá-lo de novo, sem ninguém o segurando, continua sendo recusado.
+    with pytest.raises(campo.JaFeito):
+        campo.registrar_feito(t0, _dia(QUINTA), mundo.dirigente)
+    campo.atribuir(QUARTA, t1, _dia(QUARTA))
+
+
+@pytest.mark.banco
+def test_o_unico_livre_ser_o_entregue_nao_faz_o_dia_receber_o_de_outra_rodada(
+    mundo: Mundo,
+) -> None:
+    """O estado que a simulação achou: um território feito, dois em mãos, e um
+    único livre, que é justamente o que o dia acabou de entregar."""
+    t0, t1, t2, t3 = mundo.t
+    campo.registrar_feito(t0, _dia(1), mundo.dirigente)
+    campo.atribuir(TERCA, t1, _dia(TERCA))
+    campo.atribuir(QUARTA, t2, _dia(QUARTA))
+    # Sem excluir nada, o livre é proposto.
+    assert campo.propor_varios([QUINTA]) == [(QUINTA, t3, "qualquer")]
+    # O dia acabou de entregar o t3: ele não volta, e o dia também não recebe o t0
+    # (feito nesta rodada) como se a rodada seguinte já tivesse começado, porque
+    # na atual o t3 continua livre. Salvar o t0 aqui o poria numa rodada que já o
+    # tem como feito, e o dia nunca mais conseguiria terminá-lo.
+    assert campo.propor_varios([QUINTA], excluidos=[t3]) == [
+        (QUINTA, None, "todos_em_maos")
+    ]
+
+
+@pytest.mark.banco
+def test_a_rodada_que_fecha_fecha_tambem_o_que_sobrou_em_maos(mundo: Mundo) -> None:
+    """Um território que sai de uso com o dia não pode segurar o dia para sempre."""
+    t0, t1, t2, t3 = mundo.t
+    campo.registrar_feito(t0, _dia(1), mundo.dirigente)
+    campo.registrar_feito(t1, _dia(1), mundo.dirigente)
+    campo.atribuir(TERCA, t2, _dia(TERCA))
+    # O t2 sai de uso enquanto está em mãos: não conta mais como pendente.
+    with mundo.conn.cursor() as cur:
+        cur.execute("UPDATE territorio SET ativo = false WHERE id = %s", (t2,))
+    campo.registrar_feito(t3, _dia(QUARTA), mundo.dirigente)  # fecha a rodada
+    assert campo.estado().rodada_id is None
+    with mundo.conn.cursor() as cur:
+        cur.execute(
+            "SELECT count(*) FROM atribuicao WHERE territorio_id = %s AND fim IS NULL",
+            (t2,),
+        )
+        assert cur.fetchone() == (0,)
+    # E o dia fica livre para receber outro território, sem erro do banco.
+    campo.atribuir(TERCA, t3, _dia(TERCA))
 
 
 @pytest.mark.banco

@@ -1,14 +1,18 @@
 """A rodada do campo: a regra pura e as rotas."""
 
 from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Any
 
+import psycopg
 import pytest
 from fastapi.testclient import TestClient
 
+from app import campo
 from app.banco import conexao
 from app.campo import proxima
+from app.config import config
 from app.csrf import CABECALHO
 from app.sessoes import COOKIE_CSRF
 
@@ -63,6 +67,8 @@ class Cenario:
     t: list[int]  # três territórios de teste
     a: int  # dirigentes de teste
     b: int
+    # A transação isolada em que a rodada vive: nunca confirma.
+    conn: psycopg.Connection
 
     def feito(
         self, territorio: int, quem: int, data: str = QUARTA, **extra: Any
@@ -101,12 +107,18 @@ def cenario(
     cliente: TestClient,
     administrador: None,
     criadas: list[int],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> Iterator[Cenario]:
-    with conexao() as conn, conn.cursor() as cursor:
-        cursor.execute("SELECT coalesce(max(id), 0) FROM rodada")
-        linha = cursor.fetchone()
-    antes = int(linha[0]) if linha else 0
+    """Territórios e dirigentes de teste, e a rodada **isolada** do banco real.
 
+    Os territórios e os dirigentes são confirmados (as outras rotas os criam), mas
+    tudo o que o `campo` grava -- rodadas, atribuições, feitos -- vai para uma
+    transação que **nunca confirma**. Não é cuidado a mais: `atribuir` substitui
+    **tudo** o que o dia tem em mãos, e num teste que confirma isso fechava o
+    território que o dono tem de verdade na quinta ou na sexta, a cada vez que a
+    suíte rodava. Dentro da transação, o que o dono tem sai da conta, e o
+    resultado dos testes não depende do que há no banco.
+    """
     ids = []
     for numero in (9101, 9102, 9103):
         r = cliente.post(
@@ -125,27 +137,34 @@ def cenario(
         dirigentes.append(r.json()["id"])
         criadas.append(r.json()["id"])
 
-    c = Cenario(cliente, ids, dirigentes[0], dirigentes[1])
+    isolada = psycopg.connect(config.banco_url)
+
+    @contextmanager
+    def conexao_isolada() -> Iterator[psycopg.Connection]:
+        yield isolada
+
+    monkeypatch.setattr(campo, "conexao", conexao_isolada)
+    with isolada.cursor() as cursor:
+        cursor.execute("DELETE FROM campanha")
+        cursor.execute(
+            "UPDATE atribuicao SET fim = inicio, motivo_do_fim = 'interrompida'"
+            " WHERE fim IS NULL"
+        )
+        cursor.execute(
+            "UPDATE rodada SET estado = 'encerrada', pausada_como = NULL,"
+            " fim = COALESCE(fim, inicio)"
+        )
+        cursor.execute("UPDATE territorio SET ativo = false WHERE numero < 9000")
+        cursor.execute("DELETE FROM preferencia_do_dia")
+
+    c = Cenario(cliente, ids, dirigentes[0], dirigentes[1], isolada)
     yield c
 
-    # Antes de `criadas` apagar as pessoas: a rodada as referencia.
+    # Antes de `criadas` apagar as pessoas, e dos territórios: a transação
+    # isolada os referencia, e ao desfazê-la não sobra nada deles.
+    isolada.rollback()
+    isolada.close()
     with conexao() as conn, conn.cursor() as cursor:
-        cursor.execute(
-            "DELETE FROM atribuicao"
-            " WHERE territorio_id = ANY(%s) OR dirigente_id = ANY(%s)",
-            (ids, dirigentes),
-        )
-        cursor.execute(
-            "DELETE FROM territorio_feito"
-            " WHERE territorio_id = ANY(%s) OR dirigente_id = ANY(%s)",
-            (ids, dirigentes),
-        )
-        cursor.execute(
-            "DELETE FROM rodada r WHERE r.id > %s AND NOT EXISTS"
-            " (SELECT 1 FROM territorio_feito f WHERE f.rodada_id = r.id)"
-            " AND NOT EXISTS (SELECT 1 FROM atribuicao a WHERE a.rodada_id = r.id)",
-            (antes,),
-        )
         cursor.execute(
             "DELETE FROM preferencia_do_dia WHERE territorio_id = ANY(%s)", (ids,)
         )
@@ -296,11 +315,6 @@ def test_quem_nao_e_dirigente_e_recusado(
 
 @pytest.mark.banco
 def test_ultimo_territorio_encerra_a_rodada(cenario: Cenario) -> None:
-    with conexao() as conn, conn.cursor() as cursor:
-        cursor.execute("SELECT count(*) FROM territorio WHERE ativo AND numero < 9000")
-        linha = cursor.fetchone()
-    if linha and linha[0]:
-        pytest.skip("há territórios reais: a rodada só fecha com todos feitos")
     for t in cenario.t[:-1]:
         assert cenario.feito(t, cenario.a).json()["rodada_encerrada"] is False
     r = cenario.feito(cenario.t[-1], cenario.a)
@@ -371,7 +385,7 @@ def test_dar_territorio_ao_dia_fecha_tambem_a_atribuicao_antiga_de_dirigente(
     t1, t2, t3 = cenario.t
     cenario.atribuir(3, t1)  # só para existir a rodada
     rodada = cenario.estado()["rodada_id"]
-    with conexao() as conn, conn.cursor() as cursor:
+    with cenario.conn.cursor() as cursor:
         cursor.execute(
             "INSERT INTO atribuicao"
             " (rodada_id, territorio_id, dirigente_id, dia_da_semana, inicio)"

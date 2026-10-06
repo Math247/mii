@@ -130,6 +130,7 @@ def propostas_para(
     reservados: set[int],
     ultima_vez: Mapping[int, datetime.date] | None = None,
     pode_adiantar: bool = False,
+    excluidos: set[int] | None = None,
 ) -> list[tuple[int, int | None, str]]:
     """Um território para **cada** dia pedido, sem repetir nenhum.
 
@@ -159,13 +160,27 @@ def propostas_para(
     o dono ainda não reservou (um rascunho dele). Sem livre para um dia, o
     motivo é o da `proxima`: `todos_em_maos` ou `rodada_completa`.
 
+    **`reservados` e `excluidos` não são a mesma coisa.** O reservado é um
+    rascunho do dono: ele **vai** ser salvo e vai gastar um livre da rodada, e
+    por isso a rodada seguinte pode começar para os outros dias. O excluído é só
+    um território que não se quer propor agora (o que um dia acabou de entregar):
+    ele **continua livre**, ninguém o vai gastar, e por isso **não** libera a
+    rodada seguinte. Se o único livre que sobra é um excluído, o dia fica sem
+    proposta: salvar um território da rodada seguinte, com um livre ainda na
+    atual, o poria numa rodada que já o tem como feito.
+
     Devolve `(dia, território ou None, motivo)`, na ordem da semana, uma vez
     por dia pedido (dia repetido na entrada conta uma vez só).
     """
     ultima_vez = ultima_vez or {}
+    excluidos = excluidos or set()
     ordem = sorted(set(dias))
     pendentes = [t for t in ativos if t not in feitos]
-    livres = [t for t in pendentes if t not in em_maos and t not in reservados]
+    livres = [
+        t
+        for t in pendentes
+        if t not in em_maos and t not in reservados and t not in excluidos
+    ]
 
     escolhidos: dict[int, tuple[int, str]] = {}
 
@@ -192,12 +207,19 @@ def propostas_para(
     duas_passadas(livres, None)
 
     sobraram = [d for d in ordem if d not in escolhidos]
-    if sobraram and pode_adiantar and pendentes:
-        usados = {t for t, _ in escolhidos.values()}
+    usados = {t for t, _ in escolhidos.values()}
+    # Ainda há livre na atual (contando os excluídos, que ninguém vai gastar)?
+    atual_tem_livre = any(
+        t not in em_maos and t not in reservados and t not in usados for t in pendentes
+    )
+    if sobraram and pode_adiantar and pendentes and not atual_tem_livre:
         da_proxima = [
             t
             for t in ativos
-            if t not in em_maos and t not in reservados and t not in usados
+            if t not in em_maos
+            and t not in reservados
+            and t not in usados
+            and t not in excluidos
         ]
         duas_passadas(da_proxima, "proxima_rodada")
 
@@ -434,7 +456,9 @@ def propor(dia: int) -> tuple[int | None, str]:
 
 
 def propor_varios(
-    dias: Sequence[int], reservados: Sequence[int] = ()
+    dias: Sequence[int],
+    reservados: Sequence[int] = (),
+    excluidos: Sequence[int] = (),
 ) -> list[tuple[int, int | None, str]]:
     """Os territórios a propor para vários dias vazios, de uma vez.
 
@@ -463,6 +487,7 @@ def propor_varios(
             set(reservados),
             _ultima_vez(cursor),
             rodadas.pode_adiantar,
+            set(excluidos),
         )
 
 
@@ -528,6 +553,12 @@ def _encerrar_se_acabou(
     sem_maos = estado_anterior == "concluindo" and not _abertas(cursor, rodada_id)
     if faltam and not sem_maos:
         return None
+    # O que sobrou em mãos (um território que saiu de uso enquanto estava com um
+    # dia, por exemplo) fecha junto: uma atribuição aberta numa rodada encerrada
+    # ninguém mais enxerga, e ela seguraria o dia para sempre (o banco admite uma
+    # só aberta por dia).
+    for a in _abertas(cursor, rodada_id):
+        _fechar(cursor, a.id, data, "interrompida")
     cursor.execute(
         "UPDATE rodada SET estado = 'encerrada', fim = GREATEST(%s, inicio)"
         " WHERE id = %s",
@@ -596,18 +627,24 @@ def registrar_feito(
         )
         rodada_do_feito = dona.rodada_id if dona is not None else ativa_id
         feitos_da_rodada = {f.territorio_id for f in _feitos(cursor, rodada_do_feito)}
-        if territorio_id in feitos_da_rodada:
+        ja_contado = territorio_id in feitos_da_rodada
+        if ja_contado and dona is None:
             raise JaFeito
         if alheia is not None and deixada is not None and troca is None:
             raise TrocaPendente(
                 alheia.dirigente_id, alheia.dia_da_semana, deixada.territorio_id
             )
 
-        cursor.execute(
-            "INSERT INTO territorio_feito"
-            " (rodada_id, territorio_id, data, dirigente_id) VALUES (%s, %s, %s, %s)",
-            (rodada_do_feito, territorio_id, data, dirigente_id),
-        )
+        # Um dia que segura um território que a rodada já tem como feito (o dono o
+        # escolheu na mão, com o aviso de "já feito") não fica preso: terminar
+        # libera o dia, sem contar o feito duas vezes.
+        if not ja_contado:
+            cursor.execute(
+                "INSERT INTO territorio_feito"
+                " (rodada_id, territorio_id, data, dirigente_id)"
+                " VALUES (%s, %s, %s, %s)",
+                (rodada_do_feito, territorio_id, data, dirigente_id),
+            )
 
         if minha is not None and deixada is None:
             _fechar(cursor, minha.id, data, "terminou")
