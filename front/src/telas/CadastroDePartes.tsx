@@ -24,7 +24,8 @@ type Estado =
  * na semana; as outras, na ordem em que foram cadastradas. A ordem da
  * reunião vem do Hourglass, a cada semana.
  *
- * Mora no Início, e não na barra: é configuração, de duas vezes por ano.
+ * Mora na coluna lateral (e no Início), e não na barra de baixo: é
+ * configuração, de duas vezes por ano.
  * Quem só consulta vê a lista inteira, em modo de leitura, sem botão e
  * com linhas que não são links.
  */

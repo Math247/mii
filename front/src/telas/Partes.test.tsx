@@ -197,7 +197,7 @@ function ultimoPedido(metodo: string) {
 }
 
 describe("a navegação", () => {
-  it("tem Irmãs, Irmãos e Território na barra, e o Cadastro de partes no Início", async () => {
+  it("tem o Cadastro de partes na coluna lateral e acende nele, e não no Início", async () => {
     const menu = await abrirEm("/");
 
     expect(
@@ -210,20 +210,21 @@ describe("a navegação", () => {
       "Irmãos",
       "Registrar semana",
       "Território",
+      "Cadastro de partes",
       "Eventos",
       "Usuários",
     ]);
-    await usuario.click(
-      await screen.findByRole("link", { name: /Cadastro de partes/ }),
-    );
+    await usuario.click(within(menu).getByRole("link", { name: "Cadastro de partes" }));
 
     expect(
       await screen.findByRole("heading", { name: "Cadastro de partes", level: 1 }),
     ).toBeInTheDocument();
-    // A subtela pertence à seção de onde veio.
-    expect(within(menu).getByRole("link", { name: "Início" })).toHaveAttribute(
+    // Tem item próprio no menu: é ele que acende.
+    expect(
+      within(menu).getByRole("link", { name: "Cadastro de partes" }),
+    ).toHaveAttribute("aria-current", "page");
+    expect(within(menu).getByRole("link", { name: "Início" })).not.toHaveAttribute(
       "aria-current",
-      "page",
     );
   });
 });

@@ -18,8 +18,8 @@ import estilo from "./Menu.module.css";
  * As subtelas pertencem à seção de onde vieram. `/irmas/12` mantém
  * **Irmãs** aceso porque o `NavLink` casa o começo do endereço; só o
  * Início precisa de `end`, senão casaria com tudo. O Cadastro de partes
- * (`/partes`) não tem item: ele se abre do Início, e é o Início que fica
- * aceso enquanto ele está na tela.
+ * (`/partes`) tem item só na coluna lateral (a barra de baixo comporta
+ * cinco), e a visão do mês (`/mes`) acende Registrar semana, de que é aba.
  *
  * Irmãs e Irmãos são dois itens, lado a lado (decisão do dono). Os ícones
  * contam o que separa os dois grupos no Mii: duas pessoas, porque a irmã
@@ -108,6 +108,17 @@ const ITENS: Item[] = [
     ),
   },
   {
+    para: "/partes",
+    rotulo: "Cadastro de partes",
+    soNaLateral: true,
+    icone: (
+      <>
+        <rect x="4" y="3.5" width="16" height="17" rx="2" />
+        <path d="M8 8.5h8M8 12h8M8 15.5h5" />
+      </>
+    ),
+  },
+  {
     para: "/eventos",
     rotulo: "Eventos",
     soNaLateral: true,
@@ -142,7 +153,6 @@ const ITENS: Item[] = [
 
 export function Menu({ administrador = false }: { administrador?: boolean }) {
   const { pathname } = useLocation();
-  const noCadastroDePartes = pathname === "/partes" || pathname.startsWith("/partes/");
   // A visão do mês é uma aba de Registrar semana: acende o mesmo item.
   const noMes = pathname === "/mes";
   return (
@@ -166,14 +176,7 @@ export function Menu({ administrador = false }: { administrador?: boolean }) {
               key={item.para}
               className={item.soNaLateral ? estilo.soLateral : undefined}
             >
-              {item.para === "/" && noCadastroDePartes ? (
-                // O `NavLink` só se acende quando o endereço casa, e o
-                // Início usa `end`. Em /partes, ele é aceso à mão, com o
-                // mesmo atributo de que o CSS e o leitor de tela dependem.
-                <Link to="/" className={estilo.item} aria-current="page">
-                  {conteudo}
-                </Link>
-              ) : item.para === "/semana" && noMes ? (
+              {item.para === "/semana" && noMes ? (
                 <Link to="/semana" className={estilo.item} aria-current="page">
                   {conteudo}
                 </Link>
