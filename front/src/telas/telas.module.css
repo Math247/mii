@@ -217,3 +217,18 @@
   border: 1px solid var(--cor-borda);
   border-radius: var(--raio-2);
 }
+
+/* As duas formas de a saída usar os territórios: uma embaixo da outra, juntas. */
+.opcoesDaSaida {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-2);
+  margin: 0;
+  padding: var(--esp-3) var(--esp-4);
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio-2);
+}
+
+.opcoesDaSaida legend {
+  padding: 0 var(--esp-1);
+}
