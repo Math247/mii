@@ -12,6 +12,13 @@ import lista from "./Irmas.module.css";
 import telas from "./telas.module.css";
 import { DIAS, useRodada } from "./useRodada";
 
+// O que cada quadrado do mapa quer dizer, na ordem em que a rodada anda.
+const LEGENDA = [
+  { estado: "feito", texto: "Já foi feito nesta rodada" },
+  { estado: "andamento", texto: "Está com um dirigente agora" },
+  { estado: "falta", texto: "Ainda falta" },
+] as const;
+
 const TEXTO_DO_ESTADO = {
   feito: "feito",
   andamento: "em andamento",
@@ -120,9 +127,22 @@ export function Rodada({ podeAlterar }: { podeAlterar: boolean }) {
                 );
               })}
             </ul>
+            <ul className={telas.legendaDoMapa} aria-label="Legenda do mapa da rodada">
+              {LEGENDA.map(({ estado, texto }) => (
+                <li key={estado}>
+                  {/* O quadrado da legenda usa as mesmas classes do mapa, para
+                      os dois nunca divergirem. É só enfeite: o significado
+                      está no texto ao lado. */}
+                  <span
+                    aria-hidden="true"
+                    className={`${telas.ladrilho} ${telas[`ladrilho_${estado}`]} ${telas.ladrilhoDeLegenda}`}
+                  />
+                  {texto}
+                </li>
+              ))}
+            </ul>
             <p className={campos.apoio}>
-              ✓ feito · ● em andamento · tracejado: falta. A faixa colorida é a cor do
-              território.
+              A faixa colorida embaixo de cada quadrado é a cor do território.
             </p>
           </>
         )}

@@ -159,6 +159,24 @@ describe("a rodada", () => {
     expect(within(mosaico).getByText("Território 7: feito")).toBeInTheDocument();
   });
 
+  it("a legenda diz com palavras o que cada quadrado do mapa quer dizer", async () => {
+    abrir();
+    const legenda = await screen.findByRole("list", {
+      name: "Legenda do mapa da rodada",
+    });
+    const itens = within(legenda).getAllByRole("listitem");
+    expect(itens.map((i) => i.textContent)).toEqual([
+      "Já foi feito nesta rodada",
+      "Está com um dirigente agora",
+      "Ainda falta",
+    ]);
+    expect(
+      screen.getByText(
+        /A faixa colorida embaixo de cada quadrado é a cor do território/,
+      ),
+    ).toBeInTheDocument();
+  });
+
   it("agrupa o que falta e o que foi feito, com quem e quando", async () => {
     rodada = {
       campanha: null,
