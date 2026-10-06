@@ -547,7 +547,7 @@ function Preenchimento({
                 digitado. */}
             <p className={campos.apoio} id={idApoioDasPartes}>
               {irmao && "Ele faz cada parte sozinho. "}
-              Falta uma parte? Ela se cadastra no Cadastro de partes, no Início.
+              Falta uma parte? Ela se cadastra no Cadastro de partes.
             </p>
           </fieldset>
         )}

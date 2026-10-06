@@ -1817,8 +1817,7 @@ function Formulario({
           </summary>
           {linhas.length === 0 ? (
             <p className={campos.apoio}>
-              Nenhuma parte ativa. As partes se cadastram em Cadastro de partes, no
-              Início.
+              Nenhuma parte ativa. As partes se cadastram em Cadastro de partes.
             </p>
           ) : (
             <div className={estilo.estruturaCorpo}>
