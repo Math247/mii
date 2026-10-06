@@ -7,8 +7,17 @@ que o hash da senha nunca sai por engano numa resposta.
 """
 
 from dataclasses import dataclass
+from typing import Literal, get_args
 
 from .banco import conexao
+
+# Os papéis que existem. É o ÚNICO lugar do Python que os lista: a validação
+# da API (`Papel`) e o comando de criar conta (`PAPEIS`) saem daqui. O CHECK
+# do banco é a outra ponta, e um teste confere que as duas coincidem. Papel
+# novo: acrescentar aqui, numa migração que troque o CHECK, e decidir em
+# `dependencias.py` o que ele pode alterar (por padrão, nada).
+Papel = Literal["administrador", "consulta", "territorio"]
+PAPEIS: tuple[str, ...] = get_args(Papel)
 
 
 @dataclass(frozen=True)

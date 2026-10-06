@@ -35,9 +35,7 @@ import psycopg
 
 from .config import config
 from .seguranca import gerar_hash
-from .usuarios import normalizar_email
-
-PAPEIS = ("administrador", "consulta", "territorio")
+from .usuarios import PAPEIS, normalizar_email
 
 
 def perguntar_senha() -> str:

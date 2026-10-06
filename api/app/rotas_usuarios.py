@@ -8,7 +8,6 @@
 """
 
 from datetime import datetime
-from typing import Literal
 
 from fastapi import APIRouter, Depends, Response, status
 from pydantic import BaseModel, Field, SecretStr
@@ -19,7 +18,7 @@ from .dependencias import ExigeAdministrador, ExigeCsrf
 from .respostas import recusa, sobrecarregado
 from .rotas_login import ESPERA_NA_FILA_S, _vagas
 from .seguranca import TAMANHO_MAXIMO
-from .usuarios import normalizar_email
+from .usuarios import Papel, normalizar_email
 
 
 def _sem_cache(resposta: Response) -> None:
@@ -29,8 +28,6 @@ def _sem_cache(resposta: Response) -> None:
 roteador = APIRouter(
     prefix="/api", tags=["usuarios"], dependencies=[Depends(_sem_cache)]
 )
-
-Papel = Literal["administrador", "consulta", "territorio"]
 
 
 class UsuarioResposta(BaseModel):
