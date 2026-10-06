@@ -748,6 +748,73 @@ HTTP puro, aberto para a rede inteira, e o firewall que você montou na seção
 **O banco ainda é de teste.** Nenhum dado real entra aqui antes do backup com
 a restauração testada (item 10 do roteiro, ADR 0009).
 
+## 10. Um teste pela internet: o Quick Tunnel
+
+Até aqui o Mii só foi visto de dentro de casa. Este passo mostra, **uma
+vez**, que o caminho pela internet funciona, sem domínio e sem conta na
+Cloudflare. O Quick Tunnel dá um endereço `https://...trycloudflare.com`
+aleatório e temporário; o `docker-compose.producao.yml` já traz o serviço
+`tunel`, num perfil que fica desligado por padrão.
+
+**Antes de ligar: dizer à API em quem confiar.** Com o túnel na frente, toda
+requisição chega do container do `cloudflared`, e o endereço do visitante
+vem no cabeçalho `X-Forwarded-For`. A API (`api/app/rede.py`) só acredita
+nesse cabeçalho quando a conexão vem de uma rede listada em
+`MII_PROXIES_CONFIAVEIS`. As duas maneiras de errar anulam o limite de
+tentativas do login: deixar o campo vazio faz o mundo inteiro cair num balde
+só, e abri-lo demais deixa um atacante inventar um endereço novo a cada
+tentativa.
+
+Por isso o Compose fixa o endereço do `tunel` (`172.30.0.10`, numa rede de
+faixa conhecida), e o campo recebe **só esse endereço**, e não a rede inteira.
+**No notebook**, em `~/mii`:
+
+```
+sed -i 's|^MII_PROXIES_CONFIAVEIS=.*|MII_PROXIES_CONFIAVEIS=172.30.0.10/32|' .env
+docker compose -f docker-compose.producao.yml down
+docker compose -f docker-compose.producao.yml --profile tunel up -d --build
+docker compose -f docker-compose.producao.yml ps
+```
+
+**O `down` é sem `-v`, de propósito.** Com `-v` o volume do banco é apagado.
+Aqui o `down` serve para o Compose recriar a rede, que mudou de faixa. O
+`ps` tem de mostrar `app`, `db` e `tunel`, com `app` e `db` `healthy`. Se
+aparecer `Pool overlaps`, a faixa `172.30.0.0/24` colide com outra rede do
+Docker do notebook; troque a faixa no Compose e o valor do `.env`, juntos.
+
+O endereço sai do log do túnel:
+
+```
+docker compose -f docker-compose.producao.yml logs tunel | grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' | head -1
+```
+
+Abra no **celular, com o Wi-Fi desligado**, para ter certeza de que veio pela
+internet, e entre com a sua conta.
+
+**O aviso de "site suspeito" é esperado.** Os navegadores desconfiam de todo
+endereço `trycloudflare.com`, porque ele é grátis, anônimo e muito usado em
+golpes de phishing; a reputação do domínio inteiro é ruim. O aviso é sobre o
+endereço, e não sobre o Mii. O Tunnel definitivo, com um domínio seu, não tem
+esse problema, e esse é um motivo a mais para o passo 4 do roteiro.
+
+**Depois de testar, desligue o túnel**, para a tela de login não ficar
+pública sem necessidade:
+
+```
+docker compose -f docker-compose.producao.yml stop tunel
+```
+
+Com o túnel parado, o `MII_PROXIES_CONFIAVEIS` no `.env` não precisa ser
+desfeito: ninguém usa aquele endereço, e a regra não abre nada.
+
+**Um teste que vale fazer e que ainda não foi feito:** errar a senha umas dez
+vezes pelo celular até aparecer o aviso do limite de tentativas, e então abrir
+o login pelo túnel SSH do passo 9. O segundo acesso tem de entrar
+normalmente, porque a API enxerga os dois como endereços diferentes. Se
+também fosse bloqueado, o `X-Forwarded-For` não estaria sendo lido, e todo o
+tráfego do túnel cairia no mesmo balde. É o erro que o `rede.py` descreve
+como o que "funciona nos testes e só falha no ataque".
+
 ## Quando mudar de casa
 
 O dono vai se mudar na virada do ano, e a boa notícia é que o Mii quase
@@ -793,9 +860,9 @@ com o capítulo de cada um:
 
 1. **O Mii no notebook, só na rede de casa.** Feito: é o passo 9 acima,
    com o Compose de produção e o acesso por túnel SSH.
-2. **Um teste com Quick Tunnel.** A Cloudflare dá um endereço aleatório e
-   temporário, sem domínio. Serve para ver o Mii pela internet uma vez,
-   com dados de teste.
+2. **Um teste com Quick Tunnel.** Feito: é o passo 10 acima. O teste do
+   limite de tentativas pelo túnel, que fecha a conferência do
+   `MII_PROXIES_CONFIAVEIS`, ainda não foi feito.
 3. **O backup, com a restauração testada** (item 10). É a condição para os
    dados reais irem para o notebook.
 4. **O domínio e o Tunnel definitivo.** Com o domínio escolhido e no DNS
