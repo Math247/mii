@@ -3,12 +3,26 @@ import { type Territorio, urlDaFoto } from "../api/cliente";
 import { Aviso } from "../componentes/Aviso";
 import { Cabecalho } from "../componentes/Cabecalho";
 import { dataCurta } from "../datas";
+import campos from "../estilos/formulario.module.css";
 import { FormularioFeito } from "./FormularioDeFeito";
 import lista from "./Irmas.module.css";
 import { MensagemDeSegunda } from "./MensagemDeSegunda";
 import { SemanaDoCampo } from "./SemanaDoCampo";
 import telas from "./telas.module.css";
 import { DIAS, useCampo } from "./useCampo";
+
+// O que cada quadrado do mosaico quer dizer.
+const LEGENDA = [
+  { estado: "feito", texto: "Já foi feito" },
+  { estado: "andamento", texto: "Está em mãos de uma saída agora" },
+  { estado: "falta", texto: "Nunca foi feito" },
+] as const;
+
+const TEXTO_DO_ESTADO = {
+  feito: "já foi feito",
+  andamento: "em mãos agora",
+  falta: "nunca foi feito",
+} as const;
 
 /**
  * O campo: a fila dos territórios (do feito há mais tempo ao feito há menos), o
@@ -39,6 +53,10 @@ export function Campo({ podeAlterar }: { podeAlterar: boolean }) {
   const porId = new Map(territorios.map((t) => [t.id, t]));
   const fila = (campo?.fila ?? []).filter((n) => porId.has(n.territorio_id));
   // Os já cobertos desde o início da campanha: a fila já os põe por último.
+  const estadoDe = (n: { ultima_vez: string | null; em_maos_no_dia: number | null }) =>
+    n.em_maos_no_dia !== null ? "andamento" : n.ultima_vez ? "feito" : "falta";
+  const contagem = { andamento: 0, feito: 0, falta: 0 };
+  for (const n of fila) contagem[estadoDe(n)]++;
   const cobertosNaCampanha = campo?.campanha
     ? fila.filter(
         (n) => n.ultima_vez !== null && n.ultima_vez >= (campo.campanha?.inicio ?? ""),
@@ -64,26 +82,85 @@ export function Campo({ podeAlterar }: { podeAlterar: boolean }) {
         {fila.length === 0 && campo !== null ? (
           <p className={telas.apoio}>Nenhum território cadastrado.</p>
         ) : (
-          <ol className={lista.lista} aria-label="Fila dos territórios">
-            {fila.map((n) => {
-              const t = porId.get(n.territorio_id);
-              if (!t) return null;
-              const partes = [
-                n.ultima_vez
-                  ? `Feito em ${dataCurta(n.ultima_vez)}`
-                  : "Nunca foi feito",
-                n.em_maos_no_dia !== null ? `em mãos ${emDia(n.em_maos_no_dia)}` : null,
-              ].filter(Boolean);
-              return (
-                <LinhaDeTerritorio
-                  key={t.id}
-                  territorio={t}
-                  apoio={partes.join(" · ")}
-                  temFoto={fotos.territorios.includes(t.id)}
-                />
-              );
-            })}
-          </ol>
+          <>
+            <ul
+              className={telas.contagens}
+              aria-label="Quantos territórios em cada situação"
+            >
+              <li>
+                <span className={telas.numeroGrande}>{contagem.andamento}</span> em mãos
+              </li>
+              <li>
+                <span className={telas.numeroGrande}>{contagem.feito}</span> já feitos
+              </li>
+              <li>
+                <span className={telas.numeroGrande}>{contagem.falta}</span> nunca
+                feitos
+              </li>
+            </ul>
+            <ol className={telas.mosaico} aria-label="Mapa da fila">
+              {fila.map((n) => {
+                const t = porId.get(n.territorio_id);
+                if (!t) return null;
+                const estado = estadoDe(n);
+                return (
+                  <li
+                    key={t.id}
+                    className={`${telas.ladrilho} ${telas[`ladrilho_${estado}`]}`}
+                    style={t.cor ? { borderBottomColor: t.cor } : undefined}
+                  >
+                    <span aria-hidden="true">{t.numero}</span>
+                    <span className={telas.soLeitor}>
+                      Território {t.numero}: {TEXTO_DO_ESTADO[estado]}
+                    </span>
+                  </li>
+                );
+              })}
+            </ol>
+            <ul className={telas.legendaDoMapa} aria-label="Legenda do mapa da fila">
+              {LEGENDA.map(({ estado, texto }) => (
+                <li key={estado}>
+                  {/* O quadrado da legenda usa as mesmas classes do mapa, para os
+                      dois nunca divergirem. É só enfeite: o significado está no
+                      texto ao lado. */}
+                  <span
+                    aria-hidden="true"
+                    className={`${telas.ladrilho} ${telas[`ladrilho_${estado}`]} ${telas.ladrilhoDeLegenda}`}
+                  />
+                  {texto}
+                </li>
+              ))}
+            </ul>
+            <p className={campos.apoio}>
+              O primeiro quadrado é o próximo da fila. A faixa colorida embaixo de cada
+              quadrado é a cor do território.
+            </p>
+            <details className={telas.recolhido}>
+              <summary>Ver a lista com as datas</summary>
+              <ol className={lista.lista} aria-label="Fila dos territórios">
+                {fila.map((n) => {
+                  const t = porId.get(n.territorio_id);
+                  if (!t) return null;
+                  const partes = [
+                    n.ultima_vez
+                      ? `Feito em ${dataCurta(n.ultima_vez)}`
+                      : "Nunca foi feito",
+                    n.em_maos_no_dia !== null
+                      ? `em mãos ${emDia(n.em_maos_no_dia)}`
+                      : null,
+                  ].filter(Boolean);
+                  return (
+                    <LinhaDeTerritorio
+                      key={t.id}
+                      territorio={t}
+                      apoio={partes.join(" · ")}
+                      temFoto={fotos.territorios.includes(t.id)}
+                    />
+                  );
+                })}
+              </ol>
+            </details>
+          </>
         )}
         {fotos.geral && (
           <p className={telas.apoio}>

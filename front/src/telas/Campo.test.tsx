@@ -212,12 +212,57 @@ describe("a fila dos territórios", () => {
       ],
     };
     abrir();
+    // A lista com as datas fica recolhida, e abre ao clicar.
+    const resumo = await screen.findByText("Ver a lista com as datas");
+    expect(resumo.closest("details")).not.toHaveAttribute("open");
+    await userEvent.setup().click(resumo);
     const fila = await screen.findByRole("list", { name: "Fila dos territórios" });
     const itens = within(fila).getAllByRole("listitem");
     expect(itens[0]).toHaveTextContent("Território 7");
     expect(itens[0]).toHaveTextContent("Nunca foi feito");
     expect(itens[1]).toHaveTextContent("Território 3");
     expect(itens[1]).toHaveTextContent("Feito em 02/10/2026 · em mãos na quarta");
+  });
+
+  it("o mosaico tem um quadrado por território, na ordem da fila, com o estado dito em palavras", async () => {
+    campo = {
+      campanha: null,
+      atribuicoes: [atribuicao(1, 3, 1, 20)],
+      fila: [
+        { territorio_id: 2, ultima_vez: null, em_maos_no_dia: null },
+        { territorio_id: 1, ultima_vez: "2026-10-02", em_maos_no_dia: 3 },
+      ],
+    };
+    abrir();
+    const mosaico = await screen.findByRole("list", { name: "Mapa da fila" });
+    const quadrados = within(mosaico).getAllByRole("listitem");
+    // O primeiro quadrado é o próximo da fila.
+    expect(quadrados[0]).toHaveTextContent("Território 7: nunca foi feito");
+    expect(quadrados[1]).toHaveTextContent("Território 3: em mãos agora");
+    const contagens = screen.getByRole("list", {
+      name: "Quantos territórios em cada situação",
+    });
+    expect(contagens).toHaveTextContent(/1 em mãos/);
+    expect(contagens).toHaveTextContent(/0 já feitos/);
+    expect(contagens).toHaveTextContent(/1 nunca feitos/);
+  });
+
+  it("um território feito e que não está em mãos aparece como já feito", async () => {
+    abrir();
+    const mosaico = await screen.findByRole("list", { name: "Mapa da fila" });
+    expect(within(mosaico).getByText("Território 3: já foi feito")).toBeInTheDocument();
+  });
+
+  it("a legenda diz com palavras o que cada quadrado quer dizer", async () => {
+    abrir();
+    const legenda = await screen.findByRole("list", {
+      name: "Legenda do mapa da fila",
+    });
+    expect(
+      within(legenda)
+        .getAllByRole("listitem")
+        .map((i) => i.textContent),
+    ).toEqual(["Já foi feito", "Está em mãos de uma saída agora", "Nunca foi feito"]);
   });
 
   it("não fala mais de rodada", async () => {
