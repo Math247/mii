@@ -993,11 +993,37 @@ tem só nomes de tabela e números. Tem de terminar com `Conferido: o backup
 restaura`, com a versão das migrações igual à do servidor. **Apague tudo
 depois**: a chave temporária, o `.dump` restaurado e o `.age` baixado.
 
+**O aviso de falha (healthchecks.io, plano gratuito).** O script avisa o
+serviço ao terminar, com o código de saída: `/0` é sucesso e qualquer outro é
+falha. O serviço manda e-mail quando recebe uma falha **e também quando o aviso
+não chega no prazo**, e esse segundo caso é o que pega o servidor desligado ou
+o timer parado, coisas que um script nunca conseguiria avisar sozinho.
+
+1. **No navegador:** crie uma conta em healthchecks.io e um *check* chamado
+   `mii-backup`, com **Period** de 1 dia e **Grace Time** de 3 horas. Copie a
+   *ping URL* (algo como `https://hc-ping.com/...`).
+2. **No servidor:** guarde-a num arquivo fora do repositório, ao lado da chave
+   pública. Ela é um segredo: quem a tem pode simular um backup saudável.
+
+```
+umask 077
+read -r -p "Cole a ping URL e dê Enter: " URL
+printf '%s\n' "$URL" > ~/mii-dados/backup.ping-url; unset URL
+sudo systemctl start mii-backup.service
+journalctl -u mii-backup.service -n 15 --no-pager
+```
+
+3. **No navegador:** o *check* deve ficar verde. Para provar o alerta de
+   falha, rode no servidor `curl -fsS "$(cat ~/mii-dados/backup.ping-url)/1"` e
+   confira que o e-mail chega; depois rode o serviço de novo para voltar ao
+   verde. Um alerta nunca testado é esperança, não monitoramento.
+
+Se o aviso em si falhar (sem internet, por exemplo), o script só escreve uma
+linha de aviso: o backup não é derrubado por causa do monitoramento.
+
 **O que ainda não existe:**
 
-- **Aviso de falha.** Se o backup falhar numa madrugada, ninguém é avisado: o
-  systemd só registra o erro. Até haver observabilidade (item 9 do roteiro),
-  confira de vez em quando com `journalctl -u mii-backup.service -n 20`.
+- **Aviso de falha: feito, falta só ligar** (veja o passo abaixo).
 - **Limpeza do Drive.** Os arquivos se acumulam, um por dia. Com o espaço que
   há, não é urgente, mas vale uma regra (os últimos 30 dias, por exemplo)
   decidida olhando o que existe.
