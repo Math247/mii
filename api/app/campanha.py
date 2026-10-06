@@ -7,6 +7,10 @@ a mesma regra de dia e de preferência. Quando a campanha acaba, a rodada
 dela se encerra e a pausada **volta de onde parou**; o que foi feito nela
 antes continua feito.
 
+Se havia também uma rodada **concluindo** (a anterior, que só esperava os
+últimos territórios), as duas pausam e as duas voltam como estavam: a campanha
+não sobrepõe rodadas, e a sobreposição é só da rodada comum.
+
 O dono encerra a campanha. Se a data prevista passa, a tela avisa, mas
 nada acontece sozinho: encerrar mexe em dados, e uma leitura não deve
 fazê-lo.
@@ -59,16 +63,21 @@ def iniciar(
         cursor.execute("SELECT 1 FROM campanha WHERE estado = 'ativa' FOR UPDATE")
         if cursor.fetchone() is not None:
             raise CampanhaEmAndamento
-        cursor.execute("SELECT id FROM rodada WHERE estado = 'ativa' FOR UPDATE")
-        linha = cursor.fetchone()
+        cursor.execute(
+            "SELECT id, estado FROM rodada WHERE estado IN ('ativa', 'concluindo')"
+            " FOR UPDATE"
+        )
         pausada: int | None = None
-        if linha is not None:
-            pausada = int(linha[0])
-            for a in _abertas(cursor, pausada):
+        for id_, estado_ in cursor.fetchall():
+            for a in _abertas(cursor, int(id_)):
                 _fechar(cursor, a.id, inicio, "interrompida")
+            # Lembra como estava, para voltar assim.
             cursor.execute(
-                "UPDATE rodada SET estado = 'pausada' WHERE id = %s", (pausada,)
+                "UPDATE rodada SET estado = 'pausada', pausada_como = %s WHERE id = %s",
+                (estado_, int(id_)),
             )
+            if estado_ == "ativa":
+                pausada = int(id_)
         cursor.execute(
             "INSERT INTO campanha (nome, inicio, fim_previsto, rodada_pausada_id)"
             " VALUES (%s, %s, %s, %s)",
@@ -98,10 +107,12 @@ def encerrar(data: datetime.date) -> None:
                 " WHERE id = %s",
                 (data, int(da_campanha[0])),
             )
-        if linha[1] is not None:
-            cursor.execute(
-                "UPDATE rodada SET estado = 'ativa' WHERE id = %s", (int(linha[1]),)
-            )
+        # Cada uma volta como estava: a que estava ativa, ativa; a que estava
+        # concluindo, concluindo. A da campanha já saiu de `ativa` acima.
+        cursor.execute(
+            "UPDATE rodada SET estado = pausada_como, pausada_como = NULL"
+            " WHERE estado = 'pausada'"
+        )
         cursor.execute(
             "UPDATE campanha SET estado = 'encerrada', fim = GREATEST(%s, inicio)"
             " WHERE id = %s",

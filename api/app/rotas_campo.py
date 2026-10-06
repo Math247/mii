@@ -49,10 +49,21 @@ class FeitoResposta(BaseModel):
 class AtribuicaoResposta(BaseModel):
     id: int
     territorio_id: int
-    # Vazio: o território é do dia, de todos os dirigentes fixos dele.
+    # Vazio: o território é do dia, de quem dirigir nele.
     dirigente_id: int | None
     dia_da_semana: int
     inicio: datetime.date
+    # Veio da rodada que está concluindo: o "terminou" conta nela.
+    da_rodada_anterior: bool
+
+
+class ConcluindoResposta(BaseModel):
+    """A rodada anterior, que só espera os últimos territórios serem feitos."""
+
+    rodada_id: int
+    inicio: datetime.date
+    feitos: int
+    faltam: list[int]
 
 
 class CampanhaResposta(BaseModel):
@@ -69,7 +80,9 @@ class EstadoResposta(BaseModel):
     rodada_id: int | None
     inicio: datetime.date | None
     feitos: list[FeitoResposta]
+    # Tudo o que está em mãos: da rodada ativa e da que está concluindo.
     atribuicoes: list[AtribuicaoResposta]
+    concluindo: ConcluindoResposta | None
 
 
 @roteador.get("")
@@ -101,15 +114,26 @@ def ver(_: UsuarioAtual) -> EstadoResposta:
                 dirigente_id=a.dirigente_id,
                 dia_da_semana=a.dia_da_semana,
                 inicio=a.inicio,
+                da_rodada_anterior=a.rodada_id != e.rodada_id,
             )
             for a in e.atribuicoes
         ],
+        concluindo=None
+        if e.concluindo is None
+        else ConcluindoResposta(
+            rodada_id=e.concluindo.rodada_id,
+            inicio=e.concluindo.inicio,
+            feitos=e.concluindo.feitos,
+            faltam=e.concluindo.faltam,
+        ),
     )
 
 
 class PropostaResposta(BaseModel):
     territorio_id: int | None
-    motivo: Literal["preferido", "qualquer", "todos_em_maos", "rodada_completa"]
+    motivo: Literal[
+        "preferido", "qualquer", "proxima_rodada", "todos_em_maos", "rodada_completa"
+    ]
 
 
 @roteador.get("/proposta")
@@ -126,7 +150,9 @@ def proposta(
 class PropostaDoDia(BaseModel):
     dia_da_semana: int
     territorio_id: int | None
-    motivo: Literal["preferido", "qualquer", "todos_em_maos", "rodada_completa"]
+    motivo: Literal[
+        "preferido", "qualquer", "proxima_rodada", "todos_em_maos", "rodada_completa"
+    ]
 
 
 class PropostasResposta(BaseModel):
@@ -170,7 +196,10 @@ class Precisa(BaseModel):
 
 
 class FeitoRegistrado(BaseModel):
+    # A rodada ativa fechou: a próxima começa no próximo registro.
     rodada_encerrada: bool
+    # A que estava concluindo fechou; a ativa segue.
+    rodada_anterior_encerrada: bool
     precisam_de_territorio: list[Precisa]
 
 
@@ -200,6 +229,7 @@ def feito(dados: NovoFeito, _: ExigeAdministrador, __: ExigeCsrf) -> FeitoRegist
         ) from erro
     return FeitoRegistrado(
         rodada_encerrada=r.rodada_encerrada,
+        rodada_anterior_encerrada=r.anterior_encerrada,
         precisam_de_territorio=[
             Precisa(dirigente_id=d, dia_da_semana=dia) for d, dia in r.precisam
         ],
