@@ -1,0 +1,99 @@
+# ---------------------------------------------------------------------
+# Varredura de dependências do Mii.
+#
+# O CI confere o NOSSO código. Esta esteira confere o código dos OUTROS: as
+# bibliotecas que o Mii instala. Uma vulnerabilidade nova é descoberta numa
+# biblioteca sem que uma linha do repositório mude, e por isso esta esteira,
+# ao contrário do CI, roda também por agenda: uma vez por semana, ela olha de
+# novo as mesmas versões fixadas e pergunta se alguma virou conhecida como
+# vulnerável desde a última vez.
+#
+# Quando a execução agendada falha, o GitHub manda e-mail ao dono do
+# repositório. É o aviso, sem serviço novo nem custo.
+#
+# O que reprova e o que só informa:
+#
+#   - reprova: o que VAI PARA PRODUÇÃO (api/requirements.txt e as
+#     dependências de produção do front). Uma vulnerabilidade ali está no ar;
+#   - só informa: as ferramentas de desenvolvimento (pytest, ruff, o Vite...).
+#     Elas rodam no computador e na esteira, e não no que o navegador recebe.
+#     Reprovar por elas faria a esteira ficar vermelha por semanas, à espera de
+#     uma correção que não é nossa, e um alarme que toca sempre é ignorado.
+#
+# Como no CI, tudo roda em container, para não depender do runner.
+# ---------------------------------------------------------------------
+
+name: Dependências
+
+on:
+  # Só quando o que se instala muda. As mudanças de código não precisam
+  # disto: as versões são as mesmas, e a agenda cobre o resto.
+  pull_request:
+    paths:
+      - "api/requirements*.txt"
+      - "front/package.json"
+      - "front/package-lock.json"
+      - ".github/workflows/dependencias.yml"
+
+  # Segunda-feira, 12:00 UTC (9h em Brasília).
+  schedule:
+    - cron: "0 12 * * 1"
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    name: Python -- bibliotecas de produção
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar o codigo
+        uses: actions/checkout@v7
+
+      # `--no-deps` porque o requirements.txt já lista tudo com versão exata
+      # (o próprio pip-audit avisa que o ideal seria também ter os hashes).
+      # `--disable-pip` evita que ele crie um ambiente só para resolver o que
+      # já está resolvido. A versão do pip-audit é fixa pelo mesmo motivo de
+      # todo o resto: o resultado de hoje e o de daqui a um ano vêm da mesma
+      # ferramenta.
+      - name: pip-audit nas bibliotecas de produção
+        run: |
+          docker run --rm -v "$PWD/api/requirements.txt:/r.txt:ro" python:3.13-slim sh -c '
+            pip install -q --root-user-action=ignore pip-audit==2.10.1 &&
+            pip-audit -r /r.txt --no-deps --disable-pip'
+
+      # Informativo: com `continue-on-error`, um achado aqui não reprova a
+      # execução, mas o relatório continua aparecendo no log.
+      - name: pip-audit nas ferramentas de desenvolvimento (só informa)
+        continue-on-error: true
+        run: |
+          docker run --rm -v "$PWD/api/requirements-dev.txt:/r.txt:ro" python:3.13-slim sh -c '
+            pip install -q --root-user-action=ignore pip-audit==2.10.1 &&
+            pip-audit -r /r.txt --no-deps --disable-pip'
+
+  front:
+    name: Front -- pacotes de produção
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar o codigo
+        uses: actions/checkout@v7
+
+      # O `npm audit` lê o package-lock.json, que já tem a árvore inteira
+      # com versão exata, e pergunta ao registro do npm quais têm aviso.
+      # `--omit=dev` limita ao que entra em produção.
+      - name: npm audit nos pacotes de produção
+        run: |
+          docker run --rm \
+            -v "$PWD/front/package.json:/f/package.json:ro" \
+            -v "$PWD/front/package-lock.json:/f/package-lock.json:ro" \
+            -w /f node:24-alpine npm audit --omit=dev
+
+      - name: npm audit nas ferramentas de desenvolvimento (só informa)
+        continue-on-error: true
+        run: |
+          docker run --rm \
+            -v "$PWD/front/package.json:/f/package.json:ro" \
+            -v "$PWD/front/package-lock.json:/f/package-lock.json:ro" \
+            -w /f node:24-alpine npm audit

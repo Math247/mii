@@ -364,8 +364,11 @@ o ADR 0007. O preparo do notebook está em docs/guias/o-notebook-servidor.md)*
        em `api/app/cabecalhos.py`, a documentação interativa fechada fora
        do desenvolvimento, e o rate limit do login provado atrás do túnel.
        **Também:** o aviso quando o backup falha e o vigia do
-       site (`scripts/vigiar-site.sh`, healthchecks.io). **Faltam:** mais
-       observabilidade (disco, recursos) e a varredura de dependências
+       site (`scripts/vigiar-site.sh`, healthchecks.io). A varredura de
+       dependências (`.github/workflows/dependencias.yml`: pip-audit e npm
+       audit, no PR que muda dependência e toda segunda-feira; reprova só
+       pelo que vai para produção). **Falta:** mais observabilidade (disco,
+       recursos)
 10. [x] Backup com restauração testada — **pré-requisito** para os dados
         reais irem para o notebook, e não o último passo (ADR 0009).
         `scripts/backup.sh` restaura cada backup num banco temporário
