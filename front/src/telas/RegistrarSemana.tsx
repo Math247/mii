@@ -1572,12 +1572,20 @@ function Formulario({
     edicoes.current++;
     recomecos.current++;
     setRegiao(null);
-    // A semana salva (ou apagada) muda a fila e os pares, e é limpar a
-    // data que os pede de novo: o `sem` muda de "a data salva" para
-    // nenhuma. Pedir também por aqui seria um segundo gatilho que nenhum
-    // teste conseguiria distinguir do primeiro.
+    // A semana salva (ou apagada) muda a fila e os pares, e é mudar a data
+    // que os pede de novo: o `sem` muda de "a data salva" para outra. Pedir
+    // também por aqui seria um segundo gatilho que nenhum teste conseguiria
+    // distinguir do primeiro.
+    //
+    // A data nunca fica vazia: segue para a reunião da semana seguinte, que
+    // é o que se registra depois (o dono monta o mês semana a semana). Se um
+    // evento mudar o dia dessa semana, a data vai para ele sozinha.
     origem.current = null;
-    setData("");
+    setData(
+      /^\d{4}-\d{2}-\d{2}$/.test(data)
+        ? somarDias(quartaDaSemana(data), 7)
+        : dataInicialDaReuniao(),
+    );
     setDataAjustada(null);
     setPartes(inicial(todosOsTipos));
     setErros({});
@@ -2716,18 +2724,19 @@ function CartaoDaParte({
         >
           <legend className={`${campos.rotulo} ${estilo.legendaDaMarca}`}>
             {forma === "irmao"
-              ? "Quem fez a parte no lugar de outro irmão?"
+              ? "Substituição"
               : "Quem fez a parte no lugar de outra irmã?"}
           </legend>
-          {/* Uma caixa só, ainda dentro do grupo com legenda: é a pergunta
-              da legenda que faz o nome sozinho ser entendido. */}
+          {/* Na dupla, cada caixa diz o nome e o papel de quem cobriu. Na parte
+              de uma pessoa só, repetir o nome não ajuda: a caixa diz o que a
+              marca significa. */}
           {parte.principal && (
             <Caixa
               marcada={parte.principalSubstituta}
               aoMudar={(marcada) => aoMarcarSubstituta(indice, "principal", marcada)}
             >
               {forma === "irmao"
-                ? nomeDe(parte.principal)
+                ? "Fez no lugar de outro irmão"
                 : `${nomeDe(parte.principal)}, como principal`}
             </Caixa>
           )}
@@ -2739,11 +2748,11 @@ function CartaoDaParte({
               {nomeDe(parte.ajudante)}, como ajudante
             </Caixa>
           )}
-          {/* Para o irmão, o efeito que existe hoje, na página dele: "o
-              mesmo lugar da fila" não seria verdade sem fila. */}
+          {/* O irmão tem fila (uma por fila de partes, Parte 22): quem só
+              cobriu não sai do lugar nela, e a parte conta no mês. */}
           <p id={ids.apoioDaMarca} className={campos.apoio}>
             {forma === "irmao"
-              ? "Marcado, ele continua no mesmo lugar da fila. A contagem conta normalmente."
+              ? "Marcado, ele continua no mesmo lugar da fila e a parte conta no mês."
               : "Quem for marcada continua no mesmo lugar da fila. O par e a contagem de partes contam normalmente."}
           </p>
           {parte.linha && linhaDaMarca && (

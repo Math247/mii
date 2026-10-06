@@ -583,7 +583,8 @@ describe("registrar semana", () => {
       "Semana de 23/09/2026 registrada, com 1 parte. As páginas das irmãs já foram atualizadas.",
     );
     await waitFor(() => expect(aviso).toHaveFocus());
-    expect(screen.getByLabelText("Data da reunião")).toHaveValue("");
+    // Depois de salvar, a data segue para a reunião da semana seguinte.
+    expect(screen.getByLabelText("Data da reunião")).toHaveValue("2026-09-30");
     expect(pedidos.find((p) => p.metodo === "PUT")).toMatchObject({
       caminho: "/api/semanas/2026-09-23",
       corpo: {
@@ -1098,13 +1099,13 @@ describe("a fila do rodízio e o par repetido", () => {
 
     await usuario.type(data, "2026-09-23");
     await preencher(1, "Iniciando conversas", "Irmã Alfa", "Irmã Beta");
-    // Salvar pede a fila de novo (a data volta ao vazio), e ela falha outra
+    // Salvar pede a fila de novo (a data vai para a semana seguinte), e ela falha outra
     // vez. Sem segurar essa resposta, o teste não sabe quando ela chega: se
     // ligasse a fila e clicasse antes, a recarga traria a fila sozinha, o
     // botão sairia da tela no meio do clique, e o foco ficaria onde estava.
     let soltar = () => {};
     segurarFila = {
-      data: "",
+      data: "2026-09-30",
       ate: new Promise((resolver) => {
         soltar = resolver;
       }),
@@ -3296,21 +3297,23 @@ describe("a parte de irmão", () => {
       within(parte(1)).getByRole("button", { name: "Marcar substituição na Parte 1" }),
     );
 
-    const marca = within(parte(1)).getByRole("group", {
-      name: "Quem fez a parte no lugar de outro irmão?",
-    });
+    const marca = within(parte(1)).getByRole("group", { name: "Substituição" });
     expect(within(marca).getAllByRole("checkbox")).toHaveLength(1);
     expect(marca).toHaveAccessibleDescription(
-      "Marcado, ele continua no mesmo lugar da fila. A contagem conta normalmente.",
+      "Marcado, ele continua no mesmo lugar da fila e a parte conta no mês.",
     );
-    await usuario.click(within(marca).getByRole("checkbox", { name: "Irmão Bravo" }));
+    await usuario.click(
+      within(marca).getByRole("checkbox", { name: "Fez no lugar de outro irmão" }),
+    );
 
     await escolher(within(parte(1)).getByLabelText("Irmão"), "Irmão Charlie");
 
     expect(
       within(marca).getByText("A marca saiu, porque o nome mudou."),
     ).toBeInTheDocument();
-    const caixa = within(marca).getByRole("checkbox", { name: "Irmão Charlie" });
+    const caixa = within(marca).getByRole("checkbox", {
+      name: "Fez no lugar de outro irmão",
+    });
     expect(caixa).not.toBeChecked();
 
     await usuario.click(caixa);
