@@ -353,8 +353,9 @@ o ADR 0007. O preparo do notebook está em docs/guias/o-notebook-servidor.md)*
         (também na esteira); `scripts/backup-para-fora.sh` o criptografa
         com `age`, chave pública no servidor e privada só com o dono, e o
         envia ao Drive pessoal, todo dia, por um timer do systemd. A
-        restauração foi provada a partir do Drive. Faltam o aviso de
-        falha, a limpeza do Drive e o teste de adulteração.
+        restauração foi provada a partir do Drive. O `age` recusa arquivo
+        adulterado, cortado ou aberto com a chave errada (testado). Faltam o
+        aviso de falha e a limpeza do Drive.
 
 **Fase 5 — O produto** *(requisitos em docs/requisitos-do-piloto.md)*
 11. [x] A navegação entre as telas (React Router, ADR 0008)
