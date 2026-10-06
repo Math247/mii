@@ -1261,6 +1261,76 @@ servidor o enxerga. Um problema só da internet de fora (um provedor que não
 resolve o domínio, por exemplo) passaria. Para esse caso seria preciso um
 monitor externo, e por ora não vale o custo de mais um serviço.
 
+## Vigiar o disco
+
+O que enche o disco do servidor, devagar e sem barulho, são as imagens e camadas
+do Docker, o banco, os logs e os backups locais. Um disco cheio faz o PostgreSQL
+parar de escrever e derruba o Mii inteiro, e só se descobre quando já aconteceu.
+O `scripts/vigiar-disco.sh` confere o uso do disco **de hora em hora** e avisa
+um terceiro check do healthchecks.io quando passa de **80%** (mude com
+`MII_LIMITE_DO_DISCO`). Ele olha a raiz, a pasta do Docker e a pasta de dados do
+Mii, e vale o pior uso entre elas. Como o vigia do site, ele avisa `/fail` com a
+mensagem quando passa do limite (o e-mail já diz qual disco e quanto), e o
+silêncio alerta pela falta do sinal.
+
+**1. No navegador (healthchecks.io):** crie um terceiro check, `mii-disco`, com
+**Period** de 1 hora e **Grace Time** de 2 horas. Copie a *ping URL*.
+
+**2. No servidor:** guarde-a ao lado das outras, fora do repositório, e teste:
+
+```
+cd ~/mii && git pull
+umask 077
+read -r -p "Cole a ping URL do mii-disco e dê Enter: " URL
+printf '%s\n' "$URL" > ~/mii-dados/disco.ping-url; unset URL
+scripts/vigiar-disco.sh
+```
+
+Tem de imprimir `Disco ok (limite 80%)` com o uso de cada caminho, e o check fica
+verde. Se um caminho aparecer a mais ou a menos do que você espera, é o `df`
+dizendo em qual disco ele mora.
+
+**3. Agendar, no servidor** (troque `SEU-USUARIO`):
+
+```
+sudo tee /etc/systemd/system/mii-disco.service <<'EOF'
+[Unit]
+Description=Vigiar o disco do servidor do Mii
+
+[Service]
+Type=oneshot
+User=SEU-USUARIO
+ExecStart=/home/SEU-USUARIO/mii/scripts/vigiar-disco.sh
+EOF
+sudo tee /etc/systemd/system/mii-disco.timer <<'EOF'
+[Unit]
+Description=Vigiar o disco do Mii de hora em hora
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=1h
+
+[Install]
+WantedBy=timers.target
+EOF
+sudo systemctl daemon-reload
+sudo systemctl start mii-disco.service
+journalctl -u mii-disco.service -n 5 --no-pager
+sudo systemctl enable --now mii-disco.timer
+systemctl list-timers mii-disco.timer --no-pager
+```
+
+**Prove o alerta de falha** sem esperar o disco encher, baixando o limite só
+nesta execução: `MII_LIMITE_DO_DISCO=1 scripts/vigiar-disco.sh`. Tem de sair
+`Disco CHEIO`, o check fica vermelho e chega e-mail; na próxima execução do
+timer volta ao verde.
+
+**Quando o alerta chegar de verdade**, o que olhar, nesta ordem: `df -h` para
+ver qual disco encheu; `docker system df` para ver o quanto é do Docker;
+`docker image prune` para apagar imagens antigas que nenhum container usa (a
+cada deploy fica uma versão para trás); e `du -sh ~/mii-dados/*` para o que é
+de backup local, que o script de backup já limpa depois de 7 dias.
+
 **O que ainda falta depois de estar no ar:**
 
 - **O DNSSEC e o reinício do servidor: feitos em 06/10/2026.** O DNSSEC ficou
