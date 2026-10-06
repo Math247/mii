@@ -978,9 +978,9 @@ describe("a fila do rodízio e o par repetido", () => {
     // A fila não leva `sem`: ela é a do histórico inteiro, e não muda
     // conforme a semana que a tela mostra. A data vai só como `em`.
     await waitFor(() =>
-      expect(
-        pedidos.some((p) => p.caminho.startsWith("/api/fila?em=2026-09-23")),
-      ).toBe(true),
+      expect(pedidos.some((p) => p.caminho.startsWith("/api/fila?em=2026-09-23"))).toBe(
+        true,
+      ),
     );
     expect(pedidos.some((p) => /\/api\/fila[^s]*[?&]sem=/.test(p.caminho))).toBe(false);
     expect(screen.queryByText(JA_ACONTECEU)).not.toBeInTheDocument();
