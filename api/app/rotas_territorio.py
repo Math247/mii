@@ -4,12 +4,14 @@
 - `/api/dirigentes`: os irmãos ativos e a marca de dirigente.
 - `/api/dias-do-campo`: o dirigente fixo e a preferência de cada dia de
   segunda a sexta.
+- `/api/saidas-do-campo`: as saídas do campo, cada uma com o dia, a posição e os
+  territórios que não pode ou que só pode usar.
 
 Ler: qualquer sessão. Gravar: administrador e CSRF. Nada vai para cache.
 """
 
 import re
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Path, Response, status
 from pydantic import BaseModel, Field, field_validator
@@ -152,3 +154,96 @@ def gravar_dia(
         dirigentes=d.dirigentes,
         preferencias=d.preferencias,
     )
+
+
+class DadosDaSaida(BaseModel):
+    dia_da_semana: int = Field(ge=1, le=7)
+    # Saídas no mesmo dia e posição são variantes: o dono escolhe uma por semana.
+    posicao: int = Field(default=1, ge=1, le=9)
+    nome: str = Field(min_length=1, max_length=40)
+    # `todos_menos`: todos, menos os da lista. `somente`: só os da lista.
+    modo: Literal["todos_menos", "somente"]
+    territorios: list[int] = Field(default_factory=list, max_length=500)
+
+    @field_validator("nome")
+    @classmethod
+    def _nome_aparado(cls, valor: str) -> str:
+        valor = valor.strip()
+        if not valor:
+            raise PydanticCustomError("nome_vazio", "diga o nome da saída")
+        return valor
+
+
+class SaidaEditada(DadosDaSaida):
+    ativa: bool = True
+
+
+class SaidaResposta(BaseModel):
+    id: int
+    dia_da_semana: int
+    posicao: int
+    nome: str
+    modo: str
+    ativa: bool
+    territorios: list[int]
+
+
+def _saida(s: territorios.Saida) -> SaidaResposta:
+    return SaidaResposta(
+        id=s.id,
+        dia_da_semana=s.dia_da_semana,
+        posicao=s.posicao,
+        nome=s.nome,
+        modo=s.modo,
+        ativa=s.ativa,
+        territorios=s.territorios,
+    )
+
+
+@roteador.get("/saidas-do-campo")
+def listar_saidas(_: UsuarioAtual) -> list[SaidaResposta]:
+    return [_saida(s) for s in territorios.listar_saidas()]
+
+
+@roteador.post("/saidas-do-campo", status_code=status.HTTP_201_CREATED)
+def criar_saida(
+    dados: DadosDaSaida, _: ExigeAdministrador, __: ExigeCsrf
+) -> SaidaResposta:
+    try:
+        return _saida(
+            territorios.criar_saida(
+                dados.dia_da_semana,
+                dados.posicao,
+                dados.nome,
+                dados.modo,
+                dados.territorios,
+            )
+        )
+    except territorios.SaidaRepetida as erro:
+        raise recusa("saida_repetida", status.HTTP_409_CONFLICT) from erro
+    except territorios.TerritorioInvalido as erro:
+        raise recusa("territorio_invalido") from erro
+
+
+@roteador.put("/saidas-do-campo/{saida_id}")
+def editar_saida(
+    saida_id: Id, dados: SaidaEditada, _: ExigeAdministrador, __: ExigeCsrf
+) -> SaidaResposta:
+    try:
+        return _saida(
+            territorios.atualizar_saida(
+                saida_id,
+                dados.dia_da_semana,
+                dados.posicao,
+                dados.nome,
+                dados.modo,
+                dados.ativa,
+                dados.territorios,
+            )
+        )
+    except territorios.SaidaRepetida as erro:
+        raise recusa("saida_repetida", status.HTTP_409_CONFLICT) from erro
+    except territorios.TerritorioInvalido as erro:
+        raise recusa("territorio_invalido") from erro
+    except territorios.NaoEncontrado as erro:
+        raise recusa("nao_encontrado", status.HTTP_404_NOT_FOUND) from erro

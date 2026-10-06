@@ -90,3 +90,26 @@ da fila. É a mesma fila das irmãs, onde o dono já decidira que não há ciclo
   a preferência não expressa.
 - **Escrever os grupos no código.** Resolveria hoje e pioraria na primeira vez que
   o campo mudasse de casa ou de território.
+
+## Ajuste de 07/10/2026: como ficou no servidor
+
+Duas coisas saíram diferentes do desenho acima, por decisão do dono e por
+consequência da conta.
+
+- **A saída é o cadastro, e a lista mora nela.** Em vez de "grupos" com nome que
+  várias saídas apontam, cada saída (`saida_de_campo`) guarda o dia, a posição e a
+  sua própria lista de territórios (`saida_territorio`), com um `modo` que diz
+  como ler a lista: `todos_menos` ("estes não pode") ou `somente` ("só estes
+  pode"). É o que o dono pediu: cadastrar, na tela, o dia e o que a saída não
+  pode ou só pode usar, sem número nenhum no código nem comando de carga. Saídas
+  no mesmo dia e posição são **variantes** (as casas do domingo 2, "Clarice" e
+  "Sadi"): o dono escolhe uma por semana, e escolher a outra troca o território
+  da saída 2, e não abre uma terceira.
+- **A campanha não tem regra de fila.** "Os ainda não feitos desde o início vêm
+  primeiro" já é consequência da fila do feito há mais tempo: quem não foi feito
+  desde o início foi feito antes, ou nunca, e é mais antigo que qualquer um
+  feito durante a campanha. Escrever isso de novo seria código sem efeito. A
+  campanha ficou como marcador (nome, início, fim previsto) para a tela contar
+  quantos já foram cobertos desde o início.
+- **A fila começa zerada sem apagar nada.** O que a rodada guardou fica no banco,
+  e a fila só lê o que nasceu depois (`territorio_feito.rodada_id` vazio).

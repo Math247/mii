@@ -6,13 +6,21 @@ das *fixtures* — os pedaços de preparação que vários testes reutilizam.
 """
 
 from collections.abc import Iterator
+from contextlib import contextmanager
+from dataclasses import dataclass
+from typing import Any
 
+import psycopg
 import pytest
 from fastapi.testclient import TestClient
 
+from app import campanha, campo
 from app.banco import conexao
+from app.config import config
+from app.csrf import CABECALHO
 from app.main import app
 from app.seguranca import gerar_hash
+from app.sessoes import COOKIE_CSRF
 
 EMAIL_DE_TESTE = "pessoa.de.teste@exemplo.com"
 SENHA_DE_TESTE = "uma frase-senha de teste"
@@ -207,3 +215,166 @@ def tipos(cliente: TestClient, administrador: None) -> list[int]:
     return [
         t["id"] for t in cliente.get("/api/tipos-de-parte").json() if t["para_irmas"]
     ]
+
+
+# ---------------------------------------------------------------------
+# O campo: territórios, saídas e dirigentes de teste, numa transação isolada
+# ---------------------------------------------------------------------
+
+QUARTA = "2097-03-06"  # isoweekday 3
+QUINTA = "2097-03-07"  # isoweekday 4
+DOMINGO = "2097-03-10"  # isoweekday 7
+
+
+def csrf(cliente: TestClient) -> dict[str, str]:
+    return {CABECALHO: cliente.cookies[COOKIE_CSRF]}
+
+
+@dataclass
+class Cenario:
+    cliente: TestClient
+    t: list[int]  # cinco territórios de teste, na ordem dos números
+    a: int  # dirigentes de teste
+    b: int
+    # A transação isolada em que o campo vive: nunca confirma.
+    conn: psycopg.Connection
+    # A quarta aceita todos menos os dois últimos; o domingo 1 só o quarto.
+    quarta: int
+    domingo1: int
+    # As duas casas do domingo 2: a primeira só aceita t[0] e t[1]; a segunda,
+    # t[2] e t[4].
+    casa_a: int
+    casa_b: int
+
+    def feito(
+        self, territorio: int, quem: int, data: str = QUARTA, **extra: Any
+    ) -> Any:
+        corpo = {
+            "territorio_id": territorio,
+            "data": data,
+            "dirigente_id": quem,
+        } | extra
+        return self.cliente.post(
+            "/api/campo/feitos", json=corpo, headers=csrf(self.cliente)
+        )
+
+    def atribuir(self, saida: int, territorio: int, data: str = QUARTA) -> Any:
+        corpo = {"saida_id": saida, "territorio_id": territorio, "data": data}
+        return self.cliente.post(
+            "/api/campo/atribuicoes", json=corpo, headers=csrf(self.cliente)
+        )
+
+    def estado(self) -> dict[str, Any]:
+        return dict(self.cliente.get("/api/campo").json())
+
+    def maos(self) -> dict[int, tuple[int, int]]:
+        """território -> (dia da semana, posição), só do que está em mãos."""
+        return {
+            a["territorio_id"]: (a["dia_da_semana"], a["posicao"])
+            for a in self.estado()["atribuicoes"]
+        }
+
+    def fila(self) -> list[int]:
+        """Os territórios de teste, do feito há mais tempo ao feito há menos."""
+        return [n["territorio_id"] for n in self.estado()["fila"]]
+
+
+def _criar_saida(cliente: TestClient, **dados: Any) -> int:
+    r = cliente.post("/api/saidas-do-campo", json=dados, headers=csrf(cliente))
+    assert r.status_code == 201, r.text
+    return int(r.json()["id"])
+
+
+@pytest.fixture
+def cenario(
+    cliente: TestClient,
+    administrador: None,
+    criadas: list[int],
+    monkeypatch: pytest.MonkeyPatch,
+) -> Iterator[Cenario]:
+    """Territórios, saídas e dirigentes de teste, e o campo **isolado** do banco real.
+
+    Os territórios, as saídas e os dirigentes são confirmados (as outras rotas os
+    criam), mas tudo o que o `campo` e a `campanha` gravam -- atribuições, feitos --
+    vai para uma transação que **nunca confirma**. Não é cuidado a mais: `atribuir`
+    substitui **tudo** o que o lugar tem em mãos, e num teste que confirma isso
+    fechava o território que o dono tem de verdade, a cada vez que a suíte rodava.
+    Dentro da transação, os territórios reais saem de uso e a campanha em andamento
+    some, e o resultado dos testes não depende do que há no banco.
+    """
+    ids = []
+    for numero in (9101, 9102, 9103, 9104, 9105):
+        r = cliente.post(
+            "/api/territorios", json={"numero": numero}, headers=csrf(cliente)
+        )
+        assert r.status_code == 201, r.text
+        ids.append(r.json()["id"])
+    dirigentes = []
+    for nome in ("Irmão Campo Alfa", "Irmão Campo Beta"):
+        r = cliente.post(
+            "/api/pessoas",
+            json={"nome": nome, "partes": [], "grupo": "irmao", "dirigente": True},
+            headers=csrf(cliente),
+        )
+        assert r.status_code == 201, r.text
+        dirigentes.append(r.json()["id"])
+        criadas.append(r.json()["id"])
+    saidas = [
+        _criar_saida(
+            cliente,
+            dia_da_semana=3,
+            nome="Quarta de teste",
+            modo="todos_menos",
+            territorios=ids[3:],
+        ),
+        _criar_saida(
+            cliente,
+            dia_da_semana=7,
+            posicao=1,
+            nome="Domingo 1 de teste",
+            modo="somente",
+            territorios=[ids[3]],
+        ),
+        _criar_saida(
+            cliente,
+            dia_da_semana=7,
+            posicao=2,
+            nome="Casa A de teste",
+            modo="somente",
+            territorios=[ids[0], ids[1]],
+        ),
+        _criar_saida(
+            cliente,
+            dia_da_semana=7,
+            posicao=2,
+            nome="Casa B de teste",
+            modo="somente",
+            territorios=[ids[2], ids[4]],
+        ),
+    ]
+
+    isolada = psycopg.connect(config.banco_url)
+
+    @contextmanager
+    def conexao_isolada() -> Iterator[psycopg.Connection]:
+        yield isolada
+
+    monkeypatch.setattr(campo, "conexao", conexao_isolada)
+    monkeypatch.setattr(campanha, "conexao", conexao_isolada)
+    with isolada.cursor() as cursor:
+        cursor.execute("DELETE FROM campanha")
+        cursor.execute(
+            "UPDATE atribuicao SET fim = inicio, motivo_do_fim = 'interrompida'"
+            " WHERE fim IS NULL"
+        )
+        cursor.execute("UPDATE territorio SET ativo = false WHERE numero < 9000")
+
+    yield Cenario(cliente, ids, dirigentes[0], dirigentes[1], isolada, *saidas)
+
+    # Antes de `criadas` apagar as pessoas, e dos territórios: a transação isolada
+    # os referencia, e ao desfazê-la não sobra nada deles.
+    isolada.rollback()
+    isolada.close()
+    with conexao() as conn, conn.cursor() as cursor:
+        cursor.execute("DELETE FROM saida_de_campo WHERE id = ANY(%s)", (saidas,))
+        cursor.execute("DELETE FROM territorio WHERE id = ANY(%s)", (ids,))
