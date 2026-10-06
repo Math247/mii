@@ -358,7 +358,7 @@ o ADR 0007. O preparo do notebook está em docs/guias/o-notebook-servidor.md)*
        `up -d --build` (o roteiro completo está em "Subir uma versão nova",
        em docs/guias/o-notebook-servidor.md; o `up --build` não reconstrói a
        imagem da migração)
-9. [ ] Observabilidade, cabeçalhos de segurança, rate limit, varredura de
+9. [x] Observabilidade, cabeçalhos de segurança, rate limit, varredura de
        dependências. **Feitos:** os cabeçalhos de segurança (CSP estrito,
        HSTS, nosniff, X-Frame-Options, Referrer-Policy, Permissions-Policy)
        em `api/app/cabecalhos.py`, a documentação interativa fechada fora
@@ -367,8 +367,9 @@ o ADR 0007. O preparo do notebook está em docs/guias/o-notebook-servidor.md)*
        site (`scripts/vigiar-site.sh`, healthchecks.io). A varredura de
        dependências (`.github/workflows/dependencias.yml`: pip-audit e npm
        audit, no PR que muda dependência e toda segunda-feira; reprova só
-       pelo que vai para produção). **Falta:** mais observabilidade (disco,
-       recursos)
+       pelo que vai para produção). O aviso de disco
+       (`scripts/vigiar-disco.sh`, de hora em hora, healthchecks.io).
+       Memória e CPU ficam para quando houver sintoma
 10. [x] Backup com restauração testada — **pré-requisito** para os dados
         reais irem para o notebook, e não o último passo (ADR 0009).
         `scripts/backup.sh` restaura cada backup num banco temporário
