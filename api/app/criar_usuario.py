@@ -37,7 +37,7 @@ from .config import config
 from .seguranca import gerar_hash
 from .usuarios import normalizar_email
 
-PAPEIS = ("administrador", "consulta")
+PAPEIS = ("administrador", "consulta", "territorio")
 
 
 def perguntar_senha() -> str:

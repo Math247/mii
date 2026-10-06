@@ -26,7 +26,11 @@ from psycopg_pool import PoolTimeout
 from app import pessoas
 from app.banco import conexao
 from app.csrf import CABECALHO
-from app.dependencias import exigir_administrador, exigir_csrf
+from app.dependencias import (
+    exigir_administrador,
+    exigir_csrf,
+    exigir_escrita_do_territorio,
+)
 from app.main import app
 from app.sessoes import COOKIE_CSRF
 
@@ -205,6 +209,7 @@ def test_toda_rota_que_grava_exige_papel_e_csrf() -> None:
 
     conferidas = set()
     faltando = []
+    do_territorio = set()
     for rota in _rotas(app.routes):
         metodos = rota.methods or set()
         if not rota.path.startswith("/api") or rota.path in isentas:
@@ -215,8 +220,16 @@ def test_toda_rota_que_grava_exige_papel_e_csrf() -> None:
         dependencias(chamadas, rota.dependant)
         for metodo in metodos:
             conferidas.add((metodo, rota.path))
-        if exigir_administrador not in chamadas or exigir_csrf not in chamadas:
+        # Exatamente UMA das duas exigências: a do administrador (reunião,
+        # usuários) ou a do território. Nenhuma, ou as duas, é engano.
+        so_um_papel = (exigir_administrador in chamadas) != (
+            exigir_escrita_do_territorio in chamadas
+        )
+        if not so_um_papel or exigir_csrf not in chamadas:
             faltando.append(f"{sorted(metodos)} {rota.path}")
+        if exigir_escrita_do_territorio in chamadas:
+            for metodo in metodos:
+                do_territorio.add((metodo, rota.path))
 
     assert faltando == []
     assert {
@@ -224,6 +237,25 @@ def test_toda_rota_que_grava_exige_papel_e_csrf() -> None:
         ("PUT", "/api/pessoas/{pessoa_id}"),
         ("PUT", "/api/semanas/{data}"),
     } <= conferidas
+    # A lista COMPLETA do que o papel `territorio` pode alterar. Uma rota da
+    # reunião que ganhasse essa exigência por engano, ou uma do campo que a
+    # perdesse, quebra aqui: abrir uma permissão tem de ser um ato
+    # consciente, com esta lista editada de propósito.
+    assert do_territorio == {
+        ("POST", "/api/territorios"),
+        ("PUT", "/api/territorios/{territorio_id}"),
+        ("PUT", "/api/dias-do-campo/{dia}"),
+        ("POST", "/api/saidas-do-campo"),
+        ("PUT", "/api/saidas-do-campo/{saida_id}"),
+        ("PUT", "/api/territorios/{territorio_id}/foto"),
+        ("DELETE", "/api/territorios/{territorio_id}/foto"),
+        ("PUT", "/api/mapa-dos-territorios"),
+        ("DELETE", "/api/mapa-dos-territorios"),
+        ("POST", "/api/campo/feitos"),
+        ("POST", "/api/campo/atribuicoes"),
+        ("POST", "/api/campanha"),
+        ("POST", "/api/campanha/encerrar"),
+    }
 
 
 def test_apagar_uma_pessoa_tem_rota_e_o_resto_esta_em_test_apagar_pessoa(

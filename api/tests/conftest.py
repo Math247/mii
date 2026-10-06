@@ -191,6 +191,23 @@ def administrador(cliente: TestClient, usuario: dict[str, str]) -> Iterator[None
 
 
 @pytest.fixture
+def territorio(cliente: TestClient, usuario: dict[str, str]) -> Iterator[None]:
+    """Uma sessão de quem cuida do território (grava no campo, só lê o resto).
+
+    Como em `consulta`: a conta de teste é rebaixada antes de entrar, só ela
+    (filtrada pelo e-mail), e o `usuario` a apaga no fim.
+    """
+    with conexao() as conn, conn.cursor() as cursor:
+        cursor.execute(
+            "UPDATE usuario SET papel = 'territorio' WHERE email = %s",
+            (usuario["email"],),
+        )
+    _entrar(cliente, usuario)
+    yield
+    cliente.cookies.clear()
+
+
+@pytest.fixture
 def consulta(cliente: TestClient, usuario: dict[str, str]) -> Iterator[None]:
     """Uma sessão de quem só consulta.
 

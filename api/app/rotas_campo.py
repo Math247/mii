@@ -21,7 +21,7 @@ from pydantic import BaseModel, Field, model_validator
 from pydantic_core import PydanticCustomError
 
 from . import campanha, campo
-from .dependencias import ExigeAdministrador, ExigeCsrf, UsuarioAtual
+from .dependencias import ExigeCsrf, ExigeEscritaDoTerritorio, UsuarioAtual
 from .respostas import recusa
 from .territorios import NaoEDirigente, TerritorioInvalido
 
@@ -184,7 +184,9 @@ class FeitoRegistrado(BaseModel):
 
 
 @roteador.post("/feitos", status_code=status.HTTP_201_CREATED)
-def feito(dados: NovoFeito, _: ExigeAdministrador, __: ExigeCsrf) -> FeitoRegistrado:
+def feito(
+    dados: NovoFeito, _: ExigeEscritaDoTerritorio, __: ExigeCsrf
+) -> FeitoRegistrado:
     try:
         r = campo.registrar_feito(
             dados.territorio_id,
@@ -233,7 +235,7 @@ class AtribuicaoFeita(BaseModel):
 
 @roteador.post("/atribuicoes", status_code=status.HTTP_201_CREATED)
 def atribuir(
-    dados: NovaAtribuicao, _: ExigeAdministrador, __: ExigeCsrf
+    dados: NovaAtribuicao, _: ExigeEscritaDoTerritorio, __: ExigeCsrf
 ) -> AtribuicaoFeita:
     try:
         r = campo.atribuir(dados.saida_id, dados.territorio_id, dados.data)
@@ -274,7 +276,9 @@ class NovaCampanha(BaseModel):
 
 
 @roteador_da_campanha.post("", status_code=status.HTTP_201_CREATED)
-def iniciar_campanha(dados: NovaCampanha, _: ExigeAdministrador, __: ExigeCsrf) -> None:
+def iniciar_campanha(
+    dados: NovaCampanha, _: ExigeEscritaDoTerritorio, __: ExigeCsrf
+) -> None:
     try:
         campanha.iniciar(dados.inicio, dados.fim_previsto, dados.nome)
     except campanha.CampanhaEmAndamento as erro:
@@ -287,7 +291,7 @@ class EncerramentoDaCampanha(BaseModel):
 
 @roteador_da_campanha.post("/encerrar", status_code=status.HTTP_204_NO_CONTENT)
 def encerrar_campanha(
-    dados: EncerramentoDaCampanha, _: ExigeAdministrador, __: ExigeCsrf
+    dados: EncerramentoDaCampanha, _: ExigeEscritaDoTerritorio, __: ExigeCsrf
 ) -> None:
     try:
         campanha.encerrar(dados.data)

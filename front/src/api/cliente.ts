@@ -19,8 +19,11 @@
 const COOKIE_CSRF = "__Host-csrf";
 const CABECALHO_CSRF = "X-CSRF-Token";
 
-/** O papel que pode alterar dados. O mesmo nome que o servidor usa. */
+/** O papel que pode alterar tudo. O mesmo nome que o servidor usa. */
 export const PAPEL_ADMINISTRADOR = "administrador";
+
+/** O papel que altera só o território e apenas vê a reunião. */
+export const PAPEL_TERRITORIO = "territorio";
 
 export type Usuario = {
   nome: string;

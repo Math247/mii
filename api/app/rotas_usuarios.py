@@ -30,7 +30,7 @@ roteador = APIRouter(
     prefix="/api", tags=["usuarios"], dependencies=[Depends(_sem_cache)]
 )
 
-Papel = Literal["administrador", "consulta"]
+Papel = Literal["administrador", "consulta", "territorio"]
 
 
 class UsuarioResposta(BaseModel):

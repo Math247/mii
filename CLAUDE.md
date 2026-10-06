@@ -444,10 +444,16 @@ requisitos em docs/requisitos-do-territorio.md)*
   um modelo salvo e enviar pelo próprio celular. Se voltar, a saída
   gratuita é o link `wa.me`, que abre o WhatsApp com o texto já escrito
   para a irmã e deixa o envio com o dono.
-- **Permissões por tela para quem é convidado.** Hoje o convite dá acesso
-  a tudo (decisão do dono em 06/10/2026, para quem vai usar o Mii com ele).
-  Mais adiante, dar a cada pessoa acesso só ao que ela vai usar. A
-  administração de usuários e os convites já existem (#35).
+- **Permissões mais finas para quem é convidado.** Há três papéis desde
+  07/10/2026: `administrador` (altera tudo), `territorio` (altera só o campo
+  e apenas vê a reunião: os irmãos que cuidam do território) e `consulta`
+  (só vê). A trava é por papel, em duas dependências do servidor
+  (`ExigeAdministrador` e `ExigeEscritaDoTerritorio`), e um teste estrutural
+  lista exatamente as rotas que o `territorio` altera, então abrir uma
+  permissão é um ato consciente. A marca de dirigente no cadastro do irmão
+  continua só do administrador (decisão do dono). Se um dia for preciso
+  limitar por tela dentro de um papel, é a próxima camada; a administração
+  de usuários e os convites já existem (#35).
 - **A fila do rodízio das irmãs.** O dono notou uma irmã na 2ª posição;
   no banco de desenvolvimento ela aparece em 1º (nunca fez, e desempata por
   ordem alfabética com outra que também nunca fez). Esperando o dono dizer
