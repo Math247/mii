@@ -1017,6 +1017,153 @@ resto do Drive, mas não que apague a própria pasta. O Drive guarda as versões
 apagadas por um tempo, e um backup manual de vez em quando num pendrive é a
 segunda linha de defesa.
 
+## 12. No ar: o domínio, o Cloudflare Tunnel e o HTTPS
+
+Até aqui o Mii só era visto de dentro de casa ou por um endereço temporário.
+Este passo põe o Mii num endereço que não muda, com HTTPS, sem abrir nenhuma
+porta do roteador.
+
+**O domínio.** Foi registrado no Registro.br (`.com.br`, cerca de R$ 40 por
+ano, em nome de uma pessoa física, só com CPF). Dois cuidados: use uma senha
+longa e única na conta, com autenticação em dois fatores se ela existir, porque
+quem controla o domínio controla para onde o endereço aponta; e saiba que o
+**nome do titular e o e-mail do contato técnico são públicos** (o CPF aparece
+mascarado, e o endereço, só o país). Consulte o que um registro expõe sem
+entrar na conta: `https://rdap.registro.br/domain/SEU-DOMINIO`. O nome do
+domínio também é público por outro caminho: todo certificado HTTPS emitido
+fica num registro aberto, então não ponha nele nada que identifique a
+congregação ou as pessoas.
+
+**O DNS na Cloudflare.** O Cloudflare Tunnel exige que o domínio use os
+servidores de nome da Cloudflare, e o plano gratuito basta. Em
+`dash.cloudflare.com`, **Add a Site**, o domínio, plano **Free**. Ela mostra dois
+servidores de nome (`algo.ns.cloudflare.com`) e lista os registros que
+encontrou. Num domínio novo, o Registro.br já cria três registros de e-mail
+(um MX nulo, um SPF `-all` e um DMARC `reject`) que **fecham o domínio para
+falsificação de remetente**: deixe-os como estão. Depois, no painel do
+Registro.br, **Alterar servidores DNS** e troque os dois servidores pelos da
+Cloudflare. **Não ligue o DNSSEC ainda.**
+
+**A espera:** um domínio recém-registrado não aceita servidores de nome
+externos de imediato. O painel avisa quanto falta (foram cerca de duas horas)
+e a troca só é aceita depois disso. Para acompanhar sem o painel:
+
+```
+dig +short NS SEU-DOMINIO @1.1.1.1
+```
+
+Quando mostrar os dois servidores da Cloudflare, a delegação pegou, e a
+Cloudflare passa a zona para **Ativo** (há um botão para verificar na hora).
+
+**O túnel.** No painel da Cloudflare, o túnel é um recurso da **conta**, e não
+do domínio: o menu do domínio (o que tem **Back to Domains** no topo) não o
+tem. Saia dele, e em **Rede** → **Túneis**: **Criar um túnel**, tipo
+**Cloudflared**, um nome, ambiente **Docker**. A tela mostra um comando com o
+**token** depois de `--token`; ele é um segredo, e é só ele que se copia. Quem
+tem o token pode montar um túnel próprio e receber o tráfego do domínio. No
+servidor, guarde-o num arquivo **à parte** do `.env`, sem passar pelo
+histórico do shell:
+
+```
+cd ~/mii
+umask 077
+read -rs -p "Cole o token e dê Enter: " T; echo
+printf 'TUNNEL_TOKEN=%s\n' "$T" > .env.tunel; unset T
+ls -l .env.tunel
+```
+
+O arquivo é à parte porque o `.env` inteiro é carregado no container da API:
+com o token lá dentro, quem tomasse a API poderia usar o túnel. O Compose de
+produção entrega o `.env.tunel` só ao serviço `tunel`, que usa uma versão
+**fixa** do `cloudflared`. O `.gitignore` já cobre `.env.*`.
+
+O assistente da Cloudflare só deixa avançar depois que **um conector se
+conecta**, e o conector é justamente o serviço `tunel` do Compose. Então
+suba-o antes de continuar:
+
+```
+git switch main && git pull
+docker compose -f docker-compose.producao.yml up -d --build
+docker compose -f docker-compose.producao.yml logs --tail 15 tunel
+```
+
+O log tem de trazer `Registered tunnel connection` (normalmente quatro
+vezes), e a lista de túneis na Cloudflare mostra o túnel **Íntegro**, com a
+versão fixada e **Nenhuma rota**. A rota é o que falta: **Adicionar uma rota**
+→ **Aplicativo publicado** (as outras opções são para redes privadas e Workers).
+Subdomínio em branco para o domínio raiz, ou o que você escolher; **tipo
+`HTTP`; URL `http://app:8000`**. O `http://` é obrigatório no campo, e é HTTP e
+não HTTPS porque o trecho do `cloudflared` até a API acontece dentro da rede do
+Docker, onde a API não tem certificado: o HTTPS do visitante termina na
+Cloudflare. A Cloudflare cria sozinha o registro DNS.
+
+**O HTTPS: um redirecionamento que não vem de graça.** Logo depois de
+funcionar, `curl -s -o /dev/null -w '%{http_code}' http://SEU-DOMINIO/`
+respondeu **200**: o site abria em HTTP puro, sem redirecionar. O login e o
+cookie ficam sem proteção nessa conexão, e o HSTS só vale depois de o
+navegador ter visitado por HTTPS uma vez. A correção é uma chave:
+**SSL/TLS** → **Certificados de borda** → **Sempre usar HTTPS**. A tela
+parecida, **Visão geral**, é só o modo de criptografia entre a Cloudflare e a
+origem, e **não precisa mudar** com o túnel. **Não ligue o HSTS da
+Cloudflare**: o Mii já envia o próprio cabeçalho, e dois só atrapalham.
+
+**Conferir de fora**, sem o navegador, que é o que mais pega surpresa:
+
+```
+curl -s -D - -o /dev/null https://SEU-DOMINIO/ | grep -i -E '^(HTTP|strict|content-security|x-)'
+for p in /docs /redoc /openapi.json; do curl -s -o /dev/null -w "$p %{http_code} %{content_type}\n" https://SEU-DOMINIO$p; done
+curl -s -L -o /dev/null -w 'passos: %{num_redirects} final: %{http_code}\n' http://SEU-DOMINIO/
+```
+
+Os cabeçalhos de segurança têm de estar todos lá; `/docs`, `/redoc` e
+`/openapi.json` têm de devolver a página do React (`text/html`), e não o
+Swagger; e o HTTP tem de dar um único redirecionamento e terminar em 200.
+
+**O console do navegador (F12), depois do login.** Três mensagens apareceram, e
+só uma é do Mii:
+
+- `api/eu` com **401**, duas vezes: é a tela perguntando "tem sessão?" ao abrir.
+  Esperado.
+- **O beacon do Web Analytics da Cloudflare**, bloqueado pelo CSP
+  (`script-src 'self'`). A Cloudflare injeta esse script no HTML para
+  navegadores reais, e o `curl` não o vê. O CSP faz o que deve, e como o script
+  é bloqueado, não coleta nada. Para tirar a linha do console, desligue o Web
+  Analytics do domínio; **não afrouxe o CSP**.
+- **Catorze violações de `font-src`**: eram de uma extensão do navegador, e não
+  do Mii (o CSS e o JS servidos não têm nenhuma fonte). Numa janela anônima,
+  onde as extensões ficam desligadas, sumiram.
+
+**O limite de tentativas, atrás do túnel.** É o teste que prova o
+`MII_PROXIES_CONFIAVEIS`: com o túnel na frente, toda requisição chega do
+container do `cloudflared`, e a API só descobre o visitante lendo o
+`X-Forwarded-For`. De um computador, dez logins errados de um e-mail inventado
+(o domínio `.invalid` nunca existe, e a conta de verdade não é tocada):
+
+```
+for i in $(seq 1 13); do curl -s -o /dev/null -w '%{http_code}\n' -X POST https://SEU-DOMINIO/api/login -H 'Content-Type: application/json' -d '{"email":"teste@exemplo.invalid","senha":"errada"}'; done
+```
+
+Saíram dez `401` e, da décima primeira em diante, `429`, com `Retry-After` de
+cerca de quinze minutos. Depois, **do celular, no 4G e com o Wi-Fi desligado**
+(outro endereço), o login com a conta de verdade **entrou normalmente**. Esse
+segundo passo é o que decide: se o celular também fosse recusado, todo o tráfego
+do túnel estaria caindo no mesmo balde, e qualquer pessoa trancaria o Mii para
+todos errando dez vezes. Enquanto o teste vale, o computador usado fica sem
+conseguir entrar por uns quinze minutos; quem já está logado continua.
+
+**O que ainda falta depois de estar no ar:**
+
+- **O DNSSEC**, por último. Um registro DS errado no Registro.br faz o domínio
+  deixar de resolver para quem valida DNSSEC, e junto com o túnel ficaria difícil
+  saber o que quebrou. Na Cloudflare, em DNS → Configurações → DNSSEC, ativar e
+  copiar o registro DS; no Registro.br, publicá-lo no domínio.
+- **Reiniciar o servidor** (`sudo reboot`), digitar a senha do disco no teclado
+  e ver o banco, a API, o túnel e o timer do backup voltarem sozinhos.
+- Conferir o primeiro **backup automático** (passo 11).
+- Desligar o **Web Analytics** da Cloudflare, e ligar o monitoramento de
+  **transparência de certificado**, que avisa por e-mail quando alguém emite um
+  certificado para o domínio.
+
 ## Quando mudar de casa
 
 O dono vai se mudar na virada do ano, e a boa notícia é que o Mii quase
@@ -1063,12 +1210,15 @@ com o capítulo de cada um:
 1. **O Mii no notebook, só na rede de casa.** Feito: é o passo 9 acima,
    com o Compose de produção e o acesso por túnel SSH.
 2. **Um teste com Quick Tunnel.** Feito: é o passo 10 acima. O teste do
-   limite de tentativas pelo túnel, que fecha a conferência do
-   `MII_PROXIES_CONFIAVEIS`, ainda não foi feito.
+   limite de tentativas, que fecha a conferência do `MII_PROXIES_CONFIAVEIS`,
+   foi feito já pelo túnel definitivo (passo 12).
 3. **O backup, com a restauração testada** (item 10). Feito: é o passo 11
    acima, com a cópia criptografada no Drive e a restauração provada a partir
    dele. Faltam o aviso de falha e a limpeza do Drive.
-4. **O domínio e o Tunnel definitivo.** Com o domínio escolhido e no DNS
-   da Cloudflare, o `cloudflared` vira um serviço do sistema, e o Mii
-   ganha o endereço que não muda.
-5. **Os dados reais**, e o Mii passa a ser usado de verdade.
+4. **O domínio e o Tunnel definitivo.** Feito: é o passo 12 acima. O
+   `cloudflared` roda como serviço do Compose, e o Mii tem um endereço que não
+   muda. O teste do limite de tentativas pelo túnel passou.
+5. **Os dados reais.** Copiados para o servidor (dump do banco do computador,
+   restaurado numa transação só e conferido por contagem de linhas). Faltam o
+   DNSSEC, o teste de reinício do servidor e a conferência do primeiro backup
+   automático antes de o Mii ser a única cópia.
