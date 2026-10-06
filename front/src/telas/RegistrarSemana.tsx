@@ -45,7 +45,7 @@ import {
   resumoDaMontagem,
   rotuloDaLinha,
 } from "../estrutura";
-import { diaDaSemana, quartaDaSemana, somarDias, textoDoEvento } from "../eventos";
+import { quartaDaSemana, somarDias, textoDoEvento } from "../eventos";
 import { chaveDoPar, conjuntoDePares, ordenarPelaFila } from "../fila";
 import { juntarNomes } from "../grupos";
 import { useTelaLarga } from "../largura";
@@ -495,6 +495,9 @@ function Formulario({
   // reunião, etiqueta). É só informação: se não carregar, a tela segue
   // sem ela, e nada bloqueia.
   const [eventoDaSemana, setEventoDaSemana] = useState<Evento | null>(null);
+  // A data que a pessoa escolheu e que não era quarta-feira: a tela a levou
+  // para a quarta e diz por quê.
+  const [dataAjustada, setDataAjustada] = useState<string | null>(null);
   useEffect(() => {
     setEventoDaSemana(null);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(data)) return;
@@ -502,7 +505,15 @@ function Formulario({
     let atual = true;
     listarEventos(quarta, quarta)
       .then((lista) => {
-        if (atual) setEventoDaSemana(lista[0] ?? null);
+        if (!atual) return;
+        const evento = lista[0] ?? null;
+        setEventoDaSemana(evento);
+        // A reunião só sai da quarta por um evento: se a semana tem uma
+        // reunião em outro dia, é nesse dia que a data cai.
+        if (evento?.tipo === "muda_dia" && evento.dia && data === quarta) {
+          setData(evento.dia);
+          setDataAjustada(null);
+        }
       })
       .catch(() => {});
     return () => {
@@ -1566,6 +1577,7 @@ function Formulario({
     // teste conseguiria distinguir do primeiro.
     origem.current = null;
     setData("");
+    setDataAjustada(null);
     setPartes(inicial(todosOsTipos));
     setErros({});
     setNova(null);
@@ -1706,6 +1718,10 @@ function Formulario({
           <label className={campos.rotulo} htmlFor="data">
             Data da reunião
           </label>
+          <p className={campos.apoio}>
+            Quarta-feira. Só muda quando a semana tem um evento de reunião em outro dia
+            ou sem reunião, em <Link to="/eventos">Eventos</Link>.
+          </p>
           {/* Como no Hourglass: setas para a semana anterior e a próxima, em
               volta da data. Sem data, a primeira seta leva à quarta-feira da
               semana de hoje (ou à anterior). */}
@@ -1723,10 +1739,7 @@ function Formulario({
               type="date"
               className={`${campos.campo} ${estilo.data}`}
               value={data}
-              onChange={(evento) => {
-                setData(evento.target.value);
-                setAviso(null);
-              }}
+              onChange={(evento) => escolherData(evento.target.value)}
               aria-invalid={erros.data ? true : undefined}
               aria-describedby={[erros.data && `${idData}-erro`, `${idData}-situacao`]
                 .filter(Boolean)
@@ -1759,13 +1772,15 @@ function Formulario({
                 substitui o registro.
               </p>
             )}
+            {dataAjustada && (
+              <p className={estilo.jaRegistrada}>
+                A reunião é na quarta-feira, então a data foi para {dataCurta(data)}.
+                Para outro dia, cadastre um evento em Eventos.
+              </p>
+            )}
             {eventoDaSemana && (
               <p className={estilo.jaRegistrada}>
                 Esta semana tem um evento: {textoDoEvento(eventoDaSemana)}.
-                {eventoDaSemana.tipo === "muda_dia" &&
-                  eventoDaSemana.dia &&
-                  eventoDaSemana.dia !== data &&
-                  ` A reunião é na ${diaDaSemana(eventoDaSemana.dia)}; a data escolhida é outra.`}
                 {eventoDaSemana.tipo === "sem_reuniao" &&
                   " Você pode registrar mesmo assim."}
               </p>
@@ -2006,18 +2021,34 @@ function Formulario({
   // diferente para cada largura, girar o celular através dos 64rem
   // remontaria o formulário inteiro, e o foco e o `<details>` aberto se
   // perderiam.
-  /** Anda uma semana (7 dias) para trás ou para a frente a partir da data. */
+  /**
+   * A reunião é sempre na quarta-feira: qualquer data escolhida vai para a
+   * quarta da semana dela. Só um evento (reunião em outro dia) muda isso, e
+   * então o efeito acima leva a data ao dia do evento.
+   */
+  function escolherData(valor: string) {
+    setAviso(null);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(valor)) {
+      setDataAjustada(null);
+      setData(valor);
+      return;
+    }
+    const quarta = quartaDaSemana(valor);
+    setDataAjustada(valor !== quarta ? valor : null);
+    setData(quarta);
+  }
+
+  /** Anda uma semana para trás ou para a frente, de quarta em quarta. */
   function irParaSemana(sentido: -1 | 1) {
     const valida = /^\d{4}-\d{2}-\d{2}$/.test(data);
     const estaSemana = quartaDaSemana(hojeLocal());
-    setData(
+    escolherData(
       valida
-        ? somarDias(data, 7 * sentido)
+        ? somarDias(quartaDaSemana(data), 7 * sentido)
         : sentido > 0
           ? estaSemana
           : somarDias(estaSemana, -7),
     );
-    setAviso(null);
   }
 
   return (

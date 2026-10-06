@@ -52,6 +52,8 @@ let semanas: Map<string, Parte[]>;
 let papel: string;
 let falhasDaSemana: number;
 let falharFila: boolean;
+/** Os eventos da semana que a API devolve (reunião em outro dia, sem reunião). */
+let eventosDaApi: unknown[];
 let falharPares: boolean;
 // Enquanto for uma promessa pendente, a resposta dos pares espera por ela.
 // É o que deixa o teste olhar a tela no instante entre o pedido e a
@@ -386,6 +388,7 @@ beforeEach(() => {
   papel = "administrador";
   falhasDaSemana = 0;
   falharFila = false;
+  eventosDaApi = [];
   falharPares = false;
   segurarPares = null;
   falharSugestao = false;
@@ -419,7 +422,7 @@ beforeEach(() => {
       if (endereco.pathname === "/api/no-mes") {
         return json(noMesFalso(endereco.searchParams.get("em") ?? ""));
       }
-      if (endereco.pathname === "/api/eventos") return json([]);
+      if (endereco.pathname === "/api/eventos") return json(eventosDaApi);
       if (endereco.pathname === "/api/ausentes") {
         const em = endereco.searchParams.get("em");
         return json(
@@ -3365,6 +3368,58 @@ describe("a parte de irmão", () => {
     expect(
       within(linha("Explicando suas crenças")).getByText("nenhuma vez"),
     ).toBeInTheDocument();
+  });
+});
+
+describe("a data é sempre uma quarta-feira", () => {
+  const usuario = userEvent.setup();
+
+  it("uma data de outro dia vai para a quarta da semana e diz por quê", async () => {
+    const data = (await abrirSemana()) as HTMLInputElement;
+    fireEvent.change(data, { target: { value: "2026-09-22" } }); // terça
+    expect(data).toHaveValue("2026-09-23");
+    expect(
+      await screen.findByText(/A reunião é na quarta-feira, então a data foi para/),
+    ).toBeInTheDocument();
+  });
+
+  it("uma quarta não leva aviso nenhum", async () => {
+    const data = (await abrirSemana()) as HTMLInputElement;
+    fireEvent.change(data, { target: { value: "2026-09-23" } });
+    expect(data).toHaveValue("2026-09-23");
+    expect(screen.queryByText(/então a data foi para/)).toBeNull();
+  });
+
+  it("uma semana com a reunião em outro dia leva a data a esse dia", async () => {
+    eventosDaApi = [
+      { semana: "2026-09-23", tipo: "muda_dia", dia: "2026-09-22", descricao: null },
+    ];
+    const data = (await abrirSemana()) as HTMLInputElement;
+    fireEvent.change(data, { target: { value: "2026-09-23" } });
+    await waitFor(() => expect(data).toHaveValue("2026-09-22"));
+    expect(screen.queryByText(/então a data foi para/)).toBeNull();
+  });
+
+  it("a semana sem reunião continua na quarta, com o aviso do evento", async () => {
+    eventosDaApi = [
+      { semana: "2026-09-23", tipo: "sem_reuniao", dia: null, descricao: "Assembleia" },
+    ];
+    const data = (await abrirSemana()) as HTMLInputElement;
+    fireEvent.change(data, { target: { value: "2026-09-25" } });
+    expect(data).toHaveValue("2026-09-23");
+    expect(await screen.findByText(/Sem reunião — Assembleia/)).toBeInTheDocument();
+  });
+
+  it("as setas andam de quarta em quarta, mesmo saindo do dia de um evento", async () => {
+    eventosDaApi = [
+      { semana: "2026-09-23", tipo: "muda_dia", dia: "2026-09-22", descricao: null },
+    ];
+    const data = (await abrirSemana()) as HTMLInputElement;
+    fireEvent.change(data, { target: { value: "2026-09-23" } });
+    await waitFor(() => expect(data).toHaveValue("2026-09-22"));
+    eventosDaApi = [];
+    await usuario.click(screen.getByRole("button", { name: "Próxima semana" }));
+    expect(data).toHaveValue("2026-09-30");
   });
 });
 
