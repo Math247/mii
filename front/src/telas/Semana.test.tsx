@@ -14,6 +14,7 @@ import { App } from "../App";
 import type { Parte, Pessoa } from "../api/cliente";
 import { hojeLocal } from "../ausencias";
 import { dataDaFila } from "../datas";
+import { dataInicialDaReuniao } from "../reuniao";
 
 /**
  * Testes de Registrar semana e da página da irmã.
@@ -3368,6 +3369,31 @@ describe("a parte de irmão", () => {
     expect(
       within(linha("Explicando suas crenças")).getByText("nenhuma vez"),
     ).toBeInTheDocument();
+  });
+});
+
+describe("a abertura da tela", () => {
+  it("abre já na data da reunião da semana, e a semana com evento leva ao dia dele", async () => {
+    vi.mocked(dataInicialDaReuniao).mockReturnValue("2026-09-23");
+    try {
+      const data = (await abrirSemana()) as HTMLInputElement;
+      expect(data).toHaveValue("2026-09-23");
+    } finally {
+      vi.mocked(dataInicialDaReuniao).mockReturnValue("");
+    }
+  });
+
+  it("com a reunião da semana em outro dia, abre nesse dia", async () => {
+    vi.mocked(dataInicialDaReuniao).mockReturnValue("2026-09-23");
+    eventosDaApi = [
+      { semana: "2026-09-23", tipo: "muda_dia", dia: "2026-09-22", descricao: null },
+    ];
+    try {
+      const data = (await abrirSemana()) as HTMLInputElement;
+      await waitFor(() => expect(data).toHaveValue("2026-09-22"));
+    } finally {
+      vi.mocked(dataInicialDaReuniao).mockReturnValue("");
+    }
   });
 });
 

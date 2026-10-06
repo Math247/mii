@@ -8,3 +8,10 @@
  * está na tela quando falham.
  */
 import "@testing-library/jest-dom/vitest";
+
+import { vi } from "vitest";
+
+// A data inicial de Registrar semana depende do relógio. Os testes a mantêm
+// vazia (cada um digita a sua); o teste da abertura a liga com
+// `vi.mocked(dataInicialDaReuniao).mockReturnValue(...)`.
+vi.mock("../reuniao", () => ({ dataInicialDaReuniao: vi.fn(() => "") }));

@@ -50,6 +50,7 @@ import { chaveDoPar, conjuntoDePares, ordenarPelaFila } from "../fila";
 import { juntarNomes } from "../grupos";
 import { useTelaLarga } from "../largura";
 import { ordenarPorNome } from "../ordenar";
+import { dataInicialDaReuniao } from "../reuniao";
 import {
   anuncioDaOutra,
   citarPartes,
@@ -455,7 +456,7 @@ function Formulario({
 }) {
   const tipos = todosOsTipos.filter((t) => t.ativo);
   const tipoPorId = new Map(todosOsTipos.map((t) => [t.id, t]));
-  const [data, setData] = useState("");
+  const [data, setData] = useState(dataInicialDaReuniao);
   // Função, e não valor: `inicial()` numa expressão rodaria a cada desenho.
   const [partes, setPartes] = useState<Rascunho[]>(() => inicial(todosOsTipos));
   // O que se sabe sobre a data escolhida: se ainda está sendo conferida,
