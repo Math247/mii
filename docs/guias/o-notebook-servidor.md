@@ -1186,12 +1186,12 @@ conseguir entrar por uns quinze minutos; quem já está logado continua.
 
 **O que ainda falta depois de estar no ar:**
 
-- **O DNSSEC**, por último. Um registro DS errado no Registro.br faz o domínio
-  deixar de resolver para quem valida DNSSEC, e junto com o túnel ficaria difícil
-  saber o que quebrou. Na Cloudflare, em DNS → Configurações → DNSSEC, ativar e
-  copiar o registro DS; no Registro.br, publicá-lo no domínio.
-- **Reiniciar o servidor** (`sudo reboot`), digitar a senha do disco no teclado
-  e ver o banco, a API, o túnel e o timer do backup voltarem sozinhos.
+- **O DNSSEC e o reinício do servidor: feitos em 06/10/2026.** O DNSSEC ficou
+  ativo (a Cloudflare mostrou "protegido"); o Registro.br pede só a **Keytag** e o
+  **Digest**, e deduz o resto. Se um dia for preciso desfazer, remova **primeiro**
+  o DS no Registro.br e só depois desative na Cloudflare; o inverso deixa um DS
+  apontando para chaves que já não existem. No reinício, com a senha do disco
+  digitada, o banco, a API, o túnel e o timer voltaram sozinhos.
 - Conferir o primeiro **backup automático** (passo 11).
 - Desligar o **Web Analytics** da Cloudflare, e ligar o monitoramento de
   **transparência de certificado**, que avisa por e-mail quando alguém emite um
@@ -1287,11 +1287,10 @@ com o capítulo de cada um:
    foi feito já pelo túnel definitivo (passo 12).
 3. **O backup, com a restauração testada** (item 10). Feito: é o passo 11
    acima, com a cópia criptografada no Drive e a restauração provada a partir
-   dele. Faltam o aviso de falha e a limpeza do Drive.
+   dele. O aviso de falha e a limpeza do Drive também estão feitos.
 4. **O domínio e o Tunnel definitivo.** Feito: é o passo 12 acima. O
    `cloudflared` roda como serviço do Compose, e o Mii tem um endereço que não
    muda. O teste do limite de tentativas pelo túnel passou.
 5. **Os dados reais.** Copiados para o servidor (dump do banco do computador,
-   restaurado numa transação só e conferido por contagem de linhas). Faltam o
-   DNSSEC, o teste de reinício do servidor e a conferência do primeiro backup
-   automático antes de o Mii ser a única cópia.
+   restaurado numa transação só e conferido por contagem de linhas). Falta a
+   conferência do primeiro backup automático antes de o Mii ser a única cópia.

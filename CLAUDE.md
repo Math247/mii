@@ -350,9 +350,10 @@ Ubuntu Server e Docker Compose, exposto pelo Cloudflare Tunnel; substitui
 o ADR 0007. O preparo do notebook está em docs/guias/o-notebook-servidor.md)*
 8. [x] Hospedagem, deploy e ambientes no notebook: o Mii está no ar em
        `miiracle.com.br` (Registro.br, DNS e Cloudflare Tunnel, plano
-       gratuito; o único custo é o domínio), com os dados reais. Falta,
-       antes de ser a única cópia, o DNSSEC, o teste de reinício do
-       servidor e o primeiro backup automático conferido. O deploy ainda é
+       gratuito; o único custo é o domínio), com os dados reais. O DNSSEC
+       está ativo e o teste de reinício do servidor foi feito (06/10/2026).
+       Falta, antes de ser a única cópia, o primeiro backup automático
+       conferido. O deploy ainda é
        manual: `git pull`, `build migracao`, a migração e só então
        `up -d --build` (o roteiro completo está em "Subir uma versão nova",
        em docs/guias/o-notebook-servidor.md; o `up --build` não reconstrói a
