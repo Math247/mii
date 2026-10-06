@@ -6,22 +6,16 @@ import { Campanha } from "./Campanha";
 
 type Pedido = { metodo: string; caminho: string; corpo?: Record<string, unknown> };
 let pedidos: Pedido[];
-let rodada: unknown;
+let campo: unknown;
 
 const json = (corpo: unknown, status = 200) =>
   new Response(JSON.stringify(corpo), { status });
 
-const SEM_CAMPANHA = {
-  campanha: null,
-  rodada_id: null,
-  inicio: null,
-  feitos: [],
-  atribuicoes: [],
-};
+const SEM_CAMPANHA = { campanha: null, atribuicoes: [], fila: [] };
 
 beforeEach(() => {
   pedidos = [];
-  rodada = SEM_CAMPANHA;
+  campo = SEM_CAMPANHA;
   vi.stubGlobal(
     "fetch",
     vi.fn(async (caminho: string, opcoes: RequestInit = {}) => {
@@ -29,7 +23,7 @@ beforeEach(() => {
       const corpo =
         typeof opcoes.body === "string" ? JSON.parse(opcoes.body) : undefined;
       pedidos.push({ metodo, caminho, corpo });
-      if (caminho === "/api/rodada") return json(rodada);
+      if (caminho === "/api/campo") return json(campo);
       if (caminho === "/api/campanha") return json({}, 201);
       if (caminho === "/api/campanha/encerrar")
         return new Response(null, { status: 204 });
@@ -51,19 +45,14 @@ function abrir(podeAlterar = true) {
 }
 
 describe("a campanha", () => {
-  it("iniciar uma campanha pede confirmação e manda o fim pela duração", async () => {
+  it("iniciar uma campanha manda o fim pela duração, sem pausar nada", async () => {
     abrir();
     const usuario = userEvent.setup();
-    await screen.findByText(/A rodada em andamento fica em pausa/);
+    await screen.findByText(/A campanha não pausa nada/);
     await usuario.clear(screen.getByLabelText("Início"));
     await usuario.type(screen.getByLabelText("Início"), "2026-10-06");
     await usuario.selectOptions(screen.getByLabelText("Duração"), "Dois meses");
     await usuario.click(screen.getByRole("button", { name: "Iniciar campanha" }));
-    // Ainda não chamou a API: falta a confirmação.
-    expect(pedidos.some((p) => p.caminho === "/api/campanha")).toBe(false);
-    await usuario.click(
-      screen.getByRole("button", { name: "Sim, iniciar a campanha" }),
-    );
     const criacao = pedidos.find((p) => p.caminho === "/api/campanha");
     expect(criacao?.corpo).toEqual({
       inicio: "2026-10-06",
@@ -72,24 +61,17 @@ describe("a campanha", () => {
     });
   });
 
-  it("com campanha em andamento mostra a rodada pausada e permite encerrar", async () => {
-    rodada = {
+  it("com campanha em andamento diz o que ela muda e permite encerrar", async () => {
+    campo = {
       ...SEM_CAMPANHA,
-      rodada_id: 9,
-      inicio: "2026-10-06",
-      campanha: {
-        nome: "Memorial",
-        inicio: "2026-10-06",
-        fim_previsto: "2026-11-06",
-        pausada_desde: "2026-09-01",
-        pausada_feitos: 12,
-      },
+      campanha: { nome: "Memorial", inicio: "2026-10-06", fim_previsto: "2026-11-06" },
     };
     abrir();
     expect(
       await screen.findByRole("heading", { name: "Campanha: Memorial" }),
     ).toBeInTheDocument();
-    expect(screen.getByText(/12 territórios feitos/)).toBeInTheDocument();
+    expect(screen.getByText(/vêm primeiro na fila/)).toBeInTheDocument();
+    expect(screen.queryByText(/rodada/i)).toBeNull();
     // Com campanha em andamento, não se inicia outra.
     expect(screen.queryByRole("button", { name: "Iniciar campanha" })).toBeNull();
     const usuario = userEvent.setup();

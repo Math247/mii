@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useState } from "react";
 import {
-  buscarRodada,
+  buscarCampo,
   type DiaDoCampo,
   type Dirigente,
-  type EstadoDaRodada,
+  type EstadoDoCampo,
   type FotosExistentes,
   listarDiasDoCampo,
   listarDirigentes,
   listarFotos,
+  listarSaidas,
   listarTerritorios,
+  type Saida,
   type Territorio,
 } from "../api/cliente";
 
@@ -23,25 +25,27 @@ export const DIAS = [
 ];
 
 export const AVISOS: Record<string, string> = {
-  ja_feito: "Este território já foi feito nesta rodada.",
-  com_outro: "Este território está em mãos em outro dia.",
+  com_outro: "Este território está em mãos em outra saída.",
+  fora_do_grupo:
+    "Esta saída não usa este território, pelo que foi cadastrado para ela.",
   fora_da_ordem:
-    "O Mii proporia outro território para este dia, pela ordem da rodada e pelas preferências.",
+    "O Mii proporia outro território para esta saída: o feito há mais tempo entre os que ela aceita.",
 };
 
 /**
- * O estado da rodada que a tela Território reparte entre os seus cartões (a
- * semana do campo, a mensagem de segunda, o registro de um território feito).
- * Carrega tudo de uma vez, e cada cartão recarrega depois de agir.
+ * O estado do campo que a tela Território reparte entre os seus cartões (a
+ * semana do campo, a mensagem de segunda, o registro de um território feito, a
+ * fila). Carrega tudo de uma vez, e cada cartão recarrega depois de agir.
  */
-export function useRodada() {
+export function useCampo() {
   const [territorios, setTerritorios] = useState<Territorio[]>([]);
   // Com os fora de uso: a mensagem de segunda ainda precisa do número de um
   // território que saiu de uso com o dia em mãos.
   const [todosOsTerritorios, setTodosOsTerritorios] = useState<Territorio[]>([]);
   const [dirigentes, setDirigentes] = useState<Dirigente[]>([]);
   const [dias, setDias] = useState<DiaDoCampo[]>([]);
-  const [rodada, setRodada] = useState<EstadoDaRodada | null>(null);
+  const [saidas, setSaidas] = useState<Saida[]>([]);
+  const [campo, setCampo] = useState<EstadoDoCampo | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [recado, setRecado] = useState<string | null>(null);
   const [fotos, setFotos] = useState<FotosExistentes>({
@@ -51,21 +55,23 @@ export function useRodada() {
 
   const carregar = useCallback(async () => {
     try {
-      const [t, d, di, r] = await Promise.all([
+      const [t, d, di, sa, c] = await Promise.all([
         listarTerritorios(),
         listarDirigentes(),
         listarDiasDoCampo(),
-        buscarRodada(),
+        listarSaidas(),
+        buscarCampo(),
       ]);
       setTerritorios(t.filter((x) => x.ativo));
       setTodosOsTerritorios(t);
       setDirigentes(d.filter((x) => x.dirigente));
       setDias(di);
-      setRodada(r);
+      setSaidas(sa);
+      setCampo(c);
     } catch {
-      setErro("Não foi possível carregar a rodada.");
+      setErro("Não foi possível carregar o campo.");
     }
-    // As fotos são um complemento: se não carregarem, a rodada segue.
+    // As fotos são um complemento: se não carregarem, o campo segue.
     try {
       setFotos(await listarFotos());
     } catch {
@@ -89,15 +95,12 @@ export function useRodada() {
     return `${DIAS[dia - 1]}${nomes.length ? ` (${nomes.join(" e ")})` : ""}`;
   };
 
-  const feitos = new Map((rodada?.feitos ?? []).map((f) => [f.territorio_id, f]));
-  const emMaos = rodada?.atribuicoes ?? [];
+  const emMaos = campo?.atribuicoes ?? [];
 
-  function depoisDeRegistrar(r: { rodada_encerrada: boolean }) {
+  function depoisDeRegistrar() {
     setErro(null);
     setRecado(
-      r.rodada_encerrada
-        ? "Registrado. A rodada está completa: a próxima começa no próximo registro."
-        : "Registrado. Use Preencher na semana do campo para propor o território dos dias que ficaram vazios.",
+      "Registrado. Use Preencher na semana do campo para propor o território das saídas que ficaram vazias.",
     );
     void carregar();
   }
@@ -107,7 +110,8 @@ export function useRodada() {
     todosOsTerritorios,
     dirigentes,
     dias,
-    rodada,
+    saidas,
+    campo,
     fotos,
     erro,
     recado,
@@ -117,7 +121,6 @@ export function useRodada() {
     nomeDe,
     numeroDe,
     titularDe,
-    feitos,
     emMaos,
     depoisDeRegistrar,
   };

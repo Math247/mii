@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { Rodada } from "./Rodada";
+import { Campo } from "./Campo";
 
 const json = (corpo: unknown, status = 200) =>
   new Response(JSON.stringify(corpo), { status });
@@ -12,18 +12,40 @@ type Atribuicao = {
   territorio_id: number;
   dirigente_id: number | null;
   dia_da_semana: number;
+  posicao: number;
+  saida_id: number | null;
   inicio: string;
 };
 let atribuicoes: Atribuicao[];
+let domingoLigado: boolean;
+
+const saida = (
+  id: number,
+  dia: number,
+  posicao: number,
+  nome: string,
+  territorios: number[] = [],
+) => ({
+  id,
+  dia_da_semana: dia,
+  posicao,
+  nome,
+  modo: "todos_menos",
+  ativa: true,
+  territorios,
+});
 
 beforeEach(() => {
   window.localStorage.clear();
+  domingoLigado = false;
   atribuicoes = [
     {
       id: 1,
       territorio_id: 1,
       dirigente_id: null,
       dia_da_semana: 2,
+      posicao: 1,
+      saida_id: 30,
       inicio: "2026-09-29",
     },
     {
@@ -31,6 +53,8 @@ beforeEach(() => {
       territorio_id: 2,
       dirigente_id: 12,
       dia_da_semana: 6,
+      posicao: 1,
+      saida_id: 31,
       inicio: "2026-10-03",
     },
   ];
@@ -50,28 +74,31 @@ beforeEach(() => {
         ]);
       if (caminho === "/api/dias-do-campo")
         return json([
-          { dia_da_semana: 1, ativo: false, dirigentes: [], preferencias: [] },
-          { dia_da_semana: 2, ativo: true, dirigentes: [10, 11], preferencias: [] },
-          { dia_da_semana: 6, ativo: true, dirigentes: [], preferencias: [] },
+          { dia_da_semana: 1, ativo: false, dirigentes: [] },
+          { dia_da_semana: 2, ativo: true, dirigentes: [10, 11] },
+          { dia_da_semana: 6, ativo: true, dirigentes: [] },
+          { dia_da_semana: 7, ativo: domingoLigado, dirigentes: [] },
+        ]);
+      if (caminho === "/api/saidas-do-campo")
+        return json([
+          saida(30, 2, 1, "Terça"),
+          saida(31, 6, 1, "Sábado"),
+          saida(32, 7, 1, "Domingo 1", [1]),
+          saida(33, 7, 2, "Casa Clarice", [1]),
+          saida(34, 7, 2, "Casa Sadi", [2]),
         ]);
       if (caminho === "/api/fotos-dos-territorios")
         return json({ geral: false, territorios: [] });
-      if (caminho === "/api/rodada")
-        return json({
-          campanha: null,
-          rodada_id: 1,
-          inicio: "2026-09-01",
-          feitos: [],
-          atribuicoes,
-        });
-      if (caminho === "/api/rodada/atribuicoes") {
-        // Salvar a semana troca o território do dia no servidor.
+      if (caminho === "/api/campo")
+        return json({ campanha: null, atribuicoes, fila: [] });
+      if (caminho === "/api/campo/atribuicoes") {
+        // Salvar a semana troca o território da saída no servidor.
         const corpo = JSON.parse(String(opcoes.body)) as {
-          dia_da_semana: number;
+          saida_id: number;
           territorio_id: number;
         };
         atribuicoes = atribuicoes.map((a) =>
-          a.dia_da_semana === corpo.dia_da_semana
+          a.saida_id === corpo.saida_id
             ? { ...a, territorio_id: corpo.territorio_id }
             : a,
         );
@@ -89,7 +116,7 @@ afterEach(() => {
 function abrir() {
   render(
     <MemoryRouter>
-      <Rodada podeAlterar />
+      <Campo podeAlterar />
     </MemoryRouter>,
   );
 }
@@ -137,7 +164,9 @@ describe("a mensagem de segunda", () => {
     await usuario.click(screen.getByRole("button", { name: "Copiar mensagem" }));
 
     expect(escrever).toHaveBeenCalledOnce();
-    expect(await screen.findByText("✓ Copiada.")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Mensagem copiada. É só colar no grupo."),
+    ).toBeInTheDocument();
     expect(window.localStorage.getItem("mii.mensagem.ultimo.2")).toBe("10");
     // Copiar não faz o seletor girar para o outro dirigente: a alternância só
     // vale na próxima vez que a mensagem é aberta.
@@ -165,7 +194,46 @@ describe("a mensagem de segunda", () => {
       "Território 21, em mãos no sábado",
     );
     await usuario.click(screen.getByRole("button", { name: "Salvar semana" }));
-    await screen.findByText("Semana salva: 1 dia.");
+    await screen.findByText(/Semana salva: terça\./);
     expect(await texto()).toContain("- Terça (@Irmão Alfa) - 21");
+  });
+
+  it("o domingo tem uma linha por saída: a casa pelo nome, a outra pelo dirigente", async () => {
+    domingoLigado = true;
+    atribuicoes = [
+      ...atribuicoes,
+      {
+        id: 3,
+        territorio_id: 2,
+        dirigente_id: null,
+        dia_da_semana: 7,
+        posicao: 1,
+        saida_id: 32,
+        inicio: "2026-10-04",
+      },
+      {
+        id: 4,
+        territorio_id: 1,
+        dirigente_id: null,
+        dia_da_semana: 7,
+        posicao: 2,
+        saida_id: 33,
+        inicio: "2026-10-04",
+      },
+    ];
+    abrir();
+    const usuario = userEvent.setup();
+    fireEvent.change(await screen.findByLabelText("Uma data da semana"), {
+      target: { value: "2026-09-28" },
+    });
+    await usuario.selectOptions(
+      await screen.findByLabelText("Quem dirige no domingo"),
+      "Irmão Alfa",
+    );
+    const m = await texto();
+    expect(m).toContain("- Domingo(Irmão Alfa) - 21");
+    expect(m).toContain("- Domingo(Casa Clarice) - 24");
+    // Domingo 1 vem antes do domingo 2.
+    expect(m.indexOf("Irmão Alfa) - 21")).toBeLessThan(m.indexOf("Casa Clarice"));
   });
 });

@@ -127,3 +127,28 @@
   opacity: 0.6;
   cursor: not-allowed;
 }
+
+/* O dia que acabou de mudar (Preencher, Terminou): um brilho que esmaece, para o
+   olho achar onde foi. Com movimento reduzido, fica só a borda, parada. */
+.recemMudado {
+  animation: dia-muda 2.4s var(--curva-entrada) both;
+}
+
+@keyframes dia-muda {
+  from {
+    background: var(--cor-primaria-suave);
+    box-shadow: 0 0 0 3px var(--cor-primaria-texto);
+  }
+
+  to {
+    background: var(--cor-superficie);
+    box-shadow: 0 0 0 0 transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .recemMudado {
+    animation: none;
+    border-color: var(--cor-primaria-texto);
+  }
+}

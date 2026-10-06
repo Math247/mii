@@ -668,7 +668,6 @@ export type DiaDoCampo = {
   ativo: boolean;
   /** Mais de um quando os dirigentes se alternam a cada semana. */
   dirigentes: number[];
-  preferencias: number[];
 };
 
 export async function listarTerritorios(): Promise<Territorio[]> {
@@ -704,7 +703,7 @@ export async function listarDiasDoCampo(): Promise<DiaDoCampo[]> {
 
 export async function gravarDiaDoCampo(
   dia: number,
-  dados: { ativo: boolean; dirigentes: number[]; preferencias: number[] },
+  dados: { ativo: boolean; dirigentes: number[] },
 ): Promise<DiaDoCampo> {
   const resposta = await pedir(`/api/dias-do-campo/${dia}`, {
     method: "PUT",
@@ -714,79 +713,135 @@ export async function gravarDiaDoCampo(
 }
 
 // ---------------------------------------------------------------------
-// Rodada do campo
+// Saídas do campo: o cadastro do que cada saída aceita
 // ---------------------------------------------------------------------
 
-export type Feito = { territorio_id: number; data: string; dirigente_id: number };
+/**
+ * `todos_menos`: a saída aceita todos os territórios, menos os da lista.
+ * `somente`: aceita só os da lista.
+ */
+export type ModoDaSaida = "todos_menos" | "somente";
+
+/**
+ * Uma saída do campo: um dia da semana e uma posição nele (domingo 1, domingo
+ * 2). Saídas no mesmo dia e posição são variantes (as casas do domingo): o
+ * dono escolhe uma por semana.
+ */
+export type Saida = {
+  id: number;
+  dia_da_semana: number;
+  posicao: number;
+  nome: string;
+  modo: ModoDaSaida;
+  ativa: boolean;
+  territorios: number[];
+};
+
+export type DadosDaSaida = {
+  dia_da_semana: number;
+  posicao: number;
+  nome: string;
+  modo: ModoDaSaida;
+  territorios: number[];
+};
+
+export async function listarSaidas(): Promise<Saida[]> {
+  return (await (await pedir("/api/saidas-do-campo")).json()) as Saida[];
+}
+
+export async function criarSaida(dados: DadosDaSaida): Promise<Saida> {
+  const resposta = await pedir("/api/saidas-do-campo", {
+    method: "POST",
+    body: JSON.stringify(dados),
+  });
+  return (await resposta.json()) as Saida;
+}
+
+export async function atualizarSaida(
+  id: number,
+  dados: DadosDaSaida & { ativa: boolean },
+): Promise<Saida> {
+  const resposta = await pedir(`/api/saidas-do-campo/${id}`, {
+    method: "PUT",
+    body: JSON.stringify(dados),
+  });
+  return (await resposta.json()) as Saida;
+}
+
+// ---------------------------------------------------------------------
+// O campo: a fila dos territórios e o que cada saída tem em mãos
+// ---------------------------------------------------------------------
 
 export type Atribuicao = {
   id: number;
   territorio_id: number;
-  /** Vazio: o território é do dia, de todos os dirigentes fixos dele. */
+  /** Vazio: o território é da saída, de todos os dirigentes dela. */
   dirigente_id: number | null;
   dia_da_semana: number;
+  posicao: number;
+  /** Vazio nas atribuições de antes de a saída virar cadastro. */
+  saida_id: number | null;
   inicio: string;
 };
 
-/** `rodada_id` nulo: não há rodada em andamento. */
+/** Um território na fila: do feito há mais tempo ao feito há menos. */
+export type NaFila = {
+  territorio_id: number;
+  /** Vazio: nunca foi feito. */
+  ultima_vez: string | null;
+  /** O dia da semana em que está em mãos agora, se está. */
+  em_maos_no_dia: number | null;
+};
+
 export type Campanha = {
   nome: string | null;
   inicio: string;
   fim_previsto: string;
-  /** A rodada comum que ficou em pausa, e quantos territórios já tinha. */
-  pausada_desde: string | null;
-  pausada_feitos: number | null;
 };
 
-export type EstadoDaRodada = {
+export type EstadoDoCampo = {
   campanha: Campanha | null;
-  rodada_id: number | null;
-  inicio: string | null;
-  feitos: Feito[];
   atribuicoes: Atribuicao[];
+  fila: NaFila[];
 };
 
 export type Proposta = {
   territorio_id: number | null;
-  motivo: "preferido" | "qualquer" | "todos_em_maos" | "rodada_completa";
+  /** `fila`: o primeiro da fila do grupo. Sem território, o motivo diz por quê. */
+  motivo: "fila" | "sem_livre" | "sem_permitidos";
 };
 
-export type PropostaDoDia = {
-  dia_da_semana: number;
-  /** Nulo: não há território livre para este dia (veja `motivo`). */
-  territorio_id: number | null;
-  motivo: Proposta["motivo"];
+export type PropostaDaSaida = Proposta & {
+  saida_id: number;
 };
 
 /**
- * Um território para cada dia vazio pedido, sem repetir (o Preencher). O
- * servidor descarta o dia que já tem território em mãos. `reservados` são os
- * que o dono já escolheu e ainda não salvou.
+ * Um território para cada saída vazia pedida, sem repetir (o Preencher). O
+ * servidor descarta a saída cujo lugar já tem território em mãos. `reservados`
+ * são os que o dono já escolheu e ainda não salvou; `excluidos`, os que não se
+ * quer propor agora (o que uma saída acabou de entregar).
  */
 export async function buscarPropostas(
-  dias: number[],
+  saidas: number[],
   reservados: number[] = [],
-): Promise<PropostaDoDia[]> {
+  excluidos: number[] = [],
+): Promise<PropostaDaSaida[]> {
   const parametros = new URLSearchParams();
-  for (const d of dias) parametros.append("dias", String(d));
+  for (const s of saidas) parametros.append("saidas", String(s));
   for (const r of reservados) parametros.append("reservados", String(r));
-  const resposta = await pedir(`/api/rodada/propostas?${parametros.toString()}`);
-  return ((await resposta.json()) as { propostas: PropostaDoDia[] }).propostas;
+  for (const e of excluidos) parametros.append("excluidos", String(e));
+  const resposta = await pedir(`/api/campo/propostas?${parametros.toString()}`);
+  return ((await resposta.json()) as { propostas: PropostaDaSaida[] }).propostas;
 }
 
 export type Troca = "outro_fica_com_o_meu" | "eu_fico_com_o_meu";
 
 export type FeitoRegistrado = {
-  rodada_encerrada: boolean;
   precisam_de_territorio: { dirigente_id: number | null; dia_da_semana: number }[];
 };
 
-export async function buscarRodada(): Promise<EstadoDaRodada> {
-  return (await (await pedir("/api/rodada")).json()) as EstadoDaRodada;
-}
-
-export async function buscarProposta(dia: number): Promise<Proposta> {
-  return (await (await pedir(`/api/rodada/proposta?dia=${dia}`)).json()) as Proposta;
+export async function buscarCampo(): Promise<EstadoDoCampo> {
+  return (await (await pedir("/api/campo")).json()) as EstadoDoCampo;
 }
 
 export async function registrarFeito(dados: {
@@ -794,8 +849,10 @@ export async function registrarFeito(dados: {
   data: string;
   dirigente_id: number;
   troca?: Troca;
+  /** De qual saída o dirigente é; só importa no dia com mais de uma. */
+  saida_id?: number;
 }): Promise<FeitoRegistrado> {
-  const resposta = await pedir("/api/rodada/feitos", {
+  const resposta = await pedir("/api/campo/feitos", {
     method: "POST",
     body: JSON.stringify(dados),
   });
@@ -803,12 +860,12 @@ export async function registrarFeito(dados: {
 }
 
 export async function atribuirTerritorio(dados: {
-  /** O território é sempre do dia: quem dirigir nele fica com ele até terminar. */
-  dia_da_semana: number;
+  /** O território é sempre da saída: quem dirigir nela fica com ele até terminar. */
+  saida_id: number;
   territorio_id: number;
   data: string;
 }): Promise<{ avisos: string[] }> {
-  const resposta = await pedir("/api/rodada/atribuicoes", {
+  const resposta = await pedir("/api/campo/atribuicoes", {
     method: "POST",
     body: JSON.stringify(dados),
   });

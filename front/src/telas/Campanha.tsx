@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import {
-  buscarRodada,
-  type EstadoDaRodada,
+  buscarCampo,
+  type EstadoDoCampo,
   encerrarCampanha,
   iniciarCampanha,
 } from "../api/cliente";
@@ -15,18 +15,18 @@ import { somarMesesAData } from "../eventos";
 import telas from "./telas.module.css";
 
 /**
- * A campanha: dura um ou dois meses. Ao começar, a rodada em andamento fica
- * em pausa e uma rodada nova, da campanha, começa do zero; ao acabar, a
- * pausada volta de onde parou. Quem encerra é o dono.
+ * A campanha: dura um ou dois meses. Ela não pausa nada: o que está em mãos
+ * continua, e os territórios ainda não feitos desde o início vêm primeiro na
+ * fila. Quem encerra é o dono.
  */
 export function Campanha({ podeAlterar }: { podeAlterar: boolean }) {
-  const [rodada, setRodada] = useState<EstadoDaRodada | null>(null);
+  const [campo, setCampo] = useState<EstadoDoCampo | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [recado, setRecado] = useState<string | null>(null);
 
   const carregar = useCallback(async () => {
     try {
-      setRodada(await buscarRodada());
+      setCampo(await buscarCampo());
     } catch {
       setErro("Não foi possível carregar a campanha.");
     }
@@ -49,17 +49,17 @@ export function Campanha({ podeAlterar }: { podeAlterar: boolean }) {
         {recado}
       </p>
 
-      {rodada === null ? (
+      {campo === null ? (
         <p className={telas.apoio}>Carregando…</p>
-      ) : rodada.campanha ? (
+      ) : campo.campanha ? (
         <CampanhaEmAndamento
-          campanha={rodada.campanha}
+          campanha={campo.campanha}
           podeAlterar={podeAlterar}
           aoEncerrar={async (data) => {
             try {
               await encerrarCampanha(data);
               setErro(null);
-              setRecado("Campanha encerrada. A rodada que estava em pausa voltou.");
+              setRecado("Campanha encerrada. A fila voltou ao normal.");
               await carregar();
             } catch {
               setErro("Não foi possível encerrar a campanha.");
@@ -72,7 +72,9 @@ export function Campanha({ podeAlterar }: { podeAlterar: boolean }) {
             try {
               await iniciarCampanha(dados);
               setErro(null);
-              setRecado("Campanha iniciada. A rodada comum ficou em pausa.");
+              setRecado(
+                "Campanha iniciada. Os territórios ainda não feitos desde o início vêm primeiro.",
+              );
               await carregar();
             } catch {
               setErro("Não foi possível iniciar a campanha.");
@@ -91,7 +93,7 @@ function CampanhaEmAndamento({
   podeAlterar,
   aoEncerrar,
 }: {
-  campanha: NonNullable<EstadoDaRodada["campanha"]>;
+  campanha: NonNullable<EstadoDoCampo["campanha"]>;
   podeAlterar: boolean;
   aoEncerrar: (data: string) => Promise<void>;
 }) {
@@ -103,15 +105,14 @@ function CampanhaEmAndamento({
         Campanha{campanha.nome ? `: ${campanha.nome}` : ""}
       </h2>
       <p className={telas.apoio}>
-        De {dataCurta(campanha.inicio)} a {dataCurta(campanha.fim_previsto)}.
-        {campanha.pausada_desde
-          ? ` A rodada comum (desde ${dataCurta(campanha.pausada_desde)}, com ${campanha.pausada_feitos} territórios feitos) está em pausa e volta quando a campanha acabar.`
-          : " Não havia rodada comum em andamento."}
+        De {dataCurta(campanha.inicio)} a {dataCurta(campanha.fim_previsto)}. Os
+        territórios ainda não feitos desde o início vêm primeiro na fila, e o que está
+        em mãos continua com quem o tem.
       </p>
       {passou && (
         <p role="status" className={campos.erro}>
-          A data prevista para o fim já passou. Encerre a campanha para a rodada comum
-          voltar.
+          A data prevista para o fim já passou. Encerre a campanha para a fila voltar ao
+          normal.
         </p>
       )}
       {podeAlterar && (
@@ -148,7 +149,6 @@ function FormularioDeCampanha({
   const [nome, setNome] = useState("");
   const [inicio, setInicio] = useState(hojeLocal());
   const [meses, setMeses] = useState("1");
-  const [confirmando, setConfirmando] = useState(false);
 
   return (
     <form
@@ -156,14 +156,18 @@ function FormularioDeCampanha({
       noValidate
       onSubmit={(e) => {
         e.preventDefault();
-        setConfirmando(true);
+        void aoIniciar({
+          inicio,
+          fim_previsto: somarMesesAData(inicio, Number(meses)),
+          nome: nome.trim() || null,
+        });
       }}
     >
       <h2 className={telas.tituloDoCartao}>Iniciar uma campanha</h2>
       <p className={telas.apoio}>
-        A rodada em andamento fica em pausa e os territórios que os dirigentes têm em
-        mãos são interrompidos. Uma rodada nova começa do zero. Quando a campanha
-        acabar, a rodada pausada volta de onde parou.
+        A campanha não pausa nada: o que está em mãos continua. Enquanto ela durar, os
+        territórios ainda não feitos desde o início vêm primeiro na fila; quando acabar,
+        a fila volta ao normal.
       </p>
       <label className={campos.rotulo} htmlFor="campanha-nome">
         Nome (opcional)
@@ -185,7 +189,6 @@ function FormularioDeCampanha({
         value={inicio}
         onChange={(e) => {
           setInicio(e.target.value);
-          setConfirmando(false);
         }}
       />
       <label className={campos.rotulo} htmlFor="campanha-duracao">
@@ -197,7 +200,6 @@ function FormularioDeCampanha({
         value={meses}
         onChange={(e) => {
           setMeses(e.target.value);
-          setConfirmando(false);
         }}
       >
         <option value="1">Um mês</option>
@@ -208,47 +210,15 @@ function FormularioDeCampanha({
           Termina em {dataCurta(somarMesesAData(inicio, Number(meses)))}.
         </p>
       )}
-      {!confirmando ? (
-        <div className={botoes.acoes}>
-          <button
-            type="submit"
-            className={`${botoes.botao} ${botoes.secundario}`}
-            disabled={!inicio}
-          >
-            Iniciar campanha
-          </button>
-        </div>
-      ) : (
-        <div role="alert" className={telas.cartao}>
-          <p>
-            A rodada em andamento vai pausar e os territórios em mãos serão
-            interrompidos. Confirmar?
-          </p>
-          <div className={botoes.acoes}>
-            <button
-              type="button"
-              className={`${botoes.botao} ${botoes.primario}`}
-              onClick={() => {
-                setConfirmando(false);
-                void aoIniciar({
-                  inicio,
-                  fim_previsto: somarMesesAData(inicio, Number(meses)),
-                  nome: nome.trim() || null,
-                });
-              }}
-            >
-              Sim, iniciar a campanha
-            </button>
-            <button
-              type="button"
-              className={`${botoes.botao} ${botoes.secundario}`}
-              onClick={() => setConfirmando(false)}
-            >
-              Cancelar
-            </button>
-          </div>
-        </div>
-      )}
+      <div className={botoes.acoes}>
+        <button
+          type="submit"
+          className={`${botoes.botao} ${botoes.secundario}`}
+          disabled={!inicio}
+        >
+          Iniciar campanha
+        </button>
+      </div>
     </form>
   );
 }
