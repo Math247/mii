@@ -16,6 +16,8 @@
 # Teste com endereco publico temporario (Quick Tunnel, sem conta):
 #     docker compose -f docker-compose.producao.yml --profile tunel up -d
 #     docker compose -f docker-compose.producao.yml logs tunel   # mostra a URL
+# Com o tunel no ar, o .env precisa de MII_PROXIES_CONFIAVEIS=172.30.0.10/32
+# (o endereco fixo do tunel, abaixo); sem o tunel, a variavel fica vazia.
 # ---------------------------------------------------------------------
 name: mii-producao
 
@@ -75,7 +77,24 @@ services:
     depends_on:
       app:
         condition: service_healthy
+    # Endereco FIXO dentro da rede abaixo. E ele, e so ele, que vai em
+    # MII_PROXIES_CONFIAVEIS (172.30.0.10/32): a API so acredita no
+    # X-Forwarded-For quando a conexao vem daqui. Sem um endereco fixo, a
+    # lista teria de ser a rede inteira, e qualquer container do Compose
+    # poderia forjar o cabecalho e escapar do limite de tentativas.
+    networks:
+      default:
+        ipv4_address: 172.30.0.10
     profiles: ["tunel"]
+
+# A faixa e declarada para o endereco do tunel poder ser fixo. Se ela
+# colidir com outra rede do Docker (o `docker network create` reclama
+# "Pool overlaps"), troque a faixa aqui e o valor no .env, juntos.
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
 
 volumes:
   dados-postgres:
