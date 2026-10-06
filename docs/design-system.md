@@ -6725,6 +6725,145 @@ toast: o usuário mensal pode ter desviado o olho para o Hourglass exatamente
 nos cinco segundos em que o aviso existiu. Um aviso que espera é um aviso que
 é lido.
 
+### Território: a semana do campo (06/10/2026)
+
+**O que o dono pediu.** Uma tela da semana do campo, no mesmo espírito de
+Registrar semana: o Mii **propõe** o território de cada dia a partir das
+preferências, o dono muda o que quiser na mão, e só ao **salvar** a rodada é
+atualizada. Quando um território acaba, o dono o registra. Hoje o dono dá um
+território de cada vez, num formulário (Dia, Território), e a proposta só
+aparece depois de um "Terminou". Duas decisões dele fecham o desenho: **o
+território é do dia, em todos os dias** (quem dirigir no sábado pega o do dia
+até fechar), e o **Preencher só mexe nos dias vazios**.
+
+**O que muda para ele.** A aba Rodada deixa de ser só uma leitura e vira o
+lugar de trabalho do campo. "Em andamento" e "Dar um território" desaparecem,
+absorvidos pela semana; a mensagem de segunda passa a morar na mesma tela, já
+que é a mesma tabela escrita em texto; e as abas deixam de ser seis.
+
+#### A tela, de cima para baixo
+
+1. **Cabeçalho** "Território", **sem abas**. Se há campanha, o aviso que já
+   existe, com o link para ela.
+2. **Resumo da rodada**, como está: os três contadores, o mapa e a legenda.
+3. **Semana do campo**, o cartão principal (abaixo).
+4. **Mensagem de segunda**, um cartão com o texto pronto e **Copiar**.
+5. **Registrar território feito**, num `<details>` **fechado**: é o caminho
+   manual, para lançar o passado ou o "fez outro", e não o do dia a dia.
+6. As listas **Faltam** e **Feitos**, como estão.
+
+#### O cartão "Semana do campo"
+
+Um cartão por **dia com campo** (os que estão ligados em Dias de campo), na
+ordem da semana. Num celular, uma coluna; a partir de ~40rem, uma grade de
+cartões (`repeat(auto-fill, minmax(17rem, 1fr))`), que é o "calendário" que o
+dono descreveu. Não é um calendário de datas: o território **fica com o dia
+até acabar**, então a tela mostra o estado de hoje, e não uma semana datada.
+
+**O cartão de um dia**, de cima para baixo:
+
+- **Título:** o dia (`Terça`). **Apoio:** `Dirigentes: A e B` nos dias com
+  dirigente fixo; `Quem dirigir pega o território do dia` nos outros.
+- **Território:** um `<select>` nativo, rótulo visível, com `Sem território` e
+  todos os territórios ativos. **Qualquer um pode ser escolhido**: o que o
+  sistema sabe vai como sinal ao lado do número na lista (`Território 7, já
+  feito nesta rodada`, `Território 9, em mãos na quinta`), e nunca como
+  bloqueio. É o princípio de sempre: o sistema propõe e sinaliza.
+- **Etiqueta de situação**, com texto (a cor sozinha não diz nada), no mesmo
+  componente das etiquetas de Registrar semana:
+  - `Em mãos`: salvo, e é o que o dia tem hoje;
+  - `Proposto pelo Mii`, com o motivo (`preferido do dia`, `o de menor
+    número`): rascunho, ainda não salvo;
+  - `Escolhido por você`: rascunho que o dono mudou;
+  - os avisos que o servidor já devolve ao salvar: `Já foi feito nesta
+    rodada`, `Está em mãos em outro dia`, `Não é o proposto pela rodada`.
+- **Terminou**, só no dia que tem território **salvo** em mãos: o campo da
+  data (hoje, por padrão) e o botão. Nos dias **sem dirigente fixo** (o sábado
+  e o domingo), aparece antes o `<select>` **Quem dirigiu**, e sem ele nada é
+  registrado. Nos dias com dirigente fixo, vale o primeiro deles, como hoje.
+
+**Os botões do cartão**, no fim, juntos e em ordem de uso:
+
+- **Preencher.** Propõe território **só para os dias vazios**: sem território
+  em mãos e sem rascunho. O que o dono já escolheu **fica**, e o que o dia já
+  tinha em mãos não é tocado, porque o território fica até terminar. Anuncia
+  num `role="status"` o que fez (`Propus território para 3 dias. Os outros
+  já tinham.`) e leva o foco ao título do primeiro dia preenchido, como o
+  Preencher de Registrar semana.
+- **Salvar semana.** Grava só os rascunhos, um dia por vez, e recarrega a
+  rodada. Mostra os avisos de cada dia, e nenhum impede a gravação. Sem
+  rascunho, fica `aria-disabled`, com o porquê escrito ao lado (`Nada para
+  salvar`), e continua na ordem de foco: o mesmo padrão do "−" no zero dos
+  contadores.
+
+**Depois de um Terminou.** O território sai das mãos do dia, entra como
+feito, e o dia ganha **a proposta do próximo como rascunho no próprio
+cartão** (hoje ela abre um cartão à parte, "Proposto", com um botão "Dar este
+território"). O dono revisa e salva junto com o resto.
+
+#### A mensagem de segunda
+
+Fica abaixo da semana, com o texto que o dono cola no grupo e o botão
+**Copiar**. Duas regras:
+
+- **Usa o que foi salvo**, e não os rascunhos. A frase de apoio diz isso
+  (`A mensagem usa o que foi salvo.`), porque uma mensagem com território que
+  ninguém gravou seria um erro silencioso.
+- **`Quem dirige` é um campo só da mensagem**, opcional, por dia. Nos dias com
+  dirigente fixo vem preenchido (e, onde há dois que se alternam, sugere o que
+  vem depois de quem foi na última mensagem, lembrado no aparelho, como hoje);
+  no sábado e no domingo fica em branco, e a linha sai sem nome
+  (`Sábado - 21`) se o dono não escolher. **Esse campo não é gravado na
+  rodada**: o território é do dia, e quem dirige só importa para o texto.
+
+#### As abas
+
+**Território** deixa de ter abas: é uma tela só. Campanha, Dias de campo e o
+cadastro de Territórios saem dela e vão para **um** item da coluna lateral,
+**Cadastro do campo**, ao lado de Cadastro de partes, com as três como abas
+dentro dele. A lateral cresce em um item, e não em três. A campanha em
+andamento continua aparecendo como aviso na tela Território.
+
+#### O que o servidor passa a oferecer
+
+`GET /api/rodada/propostas?dias=6,7&reservados=3,9`: propõe um território para
+**cada** um dos dias pedidos, sem repetir.
+
+- `dias`: os dias a preencher. O servidor **descarta** os que já têm território
+  em mãos (a regra "o território fica até terminar" vive nele, e não só na tela).
+- `reservados`: territórios que o dono já escolheu nos rascunhos e que não
+  podem ser propostos de novo.
+- Os livres são os territórios ativos, que não foram feitos nesta rodada, que
+  ninguém tem em mãos e que não estão reservados.
+- **Duas passadas**: primeiro, cada dia pedido, na ordem da semana, recebe o
+  primeiro **preferido do dia** que ainda esteja livre; depois, os dias que
+  sobraram recebem o livre de **menor número**. Sem livre, o motivo é
+  `todos_em_maos` ou `rodada_completa`, como na proposta de um dia só.
+- Resposta: uma lista com `dia_da_semana`, `territorio_id` (ou nulo) e
+  `motivo`, só para os dias que ele aceitou.
+
+A decisão de lógica nova é essa, e vai com testes: sem repetir território entre
+os dias, preferência antes de menor número, dia que já tem território
+descartado, `reservados` respeitados, campanha (usa a rodada ativa, como a
+proposta de hoje) e rodada sem nada feito.
+
+#### Acessibilidade
+
+- Cada cartão é uma `<section>` com o título do dia (`aria-labelledby`); o
+  rótulo do território e o de "Quem dirigiu" são visíveis, e não só `aria-label`.
+- Uma **única** região `role="status"` anuncia o que Preencher, Salvar e
+  Terminou fizeram, em vez de uma por cartão.
+- As etiquetas dizem a situação com palavras; o contraste é o das etiquetas de
+  Registrar semana, que já está medido nos dois temas, então não há par novo.
+- Alvos de 48px nos botões e nos `<select>`; seletores nativos no celular.
+
+#### O que não está nesta tela
+
+Um calendário com datas e histórico por semana; "refazer tudo" (o dono quer
+Preencher só nos dias vazios); "Outra sugestão" por dia (não foi pedido); desfazer
+o Salvar; arrastar para reordenar. Tudo isso é funcionalidade nova, e fica fora
+até alguém pedir.
+
 ---
 
 ## Movimento
@@ -7722,6 +7861,34 @@ Hourglass continua sendo onde a designação fica registrada e impressa.
 - **Reordenar os cartões.** Resolveria a pergunta de carona, mas é um
   controle novo (arrastar, ou "subir" e "descer") para um caso que hoje não
   muda nada.
+
+### 15. A semana do campo (06/10/2026)
+
+Desenho em "Território: a semana do campo". As escolhas abaixo são de
+**como**, e foram minhas; **as cinco primeiras mudam o que o dono vai sentir**.
+
+| Decisão | Escolha | Alternativa |
+| ------- | ------- | ----------- |
+| **Uma tela, sem abas** | **Território é uma tela só**: resumo, semana, mensagem e "Registrar feito" recolhido. Campanha, Dias de campo e o cadastro de Territórios vão para o item lateral **Cadastro do campo** | Manter as seis abas e só acrescentar a semana — a tela mais usada do campo ficaria atrás de mais um toque, e a barra de abas já não cabe no celular |
+| **A semana é o estado de hoje, não um calendário datado** | **Um cartão por dia com campo**; o território fica com o dia até acabar | Uma semana datada, com 7 datas — o território cruzaria semanas, e a tela mostraria o mesmo número em duas datas |
+| **Rascunho até Salvar** | **Nada grava até Salvar semana**, como Registrar semana; Preencher e a escolha na mão só mexem na tela | Gravar a cada escolha — um toque errado já mudaria a rodada, e a mensagem de segunda sairia com o erro |
+| **Preencher só nos dias vazios** | **Sem território em mãos e sem rascunho**; o que o dono escolheu fica, e o território que o dia já tem não é tocado | "Refazer tudo" — o dono disse que não quer, e quebraria "o território fica até terminar" |
+| **Terminou propõe no próprio cartão, como rascunho** | **O próximo aparece no cartão do dia, para salvar com o resto** | Salvar a proposta na hora, como o botão "Dar este território" de hoje — o dono perderia a chance de revisar a semana antes de gravar |
+| **Preferências antes do menor número** | **Duas passadas**: cada dia pega o primeiro preferido livre, e só depois os que sobraram pegam o de menor número | Dia a dia, de segunda a domingo, cada um com a regra completa — a segunda levaria o território que o sábado preferia, só por vir antes |
+| **O servidor decide e reserva** | **`GET /api/rodada/propostas`**, que propõe todos juntos, sem repetir, e ignora dia que já tem território | O front chamar `/proposta` uma vez por dia — dois dias vazios receberiam o mesmo território, e a regra do dia ocupado ficaria só na tela |
+| **A mensagem usa o salvo** | **Só o que está gravado**, com a frase dizendo isso | Usar o rascunho — o grupo receberia um território que ninguém gravou |
+| **"Quem dirige" é só da mensagem** | **Campo opcional por dia, dentro do cartão da mensagem, não gravado na rodada** | Gravar o dirigente do fim de semana — contradiz "o território é do dia" e criaria um dado que ninguém consulta |
+| **Qualquer território pode ser escolhido** | **O sistema só sinaliza** (`já feito`, `em mãos em outro dia`), nos itens do seletor e na etiqueta | Esconder os já feitos do seletor — o dono não conseguiria lançar um caso fora da ordem |
+| **Terminou no fim de semana pergunta quem dirigiu** | **Um seletor "Quem dirigiu" no cartão**, obrigatório nos dias sem dirigente fixo | Pedir o dirigente ao dar o território — a decisão do dono foi a oposta: o território é do dia |
+
+**Duas coisas para o dono confirmar:**
+
+1. **A mensagem usar só o que foi salvo.** Se ele montar a semana e copiar a
+   mensagem **antes** de salvar, o texto sai com os territórios antigos (ou sem
+   território). A frase de apoio avisa, mas é uma regra que ele precisa topar.
+2. **O desempate entre dias com a mesma preferência.** Se o sábado e o
+   domingo preferem o mesmo território, vale a **ordem da semana**: o sábado
+   leva, e o domingo recebe o próximo preferido ou o de menor número.
 
 ---
 
