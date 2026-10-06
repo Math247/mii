@@ -159,7 +159,7 @@
 }
 
 /* A visão geral da fila: três números e um mosaico com um quadrado por
-   território, na ordem da fila. O estado nunca é só cor: há marca (✓ e ●) e texto para o
+   território, na ordem da fila. O estado nunca é só cor: há marca (●) e texto para o
    leitor de tela. */
 .contagens {
   display: flex;
@@ -194,19 +194,6 @@
   border: 1px solid var(--cor-borda);
   border-bottom: 4px solid var(--cor-borda);
   border-radius: var(--raio-2);
-}
-
-.ladrilho_feito {
-  background: var(--cor-primaria-suave);
-  color: var(--cor-primaria-texto);
-}
-
-.ladrilho_feito::after {
-  content: "✓";
-  position: absolute;
-  top: 0;
-  right: 0.2rem;
-  font-size: var(--fs-100);
 }
 
 .ladrilho_andamento {
@@ -252,9 +239,8 @@
   font-size: 0.6rem;
 }
 
-.ladrilho_falta {
+.ladrilho_livre {
   color: var(--cor-texto-suave);
-  border-style: dashed;
 }
 
 /* O "Registrar território feito" dentro do <details> da tela Território: os
