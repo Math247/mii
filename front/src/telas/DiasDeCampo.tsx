@@ -6,30 +6,45 @@ import {
   gravarDiaDoCampo,
   listarDiasDoCampo,
   listarDirigentes,
+  listarSaidas,
+  listarTerritorios,
+  type Saida,
+  type Territorio,
 } from "../api/cliente";
 import { AbasDoCampo } from "../componentes/AbasDoCampo";
 import { Cabecalho } from "../componentes/Cabecalho";
 import { MultiSelecao } from "../componentes/MultiSelecao";
 import botoes from "../estilos/botoes.module.css";
 import campos from "../estilos/formulario.module.css";
+import { SaidasDoDia } from "./SaidasDoDia";
 import telas from "./telas.module.css";
 
 const DIAS = ["Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo"];
 const FIM_DE_SEMANA = 6;
 
 /**
- * Os dias de campo: quais dias da semana têm campo e quem dirige cada um. Hoje
- * não há campo na segunda, mas pode passar a haver: todos os sete dias se ligam
- * e desligam. Os territórios que cada saída aceita são cadastrados em Saídas.
+ * Os dias de campo: quais dias da semana têm campo, quem dirige cada um e as
+ * saídas de cada dia, com os territórios que cada saída não pode ou só pode usar.
+ * Hoje não há campo na segunda, mas pode passar a haver: todos os sete dias se
+ * ligam e desligam.
  */
 export function DiasDeCampo({ podeAlterar }: { podeAlterar: boolean }) {
   const [dirigentes, setDirigentes] = useState<Dirigente[]>([]);
   const [dias, setDias] = useState<DiaDoCampo[]>([]);
+  const [saidas, setSaidas] = useState<Saida[]>([]);
+  const [territorios, setTerritorios] = useState<Territorio[]>([]);
   const [erro, setErro] = useState<string | null>(null);
 
   const carregar = useCallback(async () => {
     try {
-      const [i, d] = await Promise.all([listarDirigentes(), listarDiasDoCampo()]);
+      const [i, d, sa, t] = await Promise.all([
+        listarDirigentes(),
+        listarDiasDoCampo(),
+        listarSaidas(),
+        listarTerritorios(),
+      ]);
+      setSaidas(sa);
+      setTerritorios(t.filter((x) => x.ativo));
       setDirigentes(i.filter((x) => x.dirigente));
       setDias(d);
     } catch {
@@ -75,15 +90,35 @@ export function DiasDeCampo({ podeAlterar }: { podeAlterar: boolean }) {
         <p className={telas.apoio}>
           Quem dirige o campo é marcado no cadastro do irmão ("Dirigente do campo").
         </p>
-        {dias.map((d) => (
-          <FormularioDoDia
-            key={d.dia_da_semana}
-            dia={d}
-            dirigentes={dirigentes}
-            podeAlterar={podeAlterar}
-            aoSalvar={(dados) => tentar(() => gravarDiaDoCampo(d.dia_da_semana, dados))}
-          />
-        ))}
+        {dias.map((d) => {
+          const doDia = saidas.filter((s) => s.dia_da_semana === d.dia_da_semana);
+          return (
+            <div key={d.dia_da_semana}>
+              <FormularioDoDia
+                dia={d}
+                dirigentes={dirigentes}
+                podeAlterar={podeAlterar}
+                aoSalvar={(dados) =>
+                  tentar(() => gravarDiaDoCampo(d.dia_da_semana, dados))
+                }
+              />
+              {(d.ativo || doDia.length > 0) && (
+                <SaidasDoDia
+                  dia={d.dia_da_semana}
+                  nomeDoDia={DIAS[d.dia_da_semana - 1] ?? ""}
+                  saidas={doDia}
+                  territorios={territorios}
+                  podeAlterar={podeAlterar}
+                  aoGravar={async () => {
+                    setErro(null);
+                    await carregar();
+                  }}
+                  aoFalhar={setErro}
+                />
+              )}
+            </div>
+          );
+        })}
       </section>
     </>
   );

@@ -46,6 +46,7 @@ beforeEach(() => {
           { id: 10, nome: "Irmão Dirigente", dirigente: true },
           { id: 11, nome: "Irmão Comum", dirigente: false },
         ]);
+      if (caminho === "/api/saidas-do-campo") return json([]);
       if (caminho === "/api/dias-do-campo" && metodo === "GET")
         return json(
           [1, 2, 3, 4, 5, 6, 7].map((d) => ({
@@ -154,7 +155,7 @@ describe("os dias de campo", () => {
     expect(await screen.findByText("✓ Terça salvo.")).toBeInTheDocument();
   });
 
-  it("não tem mais preferência de territórios: o que cada saída aceita mora em Saídas", async () => {
+  it("não tem mais preferência de territórios: o que cada saída aceita mora nas saídas do dia", async () => {
     abrir("dias");
     await screen.findByRole("heading", { name: "Terça" });
     expect(screen.queryByText(/preferidos/i)).toBeNull();
