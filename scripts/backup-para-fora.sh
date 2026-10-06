@@ -26,6 +26,15 @@
 # Depois de tudo certo, os arquivos locais com mais de 7 dias são apagados.
 # O Drive não é limpo por aqui, de propósito: apagar lá é uma decisão que
 # merece ser tomada olhando o que existe.
+#
+# AVISO. Se existir o arquivo `backup.ping-url` (ao lado da chave pública) ou
+# a variável `MII_URL_DE_PING`, o script avisa o healthchecks.io ao terminar:
+# `<url>/0` quando deu certo e `<url>/<código>` quando falhou. O serviço manda
+# e-mail nos dois casos ruins: a falha avisada e o SILÊNCIO (se o servidor
+# estiver desligado ou o timer parado, o aviso nunca chega, e é a falta dele
+# que alerta). A URL é um segredo -- quem a tem pode simular um backup
+# saudável --, por isso vive fora do repositório. Falha no aviso nunca
+# derruba o backup.
 
 set -euo pipefail
 
@@ -35,6 +44,26 @@ cd "$raiz"
 pasta="${MII_PASTA_DE_BACKUP:-$(dirname "$raiz")/mii-dados/backups}"
 chave="${MII_CHAVE_PUBLICA_AGE:-$(dirname "$raiz")/mii-dados/backup.age.pub}"
 remoto="${MII_REMOTO_DE_BACKUP:-mii-drive:mii-backups}"
+arquivo_do_ping="${MII_ARQUIVO_DO_PING:-$(dirname "$raiz")/mii-dados/backup.ping-url}"
+
+url_de_ping="${MII_URL_DE_PING:-}"
+if [ -z "$url_de_ping" ] && [ -r "$arquivo_do_ping" ]; then
+  url_de_ping="$(head -n 1 "$arquivo_do_ping" | tr -d '[:space:]')"
+fi
+
+cifrado=""
+# Roda em QUALQUER saída, com sucesso ou não. O `$?` tem de ser lido primeiro:
+# qualquer comando depois dele o sobrescreve.
+ao_sair() {
+  local codigo=$?
+  [ -n "$cifrado" ] && rm -f "$cifrado.parcial"
+  if [ -n "$url_de_ping" ]; then
+    curl -fsS -m 10 --retry 3 -o /dev/null "$url_de_ping/$codigo" \
+      || echo "Aviso: não consegui avisar o serviço de monitoramento." >&2
+  fi
+  return "$codigo"
+}
+trap ao_sair EXIT
 
 for ferramenta in age rclone; do
   command -v "$ferramenta" > /dev/null \
@@ -65,7 +94,6 @@ arquivo="$(find "$pasta" -maxdepth 1 -name 'mii_*.dump' -printf '%T@ %p\n' \
 # nunca ter cara de backup.
 umask 077
 cifrado="$arquivo.age"
-trap 'rm -f "$cifrado.parcial"' EXIT
 echo "Criptografando..."
 age --recipients-file "$chave" --output "$cifrado.parcial" "$arquivo"
 mv "$cifrado.parcial" "$cifrado"
