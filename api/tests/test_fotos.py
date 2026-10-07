@@ -93,6 +93,34 @@ def test_envia_e_devolve_a_foto_do_territorio(
 
 
 @pytest.mark.banco
+def test_baixar_entrega_como_arquivo_com_o_numero_e_a_extensao(
+    cliente: TestClient, territorio: int
+) -> None:
+    cliente.put(
+        f"/api/territorios/{territorio}/foto", content=JPEG, headers=_csrf(cliente)
+    )
+    vista = cliente.get(f"/api/territorios/{territorio}/foto")
+    assert vista.headers["content-disposition"] == "inline"
+
+    baixada = cliente.get(f"/api/territorios/{territorio}/foto?baixar=1")
+    assert baixada.status_code == 200
+    assert baixada.content == JPEG
+    assert (
+        baixada.headers["content-disposition"]
+        == 'attachment; filename="territorio-9301.jpg"'
+    )
+    # Baixar não afrouxa as outras defesas da imagem.
+    assert baixada.headers["x-content-type-options"] == "nosniff"
+    assert "sandbox" in baixada.headers["content-security-policy"]
+
+
+@pytest.mark.banco
+def test_baixar_sem_foto_e_404(cliente: TestClient, territorio: int) -> None:
+    r = cliente.get(f"/api/territorios/{territorio}/foto?baixar=1")
+    assert r.status_code == 404
+
+
+@pytest.mark.banco
 def test_o_tipo_vem_dos_bytes_e_nao_do_cabecalho(
     cliente: TestClient, territorio: int
 ) -> None:

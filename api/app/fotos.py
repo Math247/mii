@@ -22,6 +22,22 @@ def tipo_da_imagem(dados: bytes) -> str | None:
     return None
 
 
+EXTENSAO = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp"}
+
+
+def nome_para_baixar(territorio_id: int, tipo: str) -> str | None:
+    """O nome do arquivo baixado: `territorio-21.jpg`, pelo número e pelo tipo.
+
+    `None` se o território não existir mais (a foto teria ido junto, mas a
+    leitura da foto e a do número são duas consultas)."""
+    with conexao() as conn, conn.cursor() as cursor:
+        cursor.execute("SELECT numero FROM territorio WHERE id = %s", (territorio_id,))
+        linha = cursor.fetchone()
+    if linha is None:
+        return None
+    return f"territorio-{int(linha[0])}.{EXTENSAO[tipo]}"
+
+
 class TerritorioInexistente(Exception):
     """O território da foto não existe."""
 
