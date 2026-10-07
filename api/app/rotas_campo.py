@@ -211,6 +211,8 @@ class DoRelatorioResposta(BaseModel):
     feitos: list[VezFeitaResposta]
     em_maos_desde: datetime.date | None
     ultima_vez: datetime.date | None
+    # Desde quando espera pela visita (pausado), se espera.
+    em_espera_desde: datetime.date | None
 
 
 class RelatorioResposta(BaseModel):
@@ -236,6 +238,7 @@ def relatorio(_: UsuarioAtual, inicio: Data, fim: Data) -> RelatorioResposta:
                 ],
                 em_maos_desde=r.em_maos_desde,
                 ultima_vez=r.ultima_vez,
+                em_espera_desde=r.em_espera_desde,
             )
             for r in campo.relatorio(inicio, fim)
         ]

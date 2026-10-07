@@ -14,6 +14,7 @@ type DoRelatorio = {
     entregou: string;
   }[];
   em_maos_desde: string | null;
+  em_espera_desde?: string | null;
   ultima_vez: string | null;
 };
 
@@ -116,6 +117,26 @@ describe("o relatório do território", () => {
     await screen.findByText("Feito 2 vezes");
     expect(screen.getByText("Não foi feito")).toBeVisible();
     expect(screen.getByText("Em mãos desde 06/10/2026")).toBeVisible();
+    // Em mãos não é "em espera": a mensagem da visita só existe enquanto pausado.
+    expect(screen.queryByText(/Em espera para a visita/)).toBeNull();
+  });
+
+  it("diz que o território pausado espera pela visita, sem dizer que está em mãos", async () => {
+    relatorio = [
+      {
+        territorio_id: 2,
+        feitos: [],
+        em_maos_desde: null,
+        em_espera_desde: "2026-10-08",
+        ultima_vez: null,
+      },
+    ];
+    abrir();
+    expect(
+      await screen.findByText("Em espera para a visita desde 08/10/2026"),
+    ).toBeVisible();
+    expect(screen.queryByText(/Em mãos desde/)).toBeNull();
+    expect(screen.getByText("Não foi feito")).toBeVisible();
   });
 
   it("os 6 meses terminam no mês escolhido", async () => {

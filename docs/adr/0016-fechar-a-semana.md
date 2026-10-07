@@ -107,4 +107,10 @@ durante a visita (que tem o seu lembrete).
   o que veio de antes espera, ligada a visita ou não.
 - **Fechar a semana da visita devolve o que esperava** (`POST /api/campo/pausadas/retomar`),
   também quando a visita ainda não ligou; com a visita ligada, é o encerrar que o faz.
+- **O Relatório diz que o pausado espera pela visita** ("Em espera para a visita desde
+  06/10/2026"), porque pausado não está em mãos e o cartão ficava só com "Não foi feito". Ao
+  voltar para a saída, passa a "Em mãos desde" e a mensagem de espera some.
+- **Uma semana já fechada traz um aviso** no topo da tela ("Esta semana já foi fechada"), para
+  quem volta a ela saber que o que estava em mãos já foi decidido; um feito errado se corrige
+  pelo Relatório.
 

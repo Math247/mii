@@ -1623,3 +1623,48 @@ describe("o que cada resposta do fechamento quer dizer", () => {
     expect(screen.queryByText(/Território 7, sábado/)).toBeNull();
   });
 });
+
+describe("o aviso de semana já fechada", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 9, 7, 12, 0, 0));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("uma semana fechada traz o aviso, com o caminho para corrigir um feito", async () => {
+    fechadas = ["2026-10-05"];
+    abrir();
+    expect(await screen.findByText("Esta semana já foi fechada.")).toBeVisible();
+    const cartao = screen.getByLabelText("Semana fechada");
+    expect(within(cartao).getByRole("link", { name: "Relatório" })).toHaveAttribute(
+      "href",
+      "/territorio/relatorio",
+    );
+  });
+
+  it("uma semana ainda aberta não traz o aviso", async () => {
+    abrir();
+    await screen.findByText("Semana do campo");
+    expect(screen.queryByText("Esta semana já foi fechada.")).toBeNull();
+  });
+
+  it("o aviso é da semana mostrada: vale na fechada, e some na seguinte", async () => {
+    fechadas = ["2026-10-05"];
+    abrir();
+    const usuario = userEvent.setup();
+    await screen.findByText("Esta semana já foi fechada.");
+    const proxima = screen.getByRole("button", { name: "Próxima semana" });
+    await vi.waitFor(() => expect(proxima).toBeEnabled());
+    await usuario.click(proxima);
+    await screen.findByText("Semana do dia 12/10/2026");
+    expect(screen.queryByText("Esta semana já foi fechada.")).toBeNull();
+  });
+
+  it("quem só consulta também vê o aviso", async () => {
+    fechadas = ["2026-10-05"];
+    abrir(false);
+    expect(await screen.findByText("Esta semana já foi fechada.")).toBeVisible();
+  });
+});
