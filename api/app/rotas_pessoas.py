@@ -302,6 +302,7 @@ class ImpactoResposta(BaseModel):
     ausencias: int
     territorios_feitos: int
     dias_de_campo: int
+    tem_conta: bool
 
 
 @roteador.get("/pessoas/{pessoa_id}/impacto")
@@ -314,10 +315,15 @@ def impacto(pessoa_id: int, _: ExigeAdministrador) -> ImpactoResposta:
         ausencias=achado.ausencias,
         territorios_feitos=achado.territorios_feitos,
         dias_de_campo=achado.dias_de_campo,
+        tem_conta=achado.tem_conta,
     )
 
 
 @roteador.delete("/pessoas/{pessoa_id}", status_code=status.HTTP_204_NO_CONTENT)
 def apagar(pessoa_id: int, _: ExigeAdministrador, __: ExigeCsrf) -> None:
-    if not pessoas.apagar(pessoa_id):
+    try:
+        apagou = pessoas.apagar(pessoa_id)
+    except pessoas.TemConta as erro:
+        raise recusa("tem_conta", status.HTTP_409_CONFLICT) from erro
+    if not apagou:
         raise _nao_encontrada()

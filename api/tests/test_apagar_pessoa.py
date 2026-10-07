@@ -82,6 +82,7 @@ def test_o_impacto_conta_o_que_vai_junto(
         "ausencias": 1,
         "territorios_feitos": 0,
         "dias_de_campo": 0,
+        "tem_conta": False,
     }
 
 

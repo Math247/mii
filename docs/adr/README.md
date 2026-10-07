@@ -68,6 +68,7 @@ arquitetura de rede, de linguagem. O nome de uma variável, não.
 | [0014](0014-escala-do-campo.md) | A escala do campo: quem dirige, por data | Aceita |
 | [0015](0015-a-visita-vem-dos-eventos.md) | A visita do superintendente vem dos Eventos | Aceita |
 | [0016](0016-fechar-a-semana.md) | Fechar a semana | Aceita |
+| [0017](0017-a-conta-e-de-uma-pessoa.md) | A conta é de uma pessoa do cadastro | Aceita |
 
 O ADR 0007 registrou uma decisão **tomada e ainda não implementada**, e
 isso foi deliberado. A pesquisa que a sustenta — preços, limites de planos

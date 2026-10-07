@@ -135,6 +135,10 @@ class SuperintendenteDeIrma(ValueError):
     """Pediram a marca de superintendente de circuito para uma irmã."""
 
 
+class TemConta(ValueError):
+    """A pessoa tem conta de acesso: desativar a conta é o caminho, não apagar."""
+
+
 class DirigenteFixo(ValueError):
     """Tiraram a marca de quem é o dirigente fixo de um dia de campo."""
 
@@ -325,6 +329,8 @@ class Impacto:
     ausencias: int
     territorios_feitos: int
     dias_de_campo: int
+    # Não é algo que vai junto: é o que impede apagar (ver `apagar`).
+    tem_conta: bool
 
 
 def impacto(pessoa_id: int) -> Impacto | None:
@@ -339,13 +345,15 @@ def impacto(pessoa_id: int) -> Impacto | None:
             "   WHERE principal_id = %(id)s OR ajudante_id = %(id)s),"
             " (SELECT count(*) FROM ausencia WHERE pessoa_id = %(id)s),"
             " (SELECT count(*) FROM territorio_feito WHERE dirigente_id = %(id)s),"
-            " (SELECT count(*) FROM dirigente_do_dia WHERE pessoa_id = %(id)s)",
+            " (SELECT count(*) FROM dirigente_do_dia WHERE pessoa_id = %(id)s),"
+            " EXISTS (SELECT 1 FROM usuario WHERE pessoa_id = %(id)s)",
             {"id": pessoa_id},
         )
         linha = cursor.fetchone()
         if linha is None:  # não acontece: o SELECT sempre devolve uma linha
             raise RuntimeError("o banco não devolveu a contagem")
-        return Impacto(*(int(x) for x in linha))
+        partes, ausencias, feitos, dias, tem_conta = linha
+        return Impacto(int(partes), int(ausencias), int(feitos), int(dias), tem_conta)
 
 
 # O que aponta para a pessoa com RESTRICT e sai antes dela. As ausências e as
@@ -370,11 +378,18 @@ def apagar(pessoa_id: int) -> bool:
     com a contagem antes. As chaves estrangeiras seguem RESTRICT: quem fala direto
     com o banco continua sem poder apagar uma pessoa com histórico. Devolve `False`
     se a pessoa não existe.
+
+    A conta de acesso **não** vai junto: levanta TemConta. Apagar em silêncio a
+    conta de quem entra no sistema seria tirar o acesso de alguém sem querer; o
+    caminho é desativar a conta em Usuários (ADR 0017).
     """
     with conexao() as conn, conn.cursor() as cursor:
         cursor.execute("SELECT 1 FROM pessoa WHERE id = %s FOR UPDATE", (pessoa_id,))
         if cursor.fetchone() is None:
             return False
+        cursor.execute("SELECT 1 FROM usuario WHERE pessoa_id = %s", (pessoa_id,))
+        if cursor.fetchone() is not None:
+            raise TemConta
         # Importação local: o importador usa `pessoas`, e o contrário daria laço.
         from . import designacoes, importar_notion
 

@@ -19,6 +19,7 @@ import { dataCurta, dataLonga } from "../datas";
 import botoes from "../estilos/botoes.module.css";
 import { abertaA, filasDosIrmaos, juntarNomes, TEXTOS } from "../grupos";
 import { ordenarPorNome } from "../ordenar";
+import { AcessoAoMii } from "./AcessoAoMii";
 import { useRecado } from "./Irmas";
 import estilo from "./PaginaIrma.module.css";
 import { SecaoDeAusencias } from "./SecaoDeAusencias";
@@ -182,6 +183,10 @@ export function PaginaIrma({
           }
         />
       )}
+
+      {/* No fim: é coisa de uma vez só, e não pode empurrar para baixo o que
+          se consulta toda semana. */}
+      {carga.nome === "pronta" && podeAlterar && <AcessoAoMii pessoa={carga.pessoa} />}
     </>
   );
 }

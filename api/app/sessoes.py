@@ -160,9 +160,12 @@ def validar(token: str) -> Autenticado | None:
     with conexao() as conn, conn.cursor() as cursor:
         cursor.execute(
             """
-            SELECT s.id, u.id, u.nome, u.papel
+            SELECT s.id, u.id, COALESCE(p.nome, u.nome), u.papel
             FROM sessao s
             JOIN usuario u ON u.id = s.usuario_id
+            -- O nome é o do cadastro (ADR 0017); o da conta fica de reserva
+            -- para a conta ainda não ligada a uma pessoa.
+            LEFT JOIN pessoa p ON p.id = u.pessoa_id
             WHERE s.token_hash = %s
               AND s.revogada_em IS NULL
               AND s.expira_em > now()
