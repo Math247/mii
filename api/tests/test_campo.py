@@ -691,10 +691,12 @@ def test_quem_so_consulta_le_o_relatorio(cliente: TestClient, consulta: None) ->
 
 
 def _id_em_maos(cenario: Cenario, territorio: int) -> int:
-    return next(
-        a["id"]
-        for a in cenario.estado()["atribuicoes"]
-        if a["territorio_id"] == territorio
+    return int(
+        next(
+            a["id"]
+            for a in cenario.estado()["atribuicoes"]
+            if a["territorio_id"] == territorio
+        )
     )
 
 
