@@ -99,6 +99,14 @@ export function MensagemDeSegunda({
   // Na semana da visita o superintendente dirige tudo, e a alternância da terça fica
   // de lado (e não avança ao copiar).
   const visita = campo?.visita ?? null;
+  // O superintendente não é necessariamente "dirigente do campo": entra na lista só
+  // durante a visita, no topo.
+  const quemPodeDirigir: { id: number; nome: string }[] = visita
+    ? [
+        { id: visita.superintendente_id, nome: visita.superintendente_nome },
+        ...dirigentes.filter((x) => x.id !== visita.superintendente_id),
+      ]
+    : dirigentes;
   const valorDe = (dia: number, posicao: number): number | "" =>
     escolhas[chaveDoLugar(dia, posicao)] ??
     (visita ? visita.superintendente_id : sugestoes.current[dia]) ??
@@ -127,7 +135,7 @@ export function MensagemDeSegunda({
       const nome =
         escolhido === ""
           ? null
-          : (dirigentes.find((x) => x.id === escolhido)?.nome ?? null);
+          : (quemPodeDirigir.find((x) => x.id === escolhido)?.nome ?? null);
       // Um lugar pode ter mais de um território em mãos (o fim de semana).
       const doLugar = (campo?.atribuicoes ?? [])
         .filter(
@@ -203,7 +211,7 @@ export function MensagemDeSegunda({
         const opcoes =
           d.dirigentes.length > 0 && !visita
             ? dirigentes.filter((x) => d.dirigentes.includes(x.id))
-            : dirigentes;
+            : quemPodeDirigir;
         const nomeDoDia = DIAS[d.dia_da_semana - 1] ?? "";
         if (!visita && opcoes.length <= 1 && d.dirigentes.length > 0) return null;
         const posicoes = posicoesDe(d.dia_da_semana);

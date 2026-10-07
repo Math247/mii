@@ -152,8 +152,13 @@ export function SemanaDoCampo({
   const perguntaQuantos = (l: Lugar) =>
     visita !== null ||
     diasComCampo.find((d) => d.dia_da_semana === l.dia)?.dirigentes.length === 0;
-  /** A data da próxima vez que o lugar acontece: a da marca "sem saída". */
-  const dataDoLugar = (l: Lugar) => proximaOcorrenciaDoDia(l.dia, hojeLocal());
+  /**
+   * A data em que o lugar acontece: a da marca "sem saída" e o "Pegou em" que vem
+   * pronto. É a próxima vez do dia; na semana da visita, a vez do dia a partir do
+   * começo dela (e não de hoje), para a terça da visita ser a terça da visita.
+   */
+  const dataDoLugar = (l: Lugar) =>
+    proximaOcorrenciaDoDia(l.dia, visita ? visita.inicio : hojeLocal());
   const semSaidaNoLugar = (l: Lugar) =>
     semSaida.some((m) => m.data === dataDoLugar(l) && m.posicao === l.posicao);
   /** As vagas do lugar: as que têm território em mãos e as novas até o total. */

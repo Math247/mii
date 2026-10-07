@@ -83,13 +83,21 @@ class SemSaidaResposta(BaseModel):
 class VisitaResposta(BaseModel):
     id: int
     superintendente_id: int
+    superintendente_nome: str
     inicio: datetime.date
+
+
+class SuperintendenteResposta(BaseModel):
+    id: int
+    nome: str
 
 
 class EstadoResposta(BaseModel):
     campanha: CampanhaResposta | None
     # A semana da visita do superintendente, se está ligada.
     visita: VisitaResposta | None
+    # O irmão marcado como superintendente de circuito: quem dirige a visita.
+    superintendente: SuperintendenteResposta | None
     # Tudo o que está em mãos agora.
     atribuicoes: list[AtribuicaoResposta]
     # Todos os territórios ativos, do feito há mais tempo ao feito há menos.
@@ -105,12 +113,19 @@ def ver(_: UsuarioAtual) -> EstadoResposta:
     e = campo.estado()
     c = campanha.atual()
     v = visita.atual()
+    sup = visita.superintendente()
     return EstadoResposta(
         visita=None
         if v is None
         else VisitaResposta(
-            id=v.id, superintendente_id=v.superintendente_id, inicio=v.inicio
+            id=v.id,
+            superintendente_id=v.superintendente_id,
+            superintendente_nome=v.superintendente_nome,
+            inicio=v.inicio,
         ),
+        superintendente=None
+        if sup is None
+        else SuperintendenteResposta(id=sup.id, nome=sup.nome),
         campanha=None
         if c is None
         else CampanhaResposta(
@@ -489,7 +504,6 @@ roteador_da_visita = APIRouter(
 
 class NovaVisita(BaseModel):
     inicio: Data
-    superintendente_id: int = Field(gt=0)
     # O que está em mãos fica pausado até a visita acabar. Sem isso, a tela já
     # terminou tudo, e sobrar território em mãos é recusado.
     pausar: bool = False
@@ -500,13 +514,13 @@ def iniciar_visita(
     dados: NovaVisita, _: ExigeEscritaDoTerritorio, __: ExigeCsrf
 ) -> None:
     try:
-        visita.iniciar(dados.inicio, dados.superintendente_id, dados.pausar)
+        visita.iniciar(dados.inicio, dados.pausar)
     except visita.VisitaEmAndamento as erro:
         raise recusa("visita_em_andamento", status.HTTP_409_CONFLICT) from erro
     except visita.AindaHaEmMaos as erro:
         raise recusa("ainda_ha_em_maos", status.HTTP_409_CONFLICT) from erro
-    except NaoEDirigente as erro:
-        raise recusa("nao_e_dirigente") from erro
+    except visita.SemSuperintendente as erro:
+        raise recusa("sem_superintendente", status.HTTP_409_CONFLICT) from erro
 
 
 class EncerramentoDaVisita(BaseModel):

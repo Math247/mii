@@ -16,7 +16,13 @@ type Atribuicao = {
 };
 type Estado = {
   campanha: null;
-  visita: { id: number; superintendente_id: number; inicio: string } | null;
+  visita: {
+    id: number;
+    superintendente_id: number;
+    superintendente_nome: string;
+    inicio: string;
+  } | null;
+  superintendente: { id: number; nome: string } | null;
   atribuicoes: Atribuicao[];
   pausadas: Atribuicao[];
   fila: {
@@ -60,12 +66,21 @@ const saida = (id: number, dia: number, nome: string) => ({
 });
 
 // Hoje é quarta (2026-10-07). A quarta tem dirigente fixo (10); o sábado, não.
-const VISITA = { id: 1, superintendente_id: 12, inicio: "2026-10-05" };
+// O superintendente é um irmão marcado no cadastro (o 99), que não é "dirigente do
+// campo": não está na lista de dirigentes.
+const SUPERINTENDENTE = { id: 99, nome: "Irmão Superintendente" };
+const VISITA = {
+  id: 1,
+  superintendente_id: 99,
+  superintendente_nome: "Irmão Superintendente",
+  inicio: "2026-10-05",
+};
 
 function semNada(): Estado {
   return {
     campanha: null,
     visita: null,
+    superintendente: SUPERINTENDENTE,
     atribuicoes: [],
     pausadas: [],
     fila: [
@@ -113,11 +128,7 @@ beforeEach(() => {
       if (caminho === "/api/campo/visita") {
         campo = {
           ...campo,
-          visita: {
-            id: 1,
-            superintendente_id: corpo?.superintendente_id as number,
-            inicio: corpo?.inicio as string,
-          },
+          visita: { ...VISITA, inicio: corpo?.inicio as string },
           pausadas: corpo?.pausar ? campo.atribuicoes : [],
           atribuicoes: corpo?.pausar ? [] : campo.atribuicoes,
         };
@@ -163,7 +174,9 @@ describe("a chave da semana da visita", () => {
   it("quem só consulta vê a faixa quando a visita está ligada", async () => {
     campo = { ...semNada(), visita: VISITA };
     abrir(false);
-    expect(await screen.findByText(/Superintendente: Irmão Gama/)).toBeVisible();
+    expect(
+      await screen.findByText(/Superintendente: Irmão Superintendente/),
+    ).toBeVisible();
     expect(screen.queryByRole("switch", { name: "Semana da visita" })).toBeNull();
   });
 });
@@ -178,25 +191,43 @@ describe("ligar a semana da visita", () => {
   it("sem nada em mãos, liga com o superintendente e o dia de início", async () => {
     abrir();
     const usuario = await ligarForm();
-    await usuario.selectOptions(screen.getByLabelText("Superintendente"), "Irmão Gama");
     await usuario.click(
       screen.getByRole("button", { name: "Ligar a semana da visita" }),
     );
-    expect(pedidosDe("/api/campo/visita")[0]?.corpo).toMatchObject({
+    expect(pedidosDe("/api/campo/visita")[0]?.corpo).toEqual({
       inicio: "2026-10-07",
-      superintendente_id: 12,
+      pausar: true,
     });
-    expect(await screen.findByText(/Superintendente: Irmão Gama/)).toBeVisible();
+    expect(
+      await screen.findByText(/Superintendente: Irmão Superintendente/),
+    ).toBeVisible();
   });
 
-  it("exige o superintendente", async () => {
+  it("sem superintendente marcado no cadastro, avisa e não deixa ligar", async () => {
+    campo = { ...semNada(), superintendente: null };
+    abrir();
+    await ligarForm();
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Nenhum irmão está marcado como superintendente de circuito",
+    );
+    expect(screen.getByRole("link", { name: "Irmãos" })).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "Ligar a semana da visita" }),
+    ).toBeDisabled();
+    expect(pedidosDe("/api/campo/visita")).toHaveLength(0);
+  });
+
+  it("o interruptor mostra para onde vai assim que se clica, e volta ao cancelar", async () => {
     abrir();
     const usuario = await ligarForm();
-    await usuario.click(
-      screen.getByRole("button", { name: "Ligar a semana da visita" }),
-    );
-    expect(await screen.findByText("Escolha o superintendente.")).toBeVisible();
-    expect(pedidosDe("/api/campo/visita")).toHaveLength(0);
+    const interruptor = await chave();
+    // O estado de verdade segue desligado; o desenho já foi para ligado, tracejado.
+    expect(interruptor).toHaveAttribute("aria-checked", "false");
+    expect(interruptor).toHaveAttribute("data-ligada", "true");
+    expect(interruptor).toHaveAttribute("data-pendente", "true");
+    await usuario.click(screen.getByRole("button", { name: "Cancelar" }));
+    expect(interruptor).toHaveAttribute("data-ligada", "false");
+    expect(interruptor).toHaveAttribute("data-pendente", "false");
   });
 
   it("com território em mãos, o padrão é pausar e retomar depois", async () => {
@@ -204,7 +235,6 @@ describe("ligar a semana da visita", () => {
     abrir();
     const usuario = await ligarForm();
     expect(screen.getByLabelText("Pausar e retomar depois da visita")).toBeChecked();
-    await usuario.selectOptions(screen.getByLabelText("Superintendente"), "Irmão Gama");
     await usuario.click(
       screen.getByRole("button", { name: "Ligar a semana da visita" }),
     );
@@ -223,7 +253,6 @@ describe("ligar a semana da visita", () => {
     };
     abrir();
     const usuario = await ligarForm();
-    await usuario.selectOptions(screen.getByLabelText("Superintendente"), "Irmão Gama");
     await usuario.click(screen.getByLabelText("Terminar todos agora"));
     // O sábado não tem dirigente fixo: sem dizer quem dirigiu, nada acontece.
     await usuario.click(
@@ -259,7 +288,6 @@ describe("ligar a semana da visita", () => {
     respostaDoFeito = () => json({ detail: "ja_feito" }, 409);
     abrir();
     const usuario = await ligarForm();
-    await usuario.selectOptions(screen.getByLabelText("Superintendente"), "Irmão Gama");
     await usuario.click(screen.getByLabelText("Terminar todos agora"));
     await usuario.click(
       screen.getByRole("button", { name: "Ligar a semana da visita" }),
@@ -305,12 +333,30 @@ describe("durante a visita", () => {
     await usuario.click(await screen.findByRole("button", { name: /^Terminou/ }));
     expect(pedidosDe("/api/campo/feitos")[0]?.corpo).toMatchObject({
       territorio_id: 2,
-      dirigente_id: 12,
+      dirigente_id: 99,
     });
     // Não há proposta da fila na visita.
     expect(pedidos.some((p) => p.caminho.startsWith("/api/campo/propostas"))).toBe(
       false,
     );
+  });
+
+  it("o Pegou em vem da semana da visita, e não de hoje", async () => {
+    // A visita começa na segunda 12/10, depois de hoje (quarta 07/10): a quarta e o
+    // sábado dela são 14/10 e 17/10.
+    campo = { ...semNada(), visita: { ...VISITA, inicio: "2026-10-12" } };
+    abrir();
+    const usuario = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    await usuario.selectOptions(
+      await screen.findByLabelText("Território de quarta"),
+      "Território 3",
+    );
+    await usuario.selectOptions(
+      screen.getByLabelText("Território de sábado"),
+      "Território 7",
+    );
+    expect(screen.getByLabelText("Pegou em (quarta)")).toHaveValue("2026-10-14");
+    expect(screen.getByLabelText("Pegou em (sábado)")).toHaveValue("2026-10-17");
   });
 
   it("a mensagem de segunda marca o superintendente em todas as linhas", async () => {
@@ -319,8 +365,8 @@ describe("durante a visita", () => {
       target: { value: "2026-10-05" },
     });
     const texto = (screen.getByLabelText("Mensagem") as HTMLTextAreaElement).value;
-    expect(texto).toContain("- Quarta (@Irmão Gama) - 3");
-    expect(texto).toContain("- Sábado (@Irmão Gama)");
+    expect(texto).toContain("- Quarta (@Irmão Superintendente) - 3");
+    expect(texto).toContain("- Sábado (@Irmão Superintendente)");
   });
 });
 
@@ -355,7 +401,7 @@ describe("desligar a semana da visita", () => {
     // Só o que foi feito vira feito, com o superintendente.
     const feitos = pedidosDe("/api/campo/feitos");
     expect(feitos).toHaveLength(1);
-    expect(feitos[0]?.corpo).toMatchObject({ territorio_id: 1, dirigente_id: 12 });
+    expect(feitos[0]?.corpo).toMatchObject({ territorio_id: 1, dirigente_id: 99 });
     expect(pedidosDe("/api/campo/visita/encerrar")[0]?.corpo).toEqual({
       data: "2026-10-07",
     });

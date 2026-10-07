@@ -329,7 +329,9 @@ def relatorio(inicio: datetime.date, fim: datetime.date) -> list[DoRelatorio]:
 
 def _conferir_dirigente(cursor: psycopg.Cursor[Any], dirigente_id: int) -> None:
     cursor.execute(
-        "SELECT 1 FROM pessoa WHERE id = %s AND ativa AND dirigente", (dirigente_id,)
+        "SELECT 1 FROM pessoa WHERE id = %s AND ativa"
+        " AND (dirigente OR superintendente)",
+        (dirigente_id,),
     )
     if cursor.fetchone() is None:
         raise NaoEDirigente

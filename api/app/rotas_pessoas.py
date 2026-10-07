@@ -70,6 +70,9 @@ class DadosDaPessoa(BaseModel):
     # Dirigente do campo (só irmão). Quem é dirigente pode não ter parte da
     # Escola, e a lista de partes deixa de ser obrigatória.
     dirigente: bool | None = None
+    # Superintendente de circuito (só irmão, e só um): quem dirige tudo na semana da
+    # visita. Também pode não ter parte da Escola.
+    superintendente: bool | None = None
 
     # `validate_default`: sem ele, um corpo sem `partes` usaria a lista
     # vazia sem passar pelo validador -- e "não é só ajudante e não tem
@@ -121,11 +124,13 @@ class DadosDaPessoa(BaseModel):
         so_ajudante = info.data["so_ajudante"]
         ativa = info.data.get("ativa", True)
         dirigente = info.data.get("dirigente", False)
+        superintendente = info.data.get("superintendente", False)
         if so_ajudante and partes:
             raise PydanticCustomError(
                 "so_ajudante_sem_partes", "quem é só ajudante não tem partes"
             )
-        if ativa and not so_ajudante and not dirigente and not partes:
+        sem_funcao = not (dirigente or superintendente)
+        if ativa and not so_ajudante and sem_funcao and not partes:
             raise PydanticCustomError(
                 "partes_obrigatorias", "escolha ao menos uma parte"
             )
@@ -156,6 +161,11 @@ class NovaPessoa(DadosDaPessoa):
             raise PydanticCustomError(
                 "dirigente_e_de_irmao", "dirigente de campo é só de irmão"
             )
+        if self.grupo == "irma" and self.superintendente:
+            raise PydanticCustomError(
+                "superintendente_e_de_irmao",
+                "superintendente de circuito é só de irmão",
+            )
         return self
 
 
@@ -184,6 +194,7 @@ class PessoaResposta(BaseModel):
     partes: list[int]
     grupo: Literal["irma", "irmao"]
     dirigente: bool = False
+    superintendente: bool = False
 
 
 def _resposta(pessoa: pessoas.Pessoa) -> PessoaResposta:
@@ -195,6 +206,7 @@ def _resposta(pessoa: pessoas.Pessoa) -> PessoaResposta:
         partes=list(pessoa.partes),
         grupo="irmao" if pessoa.grupo == "irmao" else "irma",
         dirigente=pessoa.dirigente,
+        superintendente=pessoa.superintendente,
     )
 
 
@@ -238,6 +250,7 @@ def criar(dados: NovaPessoa, _: ExigeAdministrador, __: ExigeCsrf) -> PessoaResp
             dados.grupo,
             dados.ativa,
             bool(dados.dirigente),
+            bool(dados.superintendente),
         )
     except pessoas.TipoDeParteInvalido as erro:
         raise _tipo_invalido() from erro
@@ -263,6 +276,7 @@ def atualizar(
             dados.ativa,
             dados.partes,
             dados.dirigente,
+            dados.superintendente,
         )
     except pessoas.TipoDeParteInvalido as erro:
         raise _tipo_invalido() from erro
@@ -272,6 +286,8 @@ def atualizar(
         raise recusa("so_ajudante_e_de_irma") from erro
     except pessoas.DirigenteDeIrma as erro:
         raise recusa("dirigente_e_de_irmao") from erro
+    except pessoas.SuperintendenteDeIrma as erro:
+        raise recusa("superintendente_e_de_irmao") from erro
     except pessoas.DirigenteFixo as erro:
         raise recusa("dirigente_fixo", status.HTTP_409_CONFLICT) from erro
     if pessoa is None:

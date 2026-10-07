@@ -467,6 +467,7 @@ describe("os irmãos", () => {
       so_ajudante: false,
       partes: [EXPLICANDO, DISCURSO],
       dirigente: false,
+      superintendente: false,
       grupo: "irmao",
     });
   });
@@ -495,6 +496,7 @@ describe("os irmãos", () => {
       so_ajudante: false,
       partes: [],
       dirigente: false,
+      superintendente: false,
       grupo: "irmao",
       ativa: false,
     });
@@ -506,8 +508,35 @@ describe("os irmãos", () => {
     await usuario.click(screen.getByRole("button", { name: "Salvar irmão" }));
 
     expect(
-      screen.getByText("Marque pelo menos uma parte, ou marque Dirigente do campo."),
+      screen.getByText(
+        "Marque pelo menos uma parte, ou marque Dirigente do campo ou Superintendente de circuito.",
+      ),
     ).toBeInTheDocument();
+  });
+
+  it("o irmão pode ser superintendente de circuito sem nenhuma parte, e a irmã não tem essa caixa", async () => {
+    await abrirEm("/irmaos/novo");
+    await usuario.type(await screen.findByLabelText("Nome"), "Irmão Circuito");
+    const caixa = screen.getByRole("checkbox", { name: "Superintendente de circuito" });
+    expect(caixa).toHaveAccessibleDescription(
+      /Só um irmão é o superintendente: marcar este tira a marca do atual/,
+    );
+    await usuario.click(caixa);
+    await usuario.click(screen.getByRole("button", { name: "Salvar irmão" }));
+    expect(await screen.findByText("Irmão Circuito cadastrado.")).toBeInTheDocument();
+    expect(ultimoPedido("POST")?.corpo).toMatchObject({
+      nome: "Irmão Circuito",
+      partes: [],
+      superintendente: true,
+    });
+  });
+
+  it("a irmã não tem a caixa de superintendente de circuito", async () => {
+    await abrirEm("/irmas/nova");
+    await screen.findByLabelText("Nome");
+    expect(
+      screen.queryByRole("checkbox", { name: "Superintendente de circuito" }),
+    ).toBeNull();
   });
 
   it("o formulário da irmã não mostra as partes só de irmãos", async () => {

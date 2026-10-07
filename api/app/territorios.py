@@ -41,6 +41,7 @@ class Dirigente:
     id: int
     nome: str
     dirigente: bool
+    superintendente: bool = False
 
 
 MODOS = ("todos_menos", "somente")
@@ -128,10 +129,13 @@ def atualizar_territorio(
 def listar_irmaos() -> list[Dirigente]:
     with conexao() as conn, conn.cursor() as cursor:
         cursor.execute(
-            "SELECT id, nome, dirigente FROM pessoa"
+            "SELECT id, nome, dirigente, superintendente FROM pessoa"
             " WHERE grupo = 'irmao' AND ativa ORDER BY nome, id"
         )
-        return [Dirigente(int(f[0]), str(f[1]), bool(f[2])) for f in cursor.fetchall()]
+        return [
+            Dirigente(int(f[0]), str(f[1]), bool(f[2]), bool(f[3]))
+            for f in cursor.fetchall()
+        ]
 
 
 def listar_dias() -> list[Dia]:

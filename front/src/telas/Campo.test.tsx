@@ -26,7 +26,13 @@ type Atribuicao = {
 };
 type EstadoDeTeste = {
   campanha: unknown;
-  visita: { id: number; superintendente_id: number; inicio: string } | null;
+  visita: {
+    id: number;
+    superintendente_id: number;
+    superintendente_nome: string;
+    inicio: string;
+  } | null;
+  superintendente: { id: number; nome: string } | null;
   pausadas: Atribuicao[];
   atribuicoes: Atribuicao[];
   fila: {
@@ -112,6 +118,7 @@ const FILA_PADRAO = [
 const SEM_NADA: EstadoDeTeste = {
   campanha: null,
   visita: null,
+  superintendente: null,
   pausadas: [],
   atribuicoes: [],
   fila: FILA_PADRAO,
@@ -120,6 +127,7 @@ const SEM_NADA: EstadoDeTeste = {
 const COM_ATRIBUICAO: EstadoDeTeste = {
   campanha: null,
   visita: null,
+  superintendente: null,
   pausadas: [],
   atribuicoes: [atribuicao(1, 3, 1, 20)],
   fila: FILA_PADRAO,
@@ -241,6 +249,7 @@ describe("a fila dos territórios", () => {
     campo = {
       campanha: null,
       visita: null,
+      superintendente: null,
       pausadas: [],
       atribuicoes: [atribuicao(1, 3, 1, 20)],
       fila: [
@@ -266,6 +275,7 @@ describe("a fila dos territórios", () => {
     campo = {
       campanha: null,
       visita: null,
+      superintendente: null,
       pausadas: [],
       atribuicoes: [atribuicao(1, 3, 1, 20)],
       fila: [

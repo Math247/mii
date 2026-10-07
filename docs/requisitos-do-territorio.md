@@ -396,9 +396,13 @@ Decisões do dono, com o porquê no [ADR 0012](adr/0012-semana-da-visita-do-supe
   mão os territórios que quiser em **cada dia de campo** (todos perguntam "quantos
   territórios"), sem a fila: não há Preencher, e a escolha não leva aviso de fila nem
   de grupo (só o de um território que já está em mãos).
-- **O superintendente** é um irmão do cadastro com a marca de dirigente, escolhido ao
-  ligar. Na visita ele é o dirigente de tudo: o "Terminou" o registra sem perguntar, e a
-  mensagem de segunda o marca em todas as linhas.
+- **O superintendente** é **um** irmão, que só muda de quatro em quatro anos: uma caixa
+  "Superintendente de circuito" no cadastro de irmãos (marcar outro tira a marca do
+  atual). Ele não precisa ser dirigente do campo nem fazer parte da Escola. Na visita ele
+  é o dirigente de tudo, sem escolher: o "Terminou" o registra sem perguntar, e a mensagem
+  de segunda o marca em todas as linhas. Sem ninguém marcado, a chave avisa e não liga.
+- **O "Pegou em" da visita** vem do dia dela: a terça da visita que começa na segunda 05/10
+  é 06/10, e não a próxima terça.
 - **Ao ligar, o que estava em mãos:** "Pausar e retomar depois da visita" (o padrão; o
   território volta para a mesma saída, com o mesmo "pegou") ou "Terminar todos agora"
   (a tela pergunta quem dirigiu cada um e a data, e registra cada feito).

@@ -13,8 +13,24 @@ from fastapi.testclient import TestClient
 SEMANA_ANTES = "2097-02-27"  # uma quarta, a anterior à QUARTA
 
 
+def _marcar(cenario: Cenario, quem: int | None) -> None:
+    """Marca o superintendente de circuito (na transação isolada, que não confirma)."""
+    with cenario.conn.cursor() as cursor:
+        cursor.execute(
+            "UPDATE pessoa SET superintendente = false WHERE superintendente"
+        )
+        if quem is not None:
+            cursor.execute(
+                "UPDATE pessoa SET superintendente = true WHERE id = %s", (quem,)
+            )
+
+
 def _ligar(cenario: Cenario, **corpo: Any) -> Any:
-    corpo = {"inicio": QUARTA, "superintendente_id": cenario.a, "pausar": False} | corpo
+    # Por padrão, o superintendente é o primeiro dirigente de teste.
+    if "marcar" not in corpo:
+        _marcar(cenario, cenario.a)
+    corpo.pop("marcar", None)
+    corpo = {"inicio": QUARTA, "pausar": False} | corpo
     return cenario.cliente.post(
         "/api/campo/visita", json=corpo, headers=csrf(cenario.cliente)
     )
@@ -43,11 +59,10 @@ def test_sem_visita_o_estado_diz_nulo_e_nada_pausado(cenario: Cenario) -> None:
 def test_ligar_com_a_visita_aparece_no_estado(cenario: Cenario) -> None:
     r = _ligar(cenario)
     assert r.status_code == 201, r.text
-    assert cenario.estado()["visita"] == {
-        "id": cenario.estado()["visita"]["id"],
-        "superintendente_id": cenario.a,
-        "inicio": QUARTA,
-    }
+    visita = cenario.estado()["visita"]
+    assert visita["superintendente_id"] == cenario.a
+    assert visita["inicio"] == QUARTA
+    assert visita["superintendente_nome"]
 
 
 @pytest.mark.banco
@@ -95,10 +110,45 @@ def test_so_ha_uma_visita_por_vez(cenario: Cenario) -> None:
 
 
 @pytest.mark.banco
-def test_o_superintendente_precisa_ser_dirigente(cenario: Cenario) -> None:
-    r = _ligar(cenario, superintendente_id=999999999)
-    assert r.status_code == 422
+def test_sem_superintendente_marcado_nao_liga(cenario: Cenario) -> None:
+    _marcar(cenario, None)
+    r = _ligar(cenario, marcar=False)
+    assert (r.status_code, r.json()["detail"]) == (409, "sem_superintendente")
     assert cenario.estado()["visita"] is None
+
+
+@pytest.mark.banco
+def test_superintendente_desativado_nao_conta(cenario: Cenario) -> None:
+    _marcar(cenario, cenario.a)
+    with cenario.conn.cursor() as cursor:
+        cursor.execute("UPDATE pessoa SET ativa = false WHERE id = %s", (cenario.a,))
+    assert cenario.estado()["superintendente"] is None
+    r = _ligar(cenario, marcar=False)
+    assert (r.status_code, r.json()["detail"]) == (409, "sem_superintendente")
+
+
+@pytest.mark.banco
+def test_o_superintendente_da_visita_e_o_marcado_no_cadastro(cenario: Cenario) -> None:
+    _marcar(cenario, cenario.b)
+    assert cenario.estado()["superintendente"]["id"] == cenario.b
+    assert _ligar(cenario, marcar=False).status_code == 201
+    assert cenario.estado()["visita"]["superintendente_id"] == cenario.b
+    # Mudar a marca depois não troca o superintendente de uma visita em andamento.
+    _marcar(cenario, cenario.a)
+    assert cenario.estado()["visita"]["superintendente_id"] == cenario.b
+
+
+@pytest.mark.banco
+def test_o_superintendente_pode_registrar_feito_sem_ser_dirigente(
+    cenario: Cenario,
+) -> None:
+    with cenario.conn.cursor() as cursor:
+        cursor.execute(
+            "UPDATE pessoa SET dirigente = false WHERE id = %s", (cenario.a,)
+        )
+    _ligar(cenario)
+    r = cenario.feito(cenario.t[0], cenario.a, QUARTA)
+    assert r.status_code == 201, r.text
 
 
 @pytest.mark.banco
@@ -188,7 +238,7 @@ def test_o_pausado_nao_atrapalha_a_visita_nem_a_proposta(cenario: Cenario) -> No
 def test_quem_so_consulta_nao_liga_nem_desliga(
     cliente: TestClient, consulta: None
 ) -> None:
-    corpo = {"inicio": QUARTA, "superintendente_id": 1, "pausar": False}
+    corpo = {"inicio": QUARTA, "pausar": False}
     assert (
         cliente.post("/api/campo/visita", json=corpo, headers=csrf(cliente)).status_code
         == 403

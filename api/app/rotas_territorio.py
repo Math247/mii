@@ -101,12 +101,18 @@ class DirigenteResposta(BaseModel):
     id: int
     nome: str
     dirigente: bool
+    superintendente: bool = False
 
 
 @roteador.get("/dirigentes")
 def listar_dirigentes(_: UsuarioAtual) -> list[DirigenteResposta]:
     return [
-        DirigenteResposta(id=d.id, nome=d.nome, dirigente=d.dirigente)
+        DirigenteResposta(
+            id=d.id,
+            nome=d.nome,
+            dirigente=d.dirigente,
+            superintendente=d.superintendente,
+        )
         for d in territorios.listar_irmaos()
     ]
 

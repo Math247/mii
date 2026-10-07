@@ -1,4 +1,5 @@
 import { type FormEvent, useState } from "react";
+import { Link } from "react-router";
 import {
   type Atribuicao,
   type DiaDoCampo,
@@ -38,8 +39,8 @@ function motivoDaFalha(falha: unknown): string {
       return "Já há uma visita em andamento.";
     if (falha.detalhe === "ainda_ha_em_maos")
       return "Ainda há território em mãos: pause ou termine todos.";
-    if (falha.detalhe === "nao_e_dirigente")
-      return "O superintendente precisa ser um irmão com a marca de dirigente.";
+    if (falha.detalhe === "sem_superintendente")
+      return "Nenhum irmão está marcado como superintendente de circuito.";
     if (falha.detalhe === "ja_feito")
       return "Um dos territórios já foi registrado nessa data.";
   }
@@ -76,7 +77,6 @@ export function SemanaDaVisita({
   if (campo === null) return null;
   const visita = campo.visita;
   const numeroDe = (id: number) => territorios.find((t) => t.id === id)?.numero ?? "?";
-  const nomeDe = (id: number) => dirigentes.find((d) => d.id === id)?.nome ?? "—";
   const nomeDoDia = (dia: number) => (DIAS[dia - 1] ?? "").toLowerCase();
 
   // Quem só consulta vê a faixa da visita, mas não a chave.
@@ -89,6 +89,9 @@ export function SemanaDaVisita({
           type="button"
           role="switch"
           aria-checked={visita !== null}
+          aria-expanded={aberto}
+          data-ligada={visita !== null ? !aberto : aberto}
+          data-pendente={aberto}
           className={estilo.chave}
           onClick={() => setAberto((a) => !a)}
         >
@@ -102,8 +105,8 @@ export function SemanaDaVisita({
         <>
           <p className={telas.apoio}>
             Semana da visita desde {dataCurta(visita.inicio)}. Superintendente:{" "}
-            {nomeDe(visita.superintendente_id)}. Você escolhe os territórios à mão, e a
-            fila não vale.
+            {visita.superintendente_nome}. Você escolhe os territórios à mão, e a fila
+            não vale.
           </p>
           {campo.pausadas.length > 0 && (
             <p className={telas.apoio}>
@@ -172,7 +175,8 @@ function Ligar({
   aoFechar: () => void;
 }) {
   const emMaos = [...campo.atribuicoes].sort((a, b) => a.id - b.id);
-  const [superintendente, setSuperintendente] = useState("");
+  // O superintendente é o irmão marcado no cadastro: não se escolhe a cada visita.
+  const superintendente = campo.superintendente;
   const [inicio, setInicio] = useState(hojeLocal());
   const [escolha, setEscolha] = useState<"pausar" | "terminar">("pausar");
   // Quem dirigiu e quando cada território que estava em mãos terminou.
@@ -193,7 +197,7 @@ function Ligar({
   async function ligar(evento: FormEvent) {
     evento.preventDefault();
     if (!superintendente) {
-      falhar("Escolha o superintendente.");
+      falhar("Marque um irmão como superintendente de circuito antes de ligar.");
       return;
     }
     if (!inicio) {
@@ -222,11 +226,7 @@ function Ligar({
           });
         }
       }
-      await iniciarVisita({
-        inicio,
-        superintendente_id: Number(superintendente),
-        pausar: escolha === "pausar",
-      });
+      await iniciarVisita({ inicio, pausar: escolha === "pausar" });
       await recarregar();
       anunciar(
         emMaos.length === 0
@@ -247,24 +247,16 @@ function Ligar({
 
   return (
     <form className={estilo.formulario} onSubmit={(e) => void ligar(e)} noValidate>
-      <div>
-        <label className={campos.rotulo} htmlFor="visita-superintendente">
-          Superintendente
-        </label>
-        <select
-          id="visita-superintendente"
-          className={campos.campo}
-          value={superintendente}
-          onChange={(e) => setSuperintendente(e.target.value)}
-        >
-          <option value="">Escolha</option>
-          {dirigentes.map((d) => (
-            <option key={d.id} value={d.id}>
-              {d.nome}
-            </option>
-          ))}
-        </select>
-      </div>
+      {superintendente ? (
+        <p className={telas.apoio}>
+          Superintendente: {superintendente.nome}. Ele dirige tudo na semana da visita.
+        </p>
+      ) : (
+        <p role="alert" className={telas.apoio}>
+          Nenhum irmão está marcado como superintendente de circuito. Marque no
+          cadastro, editando o irmão em <Link to="/irmaos">Irmãos</Link>, e volte aqui.
+        </p>
+      )}
       <div>
         <label className={campos.rotulo} htmlFor="visita-inicio">
           Começa em
@@ -352,7 +344,7 @@ function Ligar({
         <button
           type="submit"
           className={`${botoes.botao} ${botoes.primario}`}
-          disabled={ocupado}
+          disabled={ocupado || !superintendente}
         >
           Ligar a semana da visita
         </button>

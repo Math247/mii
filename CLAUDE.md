@@ -455,7 +455,9 @@ requisitos em docs/requisitos-do-territorio.md)*
       a mensagem a pulam. A mensagem junta os números: `- Sábado (@Dirigente) - 21 e 23`
     - **Semana da visita** (08/10/2026, ADR 0012): uma chave no topo da semana do
       campo. Ligada, o dono põe à mão quantos territórios quiser em cada dia, sem
-      a fila, e o dirigente de tudo é o superintendente (um irmão do cadastro). Ao
+      a fila, e o dirigente de tudo é o superintendente (o irmão com a marca
+      "Superintendente de circuito" no cadastro; um só, e marcar outro tira a do
+      atual; o "Pegou em" é o dia da semana da visita). Ao
       ligar, o que estava em mãos é terminado ou pausado (`atribuicao.pausada`, com
       o mesmo "pegou"); ao desligar, cada território da visita foi feito ou volta
       para a fila (`interrompida`)

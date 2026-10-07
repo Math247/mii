@@ -21,7 +21,6 @@ import datetime
 from dataclasses import dataclass
 
 from .banco import conexao
-from .campo import _conferir_dirigente
 
 
 class VisitaEmAndamento(Exception):
@@ -36,35 +35,59 @@ class AindaHaEmMaos(Exception):
     """Há território em mãos, e a visita foi ligada sem pausá-lo."""
 
 
+class SemSuperintendente(Exception):
+    """Nenhum irmão está marcado como superintendente de circuito."""
+
+
 @dataclass(frozen=True)
 class Visita:
     id: int
     superintendente_id: int
+    superintendente_nome: str
     inicio: datetime.date
+
+
+@dataclass(frozen=True)
+class Superintendente:
+    id: int
+    nome: str
+
+
+def superintendente() -> Superintendente | None:
+    """O irmão marcado como superintendente de circuito, se há."""
+    with conexao() as conn, conn.cursor() as cursor:
+        cursor.execute("SELECT id, nome FROM pessoa WHERE superintendente AND ativa")
+        linha = cursor.fetchone()
+        return None if linha is None else Superintendente(int(linha[0]), str(linha[1]))
 
 
 def atual() -> Visita | None:
     with conexao() as conn, conn.cursor() as cursor:
         cursor.execute(
-            "SELECT id, superintendente_id, inicio FROM visita WHERE estado = 'ativa'"
+            "SELECT v.id, v.superintendente_id, p.nome, v.inicio FROM visita v"
+            " JOIN pessoa p ON p.id = v.superintendente_id WHERE v.estado = 'ativa'"
         )
         linha = cursor.fetchone()
         if linha is None:
             return None
-        return Visita(int(linha[0]), int(linha[1]), linha[2])
+        return Visita(int(linha[0]), int(linha[1]), str(linha[2]), linha[3])
 
 
-def iniciar(inicio: datetime.date, superintendente_id: int, pausar: bool) -> None:
-    """Liga a visita. Com `pausar`, o que está em mãos fica pausado.
+def iniciar(inicio: datetime.date, pausar: bool) -> None:
+    """Liga a visita, com o irmão marcado como superintendente de circuito.
 
-    Sem `pausar`, a tela já terminou o que havia; se ainda sobrar território em
-    mãos, `AindaHaEmMaos`: o de antes não se mistura com o da visita.
+    Com `pausar`, o que está em mãos fica pausado. Sem `pausar`, a tela já terminou o
+    que havia; se ainda sobrar território em mãos, `AindaHaEmMaos`: o de antes não se
+    mistura com o da visita. Sem superintendente marcado, `SemSuperintendente`.
     """
     with conexao() as conn, conn.cursor() as cursor:
         cursor.execute("SELECT 1 FROM visita WHERE estado = 'ativa' FOR UPDATE")
         if cursor.fetchone() is not None:
             raise VisitaEmAndamento
-        _conferir_dirigente(cursor, superintendente_id)
+        cursor.execute("SELECT id FROM pessoa WHERE superintendente AND ativa")
+        marcado = cursor.fetchone()
+        if marcado is None:
+            raise SemSuperintendente
         if pausar:
             cursor.execute("UPDATE atribuicao SET pausada = true WHERE fim IS NULL")
         else:
@@ -76,7 +99,7 @@ def iniciar(inicio: datetime.date, superintendente_id: int, pausar: bool) -> Non
         cursor.execute(
             "INSERT INTO visita (superintendente_id, inicio, estado)"
             " VALUES (%s, %s, 'ativa')",
-            (superintendente_id, inicio),
+            (int(marcado[0]), inicio),
         )
 
 

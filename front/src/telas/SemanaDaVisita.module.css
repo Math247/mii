@@ -32,16 +32,25 @@
   height: 1rem;
   background: var(--cor-texto-suave);
   border-radius: 50%;
-  transition: transform 120ms ease;
+  transition:
+    transform 180ms ease,
+    background-color 180ms ease;
 }
 
-.chave[aria-checked="true"] .trilho {
+/* O interruptor mostra para onde vai assim que se clica (data-ligada), e o tracejado
+   diz que falta confirmar no formulário (data-pendente). O estado de verdade, para o
+   leitor de tela, é o aria-checked. */
+.chave[data-ligada="true"] .trilho {
   border-color: var(--cor-primaria-texto);
 }
 
-.chave[aria-checked="true"] .trilho::after {
+.chave[data-ligada="true"] .trilho::after {
   background: var(--cor-primaria-texto);
   transform: translateX(1.25rem);
+}
+
+.chave[data-pendente="true"] .trilho {
+  border-style: dashed;
 }
 
 @media (prefers-reduced-motion: reduce) {

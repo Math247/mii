@@ -57,6 +57,9 @@ class Pessoa:
     # Quem dirige o campo. Só irmão (CHECK no banco). Pode não ter parte
     # nenhuma na Escola: é dirigente e só.
     dirigente: bool = False
+    # O superintendente de circuito: um irmão só, e quem dirige tudo na semana da
+    # visita. Pode não ter parte nem ser dirigente do campo.
+    superintendente: bool = False
 
 
 TAMANHO_MAXIMO_DO_NOME = 100
@@ -128,6 +131,10 @@ class DirigenteDeIrma(ValueError):
     """Pediram a marca de dirigente de campo para uma irmã."""
 
 
+class SuperintendenteDeIrma(ValueError):
+    """Pediram a marca de superintendente de circuito para uma irmã."""
+
+
 class DirigenteFixo(ValueError):
     """Tiraram a marca de quem é o dirigente fixo de um dia de campo."""
 
@@ -144,6 +151,7 @@ class DirigenteFixo(ValueError):
 # nenhuma (quem é só ajudante): sem ele, a lista viria `[None]`.
 _SELECIONAR = """
     SELECT p.id, p.nome, p.so_ajudante, p.ativa, p.grupo, p.dirigente,
+           p.superintendente,
            COALESCE(
                array_agg(f.tipo_de_parte_id)
                    FILTER (WHERE f.tipo_de_parte_id IS NOT NULL),
@@ -181,20 +189,26 @@ def criar(
     grupo: str = "irma",
     ativa: bool = True,
     dirigente: bool = False,
+    superintendente: bool = False,
 ) -> Pessoa:
     """Cadastra uma pessoa e as partes que ela pode fazer."""
     if grupo == "irmao" and so_ajudante:
         raise SoAjudanteDeIrmao("irmão não é só ajudante")
     if dirigente and grupo != "irmao":
         raise DirigenteDeIrma("dirigente de campo é só de irmão")
+    if superintendente and grupo != "irmao":
+        raise SuperintendenteDeIrma("superintendente de circuito é só de irmão")
     with conexao() as conn, conn.cursor() as cursor:
+        if superintendente:
+            _passar_a_marca_de_superintendente(cursor)
         cursor.execute(
             """
-            INSERT INTO pessoa (nome, so_ajudante, grupo, ativa, dirigente)
-            VALUES (%s, %s, %s, %s, %s)
+            INSERT INTO pessoa (nome, so_ajudante, grupo, ativa, dirigente,
+                                superintendente)
+            VALUES (%s, %s, %s, %s, %s, %s)
             RETURNING id
             """,
-            (nome, so_ajudante, grupo, ativa, dirigente),
+            (nome, so_ajudante, grupo, ativa, dirigente, superintendente),
         )
         linha = cursor.fetchone()
         if linha is None:  # não acontece com RETURNING, mas o tipo permite
@@ -214,6 +228,20 @@ def criar(
     return pessoa
 
 
+def _passar_a_marca_de_superintendente(
+    cursor: psycopg.Cursor[Any], para: int | None = None
+) -> None:
+    """Só um irmão é superintendente: marcar um tira a marca do atual.
+
+    Na mesma transação de quem recebe a marca, para o índice único nunca ver dois.
+    """
+    cursor.execute(
+        "UPDATE pessoa SET superintendente = false"
+        " WHERE superintendente AND id IS DISTINCT FROM %s",
+        (para,),
+    )
+
+
 def atualizar(
     pessoa_id: int,
     nome: str,
@@ -221,6 +249,7 @@ def atualizar(
     ativa: bool,
     partes: Sequence[int],
     dirigente: bool | None = None,
+    superintendente: bool | None = None,
 ) -> Pessoa | None:
     """Substitui os dados de uma pessoa. Devolve `None` se ela não existir.
 
@@ -241,7 +270,8 @@ def atualizar(
     """
     with conexao() as conn, conn.cursor() as cursor:
         cursor.execute(
-            "SELECT grupo, dirigente FROM pessoa WHERE id = %s FOR UPDATE",
+            "SELECT grupo, dirigente, superintendente FROM pessoa"
+            " WHERE id = %s FOR UPDATE",
             (pessoa_id,),
         )
         linha = cursor.fetchone()
@@ -252,6 +282,10 @@ def atualizar(
         # `None` deixa como está: quem não fala de dirigente não o apaga.
         if dirigente is None:
             dirigente = era_dirigente
+        if superintendente is None:
+            superintendente = bool(linha[2])
+        if superintendente and grupo != "irmao":
+            raise SuperintendenteDeIrma("superintendente de circuito é só de irmão")
         if grupo == "irmao" and so_ajudante:
             raise SoAjudanteDeIrmao("irmão não é só ajudante")
         if dirigente and grupo != "irmao":
@@ -262,13 +296,16 @@ def atualizar(
             )
             if cursor.fetchone() is not None:
                 raise DirigenteFixo("dirigente fixo de um dia de campo")
+        if superintendente:
+            _passar_a_marca_de_superintendente(cursor, pessoa_id)
         cursor.execute(
             """
             UPDATE pessoa
-               SET nome = %s, so_ajudante = %s, ativa = %s, dirigente = %s
+               SET nome = %s, so_ajudante = %s, ativa = %s, dirigente = %s,
+                   superintendente = %s
              WHERE id = %s
             """,
-            (nome, so_ajudante, ativa, dirigente, pessoa_id),
+            (nome, so_ajudante, ativa, dirigente, superintendente, pessoa_id),
         )
         visiveis = _conferir_tipos(cursor, partes, grupo)
         cursor.execute(
@@ -433,7 +470,7 @@ def _valendo(
 def _pessoa(
     linha: tuple[Any, ...], tipos: Sequence[cadastro_de_partes.TipoDeParte]
 ) -> Pessoa:
-    id_, nome, so_ajudante, ativa, grupo, dirigente, marcas = linha
+    id_, nome, so_ajudante, ativa, grupo, dirigente, superintendente, marcas = linha
     return Pessoa(
         id=int(id_),
         nome=str(nome),
@@ -442,4 +479,5 @@ def _pessoa(
         partes=_valendo({int(m) for m in marcas}, str(grupo), tipos),
         grupo=str(grupo),
         dirigente=bool(dirigente),
+        superintendente=bool(superintendente),
     )

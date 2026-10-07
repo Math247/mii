@@ -258,6 +258,8 @@ export type Pessoa = {
   grupo: Grupo;
   /** Dirige o campo. Só irmão; pode não ter parte da Escola. */
   dirigente?: boolean;
+  /** O superintendente de circuito: um irmão só, e quem dirige a semana da visita. */
+  superintendente?: boolean;
 };
 
 export type DadosDaPessoa = {
@@ -266,6 +268,8 @@ export type DadosDaPessoa = {
   partes: number[];
   /** Só para irmão. Omitido, a marca não muda. */
   dirigente?: boolean;
+  /** Só para irmão. Marcar um tira a marca do atual. */
+  superintendente?: boolean;
 };
 
 /** As partes ativas, na ordem da lista. Com `todas`, também as desativadas. */
@@ -681,7 +685,12 @@ export type DadosDoTerritorio = {
   cor: string | null;
 };
 
-export type Dirigente = { id: number; nome: string; dirigente: boolean };
+export type Dirigente = {
+  id: number;
+  nome: string;
+  dirigente: boolean;
+  superintendente?: boolean;
+};
 
 /** `dia_da_semana`: 1 = segunda ... 7 = domingo. `ativo`: o dia tem campo. */
 export type DiaDoCampo = {
@@ -824,11 +833,18 @@ export type Campanha = {
 export type SemSaida = { data: string; posicao: number };
 
 /** A semana da visita do superintendente, quando está ligada. */
-export type Visita = { id: number; superintendente_id: number; inicio: string };
+export type Visita = {
+  id: number;
+  superintendente_id: number;
+  superintendente_nome: string;
+  inicio: string;
+};
 
 export type EstadoDoCampo = {
   campanha: Campanha | null;
   visita: Visita | null;
+  /** O irmão marcado como superintendente de circuito: quem dirige a visita. */
+  superintendente: { id: number; nome: string } | null;
   atribuicoes: Atribuicao[];
   fila: NaFila[];
   sem_saida: SemSaida[];
@@ -960,12 +976,12 @@ export async function desmarcarSemSaida(data: string, posicao: number): Promise<
 }
 
 /**
- * Liga a semana da visita. Com `pausar`, o que está em mãos fica pausado até a
- * visita acabar; sem ele, a tela já terminou o que havia.
+ * Liga a semana da visita, com o superintendente marcado no cadastro. Com `pausar`,
+ * o que está em mãos fica pausado até a visita acabar; sem ele, a tela já terminou
+ * o que havia.
  */
 export async function iniciarVisita(dados: {
   inicio: string;
-  superintendente_id: number;
   pausar: boolean;
 }): Promise<void> {
   await pedir("/api/campo/visita", { method: "POST", body: JSON.stringify(dados) });
