@@ -7926,7 +7926,7 @@ foi pego, quando foi entregue e por quem. A aba **Relatório**, ao lado de
 | **Um cartão por território ativo** | O mesmo cartão e a mesma grade da aba Mês de Registrar semana. **Os não feitos também têm cartão** ("Não foi feito"), porque saber o que ficou de fora é metade do relatório | Só os feitos — o que falta teria de ser deduzido |
 | **Dentro do cartão** | O número com a cor do território, "Feito N vezes" e **uma linha por vez**: quem fez, "Pegou em", "entregou em". O que está em mãos leva a etiqueta "Em mãos desde" | Uma tabela — no celular, as colunas não caberiam |
 | **Mês ou 6 meses** | Dois botões (`aria-pressed`) e setas que andam **sempre um mês**: nos 6 meses a janela desliza (maio a outubro, depois abril a setembro). Abre terminando no mês corrente; **Próximo** fica desativado nele, e o atalho "Voltar ao mês atual" (um texto sublinhado sob o título, para não parecer uma aba) some, guardando o lugar, porque não há futuro para ver | Setas que pulam seis meses — não se ajusta a janela; duas abas fixas — não se olha um período passado |
-| **"Pegou em" no Salvar semana** | Cada cartão com rascunho tem um campo de data, que começa na **próxima vez que o dia da saída acontece** (o dia em que o dirigente sai ao campo) e se corrige na mão. O "Terminou" com data anterior ao "Pegou" mostra um aviso e aceita | Gravar a data do clique — pegar na segunda o que sai na quarta falsificaria o relatório |
+| **"Pegou em" no Salvar semana** | *(Substituído em 08/10/2026, entrada 20: o dia vem da semana mostrada, e o campo saiu.)* | Gravar a data do clique — pegar na segunda o que sai na quarta falsificaria o relatório |
 | **Corrigir no próprio relatório** | Cada linha tem **Editar** e **Apagar**, em texto sublinhado (como o atalho do mês atual), só para quem altera o campo. Editar abre os campos ali mesmo; Apagar pede confirmação e diz o que acontece ("o território volta na fila") | Uma tela de lançamentos à parte — o erro se vê no relatório, e é lá que se corrige |
 | **"Registrar território feito" com início e fim** | "Dia em que pegou (opcional)" e "Dia em que entregou", e o registro já nasce completo | Só uma data — o relatório diria "não registrado" em tudo o que não passou pela semana |
 | **"Pegou: não registrado"** | O que foi lançado à mão, sem atribuição, não tem data de pegar, e a tela **diz isso**, em vez de esconder a linha ou inventar uma data | Omitir a data de pegar — pareceria que ela não importa |
@@ -7960,6 +7960,20 @@ estão no [ADR 0012](adr/0012-semana-da-visita-do-superintendente.md).
 | **Ligada, a faixa diz o que muda** | "Semana da visita desde 05/10/2026. Superintendente: Nome." e, se houver, "Pausados para a visita: 7 (sábado)" | Só o interruptor ligado — ninguém saberia onde estão os pausados |
 | **Desligar pergunta, por território** | "Foi feito" (com data) ou "Volta para a fila", um grupo de opções por território. Sem nada em mãos: "é só desligar" | Terminar tudo ou devolver tudo de uma vez — um território pode ter sido feito e outro não |
 | **Na visita a tela é à mão** | "Quantos territórios" em todos os dias, sem Preencher, sem sinais de fora do grupo, e o "Terminou" não pergunta quem dirigiu | Manter o Preencher — ele propõe pela fila, que a visita ignora |
+### 20. A semana no território (08/10/2026)
+
+A tela do campo passa a ter **semana**, como Registrar semana. A decisão e o porquê
+estão no [ADR 0013](adr/0013-o-territorio-tem-semana.md).
+
+| Decisão | Escolha | Alternativa |
+| ------- | ------- | ----------- |
+| **Uma barra de semana no topo** | "Semana do dia 05/10/2026" (a segunda-feira) entre as setas **Semana anterior** e **Próxima semana**, acima da chave da visita. Abre na semana de hoje; as setas andam de sete em sete dias | Uma data solta — cada cartão a deduzia do dia, e a tela não dizia de qual semana falava |
+| **Uma semana só para a tela inteira** | A mesma semana vale para os cartões, para as marcas "Sem saída" e para a Mensagem de segunda, que perde o campo de data próprio | Um seletor em cada bloco — a mensagem podia sair de uma semana e os cartões de outra |
+| **Na visita, a semana é a dela** | As setas ficam desativadas e o título diz "(a da visita)" | Deixar navegar — as datas dos territórios da visita saíam de fora dela |
+| **Cada lugar tem a sua data** | Terça é a segunda mais um, quarta mais dois. Ela é a que o Salvar semana grava; não há campo "Pegou em" no cartão | Um campo de data por cartão — era a fonte da confusão |
+| **O Terminou escolhe o dia da semana** | Um seletor com os dias da semana mostrada ("Terça (06/10/2026)"), começando no dia do lugar e só a partir de quando o território foi pego | Uma data livre com aviso — deixava gravar um dia que o relatório não entendia |
+| **O próximo sai uma semana depois** | Terminado o da terça 6, o rascunho do próximo vem com terça 13. É o único dia que foge da semana mostrada, e vale só até salvar | Colocar na mesma semana — o território entregue e o novo ficariam no mesmo dia |
+
 ---
 
 ## Lacunas

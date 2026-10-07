@@ -506,9 +506,9 @@ describe("terminar um território", () => {
     expect(feitos[1]?.corpo).toMatchObject({ troca: "outro_fica_com_o_meu" });
   });
 
-  it("o Terminou começa na última vez que o dia aconteceu, e não em hoje", async () => {
-    // Hoje é quarta (2026-10-07). O território da terça termina na terça: com a
-    // data de hoje, o servidor entenderia outro território feito na quarta.
+  it("o Terminou começa no dia do lugar na semana mostrada, e não em hoje", async () => {
+    // Hoje é quarta (2026-10-07), e a semana é a do dia 5. O território da terça
+    // começa em terça 6; o da quarta, em quarta 7.
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date(2026, 9, 7, 12, 0, 0));
     try {
@@ -520,10 +520,10 @@ describe("terminar um território", () => {
       };
       abrir();
       expect(
-        await screen.findByLabelText(/Data em que terminou: Território 3, terça/),
+        await screen.findByLabelText(/Dia em que terminou: Território 3, terça/),
       ).toHaveValue("2026-10-06");
       expect(
-        screen.getByLabelText(/Data em que terminou: Território 7, quarta/),
+        screen.getByLabelText(/Dia em que terminou: Território 7, quarta/),
       ).toHaveValue("2026-10-07");
     } finally {
       vi.useRealTimers();
@@ -989,12 +989,13 @@ describe("o dia em que o dirigente pega o território", () => {
     vi.useRealTimers();
   });
 
-  it("ao salvar, o padrão é a próxima vez que o dia da saída acontece, e não hoje", async () => {
+  it("ao salvar, o dia é o do lugar na semana mostrada, sem campo para mudar", async () => {
+    // A semana é a do dia 5: o sábado dela é 2026-10-10.
     diasDoCampo = [SABADO];
     abrir();
     const usuario = userEvent.setup();
     await usuario.click(await screen.findByRole("button", { name: "Preencher" }));
-    expect(await screen.findByLabelText(/Pegou em/)).toHaveValue("2026-10-10");
+    expect(screen.queryByLabelText(/Pegou em/)).toBeNull();
     await usuario.click(screen.getByRole("button", { name: "Salvar semana" }));
     expect(pedidosDe("/api/campo/atribuicoes")[0]?.corpo).toMatchObject({
       saida_id: 21,
@@ -1002,22 +1003,25 @@ describe("o dia em que o dirigente pega o território", () => {
     });
   });
 
-  it("o dono muda o dia em que pegou, e é esse que vai ao servidor", async () => {
+  it("a tela abre na semana de hoje, e as setas andam de sete em sete dias", async () => {
     diasDoCampo = [SABADO];
     abrir();
     const usuario = userEvent.setup();
+    expect(await screen.findByText("Semana do dia 05/10/2026")).toBeInTheDocument();
+    await usuario.click(screen.getByRole("button", { name: "Próxima semana" }));
+    expect(screen.getByText("Semana do dia 12/10/2026")).toBeInTheDocument();
     await usuario.click(await screen.findByRole("button", { name: "Preencher" }));
-    const campoDaData = await screen.findByLabelText(/Pegou em/);
-    fireEvent.change(campoDaData, { target: { value: "2026-10-03" } });
     await usuario.click(screen.getByRole("button", { name: "Salvar semana" }));
     expect(pedidosDe("/api/campo/atribuicoes")[0]?.corpo).toMatchObject({
-      data: "2026-10-03",
+      data: "2026-10-17",
     });
+    await usuario.click(screen.getByRole("button", { name: "Semana anterior" }));
+    await usuario.click(screen.getByRole("button", { name: "Semana anterior" }));
+    expect(screen.getByText("Semana do dia 28/09/2026")).toBeInTheDocument();
   });
 
-  it("o próximo território, proposto depois do Terminou, sai na vez seguinte do dia", async () => {
-    // Terminar a quarta numa quarta: o novo território sai na quarta seguinte, e
-    // não nessa mesma.
+  it("o próximo território, proposto depois do Terminou, sai no mesmo dia da semana seguinte", async () => {
+    // Terminar a quarta 7: o novo território sai na quarta 14, e não nessa mesma.
     campo = COM_ATRIBUICAO;
     respostaDoFeito = () => {
       campo = { ...campo, atribuicoes: [] };
@@ -1026,25 +1030,39 @@ describe("o dia em que o dirigente pega o território", () => {
     abrir();
     const usuario = userEvent.setup();
     await usuario.click(await screen.findByRole("button", { name: /Terminou/ }));
-    expect(await screen.findByLabelText(/Pegou em/)).toHaveValue("2026-10-14");
-    await usuario.click(screen.getByRole("button", { name: "Salvar semana" }));
+    await usuario.click(await screen.findByRole("button", { name: "Salvar semana" }));
     expect(pedidosDe("/api/campo/atribuicoes")[0]?.corpo).toMatchObject({
       data: "2026-10-14",
     });
   });
 
-  it("terminar antes de o território ser pego avisa, e não bloqueia", async () => {
-    campo = COM_ATRIBUICAO; // pego em 2026-10-01
+  it("o Terminou manda a atribuição e o dia escolhido na semana", async () => {
+    campo = COM_ATRIBUICAO; // pego em 2026-10-01, a quarta
     abrir();
     const usuario = userEvent.setup();
-    const data = await screen.findByLabelText(/Data em que terminou/);
-    expect(screen.queryByRole("status")).toBeNull();
-    fireEvent.change(data, { target: { value: "2026-09-30" } });
-    expect(screen.getByRole("status")).toHaveTextContent(
-      "Este território só foi pego em 01/10/2026",
-    );
+    const dia = await screen.findByLabelText(/Dia em que terminou/);
+    await usuario.selectOptions(dia, "2026-10-08");
     await usuario.click(screen.getByRole("button", { name: /Terminou/ }));
-    expect(pedidosDe("/api/campo/feitos")).toHaveLength(1);
+    const corpo = pedidosDe("/api/campo/feitos")[0]?.corpo;
+    expect(corpo).toMatchObject({ data: "2026-10-08" });
+    expect(corpo).toHaveProperty("atribuicao_id");
+  });
+
+  it("o Terminou só oferece os dias da semana a partir de quando o território foi pego", async () => {
+    // Pego numa quinta (2026-10-08): segunda a quarta da semana não servem.
+    campo = {
+      ...COM_ATRIBUICAO,
+      atribuicoes: (COM_ATRIBUICAO.atribuicoes ?? []).map((a) => ({
+        ...a,
+        inicio: "2026-10-08",
+      })),
+    };
+    abrir();
+    const dia = await screen.findByLabelText(/Dia em que terminou/);
+    const valores = within(dia)
+      .getAllByRole("option")
+      .map((o) => (o as HTMLOptionElement).value);
+    expect(valores).toEqual(["2026-10-08", "2026-10-09", "2026-10-10", "2026-10-11"]);
   });
 
   it("o formulário de território feito manda o dia em que pegou e o dia em que entregou", async () => {

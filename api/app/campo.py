@@ -510,6 +510,7 @@ def registrar_feito(
     troca: str | None = None,
     saida_id: int | None = None,
     pegou: datetime.date | None = None,
+    atribuicao_id: int | None = None,
 ) -> ResultadoDoFeito:
     """O dirigente terminou o território: ele passa a ser o último da fila.
 
@@ -526,6 +527,11 @@ def registrar_feito(
     passou pela semana do campo (nada em mãos para fechar): vira uma atribuição já
     terminada, ligada ao feito. Se há atribuição em mãos, `pegou` corrige o início
     dela.
+
+    `atribuicao_id` diz qual atribuição em mãos este feito termina (o "Terminou" do
+    cartão). Com ele, o dia da semana da data não decide nada: o território pode ser
+    entregue num dia diferente do que o lugar tem na semana. Ele precisa estar em
+    mãos e ser do território feito; senão, levanta `AtribuicaoInvalida`.
     """
     if troca is not None and troca not in TROCAS:
         raise TrocaInvalida(troca)
@@ -540,9 +546,14 @@ def registrar_feito(
         if saida_id is not None:
             posicao_da_saida = _saida(cursor, saida_id).posicao
         abertas = _abertas(cursor)
-        minha = _a_do_dirigente(
-            abertas, dia, dirigente_id, territorio_id, saida_id, posicao_da_saida
-        )
+        if atribuicao_id is not None:
+            minha = next((a for a in abertas if a.id == atribuicao_id), None)
+            if minha is None or minha.territorio_id != territorio_id:
+                raise AtribuicaoInvalida
+        else:
+            minha = _a_do_dirigente(
+                abertas, dia, dirigente_id, territorio_id, saida_id, posicao_da_saida
+            )
         # Quem mais tem este território em mãos (outra saída ou outro dirigente).
         alheia = next(
             (

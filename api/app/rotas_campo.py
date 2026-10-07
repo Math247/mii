@@ -283,6 +283,9 @@ class NovoFeito(BaseModel):
     saida_id: int | None = Field(default=None, gt=0)
     # O dia em que o dirigente saiu com o território; vazio: não se sabe.
     pegou: Data | None = None
+    # Qual atribuição em mãos este feito termina (o "Terminou" do cartão). Com ela,
+    # o dia da semana da data não decide o lugar.
+    atribuicao_id: int | None = Field(default=None, gt=0)
 
 
 class Precisa(BaseModel):
@@ -306,9 +309,12 @@ def feito(
             dados.troca,
             dados.saida_id,
             dados.pegou,
+            dados.atribuicao_id,
         )
     except campo.PegouDepoisDeEntregar as erro:
         raise recusa("pegou_depois_de_entregar") from erro
+    except campo.AtribuicaoInvalida as erro:
+        raise recusa("atribuicao_invalida") from erro
     except campo.SaidaInvalida as erro:
         raise recusa("saida_invalida") from erro
     except TerritorioInvalido as erro:

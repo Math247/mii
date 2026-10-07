@@ -339,12 +339,15 @@ De onde vem cada dado:
 - **Pegou:** o `inicio` da atribuição que o feito fechou, ligada pela coluna
   `territorio_feito.atribuicao_id` (migração `e6c1a8d4f927`). É o dia em que o
   dirigente **sai ao campo** com o território (decisão do dono, 07/10/2026), e
-  não o dia em que a semana foi salva: no Salvar semana, cada cartão com
-  rascunho tem o campo "Pegou em", que começa na próxima vez que o dia da saída
-  acontece e o dono pode corrigir. Depois de um "Terminou", o próximo território
-  proposto começa na vez seguinte do dia, depois da entrega. O "Terminou" com
-  data anterior ao "Pegou" avisa, e aceita (e aí não há ligação: o relatório diz
-  "Pegou: não registrado").
+  não o dia em que a semana foi salva. Desde 08/10/2026 (ADR 0013) a tela do campo
+  tem **semana**: "Semana do dia 05/10/2026" é a segunda-feira, e a terça é 06/10, a quarta 07/10.
+  O Salvar semana grava, para cada lugar, o dia dele naquela semana; não há campo
+  "Pegou em" no cartão (para corrigir, o Editar do relatório). Depois de um
+  "Terminou", o próximo território proposto sai **no mesmo dia da semana seguinte**.
+  O "Terminou" pergunta **em que dia da semana** foi entregue e só oferece os dias
+  a partir de quando o território foi pego, então a ligação não se perde pelo
+  cartão; o relatório só diz "Pegou: não registrado" para o que foi lançado à
+  mão sem o dia.
 - **Em mãos agora:** a atribuição aberta, com o seu início.
 
 A migração ligou os feitos que já existiam pela regra que o relatório usava
@@ -381,8 +384,8 @@ Decisões do dono, com o porquê no [ADR 0011](adr/0011-varios-territorios-por-s
   mãos. Salvar troca só o território da vaga que mudou (`no_lugar_de`) ou acrescenta
   o das vagas novas (`acrescentar`).
 - **Saída que não acontece na semana.** Cada cartão tem o botão **Sem saída nesta
-  semana** (e **Vai ter saída**, para desfazer), para a data da próxima vez que o dia
-  acontece. A marca fica no banco (`lugar_sem_saida`, por data e posição). O Preencher
+  semana** (e **Vai ter saída**, para desfazer), para a data do dia na semana
+  mostrada. A marca fica no banco (`lugar_sem_saida`, por data e posição). O Preencher
   não propõe para a saída marcada, a mensagem de segunda não traz a linha dela, e o
   que estava em mãos continua em mãos, podendo ser terminado.
 - **Mensagem de segunda:** a saída com mais de um território junta os números:

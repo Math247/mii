@@ -667,6 +667,14 @@ def test_quem_so_consulta_le_o_relatorio(cliente: TestClient, consulta: None) ->
 # ---------------------------------------------------------------------
 
 
+def _id_em_maos(cenario: Cenario, territorio: int) -> int:
+    return next(
+        a["id"]
+        for a in cenario.estado()["atribuicoes"]
+        if a["territorio_id"] == territorio
+    )
+
+
 def _vezes(cenario: Cenario, territorio: int) -> list[dict[str, Any]]:
     return list(_relatorio(cenario)[territorio]["feitos"])
 
@@ -710,6 +718,62 @@ def test_terminar_o_que_estava_em_maos_liga_o_feito_a_atribuicao(
     cenario.atribuir(cenario.quarta, t[0], SEMANA_ANTES)
     cenario.feito(t[0], cenario.a)
     assert _vezes(cenario, t[0])[0]["pegou"] == SEMANA_ANTES
+
+
+@pytest.mark.banco
+def test_terminar_com_a_atribuicao_ignora_o_dia_da_semana_da_data(
+    cenario: Cenario,
+) -> None:
+    t = cenario.t
+    pegou = cenario.atribuir(cenario.quarta, t[0], QUARTA).json()["id"]
+    # Entregue na quinta, o território da quarta continua sendo o que se termina.
+    r = cenario.feito(t[0], cenario.a, QUINTA, atribuicao_id=pegou)
+    assert r.status_code == 201
+    assert r.json()["precisam_de_territorio"] == [
+        {"dirigente_id": None, "dia_da_semana": 3}
+    ]
+    assert t[0] not in cenario.maos()
+    vez = _vezes(cenario, t[0])[0]
+    assert (vez["pegou"], vez["entregou"]) == (QUARTA, QUINTA)
+
+
+@pytest.mark.banco
+def test_entregar_noutro_dia_so_pergunta_a_troca_sem_a_atribuicao(
+    cenario: Cenario,
+) -> None:
+    t = cenario.t
+    cenario.atribuir(cenario.quarta, t[0], QUARTA)
+    cenario.atribuir(cenario.domingo1, t[3], DOMINGO)
+    # No domingo o dirigente tem outro território: sem dizer qual atribuição
+    # termina, o servidor entende que ele deixou o do domingo para fazer o da quarta.
+    assert cenario.feito(t[0], cenario.a, DOMINGO).status_code == 409
+    r = cenario.feito(
+        t[0], cenario.a, DOMINGO, atribuicao_id=_id_em_maos(cenario, t[0])
+    )
+    assert r.status_code == 201
+    assert cenario.maos() == {t[3]: (7, 1)}
+
+
+@pytest.mark.banco
+def test_a_atribuicao_precisa_estar_em_maos_e_ser_do_territorio(
+    cenario: Cenario,
+) -> None:
+    t = cenario.t
+    pegou = cenario.atribuir(cenario.quarta, t[0], QUARTA).json()["id"]
+    errado = cenario.feito(t[1], cenario.a, QUARTA, atribuicao_id=pegou)
+    assert (errado.status_code, errado.json()["detail"]) == (
+        422,
+        "atribuicao_invalida",
+    )
+    inexistente = cenario.feito(t[0], cenario.a, QUARTA, atribuicao_id=pegou + 100000)
+    assert inexistente.json()["detail"] == "atribuicao_invalida"
+    assert (
+        cenario.feito(t[0], cenario.a, QUARTA, atribuicao_id=pegou).status_code == 201
+    )
+    # Já terminada: não se termina de novo.
+    de_novo = cenario.feito(t[0], cenario.a, QUINTA, atribuicao_id=pegou)
+    assert de_novo.json()["detail"] == "atribuicao_invalida"
+    assert _vezes(cenario, t[1]) == []
 
 
 @pytest.mark.banco

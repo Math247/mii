@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -125,6 +125,7 @@ beforeEach(() => {
         return json([saida(20, 3, "Quarta"), saida(21, 6, "Sábado")]);
       if (caminho === "/api/campo") return json(campo);
       if (caminho === "/api/campo/feitos") return respostaDoFeito();
+      if (caminho === "/api/campo/atribuicoes") return json({ id: 1, avisos: [] }, 201);
       if (caminho === "/api/campo/visita") {
         campo = {
           ...campo,
@@ -341,12 +342,14 @@ describe("durante a visita", () => {
     );
   });
 
-  it("o Pegou em vem da semana da visita, e não de hoje", async () => {
+  it("a data de cada território vem da semana da visita, e não de hoje", async () => {
     // A visita começa na segunda 12/10, depois de hoje (quarta 07/10): a quarta e o
-    // sábado dela são 14/10 e 17/10.
+    // sábado dela são 14/10 e 17/10, e a semana mostrada é a dela.
     campo = { ...semNada(), visita: { ...VISITA, inicio: "2026-10-12" } };
     abrir();
     const usuario = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    expect(await screen.findByText("Semana do dia 12/10/2026 (a da visita)")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Próxima semana" })).toBeDisabled();
     await usuario.selectOptions(
       await screen.findByLabelText("Território de quarta"),
       "Território 3",
@@ -355,15 +358,20 @@ describe("durante a visita", () => {
       screen.getByLabelText("Território de sábado"),
       "Território 7",
     );
-    expect(screen.getByLabelText("Pegou em (quarta)")).toHaveValue("2026-10-14");
-    expect(screen.getByLabelText("Pegou em (sábado)")).toHaveValue("2026-10-17");
+    expect(screen.queryByLabelText(/Pegou em/)).toBeNull();
+    await usuario.click(screen.getByRole("button", { name: "Salvar semana" }));
+    await vi.waitFor(() =>
+      expect(
+        pedidosDe("/api/campo/atribuicoes")
+          .map((p) => (p.corpo as { data: string }).data)
+          .sort(),
+      ).toEqual(["2026-10-14", "2026-10-17"]),
+    );
   });
 
   it("a mensagem de segunda marca o superintendente em todas as linhas", async () => {
     abrir();
-    fireEvent.change(await screen.findByLabelText("Uma data da semana"), {
-      target: { value: "2026-10-05" },
-    });
+    await screen.findByLabelText("Mensagem");
     const texto = (screen.getByLabelText("Mensagem") as HTMLTextAreaElement).value;
     expect(texto).toContain("- Quarta (@Irmão Superintendente) - 3");
     expect(texto).toContain("- Sábado (@Irmão Superintendente)");
