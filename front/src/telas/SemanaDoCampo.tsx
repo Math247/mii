@@ -19,7 +19,7 @@ import { IconeDeAtencao, IconeDeLapis } from "../componentes/IconesDaEtiqueta";
 import { dataCurta } from "../datas";
 import botoes from "../estilos/botoes.module.css";
 import campos from "../estilos/formulario.module.css";
-import { ultimaOcorrenciaDoDia } from "../eventos";
+import { proximaOcorrenciaDoDia, ultimaOcorrenciaDoDia } from "../eventos";
 import { aceita, chaveDoLugar, type Lugar, lugaresDoDia, nomeDoLugar } from "../saidas";
 import estilo from "./SemanaDoCampo.module.css";
 import telas from "./telas.module.css";
@@ -97,6 +97,9 @@ export function SemanaDoCampo({
     setDestacados(chaves);
     temporizador.current = setTimeout(() => setDestacados([]), 2600);
   }
+  // O dia em que o dirigente sai com o território, quando o dono o muda: por
+  // padrão é a próxima vez que o dia da saída acontece.
+  const [pegouEm, setPegouEm] = useState<Record<string, string>>({});
   const titulos = useRef<Record<string, HTMLHeadingElement | null>>({});
 
   const diasComCampo = dias
@@ -140,6 +143,9 @@ export function SemanaDoCampo({
       .map((r) => r.territorioId);
   const lugarDaSaida = (saidaId: number) =>
     lugares.find((l) => l.variantes.some((v) => v.id === saidaId));
+  const pegouDe = (l: Lugar) =>
+    pegouEm[chaveDoLugar(l.dia, l.posicao)] ||
+    proximaOcorrenciaDoDia(l.dia, hojeLocal());
   const chavesParaSalvar = lugares
     .map((l) => chaveDoLugar(l.dia, l.posicao))
     .filter((c) => rascunhos[c]);
@@ -286,11 +292,12 @@ export function SemanaDoCampo({
     try {
       for (const chave of chavesParaSalvar) {
         const r = rascunhos[chave];
-        if (!r) continue;
+        const lugar = lugares.find((l) => chaveDoLugar(l.dia, l.posicao) === chave);
+        if (!r || !lugar) continue;
         const resposta = await atribuirTerritorio({
           saida_id: r.saidaId,
           territorio_id: r.territorioId,
-          data: hojeLocal(),
+          data: pegouDe(lugar),
         });
         // O aviso "fora da ordem" compara com o que aquela saída, sozinha, receberia:
         // serve para sinalizar uma escolha do dono, e não o que o próprio Mii
@@ -318,6 +325,11 @@ export function SemanaDoCampo({
       );
     } finally {
       setRascunhos((atuais) => {
+        const resto = { ...atuais };
+        for (const chave of salvos) delete resto[chave];
+        return resto;
+      });
+      setPegouEm((atuais) => {
         const resto = { ...atuais };
         for (const chave of salvos) delete resto[chave];
         return resto;
@@ -554,6 +566,27 @@ export function SemanaDoCampo({
                     </p>
                   )}
 
+                  {podeAlterar && rascunho && (
+                    <div>
+                      <label
+                        className={campos.rotulo}
+                        htmlFor={`semana-pegou-${chave}`}
+                      >
+                        Pegou em ({nome})
+                      </label>
+                      <input
+                        id={`semana-pegou-${chave}`}
+                        type="date"
+                        className={campos.campo}
+                        value={pegouDe(l)}
+                        onChange={(e) =>
+                          setPegouEm((p) => ({ ...p, [chave]: e.target.value }))
+                        }
+                        disabled={ocupado}
+                      />
+                    </div>
+                  )}
+
                   <ul className={estilo.etiquetas} aria-label={`Situação de ${nome}`}>
                     {rascunho?.origem === "proposto" && (
                       <li className={`${estilo.etiqueta} ${estilo.proposto}`}>
@@ -586,7 +619,14 @@ export function SemanaDoCampo({
 
                   {podeAlterar && salvo && !rascunho && (
                     <Terminou
-                      dataInicial={ultimaOcorrenciaDoDia(dia, hojeLocal())}
+                      dataInicial={
+                        // Nunca antes de o território ser pego.
+                        [
+                          ultimaOcorrenciaDoDia(dia, hojeLocal()),
+                          salvo.inicio,
+                        ].sort()[1] ?? salvo.inicio
+                      }
+                      pegouEm={salvo.inicio}
                       titulo={`Território ${numeroDe(salvo.territorio_id)}, ${nome}`}
                       dirigentesParaEscolher={
                         salvo.dirigente_id === null && d.dirigentes.length === 0
@@ -672,6 +712,7 @@ function em(dia: number): string {
 
 function Terminou({
   dataInicial,
+  pegouEm,
   titulo,
   dirigentesParaEscolher,
   ocupado,
@@ -679,6 +720,8 @@ function Terminou({
 }: {
   /** A última vez que o dia aconteceu: onde um território costuma terminar. */
   dataInicial: string;
+  /** Quando o território foi pego: terminar antes disso não faz sentido. */
+  pegouEm: string;
   titulo: string;
   /** Só nos dias sem dirigente fixo: quem dirigiu precisa ser dito aqui. */
   dirigentesParaEscolher?: Dirigente[];
@@ -711,6 +754,12 @@ function Terminou({
         onChange={(e) => setData(e.target.value)}
         aria-label={`Data em que terminou: ${titulo}`}
       />
+      {data < pegouEm && (
+        <p className={telas.apoio} role="status">
+          Este território só foi pego em {dataCurta(pegouEm)}. Com uma data anterior, o
+          relatório não terá o dia em que foi pego.
+        </p>
+      )}
       <button
         type="button"
         className={`${botoes.botao} ${botoes.primario}`}

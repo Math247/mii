@@ -336,7 +336,12 @@ De onde vem cada dado, **sem nada novo gravado**:
 
 - **Entregou e quem fez:** `territorio_feito.data` e `.dirigente_id`, gravados
   no "Terminou".
-- **Pegou:** o `inicio` da atribuição que aquele feito fechou. Não há ligação
+- **Pegou:** o `inicio` da atribuição que aquele feito fechou. É o dia em que o
+  dirigente **sai ao campo** com o território (decisão do dono, 07/10/2026), e
+  não o dia em que a semana foi salva: no Salvar semana, cada cartão com
+  rascunho tem o campo "Pegou em", que começa na próxima vez que o dia da saída
+  acontece e o dono pode corrigir. O "Terminou" com data anterior ao "Pegou"
+  avisa, e aceita. Não há ligação
   gravada entre as duas tabelas, então ela se infere: a atribuição do mesmo
   território cujo `fim` é a data do feito (`quando_pegou`, em `campo.py`, é
   uma regra pura e tem testes). Um feito lançado à mão, sem atribuição, aparece
