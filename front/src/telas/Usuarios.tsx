@@ -1,45 +1,39 @@
 import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router";
 import {
   alterarUsuario,
   FalhaNaApi,
-  gerarConvite,
+  listarPessoas,
   listarUsuarios,
-  PAPEL_ADMINISTRADOR,
-  PAPEL_TERRITORIO,
+  type Pessoa,
   type UsuarioDaLista,
 } from "../api/cliente";
 import { Cabecalho } from "../componentes/Cabecalho";
 import botoes from "../estilos/botoes.module.css";
 import campos from "../estilos/formulario.module.css";
+import { TEXTOS } from "../grupos";
+import { ordenarPorNome } from "../ordenar";
+import { PAPEIS, ROTULO_DO_PAPEL } from "../papeis";
 import lista from "./Irmas.module.css";
 import estilo from "./telas.module.css";
 
-const ROTULO_DO_PAPEL: Record<string, string> = {
-  administrador: "Acesso a tudo",
-  territorio: "Território: altera o campo, vê o resto",
-  consulta: "Só consulta",
-};
-
-/** Os papéis, na ordem em que aparecem nas listas de escolha. */
-const PAPEIS = [PAPEL_ADMINISTRADOR, PAPEL_TERRITORIO, "consulta"];
-
 /**
- * Administração de usuários e convites. Só o administrador chega aqui.
+ * As contas de acesso. Só o administrador chega aqui.
  *
- * Uma conta só nasce por convite: o administrador gera um link de uso
- * único, que vale por 7 dias, e o manda pelo WhatsApp. O link aparece uma
- * vez só -- o servidor guarda apenas o hash do token.
+ * Toda conta é de uma pessoa do cadastro (ADR 0017): o convite nasce na
+ * página do irmão ou da irmã, e o nome da conta é o do cadastro. Aqui se
+ * troca o acesso, se desativa, e se ligam as contas de antes dessa regra.
  */
 export function Usuarios({ podeAlterar }: { podeAlterar: boolean }) {
   const [usuarios, setUsuarios] = useState<UsuarioDaLista[] | null>(null);
+  const [pessoas, setPessoas] = useState<Pessoa[]>([]);
   const [erro, setErro] = useState<string | null>(null);
-  const [papelDoConvite, setPapelDoConvite] = useState(PAPEL_ADMINISTRADOR);
-  const [link, setLink] = useState<string | null>(null);
-  const [copiado, setCopiado] = useState(false);
 
   const carregar = useCallback(async () => {
     try {
-      setUsuarios(await listarUsuarios());
+      const [contas, todas] = await Promise.all([listarUsuarios(), listarPessoas()]);
+      setUsuarios(contas);
+      setPessoas(todas);
     } catch {
       setErro("Não foi possível carregar os usuários.");
     }
@@ -49,43 +43,27 @@ export function Usuarios({ podeAlterar }: { podeAlterar: boolean }) {
     void carregar();
   }, [carregar]);
 
-  async function mudar(u: UsuarioDaLista, mudanca: Partial<UsuarioDaLista>) {
+  async function mudar(
+    u: UsuarioDaLista,
+    mudanca: { papel?: string; ativo?: boolean; pessoa_id?: number },
+  ) {
     setErro(null);
     try {
       await alterarUsuario(u.id, {
         papel: mudanca.papel ?? u.papel,
         ativo: mudanca.ativo ?? u.ativo,
+        ...(mudanca.pessoa_id !== undefined && { pessoa_id: mudanca.pessoa_id }),
       });
       await carregar();
     } catch (falha) {
-      setErro(
-        falha instanceof FalhaNaApi && falha.motivo === "conflito"
-          ? "Você não pode tirar o seu próprio acesso de administrador."
-          : "Não foi possível salvar a alteração.",
-      );
+      setErro(mensagemDe(falha));
     }
   }
 
-  async function convidar() {
-    setErro(null);
-    setCopiado(false);
-    try {
-      const convite = await gerarConvite(papelDoConvite);
-      setLink(`${window.location.origin}/convite/${convite.token}`);
-    } catch {
-      setErro("Não foi possível gerar o convite.");
-    }
-  }
-
-  async function copiar() {
-    if (link === null) return;
-    try {
-      await navigator.clipboard.writeText(link);
-      setCopiado(true);
-    } catch {
-      setErro("Não foi possível copiar. Selecione o link e copie à mão.");
-    }
-  }
+  // Quem pode receber uma conta solta: ativa e ainda sem conta.
+  const comConta = new Set(usuarios?.map((u) => u.pessoa_id) ?? []);
+  const livres = ordenarPorNome(pessoas.filter((p) => p.ativa && !comConta.has(p.id)));
+  const pessoaDe = new Map(pessoas.map((p) => [p.id, p]));
 
   return (
     <>
@@ -98,66 +76,11 @@ export function Usuarios({ podeAlterar }: { podeAlterar: boolean }) {
       )}
 
       {podeAlterar && (
-        <section className={estilo.cartao} aria-labelledby="convidar">
-          <h2 id="convidar" className={estilo.tituloDoCartao}>
-            Convidar alguém
-          </h2>
-          <p className={estilo.apoio}>
-            O link vale por 7 dias e só serve uma vez. Mande pelo WhatsApp. Quem cuida
-            do território escolhe o acesso "Território": altera o campo e só vê a
-            reunião.
-          </p>
-          <label className={campos.rotulo} htmlFor="papel-do-convite">
-            Acesso
-          </label>
-          <select
-            id="papel-do-convite"
-            className={campos.campo}
-            value={papelDoConvite}
-            onChange={(e) => setPapelDoConvite(e.target.value)}
-          >
-            {PAPEIS.map((papel) => (
-              <option key={papel} value={papel}>
-                {ROTULO_DO_PAPEL[papel]}
-              </option>
-            ))}
-          </select>
-          <div className={botoes.acoes}>
-            <button
-              type="button"
-              className={`${botoes.botao} ${botoes.primario}`}
-              onClick={() => void convidar()}
-            >
-              Gerar convite
-            </button>
-          </div>
-          {link !== null && (
-            <>
-              <label className={campos.rotulo} htmlFor="link-do-convite">
-                Link do convite
-              </label>
-              <input
-                id="link-do-convite"
-                className={campos.campo}
-                readOnly
-                value={link}
-                onFocus={(e) => e.currentTarget.select()}
-              />
-              <div className={botoes.acoes}>
-                <button
-                  type="button"
-                  className={`${botoes.botao} ${botoes.secundario}`}
-                  onClick={() => void copiar()}
-                >
-                  Copiar link
-                </button>
-              </div>
-              <p role="status" className={estilo.apoio}>
-                {copiado ? "Link copiado." : ""}
-              </p>
-            </>
-          )}
-        </section>
+        <p className={estilo.apoio}>
+          Para convidar alguém, abra a página dele ou dela em{" "}
+          <Link to={TEXTOS.irma.base}>{TEXTOS.irma.titulo}</Link> ou{" "}
+          <Link to={TEXTOS.irmao.base}>{TEXTOS.irmao.titulo}</Link>.
+        </p>
       )}
 
       <section className={estilo.secao} aria-labelledby="contas">
@@ -168,45 +91,87 @@ export function Usuarios({ podeAlterar }: { podeAlterar: boolean }) {
           <p className={estilo.apoio}>Carregando…</p>
         ) : (
           <ul className={lista.lista}>
-            {usuarios.map((u) => (
-              <li key={u.id} className={lista.linha}>
-                <span className={lista.texto}>
-                  <span className={lista.nome}>
-                    {u.nome}
-                    {!u.ativo && " (desativada)"}
+            {usuarios.map((u) => {
+              const pessoa =
+                u.pessoa_id === null ? undefined : pessoaDe.get(u.pessoa_id);
+              return (
+                <li key={u.id} className={lista.linha}>
+                  <span className={lista.texto}>
+                    <span className={lista.nome}>
+                      {pessoa ? (
+                        <Link to={`${TEXTOS[pessoa.grupo].base}/${pessoa.id}`}>
+                          {u.nome}
+                        </Link>
+                      ) : (
+                        u.nome
+                      )}
+                      {!u.ativo && " (desativada)"}
+                    </span>
+                    <span className={lista.papel}>
+                      {u.email} · {ROTULO_DO_PAPEL[u.papel] ?? u.papel}
+                    </span>
                   </span>
-                  <span className={lista.papel}>
-                    {u.email} · {ROTULO_DO_PAPEL[u.papel] ?? u.papel}
-                  </span>
-                </span>
-                {podeAlterar && (
-                  <span className={botoes.acoes}>
-                    <select
-                      className={campos.campo}
-                      aria-label={`Acesso de ${u.nome}`}
-                      value={u.papel}
-                      onChange={(e) => void mudar(u, { papel: e.target.value })}
-                    >
-                      {PAPEIS.map((papel) => (
-                        <option key={papel} value={papel}>
-                          {ROTULO_DO_PAPEL[papel]}
-                        </option>
-                      ))}
-                    </select>
-                    <button
-                      type="button"
-                      className={`${botoes.botao} ${botoes.secundario}`}
-                      onClick={() => void mudar(u, { ativo: !u.ativo })}
-                    >
-                      {u.ativo ? "Desativar" : "Ativar"}
-                    </button>
-                  </span>
-                )}
-              </li>
-            ))}
+                  {podeAlterar && (
+                    <span className={botoes.acoes}>
+                      {u.pessoa_id === null && (
+                        <select
+                          className={campos.campo}
+                          aria-label={`Quem é ${u.nome} no cadastro`}
+                          value=""
+                          onChange={(e) =>
+                            void mudar(u, { pessoa_id: Number(e.target.value) })
+                          }
+                        >
+                          <option value="" disabled>
+                            Ligar a quem?
+                          </option>
+                          {livres.map((p) => (
+                            <option key={p.id} value={p.id}>
+                              {p.nome}
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                      <select
+                        className={campos.campo}
+                        aria-label={`Acesso de ${u.nome}`}
+                        value={u.papel}
+                        onChange={(e) => void mudar(u, { papel: e.target.value })}
+                      >
+                        {PAPEIS.map((papel) => (
+                          <option key={papel} value={papel}>
+                            {ROTULO_DO_PAPEL[papel]}
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        className={`${botoes.botao} ${botoes.secundario}`}
+                        onClick={() => void mudar(u, { ativo: !u.ativo })}
+                      >
+                        {u.ativo ? "Desativar" : "Ativar"}
+                      </button>
+                    </span>
+                  )}
+                </li>
+              );
+            })}
           </ul>
         )}
       </section>
     </>
   );
+}
+
+function mensagemDe(falha: unknown): string {
+  if (!(falha instanceof FalhaNaApi) || falha.motivo !== "conflito")
+    return "Não foi possível salvar a alteração.";
+  switch (falha.detalhe) {
+    case "ultimo_administrador":
+      return "É o último administrador: o Mii ficaria sem ninguém que o administre.";
+    case "pessoa_ja_tem_conta":
+      return "Essa pessoa já tem conta.";
+    default:
+      return "Você não pode tirar o seu próprio acesso de administrador.";
+  }
 }

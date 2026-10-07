@@ -1,10 +1,14 @@
 import { type FormEvent, useEffect, useId, useState } from "react";
 import { Link, useParams } from "react-router";
-import { aceitarConvite, FalhaNaApi } from "../api/cliente";
+import { aceitarConvite, FalhaNaApi, paraQuemEOConvite } from "../api/cliente";
 import estilo from "./TelaDeLogin.module.css";
 
 /**
- * A tela de quem recebeu um convite: define nome, e-mail e senha.
+ * A tela de quem recebeu um convite: define e-mail e senha.
+ *
+ * O convite é de uma pessoa do cadastro (ADR 0017), então o nome não se
+ * digita: a tela diz para quem é ("Convite para Fulano"), e a conta nasce
+ * com o nome do cadastro.
  *
  * Aparece sem sessão (é por aqui que a conta nasce). Um convite que não
  * existe, já foi usado ou expirou recebe sempre a mesma frase, para não
@@ -12,13 +16,13 @@ import estilo from "./TelaDeLogin.module.css";
  */
 export function TelaDeConvite() {
   const { token = "" } = useParams();
-  const [nome, setNome] = useState("");
+  // `undefined` enquanto pergunta; `null` se o convite não vale.
+  const [paraQuem, setParaQuem] = useState<string | null | undefined>(undefined);
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
   const [erro, setErro] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
   const [criada, setCriada] = useState(false);
-  const idNome = useId();
   const idEmail = useId();
   const idSenha = useId();
 
@@ -26,12 +30,31 @@ export function TelaDeConvite() {
     document.title = "Criar conta · Mii";
   }, []);
 
+  useEffect(() => {
+    let vale = true;
+    paraQuemEOConvite(token)
+      .then((nome) => {
+        if (vale) setParaQuem(nome);
+      })
+      .catch((falha: unknown) => {
+        if (!vale) return;
+        // Só o 404 diz que o convite não vale. Sem internet, o formulário
+        // aparece, e o envio dá o erro de sempre.
+        if (falha instanceof FalhaNaApi && falha.motivo === "nao_encontrada")
+          setParaQuem(null);
+        else setParaQuem("");
+      });
+    return () => {
+      vale = false;
+    };
+  }, [token]);
+
   async function enviar(evento: FormEvent) {
     evento.preventDefault();
     setErro(null);
     setEnviando(true);
     try {
-      await aceitarConvite({ token, nome, email, senha });
+      await aceitarConvite({ token, email, senha });
       setCriada(true);
     } catch (falha) {
       setErro(mensagemDe(falha));
@@ -58,11 +81,28 @@ export function TelaDeConvite() {
     );
   }
 
+  if (paraQuem === null) {
+    return (
+      <main className={estilo.tela}>
+        <div className={estilo.cartao}>
+          <p className={estilo.marca}>Mii</p>
+          <h1 className={estilo.titulo}>Criar conta</h1>
+          <p className={estilo.erro} role="alert">
+            <span aria-hidden="true">&#9888;</span>
+            Este convite não vale mais. Peça um novo.
+          </p>
+          <Link to="/">Já tenho conta</Link>
+        </div>
+      </main>
+    );
+  }
+
   return (
     <main className={estilo.tela}>
       <form className={estilo.cartao} onSubmit={enviar} noValidate>
         <p className={estilo.marca}>Mii</p>
         <h1 className={estilo.titulo}>Criar conta</h1>
+        {paraQuem && <p>Convite para {paraQuem}.</p>}
 
         {erro !== null && (
           <p className={estilo.erro} role="alert">
@@ -70,18 +110,6 @@ export function TelaDeConvite() {
             {erro}
           </p>
         )}
-
-        <label className={estilo.rotulo} htmlFor={idNome}>
-          Nome
-        </label>
-        <input
-          id={idNome}
-          className={estilo.campo}
-          autoComplete="name"
-          value={nome}
-          onChange={(e) => setNome(e.target.value)}
-          required
-        />
 
         <label className={estilo.rotulo} htmlFor={idEmail}>
           E-mail

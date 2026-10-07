@@ -157,6 +157,14 @@ então abrir uma permissão é um ato consciente. A marca de dirigente no
 cadastro do irmão continua só do administrador (decisão do dono). Limitar
 por tela dentro de um papel seria a próxima camada.
 
+**A conta é de uma pessoa do cadastro** (ADR 0017, 07/10/2026):
+`usuario.pessoa_id` é UNIQUE e RESTRICT, o convite nasce no bloco "Acesso ao
+Mii" da página do irmão ou da irmã, e a conta herda o nome do cadastro. O
+papel é da conta e a marca de dirigente é da pessoa: são eixos
+independentes. As contas de antes ficam soltas até o dono ligá-las em
+Usuários; depois, uma migração torna a coluna `NOT NULL` e tira
+`usuario.nome`. Pessoa com conta não se apaga.
+
 ## Como rodar
 
     docker compose up -d        # sobe tudo
@@ -500,6 +508,16 @@ requisitos em docs/requisitos-do-territorio.md)*
       nome (`GET /api/territorios/{id}/foto?baixar=1` → `attachment;
       filename="territorio-21.jpg"`), e onde o navegador compartilha arquivos (o
       celular) um botão manda a mensagem e as fotos juntas (Web Share API). A CSP não mudou
+
+**Fase 7 — Os dirigentes no Mii** *(decidida em 07/10/2026; três PRs em
+sequência)*
+24. [x] A conta é de uma pessoa (ADR 0017): convite na página da pessoa,
+        nome do cadastro, ligar as contas antigas em Usuários
+25. [ ] Meu campo: o papel `dirigente` (só vê os próprios territórios), a
+        trava de leitura e a regra de quem dirige portada para Python; quem
+        tem outro papel e dirige também ganha "Meu campo"
+26. [ ] Aviso na véspera: PWA instalável, Web Push às 20h da véspera para
+        todo dirigente com conta, seja qual for o papel (timer do systemd)
 
 **No radar** *(pedidos do dono, sem fase definida)*
 

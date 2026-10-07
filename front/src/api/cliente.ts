@@ -341,6 +341,8 @@ export type ImpactoDeApagar = {
   ausencias: number;
   territorios_feitos: number;
   dias_de_campo: number;
+  /** Não vai junto: impede apagar. A conta se desativa em Usuários. */
+  tem_conta: boolean;
 };
 
 export async function buscarImpactoDeApagar(id: number): Promise<ImpactoDeApagar> {
@@ -588,12 +590,15 @@ export async function buscarAusentes(
 // Usuários e convites
 // ---------------------------------------------------------------------
 
+/** Uma conta de acesso. O nome é o do cadastro da pessoa (ADR 0017). */
 export type UsuarioDaLista = {
   id: number;
   nome: string;
   email: string;
   papel: string;
   ativo: boolean;
+  /** `null` só nas contas de antes da ligação, até o administrador ligá-las. */
+  pessoa_id: number | null;
 };
 
 export type ConviteGerado = { token: string; papel: string; expira_em: string };
@@ -605,7 +610,7 @@ export async function listarUsuarios(): Promise<UsuarioDaLista[]> {
 
 export async function alterarUsuario(
   id: number,
-  dados: { papel: string; ativo: boolean },
+  dados: { papel: string; ativo: boolean; pessoa_id?: number },
 ): Promise<UsuarioDaLista> {
   const resposta = await pedir(`/api/usuarios/${id}`, {
     method: "PUT",
@@ -614,19 +619,28 @@ export async function alterarUsuario(
   return (await resposta.json()) as UsuarioDaLista;
 }
 
-export async function gerarConvite(papel: string): Promise<ConviteGerado> {
+/** Gera o convite de uma pessoa do cadastro: a conta nasce ligada a ela. */
+export async function gerarConvite(
+  papel: string,
+  pessoaId: number,
+): Promise<ConviteGerado> {
   const resposta = await pedir("/api/convites", {
     method: "POST",
-    body: JSON.stringify({ papel }),
+    body: JSON.stringify({ papel, pessoa_id: pessoaId }),
   });
   return (await resposta.json()) as ConviteGerado;
 }
 
-/** Aceita um convite: cria a conta. Não exige sessão. */
+/** O primeiro nome de quem o convite espera. Não exige sessão nem gasta o convite. */
+export async function paraQuemEOConvite(token: string): Promise<string> {
+  const resposta = await pedir(`/api/convites/${encodeURIComponent(token)}`);
+  return ((await resposta.json()) as { nome: string }).nome;
+}
+
+/** Aceita um convite: cria a conta, com o nome do cadastro. Não exige sessão. */
 export async function aceitarConvite(dados: {
   token: string;
   email: string;
-  nome: string;
   senha: string;
 }): Promise<void> {
   await pedir("/api/convites/aceitar", {

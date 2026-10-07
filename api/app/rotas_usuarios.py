@@ -1,15 +1,21 @@
 """Administração de usuários e convites.
 
-- `GET/PATCH /api/usuarios`: só administrador. Muda papel e ativa ou
-  desativa; desativar derruba as sessões (a validação de sessão já
-  confere `ativo`). Não existe rota de apagar: conta se desativa.
+Toda conta é de uma pessoa do cadastro (ADR 0017): o convite nasce na página
+do irmão ou da irmã, e a conta herda o nome dela.
+
+- `GET/PUT /api/usuarios`: só administrador. Muda papel, ativa ou
+  desativa, e liga a conta a uma pessoa; desativar derruba as sessões (a
+  validação de sessão já confere `ativo`). Não existe rota de apagar: conta
+  se desativa.
 - `POST /api/convites`: só administrador. Devolve o token uma única vez.
+- `GET /api/convites/{token}`: pública, diz para quem é o convite.
 - `POST /api/convites/aceitar`: pública, é por onde a conta nasce.
 """
 
 from datetime import datetime
 
-from fastapi import APIRouter, Depends, Response, status
+from fastapi import APIRouter, Depends, Path, Response, status
+from psycopg import errors
 from pydantic import BaseModel, Field, SecretStr
 
 from . import convites, sessoes
@@ -36,23 +42,36 @@ class UsuarioResposta(BaseModel):
     email: str
     papel: str
     ativo: bool
+    # `None` só nas contas de antes do ADR 0017, até o dono ligá-las.
+    pessoa_id: int | None
+
+
+# O nome é o do cadastro; o da conta fica de reserva para a conta ainda solta.
+_SELECIONAR = """
+    SELECT u.id, COALESCE(p.nome, u.nome), u.email, u.papel, u.ativo, u.pessoa_id
+    FROM usuario u LEFT JOIN pessoa p ON p.id = u.pessoa_id
+"""
+
+
+def _usuario(f: tuple[object, ...]) -> UsuarioResposta:
+    return UsuarioResposta.model_validate(
+        dict(zip(UsuarioResposta.model_fields, f, strict=True))
+    )
 
 
 @roteador.get("/usuarios")
 def listar(_: ExigeAdministrador) -> list[UsuarioResposta]:
     with conexao() as conn, conn.cursor() as cursor:
-        cursor.execute(
-            "SELECT id, nome, email, papel, ativo FROM usuario ORDER BY nome, id"
-        )
-        return [
-            UsuarioResposta(id=f[0], nome=f[1], email=f[2], papel=f[3], ativo=f[4])
-            for f in cursor.fetchall()
-        ]
+        cursor.execute(_SELECIONAR + " ORDER BY 2, u.id")
+        return [_usuario(f) for f in cursor.fetchall()]
 
 
 class Alteracao(BaseModel):
     papel: Papel
     ativo: bool
+    # Omitida, a ligação não muda. Não há desligar: a conta é sempre de
+    # alguém, só pode passar a ser de outra pessoa (um engano na ligação).
+    pessoa_id: int | None = None
 
 
 @roteador.put("/usuarios/{usuario_id}")
@@ -82,13 +101,27 @@ def alterar(
             and administradores == {usuario_id}
         ):
             raise recusa("ultimo_administrador", status.HTTP_409_CONFLICT)
-        cursor.execute(
-            """
-            UPDATE usuario SET papel = %s, ativo = %s WHERE id = %s
-            RETURNING id, nome, email, papel, ativo
-            """,
-            (dados.papel, dados.ativo, usuario_id),
-        )
+        # A mesma regra do convite: só pessoa ativa recebe conta. As duas
+        # portas de entrada não podem ter regras diferentes, senão a mais
+        # frouxa vira o caminho.
+        if dados.pessoa_id is not None:
+            cursor.execute(
+                "SELECT 1 FROM pessoa WHERE id = %s AND ativa", (dados.pessoa_id,)
+            )
+            if cursor.fetchone() is None:
+                raise recusa("pessoa_invalida")
+        try:
+            cursor.execute(
+                """
+                UPDATE usuario
+                SET papel = %s, ativo = %s, pessoa_id = COALESCE(%s, pessoa_id)
+                WHERE id = %s
+                """,
+                (dados.papel, dados.ativo, dados.pessoa_id, usuario_id),
+            )
+        except errors.UniqueViolation as erro:
+            raise recusa("pessoa_ja_tem_conta", status.HTTP_409_CONFLICT) from erro
+        cursor.execute(_SELECIONAR + " WHERE u.id = %s", (usuario_id,))
         f = cursor.fetchone()
     if f is None:
         raise recusa("nao_encontrado", status.HTTP_404_NOT_FOUND)
@@ -96,11 +129,12 @@ def alterar(
     # conta for reativada depois.
     if usuario_id != quem.usuario_id:
         sessoes.revogar_todas(usuario_id)
-    return UsuarioResposta(id=f[0], nome=f[1], email=f[2], papel=f[3], ativo=f[4])
+    return _usuario(f)
 
 
 class NovoConvite(BaseModel):
     papel: Papel = "consulta"
+    pessoa_id: int
 
 
 class ConviteResposta(BaseModel):
@@ -113,33 +147,50 @@ class ConviteResposta(BaseModel):
 def convidar(
     dados: NovoConvite, quem: ExigeAdministrador, _: ExigeCsrf
 ) -> ConviteResposta:
-    criado = convites.criar(dados.papel, quem.usuario_id)
+    try:
+        criado = convites.criar(dados.papel, quem.usuario_id, dados.pessoa_id)
+    except convites.PessoaInvalida as erro:
+        raise recusa("pessoa_invalida") from erro
+    except convites.PessoaJaTemConta as erro:
+        raise recusa("pessoa_ja_tem_conta", status.HTTP_409_CONFLICT) from erro
     return ConviteResposta(
         token=criado.token, papel=criado.papel, expira_em=criado.expira_em
     )
 
 
+class ParaQuem(BaseModel):
+    nome: str
+
+
+@roteador.get("/convites/{token}")
+def para_quem(token: str = Path(max_length=100)) -> ParaQuem:
+    """Para quem é o convite, ou 404 se ele não vale (pelos mesmos motivos
+    do aceite, e sem dizer qual)."""
+    nome = convites.para_quem(token)
+    if nome is None:
+        raise recusa("convite_invalido", status.HTTP_404_NOT_FOUND)
+    return ParaQuem(nome=nome)
+
+
 class Aceite(BaseModel):
     token: str = Field(max_length=100)
     email: str = Field(max_length=254)
-    nome: str = Field(min_length=1, max_length=120)
     senha: SecretStr = Field(max_length=TAMANHO_MAXIMO)
 
 
 @roteador.post("/convites/aceitar", status_code=status.HTTP_204_NO_CONTENT)
 def aceitar(dados: Aceite) -> None:
     email = normalizar_email(dados.email)
-    nome = dados.nome.strip()
-    if "@" not in email or not nome:
+    if "@" not in email:
         raise recusa("dados_invalidos")
     # Token falso não paga Argon2: confere antes, e o hash roda sob o mesmo
     # limite de vagas do login (19 MiB por verificação).
-    if not convites.existe_valido(dados.token):
+    if convites.para_quem(dados.token) is None:
         raise recusa("convite_invalido", status.HTTP_404_NOT_FOUND)
     if not _vagas.acquire(timeout=ESPERA_NA_FILA_S):
         raise sobrecarregado()
     try:
-        convites.aceitar(dados.token, email, nome, dados.senha.get_secret_value())
+        convites.aceitar(dados.token, email, dados.senha.get_secret_value())
     except ValueError as erro:
         raise recusa("senha_fora_da_politica") from erro
     except convites.EmailEmUso as erro:

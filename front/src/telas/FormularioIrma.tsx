@@ -692,6 +692,28 @@ function Preenchimento({
                 Apagar {pessoa.nome}
               </button>
             </>
+          ) : impacto.tem_conta ? (
+            // A conta de acesso não vai junto (ADR 0017): apagar a pessoa
+            // tiraria o acesso de alguém sem querer. O servidor também recusa.
+            <div role="alertdialog" aria-labelledby="titulo-confirmar-apagar">
+              <p id="titulo-confirmar-apagar" className={telas.tituloDoCartao}>
+                {pessoa.nome} tem conta no Mii
+              </p>
+              <p className={telas.apoio}>
+                Quem tem conta não se apaga. Para {irmao ? "tirá-lo" : "tirá-la"} da
+                escala, desative o cadastro aqui em cima; para tirar o acesso, desative
+                a conta em Usuários.
+              </p>
+              <div className={botoes.acoes}>
+                <button
+                  type="button"
+                  className={`${botoes.botao} ${botoes.secundario}`}
+                  onClick={() => setImpacto(null)}
+                >
+                  Voltar
+                </button>
+              </div>
+            </div>
           ) : (
             <div role="alertdialog" aria-labelledby="titulo-confirmar-apagar">
               <p id="titulo-confirmar-apagar" className={telas.tituloDoCartao}>
