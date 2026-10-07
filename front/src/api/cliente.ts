@@ -914,6 +914,8 @@ export type DoRelatorio = {
   /** Desde quando está em mãos agora, se está. */
   em_maos_desde: string | null;
   ultima_vez: string | null;
+  /** Desde quando espera pela visita (pausado), se espera. */
+  em_espera_desde?: string | null;
 };
 
 export async function buscarRelatorio(

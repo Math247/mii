@@ -177,6 +177,11 @@ export function RelatorioDoCampo({ podeAlterar }: { podeAlterar: boolean }) {
                     Em mãos desde {dataCurta(r.em_maos_desde)}
                   </span>
                 )}
+                {r.em_espera_desde && (
+                  <span className={telas.etiquetaDaSemana}>
+                    Em espera para a visita desde {dataCurta(r.em_espera_desde)}
+                  </span>
+                )}
                 {r.feitos.length > 0 && (
                   <ul className={estilo.lista}>
                     {r.feitos.map((f) => (

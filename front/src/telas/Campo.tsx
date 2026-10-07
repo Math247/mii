@@ -103,6 +103,9 @@ export function Campo({ podeAlterar }: { podeAlterar: boolean }) {
       ? { ...campo, atribuicoes: campo.atribuicoes.filter((a) => a.inicio >= segunda) }
       : campo;
 
+  // A semana mostrada já foi fechada: o que estava em mãos já foi decidido.
+  const semanaFechada = (campo?.semanas_fechadas ?? []).includes(segunda);
+
   const porId = new Map(territorios.map((t) => [t.id, t]));
   const fila = (campo?.fila ?? []).filter((n) => porId.has(n.territorio_id));
   // Os já cobertos desde o início da campanha: a fila já os põe por último.
@@ -241,6 +244,17 @@ export function Campo({ podeAlterar }: { podeAlterar: boolean }) {
         fixa={visita !== null}
         proximaBloqueada={proximaBloqueada}
       />
+
+      {semanaFechada && (
+        <section className={telas.cartao} aria-label="Semana fechada">
+          <p role="status" className={telas.apoio}>
+            <strong>Esta semana já foi fechada.</strong> O que estava em mãos já foi
+            decidido no fechamento (continua, terminou ou voltou para a fila). Um feito
+            registrado errado se corrige pelo{" "}
+            <Link to="/territorio/relatorio">Relatório</Link>.
+          </p>
+        </section>
+      )}
 
       {semanaAnteriorEmAberto && (
         <section className={telas.cartao} aria-label="Semana anterior em aberto">

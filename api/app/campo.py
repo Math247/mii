@@ -298,6 +298,9 @@ class DoRelatorio:
     em_maos_desde: datetime.date | None
     # A última vez em que foi feito, em qualquer época.
     ultima_vez: datetime.date | None
+    # Desde quando espera pela visita (pausado), se espera. Quando volta para a saída,
+    # passa a ser "em mãos" e isto deixa de valer.
+    em_espera_desde: datetime.date | None = None
 
 
 def relatorio(inicio: datetime.date, fim: datetime.date) -> list[DoRelatorio]:
@@ -324,12 +327,14 @@ def relatorio(inicio: datetime.date, fim: datetime.date) -> list[DoRelatorio]:
         ]
         ultima = _ultima_vez(cursor)
         em_maos = {a.territorio_id: a.inicio for a in _abertas(cursor)}
+        em_espera = {a.territorio_id: a.inicio for a in _pausadas(cursor)}
     return [
         DoRelatorio(
             t,
             [v for dono, v in feitos if dono == t],
             em_maos.get(t),
             ultima[t][0] if t in ultima else None,
+            em_espera.get(t),
         )
         for t in ativos
     ]

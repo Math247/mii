@@ -642,6 +642,29 @@ def test_o_relatorio_inclui_o_que_nao_foi_feito_e_o_que_esta_em_maos(
 
 
 @pytest.mark.banco
+def test_o_relatorio_diz_que_o_pausado_espera_pela_visita_e_para_quando_volta(
+    cenario: Cenario,
+) -> None:
+    t = cenario.t
+    cenario.atribuir(cenario.quarta, t[2], QUARTA)
+    id_ = cenario.estado()["atribuicoes"][0]["id"]
+    assert _relatorio(cenario)[t[2]]["em_espera_desde"] is None
+
+    assert _pausar(cenario, id_).status_code == 204
+    r = _relatorio(cenario)[t[2]]
+    # Pausado não está em mãos: espera pela visita, com o início de quando foi pego.
+    assert r["em_maos_desde"] is None
+    assert r["em_espera_desde"] == QUARTA
+    assert r["feitos"] == []
+
+    cenario.cliente.post("/api/campo/pausadas/retomar", headers=csrf(cenario.cliente))
+    r = _relatorio(cenario)[t[2]]
+    # De volta à saída: volta a estar em mãos, e a mensagem de espera some.
+    assert r["em_maos_desde"] == QUARTA
+    assert r["em_espera_desde"] is None
+
+
+@pytest.mark.banco
 def test_o_relatorio_recusa_periodo_invertido_ou_longo_demais(
     cenario: Cenario,
 ) -> None:
