@@ -3,6 +3,7 @@ import { Navigate, Route, Routes } from "react-router";
 import estilo from "./App.module.css";
 import {
   PAPEL_ADMINISTRADOR,
+  PAPEL_DIRIGENTE,
   PAPEL_TERRITORIO,
   quemSouEu,
   sair,
@@ -22,6 +23,7 @@ import { FormularioParte } from "./telas/FormularioParte";
 import { Inicio } from "./telas/Inicio";
 import { Irmas } from "./telas/Irmas";
 import { Mes } from "./telas/Mes";
+import { MeuCampo } from "./telas/MeuCampo";
 import { NaoEncontrada } from "./telas/NaoEncontrada";
 import { PaginaIrma } from "./telas/PaginaIrma";
 import { RegistrarSemana } from "./telas/RegistrarSemana";
@@ -113,20 +115,48 @@ export function App() {
   // e só veem a reunião. Cada tela recebe a que vale para ela. As duas listam
   // o papel que PODE, e não o que não pode, como o servidor: um papel novo
   // nasce sem poder nenhum.
+  // O papel `dirigente` só tem Meu campo (ADR 0018): qualquer endereço leva a
+  // ele. O servidor recusa o resto de qualquer jeito; aqui é para não abrir
+  // telas que só dariam erro.
+  if (estado.usuario.papel === PAPEL_DIRIGENTE) {
+    return (
+      <Routes>
+        <Route element={<Estrutura aoSair={encerrar} soMeuCampo />}>
+          <Route path="meu-campo" element={<MeuCampo />} />
+          <Route path="*" element={<Navigate to="/meu-campo" replace />} />
+        </Route>
+      </Routes>
+    );
+  }
+
   const ehAdministrador = estado.usuario.papel === PAPEL_ADMINISTRADOR;
+  const dirige = estado.usuario.dirigente === true;
   const podeAlterar = ehAdministrador;
   const podeAlterarOCampo =
     ehAdministrador || estado.usuario.papel === PAPEL_TERRITORIO;
 
   return (
     <Routes>
-      <Route element={<Estrutura aoSair={encerrar} administrador={ehAdministrador} />}>
+      <Route
+        element={
+          <Estrutura
+            aoSair={encerrar}
+            administrador={ehAdministrador}
+            dirigente={dirige}
+          />
+        }
+      >
         <Route
           index
           element={
-            <Inicio nome={estado.usuario.nome} administrador={ehAdministrador} />
+            <Inicio
+              nome={estado.usuario.nome}
+              administrador={ehAdministrador}
+              dirigente={dirige}
+            />
           }
         />
+        {dirige && <Route path="meu-campo" element={<MeuCampo />} />}
         {ehAdministrador && (
           <Route path="usuarios" element={<Usuarios podeAlterar />} />
         )}

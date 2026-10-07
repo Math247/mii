@@ -290,7 +290,7 @@ def test_os_papeis_do_python_sao_os_que_o_banco_aceita() -> None:
     recusa (erro 500) ou o contrário. Aqui as duas são lidas e comparadas,
     nas duas tabelas que guardam papel.
     """
-    assert set(PAPEIS) == {"administrador", "consulta", "territorio"}
+    assert set(PAPEIS) == {"administrador", "consulta", "territorio", "dirigente"}
     assert {PAPEL_ADMINISTRADOR, PAPEL_TERRITORIO} <= set(PAPEIS)
     with conexao() as conn, conn.cursor() as cursor:
         for restricao in ("usuario_papel_check", "convite_papel_check"):

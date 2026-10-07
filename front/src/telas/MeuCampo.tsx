@@ -1,0 +1,128 @@
+import { useEffect, useState } from "react";
+import {
+  buscarMeuCampo,
+  type MeuCampo as Dados,
+  type MinhaSaida,
+  urlDaFoto,
+} from "../api/cliente";
+import { Cabecalho } from "../componentes/Cabecalho";
+import { dataLonga } from "../datas";
+import { somarDias } from "../eventos";
+import lista from "./Irmas.module.css";
+import estilo from "./telas.module.css";
+
+/**
+ * Meu campo: as saídas que eu dirijo nesta semana e na seguinte, com o
+ * território de cada uma (ADR 0018).
+ *
+ * É a tela inteira de quem tem o papel `dirigente`, e mais uma entrada para
+ * quem tem outro papel e também dirige. Quem decide o que aparece é o
+ * servidor, com a mesma regra da Mensagem de segunda (a visita, a escala do
+ * Calendário, os dirigentes fixos); aqui só se mostra.
+ */
+export function MeuCampo() {
+  const [dados, setDados] = useState<Dados | null>(null);
+  const [erro, setErro] = useState(false);
+
+  useEffect(() => {
+    let vale = true;
+    buscarMeuCampo()
+      .then((d) => {
+        if (vale) setDados(d);
+      })
+      .catch(() => {
+        if (vale) setErro(true);
+      });
+    return () => {
+      vale = false;
+    };
+  }, []);
+
+  const seguinte = dados ? somarDias(dados.segunda, 7) : "";
+  const semanas = dados
+    ? [
+        {
+          id: "esta-semana",
+          titulo: "Esta semana",
+          saidas: dados.saidas.filter((s) => s.data < seguinte),
+        },
+        {
+          id: "proxima-semana",
+          titulo: "Próxima semana",
+          saidas: dados.saidas.filter((s) => s.data >= seguinte),
+        },
+      ]
+    : [];
+
+  return (
+    <>
+      <Cabecalho titulo="Meu campo" />
+
+      {erro && (
+        <p role="alert" className={estilo.apoio}>
+          Não foi possível carregar. Verifique a internet e recarregue.
+        </p>
+      )}
+      {!dados && !erro && <p className={estilo.apoio}>Carregando…</p>}
+
+      {semanas.map((semana) => (
+        <section key={semana.id} className={estilo.secao} aria-labelledby={semana.id}>
+          <h2 id={semana.id} className={estilo.tituloDaSecao}>
+            {semana.titulo}
+          </h2>
+          {semana.saidas.length === 0 ? (
+            <p className={estilo.apoio}>Você não dirige nesta semana.</p>
+          ) : (
+            <ul className={lista.lista}>
+              {semana.saidas.map((s) => (
+                <Saida key={`${s.data}-${s.posicao}`} saida={s} />
+              ))}
+            </ul>
+          )}
+        </section>
+      ))}
+    </>
+  );
+}
+
+function Saida({ saida }: { saida: MinhaSaida }) {
+  // "sábado, 10/10/2026", com a saída quando o dia tem mais de uma.
+  const quando = [
+    dataLonga(saida.data),
+    saida.varios_no_dia ? `saída ${saida.posicao}` : null,
+    saida.casa,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  return (
+    <li className={lista.linha}>
+      <span className={lista.texto}>
+        <span className={lista.nome}>{quando}</span>
+        {saida.territorios.length === 0 ? (
+          <span className={lista.papel}>Território ainda não definido.</span>
+        ) : (
+          saida.territorios.map((t) => (
+            <span key={t.id} className={lista.papel}>
+              {t.cor && (
+                <span
+                  className={estilo.amostra}
+                  style={{ backgroundColor: t.cor }}
+                  aria-hidden="true"
+                />
+              )}
+              Território {t.numero}
+              {t.tem_foto && (
+                <>
+                  {" · "}
+                  <a href={urlDaFoto(t.id)} target="_blank" rel="noopener noreferrer">
+                    Ver a foto
+                  </a>
+                </>
+              )}
+            </span>
+          ))
+        )}
+      </span>
+    </li>
+  );
+}

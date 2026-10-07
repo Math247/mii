@@ -30,6 +30,7 @@ import { App } from "./App";
 
 let logado: boolean;
 let papel: string;
+let dirigente: boolean;
 let rolarParaOTopo: ReturnType<typeof vi.fn>;
 let usuario: UserEvent;
 
@@ -44,6 +45,7 @@ function CapturaNavegacao() {
 beforeEach(() => {
   logado = true;
   papel = "administrador";
+  dirigente = false;
   usuario = userEvent.setup();
 
   // O jsdom não implementa rolagem. Um espião no lugar dela cala o aviso
@@ -56,7 +58,7 @@ beforeEach(() => {
     vi.fn(async (caminho: string) => {
       if (caminho === "/api/eu") {
         return logado
-          ? new Response(JSON.stringify({ nome: "Pessoa de Teste", papel }))
+          ? new Response(JSON.stringify({ nome: "Pessoa de Teste", papel, dirigente }))
           : new Response("{}", { status: 401 });
       }
       // A tela de Irmãs busca a lista ao abrir. Uma lista vazia basta
@@ -70,6 +72,9 @@ beforeEach(() => {
       }
       if (caminho === "/api/fotos-dos-territorios") {
         return new Response(JSON.stringify({ territorios: [], mapa: false }));
+      }
+      if (caminho === "/api/meu-campo") {
+        return new Response(JSON.stringify({ segunda: "2026-10-05", saidas: [] }));
       }
       if (caminho === "/api/logout") {
         logado = false;
@@ -279,5 +284,35 @@ describe("o papel de território", () => {
     await usuario.click(menu.getByRole("link", { name: "Irmãs" }));
     await screen.findByRole("heading", { name: "Irmãs" });
     expect(screen.getByRole("link", { name: /Cadastrar/ })).toBeInTheDocument();
+  });
+});
+
+describe("o dirigente (ADR 0018)", () => {
+  it("com o papel de dirigente, só tem Meu campo, em qualquer endereço", async () => {
+    papel = "dirigente";
+    dirigente = true;
+    const menu = await abrirEm("/irmas");
+
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Meu campo" }),
+    ).toBeInTheDocument();
+    expect(menu.getAllByRole("link").map((l) => l.textContent)).toEqual(["Meu campo"]);
+  });
+
+  it("o administrador que dirige vê tudo e ganha Meu campo", async () => {
+    dirigente = true;
+    const menu = await abrirEm("/");
+
+    expect(menu.getByRole("link", { name: "Meu campo" })).toBeInTheDocument();
+    expect(menu.getByRole("link", { name: "Irmãs" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Meu campo", level: 2 }),
+    ).toBeInTheDocument();
+  });
+
+  it("quem não dirige não vê Meu campo", async () => {
+    const menu = await abrirEm("/");
+
+    expect(menu.queryByRole("link", { name: "Meu campo" })).toBeNull();
   });
 });

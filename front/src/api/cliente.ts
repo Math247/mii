@@ -25,9 +25,17 @@ export const PAPEL_ADMINISTRADOR = "administrador";
 /** O papel que altera só o território e apenas vê a reunião. */
 export const PAPEL_TERRITORIO = "territorio";
 
+/** O papel de quem só vê as próprias saídas do campo (ADR 0018). */
+export const PAPEL_DIRIGENTE = "dirigente";
+
 export type Usuario = {
   nome: string;
   papel: string;
+  /**
+   * A pessoa da conta dirige o campo. É dela, e não do papel: um
+   * administrador que dirige também tem "Meu campo".
+   */
+  dirigente?: boolean;
 };
 
 /** Por que a requisição falhou, em termos que a tela entende. */
@@ -1121,6 +1129,35 @@ function caminhoDaFoto(destino: DestinoDaFoto): string {
 /** O endereço da imagem, para um `<img>` ou um link. `versao` fura o cache. */
 export function urlDaFoto(destino: DestinoDaFoto, versao = 0): string {
   return `${caminhoDaFoto(destino)}?v=${versao}`;
+}
+
+// ---------------------------------------------------------------------
+// Meu campo (ADR 0018)
+// ---------------------------------------------------------------------
+
+export type TerritorioDaSaida = {
+  id: number;
+  numero: number;
+  cor: string | null;
+  tem_foto: boolean;
+};
+
+/** Uma saída que a pessoa da sessão dirige, com o que estava em mãos nela. */
+export type MinhaSaida = {
+  data: string;
+  posicao: number;
+  /** O dia tem mais de uma saída: "Domingo 2", e não só "Domingo". */
+  varios_no_dia: boolean;
+  /** O nome da casa, só onde a saída tem mais de uma. */
+  casa: string | null;
+  territorios: TerritorioDaSaida[];
+};
+
+export type MeuCampo = { segunda: string; saidas: MinhaSaida[] };
+
+/** As saídas que eu dirijo nesta semana e na seguinte. */
+export async function buscarMeuCampo(): Promise<MeuCampo> {
+  return (await (await pedir("/api/meu-campo")).json()) as MeuCampo;
 }
 
 /**

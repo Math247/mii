@@ -21,8 +21,13 @@ from .respostas import sobrecarregado
 from .sessoes import COOKIE_CSRF, COOKIE_SESSAO, Autenticado
 
 
-def usuario_atual(request: Request) -> Autenticado:
-    """Exige uma sessão válida e devolve quem é o dono dela.
+def qualquer_sessao(request: Request) -> Autenticado:
+    """Exige uma sessão válida, de **qualquer** papel, e devolve o dono dela.
+
+    Quase nenhuma rota deve usar esta: ela deixa passar o `dirigente`, que só
+    vê o próprio campo. Use `usuario_atual`, que o recusa. Esta fica para as
+    poucas rotas que o dirigente precisa (quem sou eu, Meu campo, a foto do
+    território dele), e o teste estrutural lista exatamente quais são.
 
     Devolve **401** tanto para "não mandou cookie" quanto para "mandou um
     que não vale". Isso é deliberado: distinguir os dois casos diria ao
@@ -55,6 +60,32 @@ def usuario_atual(request: Request) -> Autenticado:
         raise _nao_autenticado()
 
     return autenticado
+
+
+PAPEL_DIRIGENTE = "dirigente"
+
+
+def usuario_atual(
+    usuario: Annotated[Autenticado, Depends(qualquer_sessao)],
+) -> Autenticado:
+    """Exige uma sessão válida de quem pode **ler** a congregação.
+
+    É a exigência de toda rota de leitura. O `dirigente` é recusado (403): ele
+    entra só para ver as saídas que dirige (ADR 0018), e não a reunião, o
+    cadastro ou o campo inteiro.
+
+    A recusa mora aqui, e não numa dependência nova pendurada em cada rota, de
+    propósito: uma rota de leitura escrita amanhã já nasce fechada para o
+    dirigente. Abri-la é escolher `qualquer_sessao`, e o teste estrutural
+    reprova a escolha que não estiver na lista.
+    """
+    if usuario.papel == PAPEL_DIRIGENTE:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="sem_permissao",
+            headers={"Cache-Control": "no-store"},
+        )
+    return usuario
 
 
 def exigir_csrf(request: Request) -> None:
@@ -150,6 +181,7 @@ def _nao_autenticado() -> HTTPException:
 
 # Atalhos para declarar a exigência na assinatura da rota, o que deixa a
 # dependência visível em vez de escondida num decorador.
+QualquerSessao = Annotated[Autenticado, Depends(qualquer_sessao)]
 UsuarioAtual = Annotated[Autenticado, Depends(usuario_atual)]
 ExigeCsrf = Annotated[None, Depends(exigir_csrf)]
 ExigeAdministrador = Annotated[Autenticado, Depends(exigir_administrador)]

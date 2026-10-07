@@ -79,6 +79,11 @@ class Autenticado:
     nome: str
     papel: str
     sessao_id: int
+    # A pessoa do cadastro (ADR 0017); vazia só na conta ainda não ligada.
+    pessoa_id: int | None = None
+    # A pessoa dirige o campo (ou é o superintendente). É marca da pessoa, e
+    # não do papel: um administrador que dirige também tem "Meu campo".
+    dirigente: bool = False
 
 
 def gerar_token() -> str:
@@ -160,7 +165,8 @@ def validar(token: str) -> Autenticado | None:
     with conexao() as conn, conn.cursor() as cursor:
         cursor.execute(
             """
-            SELECT s.id, u.id, COALESCE(p.nome, u.nome), u.papel
+            SELECT s.id, u.id, COALESCE(p.nome, u.nome), u.papel, p.id,
+                   COALESCE(p.dirigente OR p.superintendente, false)
             FROM sessao s
             JOIN usuario u ON u.id = s.usuario_id
             -- O nome é o do cadastro (ADR 0017); o da conta fica de reserva
@@ -184,6 +190,8 @@ def validar(token: str) -> Autenticado | None:
         usuario_id=int(linha[1]),
         nome=str(linha[2]),
         papel=str(linha[3]),
+        pessoa_id=None if linha[4] is None else int(linha[4]),
+        dirigente=bool(linha[5]),
     )
 
 

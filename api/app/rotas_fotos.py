@@ -5,10 +5,12 @@
 - `GET/PUT/DELETE /api/mapa-dos-territorios`: a foto geral.
 - `GET /api/fotos-dos-territorios`: quais fotos existem.
 
-Ver: qualquer sessão. Enviar e apagar: administrador e CSRF. O envio manda a
-imagem **crua** no corpo (sem multipart, que pediria uma dependência nova);
-o limite de 3 MB vale só para estas rotas, no middleware do `main.py`, e o
-corpo só é lido depois de a sessão e o CSRF serem conferidos.
+Ver: qualquer sessão de quem lê a congregação; o dirigente (ADR 0018) vê só
+a foto dos territórios das saídas dele, nesta semana e na seguinte. Enviar e
+apagar: administrador e CSRF. O envio manda a imagem **crua** no corpo (sem
+multipart, que pediria uma dependência nova); o limite de 3 MB vale só para
+estas rotas, no middleware do `main.py`, e o corpo só é lido depois de a
+sessão e o CSRF serem conferidos.
 """
 
 from typing import Annotated
@@ -17,8 +19,14 @@ from fastapi import APIRouter, Depends, HTTPException, Path, Request, Response, 
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel
 
-from . import fotos
-from .dependencias import ExigeCsrf, ExigeEscritaDoTerritorio, UsuarioAtual
+from . import fotos, meu_campo
+from .dependencias import (
+    PAPEL_DIRIGENTE,
+    ExigeCsrf,
+    ExigeEscritaDoTerritorio,
+    QualquerSessao,
+    UsuarioAtual,
+)
 from .respostas import recusa
 
 
@@ -97,8 +105,19 @@ async def _receber(territorio_id: int | None, request: Request) -> None:
 
 
 @roteador.get("/territorios/{territorio_id}/foto")
-def ver(territorio_id: Id, _: UsuarioAtual, baixar: bool = False) -> Response:
-    """`?baixar=1` entrega como arquivo, com o nome `territorio-21.jpg`."""
+def ver(territorio_id: Id, quem: QualquerSessao, baixar: bool = False) -> Response:
+    """`?baixar=1` entrega como arquivo, com o nome `territorio-21.jpg`.
+
+    O dirigente só vê a foto de um território que está numa saída dele. O
+    território dos outros responde como o que não tem foto (404), e não 403:
+    a recusa não diz que ele existe.
+    """
+    if quem.papel == PAPEL_DIRIGENTE and (
+        quem.pessoa_id is None
+        or territorio_id
+        not in meu_campo.territorios_de(meu_campo.da_pessoa(quem.pessoa_id))
+    ):
+        raise recusa("sem_foto", status.HTTP_404_NOT_FOUND)
     return _entregar(territorio_id, baixar)
 
 

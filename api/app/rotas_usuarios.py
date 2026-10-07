@@ -110,6 +110,17 @@ def alterar(
             )
             if cursor.fetchone() is None:
                 raise recusa("pessoa_invalida")
+        # A regra do convite, também aqui: o papel `dirigente` só para quem
+        # dirige (a pessoa nova, se a ligação muda, ou a de agora).
+        if dados.papel == "dirigente":
+            cursor.execute(
+                "SELECT 1 FROM usuario u"
+                " JOIN pessoa p ON p.id = COALESCE(%s, u.pessoa_id)"
+                " WHERE u.id = %s AND (p.dirigente OR p.superintendente)",
+                (dados.pessoa_id, usuario_id),
+            )
+            if cursor.fetchone() is None:
+                raise recusa("nao_e_dirigente")
         try:
             cursor.execute(
                 """
@@ -151,6 +162,8 @@ def convidar(
         criado = convites.criar(dados.papel, quem.usuario_id, dados.pessoa_id)
     except convites.PessoaInvalida as erro:
         raise recusa("pessoa_invalida") from erro
+    except convites.NaoEDirigente as erro:
+        raise recusa("nao_e_dirigente") from erro
     except convites.PessoaJaTemConta as erro:
         raise recusa("pessoa_ja_tem_conta", status.HTTP_409_CONFLICT) from erro
     return ConviteResposta(

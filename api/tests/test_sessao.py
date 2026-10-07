@@ -285,13 +285,17 @@ def test_sessao_expirada_nao_vale(cliente: TestClient, usuario: dict[str, str]) 
 def test_o_que_o_eu_devolve_e_so_o_necessario(
     cliente: TestClient, usuario: dict[str, str]
 ) -> None:
-    """Nem hash, nem e-mail, nem id — nada além do que a tela precisa."""
+    """Nem hash, nem e-mail, nem id — nada além do que a tela precisa.
+
+    `dirigente` entrou com o "Meu campo" (ADR 0018): a tela precisa saber se
+    mostra a entrada, e é um booleano, não um identificador.
+    """
     autenticar(cliente, usuario)
 
     resposta = cliente.get("/api/eu")
 
     assert resposta.status_code == 200
-    assert set(resposta.json()) == {"nome", "papel"}
+    assert set(resposta.json()) == {"nome", "papel", "dirigente"}
     assert "senha" not in resposta.text
     assert usuario["email"] not in resposta.text
     assert resposta.headers["cache-control"] == "no-store"

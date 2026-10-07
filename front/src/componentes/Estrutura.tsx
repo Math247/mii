@@ -25,9 +25,13 @@ import { Menu } from "./Menu";
 export function Estrutura({
   aoSair,
   administrador = false,
+  dirigente = false,
+  soMeuCampo = false,
 }: {
   aoSair: () => void;
   administrador?: boolean;
+  dirigente?: boolean;
+  soMeuCampo?: boolean;
 }) {
   const local = useLocation();
   const tipoDeNavegacao = useNavigationType();
@@ -84,7 +88,11 @@ export function Estrutura({
           </button>
         </header>
 
-        <Menu administrador={administrador} />
+        <Menu
+          administrador={administrador}
+          dirigente={dirigente}
+          soMeuCampo={soMeuCampo}
+        />
       </div>
 
       <main id="conteudo" tabIndex={-1} ref={conteudo} className={estilo.conteudo}>

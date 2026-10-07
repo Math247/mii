@@ -22,7 +22,7 @@ from psycopg_pool import PoolTimeout
 from pydantic import BaseModel, Field, SecretStr
 
 from . import csrf, sessoes, tentativas, usuarios
-from .dependencias import ExigeCsrf, UsuarioAtual
+from .dependencias import ExigeCsrf, QualquerSessao
 from .rede import ip_do_cliente
 from .respostas import sobrecarregado
 from .seguranca import TAMANHO_MAXIMO, conferir, gerar_hash, precisa_de_rehash
@@ -302,7 +302,9 @@ def logout(request: Request, resposta: Response, _: ExigeCsrf) -> None:
 
 
 @roteador.get("/eu")
-def eu(usuario: UsuarioAtual, request: Request, resposta: Response) -> dict[str, str]:
+def eu(
+    usuario: QualquerSessao, request: Request, resposta: Response
+) -> dict[str, str | bool]:
     """Diz quem está autenticado nesta sessão.
 
     É o endereço que o front chama ao abrir, para saber se já há alguém
@@ -310,7 +312,11 @@ def eu(usuario: UsuarioAtual, request: Request, resposta: Response) -> dict[str,
     login não precisar guardar nada: a verdade sobre a sessão está sempre
     no servidor.
 
-    Devolve apenas nome e papel. **Não devolve o e-mail nem o id**, que
+    Qualquer papel, inclusive o `dirigente`: é por aqui que o front sabe o que
+    mostrar. `dirigente` diz se a pessoa da conta dirige o campo (é dela, e não
+    do papel), para o front mostrar "Meu campo" (ADR 0018).
+
+    Devolve apenas nome, papel e essa marca. **Não devolve o e-mail nem o id**, que
     não têm uso na tela, e evidentemente não devolve o `senha_hash` — o
     objeto `Usuario` que o carrega nunca vira resposta, e é por isso que
     o formato aqui é montado à mão em vez de serializar o que veio do
@@ -338,4 +344,8 @@ def eu(usuario: UsuarioAtual, request: Request, resposta: Response) -> dict[str,
     if sessoes.COOKIE_CSRF not in request.cookies:
         sessoes.entregar_csrf(resposta, csrf.gerar_token())
 
-    return {"nome": usuario.nome, "papel": usuario.papel}
+    return {
+        "nome": usuario.nome,
+        "papel": usuario.papel,
+        "dirigente": usuario.dirigente,
+    }

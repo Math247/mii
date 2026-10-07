@@ -165,6 +165,15 @@ independentes. As contas de antes ficam soltas até o dono ligá-las em
 Usuários; depois, uma migração torna a coluna `NOT NULL` e tira
 `usuario.nome`. Pessoa com conta não se apaga.
 
+**O papel `dirigente`** (ADR 0018) só vê "Meu campo". A trava é invertida:
+`usuario_atual` (o `UsuarioAtual` de toda rota de leitura) **recusa** o
+dirigente, e só `qualquer_sessao` o aceita, em três rotas (`/api/eu`,
+`/api/meu-campo`, a foto do território dele), fixadas por um teste
+estrutural. Rota nova de leitura usa `UsuarioAtual` e nasce fechada para
+ele. "Meu campo" é da **marca** da pessoa, e não do papel: quem administra e
+dirige vê tudo e tem as próprias saídas. A regra de quem dirige está em
+`api/app/meu_campo.py` (e ainda duplicada na Mensagem de segunda, no front).
+
 ## Como rodar
 
     docker compose up -d        # sobe tudo
@@ -513,9 +522,10 @@ requisitos em docs/requisitos-do-territorio.md)*
 sequência)*
 24. [x] A conta é de uma pessoa (ADR 0017): convite na página da pessoa,
         nome do cadastro, ligar as contas antigas em Usuários
-25. [ ] Meu campo: o papel `dirigente` (só vê os próprios territórios), a
-        trava de leitura e a regra de quem dirige portada para Python; quem
-        tem outro papel e dirige também ganha "Meu campo"
+25. [x] Meu campo (ADR 0018): o papel `dirigente` (só vê as próprias
+        saídas, desta semana e da seguinte), a trava de leitura invertida e a
+        regra de quem dirige em Python; quem tem outro papel e dirige também
+        ganha "Meu campo"
 26. [ ] Aviso na véspera: PWA instalável, Web Push às 20h da véspera para
         todo dirigente com conta, seja qual for o papel (timer do systemd)
 
