@@ -162,6 +162,53 @@ class Atribuicao:
 
 
 @dataclass(frozen=True)
+class Feito:
+    id: int
+    territorio_id: int
+    data: datetime.date
+    dirigente_id: int
+
+
+@dataclass(frozen=True)
+class Fechada:
+    """Uma atribuição que acabou porque o território foi feito."""
+
+    territorio_id: int
+    inicio: datetime.date
+    fim: datetime.date
+
+
+def quando_pegou(
+    feitos: Sequence[Feito], fechadas: Sequence[Fechada]
+) -> dict[int, datetime.date]:
+    """Quando cada feito foi pego: o início da atribuição que ele fechou.
+
+    Regra **pura**. Não há ligação gravada entre o feito e a atribuição, então
+    ela se infere: é a atribuição do mesmo território que terminou na data do
+    feito (`_fechar` grava o fim assim). Se o território tem duas que terminaram
+    no mesmo dia, vale a de início mais recente, e cada uma serve a um feito só.
+    Feito sem atribuição (lançado à mão) fica de fora do resultado.
+    """
+    livres = sorted(fechadas, key=lambda f: f.inicio, reverse=True)
+    pegou: dict[int, datetime.date] = {}
+    for feito in sorted(feitos, key=lambda f: (f.data, f.id)):
+        casa = next(
+            (
+                f
+                for f in livres
+                if f.territorio_id == feito.territorio_id
+                and f.fim == feito.data
+                and f.inicio <= feito.data
+            ),
+            None,
+        )
+        if casa is not None:
+            livres.remove(casa)
+            pegou[feito.id] = casa.inicio
+    return pegou
+
+
+@dataclass(frozen=True)
 class NaFila:
     territorio_id: int
     # Vazio: nunca foi feito.
@@ -234,6 +281,67 @@ def estado() -> Estado:
                 for t in fila(ativos, ultima)
             ],
         )
+
+
+@dataclass(frozen=True)
+class VezFeita:
+    dirigente_id: int
+    # Vazio: o feito foi lançado sem atribuição, e não se sabe quando foi pego.
+    pegou: datetime.date | None
+    entregou: datetime.date
+
+
+@dataclass(frozen=True)
+class DoRelatorio:
+    territorio_id: int
+    feitos: list[VezFeita]
+    # Desde quando está em mãos agora, se está (sem olhar o período).
+    em_maos_desde: datetime.date | None
+    # A última vez em que foi feito, em qualquer época.
+    ultima_vez: datetime.date | None
+
+
+def relatorio(inicio: datetime.date, fim: datetime.date) -> list[DoRelatorio]:
+    """O que cada território ativo teve no período, do número menor ao maior.
+
+    Um território que não foi feito vem com a lista vazia: saber o que ficou de
+    fora é metade do relatório.
+    """
+    with conexao() as conn, conn.cursor() as cursor:
+        cursor.execute("SELECT id FROM territorio WHERE ativo ORDER BY numero")
+        ativos = [int(f[0]) for f in cursor.fetchall()]
+        cursor.execute(
+            "SELECT id, territorio_id, data, dirigente_id FROM territorio_feito"
+            " WHERE rodada_id IS NULL AND data BETWEEN %s AND %s"
+            " ORDER BY data, id",
+            (inicio, fim),
+        )
+        feitos = [
+            Feito(int(f[0]), int(f[1]), f[2], int(f[3])) for f in cursor.fetchall()
+        ]
+        cursor.execute(
+            "SELECT territorio_id, inicio, fim FROM atribuicao"
+            " WHERE motivo_do_fim IN ('terminou', 'trocada')"
+            " AND fim BETWEEN %s AND %s",
+            (inicio, fim),
+        )
+        fechadas = [Fechada(int(f[0]), f[1], f[2]) for f in cursor.fetchall()]
+        pegou = quando_pegou(feitos, fechadas)
+        ultima = _ultima_vez(cursor)
+        em_maos = {a.territorio_id: a.inicio for a in _abertas(cursor)}
+    return [
+        DoRelatorio(
+            t,
+            [
+                VezFeita(f.dirigente_id, pegou.get(f.id), f.data)
+                for f in feitos
+                if f.territorio_id == t
+            ],
+            em_maos.get(t),
+            ultima[t][0] if t in ultima else None,
+        )
+        for t in ativos
+    ]
 
 
 def _conferir_dirigente(cursor: psycopg.Cursor[Any], dirigente_id: int) -> None:

@@ -7915,6 +7915,19 @@ salvo). A decisão e o porquê estão no
 **Para o dono confirmar:** como ele quer a mensagem de segunda com duas saídas no
 domingo.
 
+### 17. O relatório do território (07/10/2026)
+
+O território é também **registro**: o dono precisa saber quando cada território
+foi pego, quando foi entregue e por quem. A aba **Relatório**, ao lado de
+**Fila** na tela Território, só lê; o que se grava continua na tela de sempre.
+
+| Decisão | Escolha | Alternativa |
+| ------- | ------- | ----------- |
+| **Um cartão por território ativo** | O mesmo cartão e a mesma grade da aba Mês de Registrar semana. **Os não feitos também têm cartão** ("Não foi feito"), porque saber o que ficou de fora é metade do relatório | Só os feitos — o que falta teria de ser deduzido |
+| **Dentro do cartão** | O número com a cor do território, "Feito N vezes" e **uma linha por vez**: quem fez, "Pegou em", "entregou em". O que está em mãos leva a etiqueta "Em mãos desde" | Uma tabela — no celular, as colunas não caberiam |
+| **Mês ou 6 meses** | Dois botões (`aria-pressed`) e setas que andam **um mês** ou **seis**; os 6 meses terminam no mês escolhido | Duas abas fixas, sempre relativas a hoje — não se olha um período passado |
+| **"Pegou: não registrado"** | O que foi lançado à mão, sem atribuição, não tem data de pegar, e a tela **diz isso**, em vez de esconder a linha ou inventar uma data | Omitir a data de pegar — pareceria que ela não importa |
+
 ---
 
 ## Lacunas

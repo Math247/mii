@@ -1,5 +1,6 @@
 import { Link } from "react-router";
 import { type Territorio, urlDaFoto } from "../api/cliente";
+import { AbasDoTerritorio } from "../componentes/AbasDoTerritorio";
 import { Aviso } from "../componentes/Aviso";
 import { Cabecalho } from "../componentes/Cabecalho";
 import { dataCurta } from "../datas";
@@ -66,6 +67,7 @@ export function Campo({ podeAlterar }: { podeAlterar: boolean }) {
   return (
     <>
       <Cabecalho titulo="Território" aba="Fila" />
+      <AbasDoTerritorio />
 
       <section className={telas.cartao} aria-labelledby="fila">
         <h2 id="fila" className={telas.tituloDoCartao}>

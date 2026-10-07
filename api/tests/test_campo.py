@@ -8,7 +8,15 @@ from conftest import DOMINGO, QUARTA, QUINTA, Cenario, csrf
 from fastapi.testclient import TestClient
 
 from app.banco import conexao
-from app.campo import fila, permitidos, propostas_para, proxima
+from app.campo import (
+    Fechada,
+    Feito,
+    fila,
+    permitidos,
+    propostas_para,
+    proxima,
+    quando_pegou,
+)
 from app.territorios import Saida
 
 D = datetime.date
@@ -567,3 +575,114 @@ def test_so_ha_uma_campanha_por_vez_e_encerrar_sem_campanha_da_409(
         ).status_code
         == 409
     )
+
+
+# ---------------------------------------------------------------------
+# O relatório
+# ---------------------------------------------------------------------
+
+
+def test_o_feito_foi_pego_no_inicio_da_atribuicao_que_ele_fechou() -> None:
+    feitos = [Feito(1, 10, D(2097, 3, 6), 7)]
+    fechadas = [Fechada(10, D(2097, 2, 27), D(2097, 3, 6))]
+    assert quando_pegou(feitos, fechadas) == {1: D(2097, 2, 27)}
+
+
+def test_com_duas_atribuicoes_no_mesmo_dia_vale_a_de_inicio_mais_recente() -> None:
+    feitos = [Feito(1, 10, D(2097, 3, 6), 7)]
+    fechadas = [
+        Fechada(10, D(2097, 2, 20), D(2097, 3, 6)),
+        Fechada(10, D(2097, 3, 1), D(2097, 3, 6)),
+    ]
+    assert quando_pegou(feitos, fechadas) == {1: D(2097, 3, 1)}
+
+
+def test_cada_atribuicao_serve_a_um_feito_so() -> None:
+    feitos = [Feito(1, 10, D(2097, 3, 6), 7), Feito(2, 10, D(2097, 3, 6), 8)]
+    fechadas = [Fechada(10, D(2097, 3, 1), D(2097, 3, 6))]
+    assert len(quando_pegou(feitos, fechadas)) == 1
+
+
+def test_feito_sem_atribuicao_ou_de_outro_territorio_fica_sem_pegou() -> None:
+    feitos = [Feito(1, 10, D(2097, 3, 6), 7)]
+    assert quando_pegou(feitos, []) == {}
+    assert quando_pegou(feitos, [Fechada(11, D(2097, 3, 1), D(2097, 3, 6))]) == {}
+    assert quando_pegou(feitos, [Fechada(10, D(2097, 3, 1), D(2097, 3, 7))]) == {}
+
+
+SEMANA_ANTES = "2097-02-27"  # uma quarta, a anterior à QUARTA
+ANO = {"inicio": "2097-01-01", "fim": "2097-12-31"}
+
+
+def _relatorio(cenario: Cenario, **params: str) -> dict[int, dict[str, Any]]:
+    r = cenario.cliente.get("/api/campo/relatorio", params=params or ANO)
+    assert r.status_code == 200, r.text
+    return {t["territorio_id"]: t for t in r.json()["territorios"]}
+
+
+@pytest.mark.banco
+def test_o_relatorio_traz_quem_fez_quando_pegou_e_quando_entregou(
+    cenario: Cenario,
+) -> None:
+    t = cenario.t
+    cenario.atribuir(cenario.quarta, t[0], SEMANA_ANTES)
+    assert cenario.feito(t[0], cenario.a).status_code == 201
+    assert _relatorio(cenario)[t[0]]["feitos"] == [
+        {"dirigente_id": cenario.a, "pegou": SEMANA_ANTES, "entregou": QUARTA}
+    ]
+
+
+@pytest.mark.banco
+def test_o_relatorio_conta_as_vezes_e_so_as_do_periodo(cenario: Cenario) -> None:
+    t = cenario.t
+    assert cenario.feito(t[0], cenario.a, SEMANA_ANTES).status_code == 201
+    assert cenario.feito(t[0], cenario.b, QUARTA).status_code == 201
+    dois = _relatorio(cenario)[t[0]]
+    assert [f["entregou"] for f in dois["feitos"]] == [SEMANA_ANTES, QUARTA]
+    assert dois["ultima_vez"] == QUARTA
+    so_marco = _relatorio(cenario, inicio="2097-03-01", fim="2097-03-31")[t[0]]
+    assert [f["entregou"] for f in so_marco["feitos"]] == [QUARTA]
+    assert so_marco["ultima_vez"] == QUARTA
+
+
+@pytest.mark.banco
+def test_feito_lancado_sem_atribuicao_vem_sem_pegou(cenario: Cenario) -> None:
+    t = cenario.t
+    assert cenario.feito(t[1], cenario.a).status_code == 201
+    assert _relatorio(cenario)[t[1]]["feitos"][0]["pegou"] is None
+
+
+@pytest.mark.banco
+def test_o_relatorio_inclui_o_que_nao_foi_feito_e_o_que_esta_em_maos(
+    cenario: Cenario,
+) -> None:
+    t = cenario.t
+    cenario.atribuir(cenario.quarta, t[2], QUARTA)
+    r = _relatorio(cenario)
+    assert set(t) <= set(r)
+    assert r[t[3]]["feitos"] == []
+    assert r[t[3]]["em_maos_desde"] is None
+    assert r[t[3]]["ultima_vez"] is None
+    assert r[t[2]]["feitos"] == []
+    assert r[t[2]]["em_maos_desde"] == QUARTA
+
+
+@pytest.mark.banco
+def test_o_relatorio_recusa_periodo_invertido_ou_longo_demais(
+    cenario: Cenario,
+) -> None:
+    def pedir(inicio: str, fim: str) -> int:
+        r = cenario.cliente.get(
+            "/api/campo/relatorio", params={"inicio": inicio, "fim": fim}
+        )
+        return int(r.status_code)
+
+    assert pedir("2097-03-10", "2097-03-01") == 422
+    assert pedir("2095-01-01", "2097-01-01") == 422
+    assert pedir("2097-01-01", "2097-12-31") == 200
+
+
+@pytest.mark.banco
+def test_quem_so_consulta_le_o_relatorio(cliente: TestClient, consulta: None) -> None:
+    r = cliente.get("/api/campo/relatorio", params=ANO)
+    assert r.status_code == 200
