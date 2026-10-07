@@ -1401,27 +1401,49 @@ Rodar de novo com a mesma data responde `0 avisado(s)`: o Mii guarda quem já fo
 avisado e não repete. Se a resposta for `0 avisado(s)` logo na primeira vez,
 confira em Meu campo se a data mostra você dirigindo.
 
-**5. Agendar, no servidor Mii** (troque `SEU-USUARIO`):
+**Sem nenhuma data em que você dirige?** Ponha-se como dirigente de uma data no
+Calendário (aba da tela Território), num dia que tem campo, e teste com ela.
+Depois, desfaça as duas coisas: tire você do Calendário e apague o "já avisado"
+daquela data. Sem apagar, se um dia você dirigir de verdade nela, o aviso não
+sairia:
 
 ```
-sudo tee /etc/systemd/system/mii-aviso.service <<'FIM'
+docker compose -f docker-compose.producao.yml exec db \
+  psql -U mii -d mii -c "DELETE FROM aviso_enviado WHERE data = 'AAAA-MM-DD';"
+```
+
+**5. Agendar, no servidor Mii.** Os comandos usam `$USER` e `$HOME`, que o shell
+troca pelo seu usuário e pela sua pasta. Por isso o `FIM` vai **sem aspas**: com
+aspas, o shell não troca nada. O `umask 022` desfaz o `umask 077` do passo 4. Sem
+ele, os arquivos nascem legíveis só pelo root (o systemd funcionaria igual, mas o
+`cat` para conferir daria `Permission denied`).
+
+O **fuso vai escrito no próprio timer** (`America/Sao_Paulo`). O servidor está em
+UTC (`timedatectl` mostra `Etc/UTC`), e um `20:00:00` sem fuso dispararia às 17h
+de Brasília. Mudar o fuso do servidor inteiro deslocaria os outros timers (o
+backup das 03h30, por exemplo); escrever no timer muda só o que precisa.
+
+```
+umask 022
+systemd-analyze calendar "*-*-* 20:00:00 America/Sao_Paulo"
+sudo tee /etc/systemd/system/mii-aviso.service <<FIM
 [Unit]
 Description=Aviso da vespera do Mii
 After=docker.service
 
 [Service]
 Type=oneshot
-User=SEU-USUARIO
-WorkingDirectory=/home/SEU-USUARIO/mii
+User=$USER
+WorkingDirectory=$HOME/mii
 Environment=COMPOSE_FILE=docker-compose.producao.yml
-ExecStart=/home/SEU-USUARIO/mii/scripts/avisar-vespera.sh
+ExecStart=$HOME/mii/scripts/avisar-vespera.sh
 FIM
-sudo tee /etc/systemd/system/mii-aviso.timer <<'FIM'
+sudo tee /etc/systemd/system/mii-aviso.timer <<FIM
 [Unit]
-Description=Aviso da vespera do Mii, todo dia as 20h
+Description=Aviso da vespera do Mii, todo dia as 20h de Brasilia
 
 [Timer]
-OnCalendar=*-*-* 20:00:00
+OnCalendar=*-*-* 20:00:00 America/Sao_Paulo
 Persistent=true
 
 [Install]
@@ -1429,15 +1451,27 @@ WantedBy=timers.target
 FIM
 sudo systemctl daemon-reload
 sudo systemctl enable --now mii-aviso.timer
-systemctl list-timers mii-aviso.timer --no-pager
+systemctl list-timers mii-aviso.timer --no-pager --full
 ```
 
-O `list-timers` mostra a próxima execução às 20h. O horário é o do servidor;
-confira com `timedatectl` que ele está em `America/Sao_Paulo`.
+O `systemd-analyze calendar` mostra, antes de gravar qualquer coisa, como o
+systemd entende o horário: o próximo disparo tem de ser às 23:00 UTC. O primeiro
+`tee` mostra o arquivo já com o seu usuário e os caminhos preenchidos; confira ali
+que `User=` não ficou vazio nem `root`. O `list-timers --full` mostra a próxima
+execução às `23:00:00 UTC`.
+
+Logo depois de ligar, a coluna LAST pode aparecer preenchida sem que o serviço
+tenha rodado: é o momento em que o timer foi ligado. Para saber se o aviso rodou
+de fato, e o que ele imprimiu, use o journal **com `sudo`**. Sem `sudo`, o seu
+usuário não lê o journal do sistema, e a resposta é um enganoso `-- No entries --`:
+
+```
+sudo journalctl -u mii-aviso.service -n 10 --no-pager
+```
 
 O `Persistent=true` faz o aviso sair ao ligar o notebook, se ele estava desligado
-às 20h. Mesmo assim, o comando só manda entre 18h e 23h, para não acordar ninguém
-quando o notebook liga de madrugada.
+às 20h. Mesmo assim, o comando só manda entre 18h e 23h de Brasília, para não
+acordar ninguém quando o notebook liga de madrugada.
 
 **Quando o check ficar vermelho**, o e-mail traz a saída do comando:
 
