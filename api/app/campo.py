@@ -29,6 +29,14 @@ class JaFeito(Exception):
     """O território já foi registrado como feito nesta data."""
 
 
+class FeitoInexistente(Exception):
+    """Não há feito com esse número, ou é de uma rodada antiga (fica como história)."""
+
+
+class PegouDepoisDeEntregar(ValueError):
+    """O dia em que pegou vem depois do dia em que entregou."""
+
+
 class SaidaInvalida(Exception):
     """A saída não existe, ou está fora de uso."""
 
@@ -162,53 +170,6 @@ class Atribuicao:
 
 
 @dataclass(frozen=True)
-class Feito:
-    id: int
-    territorio_id: int
-    data: datetime.date
-    dirigente_id: int
-
-
-@dataclass(frozen=True)
-class Fechada:
-    """Uma atribuição que acabou porque o território foi feito."""
-
-    territorio_id: int
-    inicio: datetime.date
-    fim: datetime.date
-
-
-def quando_pegou(
-    feitos: Sequence[Feito], fechadas: Sequence[Fechada]
-) -> dict[int, datetime.date]:
-    """Quando cada feito foi pego: o início da atribuição que ele fechou.
-
-    Regra **pura**. Não há ligação gravada entre o feito e a atribuição, então
-    ela se infere: é a atribuição do mesmo território que terminou na data do
-    feito (`_fechar` grava o fim assim). Se o território tem duas que terminaram
-    no mesmo dia, vale a de início mais recente, e cada uma serve a um feito só.
-    Feito sem atribuição (lançado à mão) fica de fora do resultado.
-    """
-    livres = sorted(fechadas, key=lambda f: f.inicio, reverse=True)
-    pegou: dict[int, datetime.date] = {}
-    for feito in sorted(feitos, key=lambda f: (f.data, f.id)):
-        casa = next(
-            (
-                f
-                for f in livres
-                if f.territorio_id == feito.territorio_id
-                and f.fim == feito.data
-                and f.inicio <= feito.data
-            ),
-            None,
-        )
-        if casa is not None:
-            livres.remove(casa)
-            pegou[feito.id] = casa.inicio
-    return pegou
-
-
-@dataclass(frozen=True)
 class NaFila:
     territorio_id: int
     # Vazio: nunca foi feito.
@@ -285,8 +246,9 @@ def estado() -> Estado:
 
 @dataclass(frozen=True)
 class VezFeita:
+    id: int
     dirigente_id: int
-    # Vazio: o feito foi lançado sem atribuição, e não se sabe quando foi pego.
+    # Vazio: o feito não tem atribuição ligada, e não se sabe quando foi pego.
     pegou: datetime.date | None
     entregou: datetime.date
 
@@ -305,38 +267,30 @@ def relatorio(inicio: datetime.date, fim: datetime.date) -> list[DoRelatorio]:
     """O que cada território ativo teve no período, do número menor ao maior.
 
     Um território que não foi feito vem com a lista vazia: saber o que ficou de
-    fora é metade do relatório.
+    fora é metade do relatório. O dia em que foi pego é o início da atribuição
+    que o feito fechou (`territorio_feito.atribuicao_id`).
     """
     with conexao() as conn, conn.cursor() as cursor:
         cursor.execute("SELECT id FROM territorio WHERE ativo ORDER BY numero")
         ativos = [int(f[0]) for f in cursor.fetchall()]
         cursor.execute(
-            "SELECT id, territorio_id, data, dirigente_id FROM territorio_feito"
-            " WHERE rodada_id IS NULL AND data BETWEEN %s AND %s"
-            " ORDER BY data, id",
+            "SELECT f.territorio_id, f.id, f.dirigente_id, a.inicio, f.data"
+            " FROM territorio_feito f"
+            " LEFT JOIN atribuicao a ON a.id = f.atribuicao_id"
+            " WHERE f.rodada_id IS NULL AND f.data BETWEEN %s AND %s"
+            " ORDER BY f.data, f.id",
             (inicio, fim),
         )
         feitos = [
-            Feito(int(f[0]), int(f[1]), f[2], int(f[3])) for f in cursor.fetchall()
+            (int(f[0]), VezFeita(int(f[1]), int(f[2]), f[3], f[4]))
+            for f in cursor.fetchall()
         ]
-        cursor.execute(
-            "SELECT territorio_id, inicio, fim FROM atribuicao"
-            " WHERE motivo_do_fim IN ('terminou', 'trocada')"
-            " AND fim BETWEEN %s AND %s",
-            (inicio, fim),
-        )
-        fechadas = [Fechada(int(f[0]), f[1], f[2]) for f in cursor.fetchall()]
-        pegou = quando_pegou(feitos, fechadas)
         ultima = _ultima_vez(cursor)
         em_maos = {a.territorio_id: a.inicio for a in _abertas(cursor)}
     return [
         DoRelatorio(
             t,
-            [
-                VezFeita(f.dirigente_id, pegou.get(f.id), f.data)
-                for f in feitos
-                if f.territorio_id == t
-            ],
+            [v for dono, v in feitos if dono == t],
             em_maos.get(t),
             ultima[t][0] if t in ultima else None,
         )
@@ -489,12 +443,34 @@ def _a_do_dirigente(
     return do_dia[0] if len(do_dia) == 1 else None
 
 
+def _abrir_ja_terminada(
+    cursor: psycopg.Cursor[Any],
+    territorio_id: int,
+    posicao: int | None,
+    saida_id: int | None,
+    inicio: datetime.date,
+    fim: datetime.date,
+) -> int:
+    """Uma atribuição que já nasce terminada: o território foi pego e entregue."""
+    cursor.execute(
+        "INSERT INTO atribuicao (territorio_id, dirigente_id, dia_da_semana,"
+        " posicao, saida_id, inicio, fim, motivo_do_fim)"
+        " VALUES (%s, NULL, %s, %s, %s, %s, %s, 'terminou') RETURNING id",
+        (territorio_id, fim.isoweekday(), posicao or 1, saida_id, inicio, fim),
+    )
+    linha = cursor.fetchone()
+    if linha is None:  # não acontece: o INSERT ... RETURNING devolve a linha
+        raise RuntimeError("o banco não devolveu o id da atribuição")
+    return int(linha[0])
+
+
 def registrar_feito(
     territorio_id: int,
     data: datetime.date,
     dirigente_id: int,
     troca: str | None = None,
     saida_id: int | None = None,
+    pegou: datetime.date | None = None,
 ) -> ResultadoDoFeito:
     """O dirigente terminou o território: ele passa a ser o último da fila.
 
@@ -506,9 +482,16 @@ def registrar_feito(
     `saida_id` diz de qual saída o dirigente é, e só importa quando o dia tem
     mais de uma (o domingo) e o território feito não é nenhum dos que estão em
     mãos.
+
+    `pegou` é o dia em que o dirigente saiu com o território. Serve para o que não
+    passou pela semana do campo (nada em mãos para fechar): vira uma atribuição já
+    terminada, ligada ao feito. Se há atribuição em mãos, `pegou` corrige o início
+    dela.
     """
     if troca is not None and troca not in TROCAS:
         raise TrocaInvalida(troca)
+    if pegou is not None and pegou > data:
+        raise PegouDepoisDeEntregar
     dia = data.isoweekday()
     resultado = ResultadoDoFeito()
     with conexao() as conn, conn.cursor() as cursor:
@@ -551,9 +534,17 @@ def registrar_feito(
 
         cursor.execute(
             "INSERT INTO territorio_feito (territorio_id, data, dirigente_id)"
-            " VALUES (%s, %s, %s)",
+            " VALUES (%s, %s, %s) RETURNING id",
             (territorio_id, data, dirigente_id),
         )
+        linha = cursor.fetchone()
+        if linha is None:  # não acontece: o INSERT ... RETURNING devolve a linha
+            raise RuntimeError("o banco não devolveu o id do feito")
+        feito_id = int(linha[0])
+        # A atribuição que este feito fecha: a do próprio dirigente, ou a de quem
+        # tinha o território. Só vale se foi pega até a data da entrega.
+        fechada = minha if minha is not None and deixada is None else alheia
+        ligada = fechada.id if fechada is not None and fechada.inicio <= data else None
 
         if minha is not None and deixada is None:
             _fechar(cursor, minha.id, data, "terminou")
@@ -576,7 +567,93 @@ def registrar_feito(
                 motivo = "trocada" if deixada is not None else "terminou"
                 _fechar(cursor, alheia.id, data, motivo)
                 resultado.precisam.append((alheia.dirigente_id, alheia.dia_da_semana))
+        if ligada is not None and pegou is not None:
+            cursor.execute(
+                "UPDATE atribuicao SET inicio = %s WHERE id = %s", (pegou, ligada)
+            )
+        elif ligada is None and pegou is not None:
+            ligada = _abrir_ja_terminada(
+                cursor, territorio_id, posicao_da_saida, saida_id, pegou, data
+            )
+        if ligada is not None:
+            cursor.execute(
+                "UPDATE territorio_feito SET atribuicao_id = %s WHERE id = %s",
+                (ligada, feito_id),
+            )
     return resultado
+
+
+def _feito(cursor: psycopg.Cursor[Any], feito_id: int) -> tuple[int, int | None]:
+    """O território do feito e a atribuição ligada, travando a linha.
+
+    O que a rodada antiga guardou fica como história: não se corrige por aqui.
+    """
+    cursor.execute(
+        "SELECT territorio_id, atribuicao_id FROM territorio_feito"
+        " WHERE id = %s AND rodada_id IS NULL FOR UPDATE",
+        (feito_id,),
+    )
+    linha = cursor.fetchone()
+    if linha is None:
+        raise FeitoInexistente
+    return int(linha[0]), None if linha[1] is None else int(linha[1])
+
+
+def corrigir_feito(
+    feito_id: int,
+    data: datetime.date,
+    dirigente_id: int,
+    pegou: datetime.date | None,
+) -> None:
+    """Corrige um feito: quem fez, o dia em que entregou e o dia em que pegou.
+
+    O pedido diz o registro **inteiro** como ele deve ficar. `pegou` vazio diz
+    "não sei quando pegou": a atribuição ligada, se havia, é apagada, porque o
+    que ela guardava era justamente esse dia.
+    """
+    if pegou is not None and pegou > data:
+        raise PegouDepoisDeEntregar
+    with conexao() as conn, conn.cursor() as cursor:
+        territorio_id, atribuicao_id = _feito(cursor, feito_id)
+        _conferir_dirigente(cursor, dirigente_id)
+        cursor.execute(
+            "SELECT 1 FROM territorio_feito WHERE territorio_id = %s AND data = %s"
+            " AND rodada_id IS NULL AND id <> %s",
+            (territorio_id, data, feito_id),
+        )
+        if cursor.fetchone() is not None:
+            raise JaFeito
+        cursor.execute(
+            "UPDATE territorio_feito SET data = %s, dirigente_id = %s WHERE id = %s",
+            (data, dirigente_id, feito_id),
+        )
+        if atribuicao_id is not None and pegou is None:
+            # A ligação some junto (ON DELETE SET NULL).
+            cursor.execute("DELETE FROM atribuicao WHERE id = %s", (atribuicao_id,))
+        elif atribuicao_id is not None:
+            cursor.execute(
+                "UPDATE atribuicao SET inicio = %s, fim = %s WHERE id = %s",
+                (pegou, data, atribuicao_id),
+            )
+        elif pegou is not None:
+            ligada = _abrir_ja_terminada(cursor, territorio_id, None, None, pegou, data)
+            cursor.execute(
+                "UPDATE territorio_feito SET atribuicao_id = %s WHERE id = %s",
+                (ligada, feito_id),
+            )
+
+
+def apagar_feito(feito_id: int) -> None:
+    """Apaga o feito e a atribuição que ele fechou: o registro some inteiro.
+
+    O território volta a valer o que valia antes na fila (a última vez dele é a
+    do feito anterior, ou nunca). O que está em mãos agora não é tocado.
+    """
+    with conexao() as conn, conn.cursor() as cursor:
+        _, atribuicao_id = _feito(cursor, feito_id)
+        cursor.execute("DELETE FROM territorio_feito WHERE id = %s", (feito_id,))
+        if atribuicao_id is not None:
+            cursor.execute("DELETE FROM atribuicao WHERE id = %s", (atribuicao_id,))
 
 
 @dataclass

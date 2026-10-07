@@ -867,6 +867,7 @@ export async function buscarCampo(): Promise<EstadoDoCampo> {
 
 /** Uma vez que o território foi feito. `pegou` vazio: foi lançado sem atribuição. */
 export type VezFeita = {
+  id: number;
   dirigente_id: number;
   pegou: string | null;
   entregou: string;
@@ -895,12 +896,30 @@ export async function registrarFeito(dados: {
   troca?: Troca;
   /** De qual saída o dirigente é; só importa no dia com mais de uma. */
   saida_id?: number;
+  /** O dia em que o dirigente saiu com o território; vazio: não se sabe. */
+  pegou?: string;
 }): Promise<FeitoRegistrado> {
   const resposta = await pedir("/api/campo/feitos", {
     method: "POST",
     body: JSON.stringify(dados),
   });
   return (await resposta.json()) as FeitoRegistrado;
+}
+
+/** O registro inteiro como deve ficar; `pegou` vazio: não se sabe quando pegou. */
+export async function corrigirFeito(
+  id: number,
+  dados: { data: string; dirigente_id: number; pegou: string | null },
+): Promise<void> {
+  await pedir(`/api/campo/feitos/${id}`, {
+    method: "PUT",
+    body: JSON.stringify(dados),
+  });
+}
+
+/** Apaga o feito e a atribuição que ele fechou. */
+export async function apagarFeito(id: number): Promise<void> {
+  await pedir(`/api/campo/feitos/${id}`, { method: "DELETE" });
 }
 
 export async function atribuirTerritorio(dados: {

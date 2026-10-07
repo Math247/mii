@@ -995,4 +995,45 @@ describe("o dia em que o dirigente pega o território", () => {
     await usuario.click(screen.getByRole("button", { name: /Terminou/ }));
     expect(pedidosDe("/api/campo/feitos")).toHaveLength(1);
   });
+
+  it("o formulário de território feito manda o dia em que pegou e o dia em que entregou", async () => {
+    abrir();
+    const usuario = userEvent.setup();
+    await usuario.click(await screen.findByText("Registrar território feito"));
+    await usuario.selectOptions(
+      screen.getByLabelText("Território", { selector: "#feito-territorio" }),
+      "2",
+    );
+    await usuario.selectOptions(screen.getByLabelText("Quem fez"), "10");
+    fireEvent.change(screen.getByLabelText(/Dia em que pegou/), {
+      target: { value: "2026-10-02" },
+    });
+    fireEvent.change(screen.getByLabelText("Dia em que entregou"), {
+      target: { value: "2026-10-05" },
+    });
+    await usuario.click(screen.getByRole("button", { name: "Registrar" }));
+    expect(pedidosDe("/api/campo/feitos")[0]?.corpo).toMatchObject({
+      territorio_id: 2,
+      dirigente_id: 10,
+      pegou: "2026-10-02",
+      data: "2026-10-05",
+    });
+  });
+
+  it("o formulário não envia quando pegou depois de entregar", async () => {
+    abrir();
+    const usuario = userEvent.setup();
+    await usuario.click(await screen.findByText("Registrar território feito"));
+    await usuario.selectOptions(
+      screen.getByLabelText("Território", { selector: "#feito-territorio" }),
+      "2",
+    );
+    await usuario.selectOptions(screen.getByLabelText("Quem fez"), "10");
+    fireEvent.change(screen.getByLabelText(/Dia em que pegou/), {
+      target: { value: "2026-10-09" },
+    });
+    await usuario.click(screen.getByRole("button", { name: "Registrar" }));
+    expect(pedidosDe("/api/campo/feitos")).toHaveLength(0);
+    expect(await screen.findByText(/não pode vir depois/)).toBeInTheDocument();
+  });
 });

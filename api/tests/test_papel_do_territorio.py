@@ -30,6 +30,7 @@ DO_CAMPO = [
     ("POST", "/api/territorios"),
     ("POST", "/api/saidas-do-campo"),
     ("POST", "/api/campo/feitos"),
+    ("PUT", "/api/campo/feitos/1"),
     ("POST", "/api/campanha"),
 ]
 

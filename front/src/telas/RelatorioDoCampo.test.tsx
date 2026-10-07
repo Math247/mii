@@ -1,13 +1,18 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { RelatorioDoCampo } from "./RelatorioDoCampo";
 
-type Pedido = { caminho: string };
+type Pedido = { metodo: string; caminho: string; corpo?: Record<string, unknown> };
 type DoRelatorio = {
   territorio_id: number;
-  feitos: { dirigente_id: number; pegou: string | null; entregou: string }[];
+  feitos: {
+    id: number;
+    dirigente_id: number;
+    pegou: string | null;
+    entregou: string;
+  }[];
   em_maos_desde: string | null;
   ultima_vez: string | null;
 };
@@ -15,6 +20,7 @@ type DoRelatorio = {
 let pedidos: Pedido[];
 let relatorio: DoRelatorio[];
 let falha: boolean;
+let respostaDaAlteracao: () => Response;
 
 const json = (corpo: unknown, status = 200) =>
   new Response(JSON.stringify(corpo), { status });
@@ -24,12 +30,13 @@ beforeEach(() => {
   vi.setSystemTime(new Date("2026-10-07T12:00:00-03:00"));
   pedidos = [];
   falha = false;
+  respostaDaAlteracao = () => new Response(null, { status: 204 });
   relatorio = [
     {
       territorio_id: 1,
       feitos: [
-        { dirigente_id: 10, pegou: "2026-10-01", entregou: "2026-10-07" },
-        { dirigente_id: 11, pegou: null, entregou: "2026-10-03" },
+        { id: 501, dirigente_id: 10, pegou: "2026-10-01", entregou: "2026-10-07" },
+        { id: 502, dirigente_id: 11, pegou: null, entregou: "2026-10-03" },
       ],
       em_maos_desde: null,
       ultima_vez: "2026-10-07",
@@ -38,8 +45,12 @@ beforeEach(() => {
   ];
   vi.stubGlobal(
     "fetch",
-    vi.fn(async (caminho: string) => {
-      pedidos.push({ caminho });
+    vi.fn(async (caminho: string, opcoes: RequestInit = {}) => {
+      const metodo = opcoes.method ?? "GET";
+      const corpo =
+        typeof opcoes.body === "string" ? JSON.parse(opcoes.body) : undefined;
+      pedidos.push({ metodo, caminho, corpo });
+      if (caminho.startsWith("/api/campo/feitos/")) return respostaDaAlteracao();
       if (caminho.startsWith("/api/campo/relatorio"))
         return falha ? json({ detail: "erro" }, 500) : json({ territorios: relatorio });
       if (caminho === "/api/territorios")
@@ -62,10 +73,10 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function abrir() {
+function abrir(podeAlterar = true) {
   return render(
     <MemoryRouter>
-      <RelatorioDoCampo />
+      <RelatorioDoCampo podeAlterar={podeAlterar} />
     </MemoryRouter>,
   );
 }
@@ -155,6 +166,123 @@ describe("o relatório do território", () => {
     abrir();
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Não foi possível carregar o relatório",
+    );
+  });
+
+  it("quem só consulta lê o relatório, sem Editar nem Apagar", async () => {
+    abrir(false);
+    await screen.findByText("Feito 2 vezes");
+    expect(screen.queryByRole("button", { name: /Editar/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Apagar/ })).toBeNull();
+  });
+
+  it("corrige quem fez e as duas datas, e lê o relatório de novo", async () => {
+    const usuario = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    abrir();
+    await usuario.click(
+      await screen.findByRole("button", {
+        name: /Editar território 3, entregue em 07\/10\/2026/,
+      }),
+    );
+    await usuario.selectOptions(screen.getByLabelText(/Quem fez/), "11");
+    fireEvent.change(screen.getByLabelText(/Dia em que pegou/), {
+      target: { value: "2026-10-02" },
+    });
+    fireEvent.change(screen.getByLabelText(/Dia em que entregou/), {
+      target: { value: "2026-10-08" },
+    });
+    await usuario.click(screen.getByRole("button", { name: /Salvar correção/ }));
+
+    const pedido = pedidos.find((p) => p.metodo === "PUT");
+    expect(pedido?.caminho).toBe("/api/campo/feitos/501");
+    expect(pedido?.corpo).toEqual({
+      data: "2026-10-08",
+      dirigente_id: 11,
+      pegou: "2026-10-02",
+    });
+    // Voltou a pedir o relatório.
+    await screen.findByText("Feito 2 vezes");
+    expect(
+      pedidos.filter((p) => p.caminho.startsWith("/api/campo/relatorio")).length,
+    ).toBeGreaterThan(1);
+  });
+
+  it("esvaziar o dia em que pegou manda vazio: não se sabe quando pegou", async () => {
+    const usuario = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    abrir();
+    await usuario.click(
+      await screen.findByRole("button", {
+        name: /Editar território 3, entregue em 07/,
+      }),
+    );
+    fireEvent.change(screen.getByLabelText(/Dia em que pegou/), {
+      target: { value: "" },
+    });
+    await usuario.click(screen.getByRole("button", { name: /Salvar correção/ }));
+    expect(pedidos.find((p) => p.metodo === "PUT")?.corpo).toMatchObject({
+      pegou: null,
+    });
+  });
+
+  it("não deixa pegar depois de entregar, e nada é enviado", async () => {
+    const usuario = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    abrir();
+    await usuario.click(
+      await screen.findByRole("button", {
+        name: /Editar território 3, entregue em 07/,
+      }),
+    );
+    fireEvent.change(screen.getByLabelText(/Dia em que pegou/), {
+      target: { value: "2026-10-09" },
+    });
+    await usuario.click(screen.getByRole("button", { name: /Salvar correção/ }));
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "não pode vir depois do dia em que entregou",
+    );
+    expect(pedidos.some((p) => p.metodo === "PUT")).toBe(false);
+  });
+
+  it("apagar pede confirmação, e só então apaga", async () => {
+    const usuario = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    abrir();
+    await usuario.click(
+      await screen.findByRole("button", {
+        name: /^Apagar território 3, entregue em 07/,
+      }),
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent("Apagar este registro?");
+    expect(pedidos.some((p) => p.metodo === "DELETE")).toBe(false);
+    await usuario.click(screen.getByRole("button", { name: /Apagar de vez/ }));
+    expect(pedidos.find((p) => p.metodo === "DELETE")?.caminho).toBe(
+      "/api/campo/feitos/501",
+    );
+  });
+
+  it("cancelar a confirmação não apaga nada", async () => {
+    const usuario = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    abrir();
+    await usuario.click(
+      await screen.findByRole("button", {
+        name: /^Apagar território 3, entregue em 07/,
+      }),
+    );
+    await usuario.click(screen.getByRole("button", { name: "Cancelar" }));
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(pedidos.some((p) => p.metodo === "DELETE")).toBe(false);
+  });
+
+  it("explica quando a data da correção já tem outro registro", async () => {
+    respostaDaAlteracao = () => json({ detail: "ja_feito" }, 409);
+    const usuario = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    abrir();
+    await usuario.click(
+      await screen.findByRole("button", {
+        name: /Editar território 3, entregue em 07/,
+      }),
+    );
+    await usuario.click(screen.getByRole("button", { name: /Salvar correção/ }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "já foi registrado nesse dia",
     );
   });
 });

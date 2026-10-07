@@ -149,7 +149,10 @@ export function App() {
         <Route path="eventos" element={<Eventos podeAlterar={podeAlterar} />} />
         <Route path="mes" element={<Mes />} />
         <Route path="territorio" element={<Campo podeAlterar={podeAlterarOCampo} />} />
-        <Route path="territorio/relatorio" element={<RelatorioDoCampo />} />
+        <Route
+          path="territorio/relatorio"
+          element={<RelatorioDoCampo podeAlterar={podeAlterarOCampo} />}
+        />
         <Route path="campo" element={<Navigate to="/campo/territorios" replace />} />
         <Route
           path="campo/territorios"
