@@ -103,14 +103,6 @@ export function RelatorioDoCampo() {
         >
           6 meses
         </button>
-        <button
-          type="button"
-          className={`${botoes.botao} ${botoes.secundario}`}
-          disabled={anoMes === mesAtual}
-          onClick={() => setAnoMes(mesAtual)}
-        >
-          Hoje
-        </button>
       </div>
 
       <div className={telas.navegacaoDoMes}>
@@ -121,9 +113,19 @@ export function RelatorioDoCampo() {
         >
           Anterior
         </button>
-        <h2 className={telas.tituloDoCartao} aria-live="polite">
-          {titulo(anoMes, visao)}
-        </h2>
+        <div className={estilo.centro}>
+          <h2 className={telas.tituloDoCartao} aria-live="polite">
+            {titulo(anoMes, visao)}
+          </h2>
+          <button
+            type="button"
+            className={estilo.hoje}
+            disabled={anoMes === mesAtual}
+            onClick={() => setAnoMes(mesAtual)}
+          >
+            Voltar ao mês atual
+          </button>
+        </div>
         <button
           type="button"
           className={`${botoes.botao} ${botoes.secundario}`}

@@ -329,8 +329,8 @@ território foi feito e quantas vezes. A aba Relatório mostra um cartão por
 território ativo, com uma linha por vez: quem fez, quando pegou e quando
 entregou. Ela alterna entre **Mês** e **6 meses** (a janela termina no mês escolhido
 e abre no mês corrente, por exemplo maio a outubro). As setas andam sempre um
-mês, e a janela desliza; não há futuro, então **Próximo** e **Hoje** ficam
-desativados no mês corrente.
+mês, e a janela desliza; não há futuro, então **Próximo** fica
+desativado no mês corrente, e o atalho "Voltar ao mês atual" (sob o título) some.
 
 De onde vem cada dado, **sem nada novo gravado**:
 

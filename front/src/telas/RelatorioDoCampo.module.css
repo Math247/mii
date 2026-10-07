@@ -44,3 +44,30 @@
   gap: var(--esp-2);
   margin: 0 0 var(--esp-4);
 }
+
+/* O título do período, com o atalho para o mês atual logo abaixo: um texto
+   sublinhado, para não parecer uma terceira aba ou um terceiro período. No mês
+   atual ele some, mas guarda o lugar, para a tela não pular. */
+.centro {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--esp-1);
+  text-align: center;
+}
+
+.hoje {
+  min-height: var(--toque-min);
+  padding: 0 var(--esp-2);
+  color: var(--cor-primaria-texto);
+  font: inherit;
+  font-size: var(--fs-200);
+  text-decoration: underline;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.hoje[disabled] {
+  visibility: hidden;
+}

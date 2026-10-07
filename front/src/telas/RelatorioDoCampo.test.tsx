@@ -135,15 +135,15 @@ describe("o relatório do território", () => {
     );
   });
 
-  it("não há futuro: Próximo e Hoje ficam desativados no mês corrente", async () => {
+  it("não há futuro: Próximo e o atalho para o mês atual ficam desativados no mês corrente", async () => {
     const usuario = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     abrir();
     await screen.findByText("Feito 2 vezes");
     expect(screen.getByRole("button", { name: "Próximo" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Hoje" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Voltar ao mês atual" })).toBeDisabled();
     await usuario.click(screen.getByRole("button", { name: "Anterior" }));
     expect(screen.getByRole("button", { name: "Próximo" })).toBeEnabled();
-    await usuario.click(screen.getByRole("button", { name: "Hoje" }));
+    await usuario.click(screen.getByRole("button", { name: "Voltar ao mês atual" }));
     await screen.findByText("Feito 2 vezes");
     expect(pedidoDoRelatorio()).toBe(
       "/api/campo/relatorio?inicio=2026-10-01&fim=2026-10-31",
