@@ -23,6 +23,8 @@ type Atribuicao = {
   posicao: number;
   saida_id: number | null;
   inicio: string;
+  nota?: string | null;
+  nota_por_nome?: string | null;
 };
 type EstadoDeTeste = {
   campanha: unknown;
@@ -818,6 +820,24 @@ describe("o aviso de semana anterior em aberto", () => {
 });
 
 describe("a semana do campo", () => {
+  it("o cartão mostra até onde o território em mãos foi feito", async () => {
+    diasDoCampo = [QUARTA_FIXA];
+    campo = {
+      ...COM_ATRIBUICAO,
+      atribuicoes: [
+        {
+          ...atribuicao(1, 3, 1, 20),
+          nota: "Até a rua das Flores",
+          nota_por_nome: "Irmão Alfa",
+        },
+      ],
+    };
+    abrir(false);
+    expect(
+      await screen.findByText(/Até onde foi feito: Até a rua das Flores/),
+    ).toBeInTheDocument();
+  });
+
   it("tem um cartão por saída do dia, e só dos dias ligados", async () => {
     diasDoCampo = [
       QUARTA_FIXA,

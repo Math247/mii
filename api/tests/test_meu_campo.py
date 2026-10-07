@@ -327,6 +327,8 @@ def test_a_lista_exata_do_que_o_dirigente_alcanca() -> None:
         ("GET", "/api/avisos/chave"),
         ("POST", "/api/avisos/inscricao"),
         ("DELETE", "/api/avisos/inscricao"),
+        # A nota do território em mãos: só nas saídas dele (ou quem altera o campo).
+        ("PUT", "/api/campo/atribuicoes/{atribuicao_id}/nota"),
     }
     # E as que não pedem sessão nenhuma: abertas a todos, inclusive ao
     # dirigente e a quem nem entrou. Uma rota nova esquecida sem dependência

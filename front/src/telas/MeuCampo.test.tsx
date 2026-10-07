@@ -24,7 +24,16 @@ describe("Meu campo", () => {
           posicao: 1,
           varios_no_dia: false,
           casa: null,
-          territorios: [{ id: 5, numero: 21, cor: "#7a4fd1", tem_foto: true }],
+          territorios: [
+            {
+              id: 5,
+              numero: 21,
+              cor: "#7a4fd1",
+              tem_foto: true,
+              atribuicao_id: 40,
+              nota: "Até a rua das Flores",
+            },
+          ],
         },
         {
           data: "2026-10-18",
@@ -40,6 +49,10 @@ describe("Meu campo", () => {
     const esta = within(await screen.findByRole("region", { name: "Esta semana" }));
     expect(esta.getByText("sábado, 10/10/2026")).toBeInTheDocument();
     expect(esta.getByText(/Território 21/)).toBeInTheDocument();
+    // A nota vem preenchida, para quem dirige continuar de onde parou.
+    expect(esta.getByLabelText("Até onde foi feito")).toHaveValue(
+      "Até a rua das Flores",
+    );
     expect(esta.getByRole("link", { name: "Ver a foto" })).toHaveAttribute(
       "href",
       "/api/territorios/5/foto?v=0",

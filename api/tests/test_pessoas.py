@@ -208,6 +208,9 @@ def test_toda_rota_que_grava_exige_papel_e_csrf() -> None:
         "/api/logout",
         "/api/convites/aceitar",
         "/api/avisos/inscricao",
+        # A nota do território em mãos: quem dirige anota nas saídas dele, e a
+        # rota confere isso por dentro (test_nota_do_territorio.py).
+        "/api/campo/atribuicoes/{atribuicao_id}/nota",
     }
 
     def dependencias(chamadas: list[Callable[..., Any]], dependente: Any) -> None:

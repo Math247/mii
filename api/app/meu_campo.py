@@ -27,6 +27,7 @@ from zoneinfo import ZoneInfo
 
 from . import escala, territorios, visita
 from .banco import conexao
+from .campo import Nota
 
 FUSO = ZoneInfo("America/Sao_Paulo")
 
@@ -54,6 +55,10 @@ class Territorio:
     numero: int
     cor: str | None
     tem_foto: bool
+    # A atribuição deste território neste lugar, e a nota dela: até onde ele
+    # foi feito. A mesma atribuição atravessa as semanas enquanto ele continua.
+    atribuicao_id: int | None = None
+    nota: Nota | None = None
 
 
 @dataclass(frozen=True)
@@ -207,8 +212,10 @@ def carregar(de: datetime.date, ate: datetime.date) -> Dados:
             SELECT a.id, t.id, t.numero, t.cor,
                    EXISTS (SELECT 1 FROM territorio_foto f
                            WHERE f.territorio_id = t.id),
-                   a.dia_da_semana, a.posicao, a.saida_id, a.inicio, a.fim
+                   a.dia_da_semana, a.posicao, a.saida_id, a.inicio, a.fim,
+                   a.nota, a.nota_em, p.nome
             FROM atribuicao a JOIN territorio t ON t.id = a.territorio_id
+            LEFT JOIN pessoa p ON p.id = a.nota_por
             WHERE NOT a.pausada
               AND a.motivo_do_fim IS DISTINCT FROM 'interrompida'
               AND a.inicio <= %s AND (a.fim IS NULL OR a.fim >= %s)
@@ -223,6 +230,8 @@ def carregar(de: datetime.date, ate: datetime.date) -> Dados:
                     int(f[2]),
                     None if f[3] is None else str(f[3]),
                     bool(f[4]),
+                    atribuicao_id=int(f[0]),
+                    nota=None if f[10] is None else Nota(str(f[10]), f[11], f[12]),
                 ),
                 dia_da_semana=int(f[5]),
                 posicao=int(f[6]),

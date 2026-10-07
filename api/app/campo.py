@@ -159,6 +159,16 @@ def propostas_para(
 
 
 @dataclass(frozen=True)
+class Nota:
+    """Até onde o território em mãos foi feito, e quem anotou por último."""
+
+    texto: str
+    em: datetime.datetime
+    # Vazio se quem anotou foi apagado do cadastro (a nota fica).
+    por_nome: str | None
+
+
+@dataclass(frozen=True)
 class Atribuicao:
     id: int
     territorio_id: int
@@ -171,6 +181,7 @@ class Atribuicao:
     # Vazio nas atribuições de antes de a saída virar cadastro.
     saida_id: int | None
     inicio: datetime.date
+    nota: Nota | None = None
 
 
 @dataclass(frozen=True)
@@ -211,21 +222,24 @@ def _ultima_vez(cursor: psycopg.Cursor[Any]) -> dict[int, tuple[datetime.date, i
     return {int(f[0]): (f[1], int(f[2])) for f in cursor.fetchall()}
 
 
+# As atribuições abertas, com a nota e o nome de quem a escreveu.
+_ABERTAS = """
+    SELECT a.id, a.territorio_id, a.dirigente_id, a.dia_da_semana, a.posicao,
+           a.saida_id, a.inicio, a.nota, a.nota_em, p.nome
+    FROM atribuicao a LEFT JOIN pessoa p ON p.id = a.nota_por
+    WHERE a.fim IS NULL AND a.pausada = %s ORDER BY a.id
+"""
+
+
 def _abertas(cursor: psycopg.Cursor[Any]) -> list[Atribuicao]:
     """O que está em mãos agora. O pausado para a visita não conta."""
-    cursor.execute(
-        "SELECT id, territorio_id, dirigente_id, dia_da_semana, posicao, saida_id,"
-        " inicio FROM atribuicao WHERE fim IS NULL AND NOT pausada ORDER BY id"
-    )
+    cursor.execute(_ABERTAS, (False,))
     return _lidas(cursor)
 
 
 def _pausadas(cursor: psycopg.Cursor[Any]) -> list[Atribuicao]:
     """O que está pausado para a visita: segue aberto, mas o campo o ignora."""
-    cursor.execute(
-        "SELECT id, territorio_id, dirigente_id, dia_da_semana, posicao, saida_id,"
-        " inicio FROM atribuicao WHERE fim IS NULL AND pausada ORDER BY id"
-    )
+    cursor.execute(_ABERTAS, (True,))
     return _lidas(cursor)
 
 
@@ -239,6 +253,7 @@ def _lidas(cursor: psycopg.Cursor[Any]) -> list[Atribuicao]:
             int(f[4]),
             None if f[5] is None else int(f[5]),
             f[6],
+            None if f[7] is None else Nota(str(f[7]), f[8], f[9]),
         )
         for f in cursor.fetchall()
     ]
@@ -883,3 +898,34 @@ def retomar_pausadas() -> None:
     """Devolve às saídas tudo o que estava em espera para a visita."""
     with conexao() as conn, conn.cursor() as cursor:
         cursor.execute("UPDATE atribuicao SET pausada = false WHERE pausada")
+
+
+TAMANHO_DA_NOTA = 500
+
+
+class SemAtribuicao(Exception):
+    """A atribuição não existe ou não está mais em mãos."""
+
+
+def anotar(atribuicao_id: int, texto: str, pessoa_id: int | None) -> None:
+    """Grava até onde o território em mãos foi feito. Texto vazio apaga a nota.
+
+    Só na atribuição aberta: a nota é do território enquanto ele está em mãos.
+    Depois que ele termina, a nota fica como estava, guardada na atribuição.
+    """
+    nota = texto.strip()
+    with conexao() as conn, conn.cursor() as cursor:
+        cursor.execute(
+            """
+            UPDATE atribuicao
+            SET nota = %(nota)s::text,
+                nota_em = CASE WHEN %(nota)s::text IS NULL THEN NULL ELSE now() END,
+                nota_por = CASE WHEN %(nota)s::text IS NULL THEN NULL
+                                ELSE %(por)s::bigint END
+            WHERE id = %(id)s AND fim IS NULL
+            RETURNING id
+            """,
+            {"nota": nota or None, "por": pessoa_id, "id": atribuicao_id},
+        )
+        if cursor.fetchone() is None:
+            raise SemAtribuicao

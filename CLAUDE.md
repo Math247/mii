@@ -512,6 +512,11 @@ requisitos em docs/requisitos-do-territorio.md)*
       o fechamento não propõe e "Continua" fica pausado até depois dela; a semana marcada
       como visita é à mão desde o evento e só mostra o que começou nela (o que continuava
       é pausado no fechamento anterior e volta depois da visita)
+    - **Nota do território em mãos** (07/10/2026): "Até onde foi feito", na atribuição
+      (`atribuicao.nota`, `nota_em`, `nota_por`), e por isso atravessa as semanas enquanto o
+      território continua e recomeça vazia quando ele é dado de novo. Quem dirige escreve no
+      Meu campo; quem altera o campo vê e corrige no cartão da semana
+      (`PUT /api/campo/atribuicoes/{id}/nota`; o dirigente, só nas saídas dele)
     - **Fotos da semana** (07/10/2026): abaixo da Mensagem de segunda, um link de baixar
       por território da mensagem que tem foto (o mapa geral não entra). O servidor dá o
       nome (`GET /api/territorios/{id}/foto?baixar=1` → `attachment;
