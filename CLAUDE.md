@@ -495,6 +495,11 @@ requisitos em docs/requisitos-do-territorio.md)*
       o fechamento não propõe e "Continua" fica pausado até depois dela; a semana marcada
       como visita é à mão desde o evento e só mostra o que começou nela (o que continuava
       é pausado no fechamento anterior e volta depois da visita)
+    - **Fotos da semana** (07/10/2026): abaixo da Mensagem de segunda, um link de baixar
+      por território da mensagem que tem foto (o mapa geral não entra). O servidor dá o
+      nome (`GET /api/territorios/{id}/foto?baixar=1` → `attachment;
+      filename="territorio-21.jpg"`), e onde o navegador compartilha arquivos (o
+      celular) um botão manda a mensagem e as fotos juntas (Web Share API). A CSP não mudou
 
 **No radar** *(pedidos do dono, sem fase definida)*
 

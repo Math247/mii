@@ -343,6 +343,7 @@ export function Campo({ podeAlterar }: { podeAlterar: boolean }) {
         campo={campoDaSemana}
         escala={escala}
         semanaDeVisita={semanaDeVisita}
+        comFoto={fotos.territorios}
         anunciar={(m) => {
           setErro(null);
           setRecado(m);

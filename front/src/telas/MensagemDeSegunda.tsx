@@ -8,6 +8,7 @@ import type {
   Saida,
   Territorio,
 } from "../api/cliente";
+import { fotoComoArquivo, urlParaBaixar } from "../api/cliente";
 import { tituloDaSemana } from "../componentes/SeletorDeSemana";
 import botoes from "../estilos/botoes.module.css";
 import campos from "../estilos/formulario.module.css";
@@ -33,6 +34,10 @@ const DIAS = ["Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domi
  *
  * Um dia com mais de uma saída (o domingo) tem uma linha por saída. Onde a saída
  * tem variantes (as casas), o parêntese leva o nome da casa antes do dirigente.
+ *
+ * Abaixo do texto vêm as fotos dos territórios da mensagem (só os que têm foto),
+ * para mandar junto: um link de baixar por foto e, onde o navegador sabe
+ * compartilhar arquivos (o celular), um botão que abre o WhatsApp com tudo.
  */
 export function MensagemDeSegunda({
   territorios,
@@ -42,6 +47,7 @@ export function MensagemDeSegunda({
   campo,
   escala,
   semanaDeVisita = false,
+  comFoto = [],
   anunciar,
   segunda,
 }: {
@@ -56,6 +62,8 @@ export function MensagemDeSegunda({
   escala: DaEscala[];
   /** A semana foi marcada como visita em Eventos, mesmo que ainda não esteja ligada. */
   semanaDeVisita?: boolean;
+  /** Os ids dos territórios que têm foto. */
+  comFoto?: number[];
   /** O aviso destacado da tela, para dizer que copiou. */
   anunciar: (mensagem: string) => void;
 }) {
@@ -83,6 +91,8 @@ export function MensagemDeSegunda({
   // Os lugares da semana que não têm saída marcada como "sem saída" e ficaram sem
   // dirigente: a mensagem sai sem o "@", e o aviso leva ao Calendário.
   const semDirigente: string[] = [];
+  // Os territórios da mensagem, na ordem em que aparecem, para as fotos.
+  const daMensagem: number[] = [];
 
   const linhas: LinhaDaMensagem[] = dias.flatMap((d) => {
     const data = somarDias(segunda, d.dia_da_semana - 1);
@@ -109,6 +119,7 @@ export function MensagemDeSegunda({
       const doLugar = (campo?.atribuicoes ?? [])
         .filter((x) => x.dia_da_semana === d.dia_da_semana && x.posicao === posicao)
         .sort((x, y) => x.id - y.id);
+      daMensagem.push(...doLugar.map((x) => x.territorio_id));
       const variantes = lugares.find((l) => l.posicao === posicao)?.variantes ?? [];
       // A casa é a que a escala diz; sem ela, a do território que está em mãos.
       const idDaCasa =
@@ -129,6 +140,36 @@ export function MensagemDeSegunda({
   });
 
   const texto = mensagemDeSegunda(segunda, linhas);
+  const fotos = [...new Set(daMensagem)]
+    .filter((id) => comFoto.includes(id))
+    .map((id) => ({ id, numero: territorios.find((t) => t.id === id)?.numero }));
+  // Só o navegador que sabe compartilhar arquivos mostra o botão: no computador,
+  // em geral, não sabe, e lá os links de baixar bastam.
+  const [podeCompartilhar] = useState(() => {
+    try {
+      const teste = new File([""], "teste.jpg", { type: "image/jpeg" });
+      return navigator.canShare?.({ files: [teste] }) === true;
+    } catch {
+      return false;
+    }
+  });
+  const [compartilhando, setCompartilhando] = useState(false);
+
+  async function compartilhar() {
+    setErro(null);
+    setCompartilhando(true);
+    try {
+      const arquivos = await Promise.all(fotos.map((f) => fotoComoArquivo(f.id)));
+      await navigator.share({ files: arquivos, text: texto });
+    } catch (e) {
+      // Fechar a janela de compartilhar não é erro.
+      if (!(e instanceof DOMException && e.name === "AbortError")) {
+        setErro("Não foi possível compartilhar. Baixe as fotos pelos links.");
+      }
+    } finally {
+      setCompartilhando(false);
+    }
+  }
 
   async function copiar() {
     try {
@@ -186,6 +227,38 @@ export function MensagemDeSegunda({
         Saída sem território mostra um traço: dê o território na semana do campo. O "@"
         já vai no texto; ao colar no WhatsApp, é só escolher a pessoa.
       </p>
+
+      {fotos.length > 0 && (
+        <section className={telas.divisoria} aria-labelledby="fotos-da-semana">
+          <h3 id="fotos-da-semana" className={telas.tituloDoCartao}>
+            Fotos da semana
+          </h3>
+          <p className={telas.apoio}>
+            As fotos dos territórios da mensagem, para mandar junto.
+          </p>
+          <ul className={telas.listaDeFotos}>
+            {fotos.map((f) => (
+              <li key={f.id}>
+                <a href={urlParaBaixar(f.id)} download>
+                  Baixar o território {f.numero ?? "sem número"}
+                </a>
+              </li>
+            ))}
+          </ul>
+          {podeCompartilhar && (
+            <div className={botoes.acoes}>
+              <button
+                type="button"
+                className={botoes.botao}
+                disabled={compartilhando}
+                onClick={() => void compartilhar()}
+              >
+                {compartilhando ? "Preparando…" : "Compartilhar mensagem e fotos"}
+              </button>
+            </div>
+          )}
+        </section>
+      )}
     </section>
   );
 }

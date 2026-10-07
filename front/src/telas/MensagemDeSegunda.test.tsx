@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -19,6 +19,8 @@ type Atribuicao = {
 let atribuicoes: Atribuicao[];
 let domingoLigado: boolean;
 let semSaida: { data: string; posicao: number }[];
+// Os ids dos territórios que têm foto.
+let comFoto: number[];
 // A escala do Calendário: quem dirige e a casa de cada lugar, por data.
 let semanasDeVisita: string[];
 let escala: {
@@ -48,6 +50,7 @@ beforeEach(() => {
   window.localStorage.clear();
   domingoLigado = false;
   semSaida = [];
+  comFoto = [];
   semanasDeVisita = [];
   escala = [];
   atribuicoes = [
@@ -100,7 +103,14 @@ beforeEach(() => {
           saida(34, 7, 2, "Casa Sadi", [2]),
         ]);
       if (caminho === "/api/fotos-dos-territorios")
-        return json({ geral: false, territorios: [] });
+        return json({ geral: false, territorios: comFoto });
+      if (caminho === "/api/territorios/2/foto?baixar=1")
+        return new Response(new Blob(["jpeg"], { type: "image/jpeg" }), {
+          headers: {
+            "Content-Type": "image/jpeg",
+            "Content-Disposition": 'attachment; filename="territorio-21.jpg"',
+          },
+        });
       if (caminho === "/api/campo")
         return json({
           campanha: null,
@@ -137,6 +147,9 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  // O compartilhar que um teste pôs no navegador não vaza para o seguinte.
+  Reflect.deleteProperty(navigator, "canShare");
+  Reflect.deleteProperty(navigator, "share");
   vi.unstubAllGlobals();
   vi.useRealTimers();
 });
@@ -346,5 +359,89 @@ describe("a mensagem de segunda", () => {
     // O domingo 1 (a posição 1) não acontece; o domingo 2 (as casas), sim.
     expect(m).toContain("Terça");
     expect(m.split("Domingo").length - 1).toBe(1);
+  });
+});
+
+describe("as fotos da semana", () => {
+  /** O bloco das fotos, dentro da Mensagem de segunda. */
+  async function blocoDasFotos(): Promise<HTMLElement> {
+    const titulo = await screen.findByRole("heading", { name: "Fotos da semana" });
+    return titulo.closest("section") as HTMLElement;
+  }
+
+  it("mostra para baixar só a foto dos territórios da mensagem", async () => {
+    comFoto = [2, 99]; // o 21 está na semana; o 99 tem foto, mas não está
+    abrir();
+    await paraASemanaDe28();
+
+    const bloco = await blocoDasFotos();
+    const links = within(bloco).getAllByRole("link");
+    expect(links).toHaveLength(1);
+    expect(links[0]).toHaveAccessibleName("Baixar o território 21");
+    expect(links[0]).toHaveAttribute("href", "/api/territorios/2/foto?baixar=1");
+    expect(links[0]).toHaveAttribute("download");
+  });
+
+  it("sem foto de nenhum território da semana, o bloco não aparece", async () => {
+    abrir();
+    await paraASemanaDe28();
+    await texto();
+    expect(screen.queryByRole("heading", { name: "Fotos da semana" })).toBeNull();
+  });
+
+  it("a saída sem saída nesta semana não traz a foto do território", async () => {
+    comFoto = [1, 2];
+    semSaida = [{ data: "2026-10-03", posicao: 1 }];
+    abrir();
+    await paraASemanaDe28();
+
+    const bloco = await blocoDasFotos();
+    expect(within(bloco).getByRole("link")).toHaveAccessibleName(
+      "Baixar o território 24",
+    );
+  });
+
+  it("onde o navegador não compartilha arquivos, não há o botão", async () => {
+    comFoto = [2];
+    abrir();
+    await paraASemanaDe28();
+    const bloco = await blocoDasFotos();
+    expect(within(bloco).queryByRole("button")).toBeNull();
+  });
+
+  it("compartilha a mensagem com as fotos, com o nome que o servidor deu", async () => {
+    comFoto = [2];
+    const compartilhar = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "canShare", {
+      configurable: true,
+      value: () => true,
+    });
+    Object.defineProperty(navigator, "share", {
+      configurable: true,
+      value: compartilhar,
+    });
+    abrir();
+    await paraASemanaDe28();
+
+    const bloco = await blocoDasFotos();
+    fireEvent.click(
+      within(bloco).getByRole("button", { name: "Compartilhar mensagem e fotos" }),
+    );
+
+    await waitFor(() => expect(compartilhar).toHaveBeenCalledOnce());
+    const pedido = compartilhar.mock.calls[0]?.[0] as
+      | { files: File[]; text: string }
+      | undefined;
+    const files = pedido?.files ?? [];
+    const text = pedido?.text ?? "";
+    expect(files.map((f) => f.name)).toEqual(["territorio-21.jpg"]);
+    expect(files[0]?.type).toBe("image/jpeg");
+    expect(text).toContain("- Sábado - 21");
+    // Terminado, o botão volta a valer.
+    expect(
+      await within(bloco).findByRole("button", {
+        name: "Compartilhar mensagem e fotos",
+      }),
+    ).toBeEnabled();
   });
 });

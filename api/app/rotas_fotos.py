@@ -1,6 +1,7 @@
 """As rotas das fotos dos territórios.
 
-- `GET/PUT/DELETE /api/territorios/{id}/foto`: a foto de um território.
+- `GET/PUT/DELETE /api/territorios/{id}/foto`: a foto de um território
+  (`?baixar=1` no GET a entrega como arquivo, para mandar com a mensagem).
 - `GET/PUT/DELETE /api/mapa-dos-territorios`: a foto geral.
 - `GET /api/fotos-dos-territorios`: quais fotos existem.
 
@@ -43,18 +44,26 @@ def existentes(_: UsuarioAtual) -> FotosExistentes:
     return FotosExistentes(geral=geral, territorios=ids)
 
 
-def _entregar(territorio_id: int | None) -> Response:
+def _entregar(territorio_id: int | None, baixar: bool = False) -> Response:
     achada = fotos.buscar(territorio_id)
     if achada is None:
         raise recusa("sem_foto", status.HTTP_404_NOT_FOUND)
     tipo, dados = achada
+    # `inline` mostra a imagem na aba; `attachment` com nome faz o navegador
+    # salvar o arquivo, e esse nome vale mais que o atributo `download` do link.
+    disposicao = "inline"
+    if baixar and territorio_id is not None:
+        nome = fotos.nome_para_baixar(territorio_id, tipo)
+        if nome is None:
+            raise recusa("sem_foto", status.HTTP_404_NOT_FOUND)
+        disposicao = f'attachment; filename="{nome}"'
     return Response(
         content=dados,
         media_type=tipo,
         headers={
             # O que foi guardado é o que sai: sem adivinhar outro tipo.
             "X-Content-Type-Options": "nosniff",
-            "Content-Disposition": "inline",
+            "Content-Disposition": disposicao,
             # Atrás do login: só o navegador de quem pediu pode guardar.
             "Cache-Control": "private, max-age=60",
             # Defesa extra: se um dia o tipo guardado sair errado, a imagem
@@ -88,8 +97,9 @@ async def _receber(territorio_id: int | None, request: Request) -> None:
 
 
 @roteador.get("/territorios/{territorio_id}/foto")
-def ver(territorio_id: Id, _: UsuarioAtual) -> Response:
-    return _entregar(territorio_id)
+def ver(territorio_id: Id, _: UsuarioAtual, baixar: bool = False) -> Response:
+    """`?baixar=1` entrega como arquivo, com o nome `territorio-21.jpg`."""
+    return _entregar(territorio_id, baixar)
 
 
 @roteador.put(

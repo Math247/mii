@@ -1109,6 +1109,25 @@ export function urlDaFoto(destino: DestinoDaFoto, versao = 0): string {
   return `${caminhoDaFoto(destino)}?v=${versao}`;
 }
 
+/**
+ * O endereço para **baixar** a foto de um território: o servidor a entrega como
+ * arquivo e dá o nome (`territorio-21.jpg`), que o cliente não saberia montar,
+ * porque o tipo da imagem só vem na resposta.
+ */
+export function urlParaBaixar(territorioId: number): string {
+  return `${caminhoDaFoto(territorioId)}?baixar=1`;
+}
+
+/** A foto de um território como `File`, com o nome que o servidor deu. */
+export async function fotoComoArquivo(territorioId: number): Promise<File> {
+  const resposta = await pedir(urlParaBaixar(territorioId));
+  const disposicao = resposta.headers.get("Content-Disposition") ?? "";
+  const nome =
+    /filename="([^"]+)"/.exec(disposicao)?.[1] ?? `territorio-${territorioId}`;
+  const dados = await resposta.blob();
+  return new File([dados], nome, { type: dados.type });
+}
+
 export async function listarFotos(): Promise<FotosExistentes> {
   return (await (await pedir("/api/fotos-dos-territorios")).json()) as FotosExistentes;
 }
