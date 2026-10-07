@@ -19,7 +19,7 @@ import { IconeDeAtencao, IconeDeLapis } from "../componentes/IconesDaEtiqueta";
 import { dataCurta } from "../datas";
 import botoes from "../estilos/botoes.module.css";
 import campos from "../estilos/formulario.module.css";
-import { proximaOcorrenciaDoDia, ultimaOcorrenciaDoDia } from "../eventos";
+import { proximaOcorrenciaDoDia, somarDias, ultimaOcorrenciaDoDia } from "../eventos";
 import { aceita, chaveDoLugar, type Lugar, lugaresDoDia, nomeDoLugar } from "../saidas";
 import estilo from "./SemanaDoCampo.module.css";
 import telas from "./telas.module.css";
@@ -401,6 +401,16 @@ export function SemanaDoCampo({
             }
           }
           setRascunhos((atuais) => ({ ...atuais, ...novos }));
+          // O próximo sai na vez seguinte do dia, depois da entrega: terminar na
+          // própria terça não faz o novo território sair nessa mesma terça.
+          setPegouEm((atuais) => {
+            const proximos = { ...atuais };
+            for (const c of Object.keys(novos)) {
+              const x = lugares.find((y) => chaveDoLugar(y.dia, y.posicao) === c);
+              if (x) proximos[c] = proximaOcorrenciaDoDia(x.dia, somarDias(data, 1));
+            }
+            return proximos;
+          });
           const comProposta = Object.keys(novos);
           const semProposta = chaves.filter((c) => !comProposta.includes(c));
           depois = [

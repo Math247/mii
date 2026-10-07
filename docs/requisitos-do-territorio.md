@@ -340,8 +340,10 @@ De onde vem cada dado, **sem nada novo gravado**:
   dirigente **sai ao campo** com o território (decisão do dono, 07/10/2026), e
   não o dia em que a semana foi salva: no Salvar semana, cada cartão com
   rascunho tem o campo "Pegou em", que começa na próxima vez que o dia da saída
-  acontece e o dono pode corrigir. O "Terminou" com data anterior ao "Pegou"
-  avisa, e aceita. Não há ligação
+  acontece e o dono pode corrigir. Depois de um "Terminou", o próximo
+  território proposto começa na vez seguinte do dia, depois da entrega (terminar
+  numa terça não o faz sair nessa mesma terça). O "Terminou" com data anterior
+  ao "Pegou" avisa, e aceita. Não há ligação
   gravada entre as duas tabelas, então ela se infere: a atribuição do mesmo
   território cujo `fim` é a data do feito (`quando_pegou`, em `campo.py`, é
   uma regra pura e tem testes). Um feito lançado à mão, sem atribuição, aparece
