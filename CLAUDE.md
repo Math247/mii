@@ -96,7 +96,7 @@ Python local é 3.7 e ficou deliberadamente de fora).
     api/migracoes/            migrações do esquema
     api/tests/                testes do backend
 
-    scripts/                  backup e conferência do banco, rodados à mão
+    scripts/                  backup, vigias e o aviso da véspera (timers no servidor)
     docs/                     caderno de estudo, um capítulo por parte
     docs/adr/                 registros de decisão de arquitetura
     docs/guias/               passo a passo do que o dono faz fora do código
@@ -526,8 +526,14 @@ sequência)*
         saídas, desta semana e da seguinte), a trava de leitura invertida e a
         regra de quem dirige em Python; quem tem outro papel e dirige também
         ganha "Meu campo"
-26. [ ] Aviso na véspera: PWA instalável, Web Push às 20h da véspera para
-        todo dirigente com conta, seja qual for o papel (timer do systemd)
+26. [x] Aviso na véspera (ADR 0019): PWA instalável (manifesto, ícones e
+        `front/public/sw.js`, sem cache), Web Push às 20h da véspera para todo
+        dirigente com conta, seja qual for o papel. `python -m app.avisos
+        vespera`, chamado por `scripts/avisar-vespera.sh` num timer do
+        systemd; cifra com `http-ece` e assinatura com `py-vapid`, o POST à mão
+        (sem `pywebpush`); o endereço da inscrição só de serviços de push
+        conhecidos (contra SSRF). Passo a passo no servidor em "O aviso da
+        véspera", em docs/guias/o-notebook-servidor.md
 
 **No radar** *(pedidos do dono, sem fase definida)*
 

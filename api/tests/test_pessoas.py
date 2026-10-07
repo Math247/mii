@@ -200,7 +200,15 @@ def test_toda_rota_que_grava_exige_papel_e_csrf() -> None:
     Exigir que as rotas conhecidas tenham sido encontradas é o que impede
     este teste de voltar a não testar nada.
     """
-    isentas = {"/api/login", "/api/logout", "/api/convites/aceitar"}
+    # A inscrição no aviso da véspera também (ADR 0019): qualquer papel se
+    # inscreve, e cada um mexe só na inscrição da própria conta. Ela exige
+    # sessão e CSRF, e tem testes próprios.
+    isentas = {
+        "/api/login",
+        "/api/logout",
+        "/api/convites/aceitar",
+        "/api/avisos/inscricao",
+    }
 
     def dependencias(chamadas: list[Callable[..., Any]], dependente: Any) -> None:
         for sub in dependente.dependencies:

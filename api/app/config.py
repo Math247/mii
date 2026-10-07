@@ -71,6 +71,25 @@ class Configuracoes(BaseSettings):
         default="", validation_alias="MII_PROXIES_CONFIAVEIS"
     )
 
+    # As chaves VAPID do Web Push (ADR 0019): o par que identifica o Mii para
+    # os servicos de notificacao do Google, da Apple e da Mozilla. A privada
+    # assina cada envio e nunca sai do servidor; a publica vai para o
+    # navegador na inscricao. Geradas uma vez, no servidor, por
+    # `python -m app.avisos chaves`.
+    #
+    # Vazias, o aviso fica desligado (a tela diz isso, e o comando nao manda
+    # nada): o desenvolvimento e a esteira rodam sem elas.
+    vapid_chave_privada: SecretStr = Field(
+        default=SecretStr(""), validation_alias="MII_VAPID_CHAVE_PRIVADA"
+    )
+    vapid_chave_publica: str = Field(
+        default="", validation_alias="MII_VAPID_CHAVE_PUBLICA"
+    )
+    # Quem os servicos de notificacao procuram se o Mii abusar: um mailto.
+    vapid_contato: str = Field(
+        default="mailto:contato@miiracle.com.br", validation_alias="MII_VAPID_CONTATO"
+    )
+
     @property
     def redes_de_proxy(self) -> tuple[IPv4Network | IPv6Network, ...]:
         """Converte a lista de CIDR em redes, ignorando o que for inválido.

@@ -9,16 +9,14 @@ papel `dirigente` alcança.
 
 import datetime
 from collections.abc import Callable, Iterator
-from contextlib import contextmanager
 from typing import Any
 
-import psycopg
 import pytest
-from conftest import QUARTA, Cenario, csrf
+from conftest import QUARTA, QUARTA_D, Cenario, csrf
 from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
 
-from app import fotos, meu_campo, pessoas, territorios
+from app import fotos, meu_campo, pessoas
 from app.banco import conexao
 from app.dependencias import (
     exigir_administrador,
@@ -32,7 +30,6 @@ from app.meu_campo import Dados, EmMaos, Territorio
 D = datetime.date
 SEGUNDA = D(2097, 3, 4)
 TERCA = D(2097, 3, 5)
-QUARTA_D = D(2097, 3, 6)
 DOMINGO_D = D(2097, 3, 10)
 A, B, SUP = 1, 2, 9
 T21 = Territorio(21, 21, "#7a4fd1", True)
@@ -174,58 +171,6 @@ def test_o_dia_vira_em_sao_paulo_e_nao_em_utc() -> None:
 # ---------------------------------------------------------------------
 
 
-@pytest.fixture
-def campo(cenario: Cenario, monkeypatch: pytest.MonkeyPatch) -> Iterator[Cenario]:
-    """O cenário, com Meu campo lendo a transação isolada.
-
-    Ali dentro, só as saídas de teste ficam ativas, a quarta tem o irmão A como
-    fixo e o "hoje" é a quarta de teste. Nada disso confirma.
-    """
-    isolada = cenario.conn
-
-    @contextmanager
-    def conexao_isolada() -> Iterator[psycopg.Connection]:
-        yield isolada
-
-    monkeypatch.setattr(meu_campo, "conexao", conexao_isolada)
-    monkeypatch.setattr(territorios, "conexao", conexao_isolada)
-    monkeypatch.setattr(meu_campo, "hoje", lambda: QUARTA_D)
-    saidas = [cenario.quarta, cenario.domingo1, cenario.casa_a, cenario.casa_b]
-    with isolada.cursor() as cursor:
-        cursor.execute(
-            "UPDATE saida_de_campo SET ativa = false WHERE id <> ALL(%s)", (saidas,)
-        )
-        cursor.execute("DELETE FROM dirigente_do_dia")
-        cursor.execute("UPDATE dia_do_campo SET ativo = false")
-        cursor.execute(
-            "INSERT INTO dia_do_campo (dia_da_semana, ativo) VALUES (3, true)"
-            " ON CONFLICT (dia_da_semana) DO UPDATE SET ativo = true"
-        )
-        cursor.execute(
-            "INSERT INTO dirigente_do_dia (dia_da_semana, pessoa_id) VALUES (3, %s)",
-            (cenario.a,),
-        )
-    yield cenario
-
-
-@pytest.fixture
-def ligada(campo: Cenario, usuario: dict[str, str]) -> Iterator[Cenario]:
-    """A conta de teste ligada ao irmão A (desligada no fim, antes de `criadas`
-    apagar a pessoa: a ligação é RESTRICT)."""
-    with conexao() as conn, conn.cursor() as cursor:
-        cursor.execute(
-            "UPDATE usuario SET pessoa_id = %s WHERE email = %s",
-            (campo.a, usuario["email"]),
-        )
-    yield campo
-    with conexao() as conn, conn.cursor() as cursor:
-        cursor.execute(
-            "UPDATE usuario SET pessoa_id = NULL, papel = 'administrador'"
-            " WHERE email = %s",
-            (usuario["email"],),
-        )
-
-
 def _entrar_como(cliente: TestClient, usuario: dict[str, str], papel: str) -> None:
     with conexao() as conn, conn.cursor() as cursor:
         cursor.execute(
@@ -254,11 +199,11 @@ def test_o_administrador_que_dirige_ve_o_proprio_campo(ligada: Cenario) -> None:
 
 
 @pytest.mark.banco
-def test_quem_nao_dirige_recebe_a_lista_vazia(campo: Cenario) -> None:
+def test_quem_nao_dirige_recebe_a_lista_vazia(campo_isolado: Cenario) -> None:
     # A conta de teste não está ligada a ninguém.
-    r = campo.cliente.get("/api/meu-campo")
+    r = campo_isolado.cliente.get("/api/meu-campo")
     assert r.status_code == 200 and r.json()["saidas"] == []
-    assert campo.cliente.get("/api/eu").json()["dirigente"] is False
+    assert campo_isolado.cliente.get("/api/eu").json()["dirigente"] is False
 
 
 @pytest.mark.banco
@@ -292,9 +237,9 @@ def test_o_dirigente_so_ve_o_proprio_campo(
 
 @pytest.mark.banco
 def test_o_papel_dirigente_e_so_de_quem_dirige(
-    campo: Cenario, criadas: list[int]
+    campo_isolado: Cenario, criadas: list[int]
 ) -> None:
-    cliente = campo.cliente
+    cliente = campo_isolado.cliente
     sem_marca = pessoas.criar("Irmão Sem Campo Teste", False, [], "irmao")
     criadas.append(sem_marca.id)
     sem_campo = cliente.post(
@@ -306,7 +251,7 @@ def test_o_papel_dirigente_e_so_de_quem_dirige(
     assert sem_campo.json()["detail"] == "nao_e_dirigente"
     dirigente = cliente.post(
         "/api/convites",
-        json={"papel": "dirigente", "pessoa_id": campo.a},
+        json={"papel": "dirigente", "pessoa_id": campo_isolado.a},
         headers=csrf(cliente),
     )
     assert dirigente.status_code == 201
@@ -314,15 +259,19 @@ def test_o_papel_dirigente_e_so_de_quem_dirige(
     token = dirigente.json()["token"]
     assert cliente.get(f"/api/convites/{token}").status_code == 200
     with conexao() as conn, conn.cursor() as cursor:
-        cursor.execute("UPDATE pessoa SET dirigente = false WHERE id = %s", (campo.a,))
+        cursor.execute(
+            "UPDATE pessoa SET dirigente = false WHERE id = %s", (campo_isolado.a,)
+        )
     try:
         assert cliente.get(f"/api/convites/{token}").status_code == 404
     finally:
         with conexao() as conn, conn.cursor() as cursor:
             cursor.execute(
-                "UPDATE pessoa SET dirigente = true WHERE id = %s", (campo.a,)
+                "UPDATE pessoa SET dirigente = true WHERE id = %s", (campo_isolado.a,)
             )
-            cursor.execute("DELETE FROM convite WHERE pessoa_id = %s", (campo.a,))
+            cursor.execute(
+                "DELETE FROM convite WHERE pessoa_id = %s", (campo_isolado.a,)
+            )
 
 
 # ---------------------------------------------------------------------
@@ -374,6 +323,10 @@ def test_a_lista_exata_do_que_o_dirigente_alcanca() -> None:
         ("GET", "/api/eu"),
         ("GET", "/api/meu-campo"),
         ("GET", "/api/territorios/{territorio_id}/foto"),
+        # O aviso da véspera (ADR 0019): cada um mexe só na própria inscrição.
+        ("GET", "/api/avisos/chave"),
+        ("POST", "/api/avisos/inscricao"),
+        ("DELETE", "/api/avisos/inscricao"),
     }
     # E as que não pedem sessão nenhuma: abertas a todos, inclusive ao
     # dirigente e a quem nem entrou. Uma rota nova esquecida sem dependência

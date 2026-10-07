@@ -14,6 +14,16 @@
          claros mesmo com a página escura. -->
     <meta name="color-scheme" content="light dark" />
 
+    <!-- O app instalável (ADR 0019): o manifesto diz o nome, o ícone e que o
+         Mii abre sem a barra do navegador. É o que faz o "Adicionar à tela
+         de início" virar um aplicativo -- e, no iPhone, a única forma de
+         receber notificação. -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" href="/icone-192.png" type="image/png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-title" content="Mii" />
+    <meta name="theme-color" content="#6e1fbd" />
+
     <title>Mii</title>
   </head>
   <body>

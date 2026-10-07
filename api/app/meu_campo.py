@@ -128,45 +128,53 @@ def em_maos(data: datetime.date, posicao: int, dados: Dados) -> list[EmMaos]:
     )
 
 
+def do_dia(data: datetime.date, dados: Dados) -> dict[int, list[MinhaSaida]]:
+    """Todas as saídas da data, por quem as dirige.
+
+    A saída marcada "sem saída nesta semana" não entra: não há o que dirigir.
+    Na terça com dois fixos e sem escala, a saída vale para os dois.
+    """
+    dia = data.isoweekday()
+    if dia not in dados.fixos:
+        return {}
+    por_pessoa: dict[int, list[MinhaSaida]] = {}
+    posicoes = posicoes_do_dia(dia, dados)
+    for posicao in posicoes:
+        if (data, posicao) in dados.sem_saida:
+            continue
+        do_lugar = em_maos(data, posicao, dados)
+        variantes = dados.variantes.get((dia, posicao), {})
+        # A casa é a que a escala diz; sem ela, a do território em mãos.
+        id_da_casa = dados.escala.get((data, posicao), (None, None))[1]
+        if id_da_casa is None and do_lugar:
+            id_da_casa = do_lugar[0].saida_id
+        saida = MinhaSaida(
+            data=data,
+            posicao=posicao,
+            varios_no_dia=len(posicoes) > 1,
+            casa=(
+                variantes.get(id_da_casa)
+                if id_da_casa is not None and len(variantes) > 1
+                else None
+            ),
+            territorios=[a.territorio for a in do_lugar],
+        )
+        for pessoa_id in quem_dirige(data, posicao, dados):
+            por_pessoa.setdefault(pessoa_id, []).append(saida)
+    return por_pessoa
+
+
 def saidas_de(
     pessoa_id: int, segunda: datetime.date, dados: Dados, semanas: int = SEMANAS
 ) -> list[MinhaSaida]:
-    """As saídas que a pessoa dirige a partir da segunda dada, em ordem.
-
-    A saída marcada "sem saída nesta semana" não entra: não há o que dirigir.
-    """
-    saidas: list[MinhaSaida] = []
-    for n in range(7 * semanas):
-        data = segunda + datetime.timedelta(days=n)
-        dia = data.isoweekday()
-        if dia not in dados.fixos:
-            continue
-        posicoes = posicoes_do_dia(dia, dados)
-        for posicao in posicoes:
-            if (data, posicao) in dados.sem_saida:
-                continue
-            if pessoa_id not in quem_dirige(data, posicao, dados):
-                continue
-            do_lugar = em_maos(data, posicao, dados)
-            variantes = dados.variantes.get((dia, posicao), {})
-            # A casa é a que a escala diz; sem ela, a do território em mãos.
-            id_da_casa = dados.escala.get((data, posicao), (None, None))[1]
-            if id_da_casa is None and do_lugar:
-                id_da_casa = do_lugar[0].saida_id
-            saidas.append(
-                MinhaSaida(
-                    data=data,
-                    posicao=posicao,
-                    varios_no_dia=len(posicoes) > 1,
-                    casa=(
-                        variantes.get(id_da_casa)
-                        if id_da_casa is not None and len(variantes) > 1
-                        else None
-                    ),
-                    territorios=[a.territorio for a in do_lugar],
-                )
-            )
-    return saidas
+    """As saídas que a pessoa dirige a partir da segunda dada, em ordem."""
+    return [
+        saida
+        for n in range(7 * semanas)
+        for saida in do_dia(segunda + datetime.timedelta(days=n), dados).get(
+            pessoa_id, []
+        )
+    ]
 
 
 def territorios_de(saidas: Iterable[MinhaSaida]) -> set[int]:

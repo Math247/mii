@@ -14,6 +14,7 @@ def cliente(tmp_path: Path) -> TestClient:
     (tmp_path / "index.html").write_text("<p>inicio</p>")
     (tmp_path / "assets").mkdir()
     (tmp_path / "assets" / "app.js").write_text("console.log(1)")
+    (tmp_path / "sw.js").write_text("self.addEventListener('push', () => {})")
     (tmp_path.parent / "segredo.txt").write_text("nao sai")
     aplicacao = FastAPI()
 
@@ -50,3 +51,19 @@ def test_api_inexistente_e_404_e_nao_o_index(cliente: TestClient) -> None:
 def test_nao_sai_da_pasta_do_build(cliente: TestClient) -> None:
     resposta = cliente.get("/%2e%2e/segredo.txt")
     assert "nao sai" not in resposta.text
+
+
+def test_arquivo_que_falta_e_404_e_nao_o_index(cliente: TestClient) -> None:
+    """Sem isto, um `sw.js` que sumisse do build chegaria como HTML, e o
+    registro do service worker falharia em silêncio (ADR 0019)."""
+    assert cliente.get("/icone-que-nao-existe.png").status_code == 404
+    assert cliente.get("/assets/sumiu.js").status_code == 404
+
+
+def test_o_service_worker_nao_fica_em_cache(cliente: TestClient) -> None:
+    resposta = cliente.get("/sw.js")
+    assert resposta.status_code == 200
+    assert resposta.headers["cache-control"] == "no-cache"
+    assert "javascript" in resposta.headers["content-type"]
+    # Os outros arquivos continuam como antes.
+    assert "cache-control" not in cliente.get("/assets/app.js").headers

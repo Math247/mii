@@ -5,6 +5,7 @@ fica disponível para os testes da pasta, sem precisar importar. É o lugar
 das *fixtures* — os pedaços de preparação que vários testes reutilizam.
 """
 
+import datetime
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -14,7 +15,7 @@ import psycopg
 import pytest
 from fastapi.testclient import TestClient
 
-from app import campanha, campo, escala, visita
+from app import campanha, campo, escala, meu_campo, territorios, visita
 from app.banco import conexao
 from app.config import config
 from app.csrf import CABECALHO
@@ -241,6 +242,7 @@ def tipos(cliente: TestClient, administrador: None) -> list[int]:
 QUARTA = "2097-03-06"  # isoweekday 3
 QUINTA = "2097-03-07"  # isoweekday 4
 DOMINGO = "2097-03-10"  # isoweekday 7
+QUARTA_D = datetime.date(2097, 3, 6)
 
 
 def csrf(cliente: TestClient) -> dict[str, str]:
@@ -400,3 +402,62 @@ def cenario(
     with conexao() as conn, conn.cursor() as cursor:
         cursor.execute("DELETE FROM saida_de_campo WHERE id = ANY(%s)", (saidas,))
         cursor.execute("DELETE FROM territorio WHERE id = ANY(%s)", (ids,))
+
+
+# ---------------------------------------------------------------------
+# Meu campo e o aviso (ADR 0018 e 0019), sobre o cenário isolado
+# ---------------------------------------------------------------------
+
+
+@pytest.fixture
+def campo_isolado(
+    cenario: Cenario, monkeypatch: pytest.MonkeyPatch
+) -> Iterator[Cenario]:
+    """O cenário, com Meu campo lendo a transação isolada.
+
+    Ali dentro, só as saídas de teste ficam ativas, a quarta tem o irmão A como
+    fixo e o "hoje" é a quarta de teste. Nada disso confirma.
+    """
+    isolada = cenario.conn
+
+    @contextmanager
+    def conexao_isolada() -> Iterator[psycopg.Connection]:
+        yield isolada
+
+    monkeypatch.setattr(meu_campo, "conexao", conexao_isolada)
+    monkeypatch.setattr(territorios, "conexao", conexao_isolada)
+    monkeypatch.setattr(meu_campo, "hoje", lambda: QUARTA_D)
+    saidas = [cenario.quarta, cenario.domingo1, cenario.casa_a, cenario.casa_b]
+    with isolada.cursor() as cursor:
+        cursor.execute(
+            "UPDATE saida_de_campo SET ativa = false WHERE id <> ALL(%s)", (saidas,)
+        )
+        cursor.execute("DELETE FROM dirigente_do_dia")
+        cursor.execute("UPDATE dia_do_campo SET ativo = false")
+        cursor.execute(
+            "INSERT INTO dia_do_campo (dia_da_semana, ativo) VALUES (3, true)"
+            " ON CONFLICT (dia_da_semana) DO UPDATE SET ativo = true"
+        )
+        cursor.execute(
+            "INSERT INTO dirigente_do_dia (dia_da_semana, pessoa_id) VALUES (3, %s)",
+            (cenario.a,),
+        )
+    yield cenario
+
+
+@pytest.fixture
+def ligada(campo_isolado: Cenario, usuario: dict[str, str]) -> Iterator[Cenario]:
+    """A conta de teste ligada ao irmão A (desligada no fim, antes de `criadas`
+    apagar a pessoa: a ligação é RESTRICT)."""
+    with conexao() as conn, conn.cursor() as cursor:
+        cursor.execute(
+            "UPDATE usuario SET pessoa_id = %s WHERE email = %s",
+            (campo_isolado.a, usuario["email"]),
+        )
+    yield campo_isolado
+    with conexao() as conn, conn.cursor() as cursor:
+        cursor.execute(
+            "UPDATE usuario SET pessoa_id = NULL, papel = 'administrador'"
+            " WHERE email = %s",
+            (usuario["email"],),
+        )
