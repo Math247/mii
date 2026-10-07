@@ -9,7 +9,7 @@ import {
 } from "../api/cliente";
 import botoes from "../estilos/botoes.module.css";
 import campos from "../estilos/formulario.module.css";
-import { PAPEIS, ROTULO_DO_PAPEL } from "../papeis";
+import { papeisPara, ROTULO_DO_PAPEL } from "../papeis";
 import estilo from "./PaginaIrma.module.css";
 import telas from "./telas.module.css";
 
@@ -119,7 +119,7 @@ export function AcessoAoMii({ pessoa }: { pessoa: Pessoa }) {
             value={papel}
             onChange={(e) => setPapel(e.target.value)}
           >
-            {PAPEIS.map((p) => (
+            {papeisPara(pessoa).map((p) => (
               <option key={p} value={p}>
                 {ROTULO_DO_PAPEL[p]}
               </option>

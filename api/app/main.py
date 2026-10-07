@@ -28,6 +28,7 @@ from .rotas_designacoes import roteador as roteador_designacoes
 from .rotas_eventos import roteador as roteador_eventos
 from .rotas_fotos import roteador as roteador_fotos
 from .rotas_login import roteador as roteador_login
+from .rotas_meu_campo import roteador as roteador_meu_campo
 from .rotas_partes import roteador as roteador_partes
 from .rotas_pessoas import roteador as roteador_pessoas
 from .rotas_rodizio import roteador as roteador_rodizio
@@ -114,6 +115,7 @@ app.include_router(roteador_eventos)
 app.include_router(roteador_territorio)
 app.include_router(roteador_campo)
 app.include_router(roteador_fotos)
+app.include_router(roteador_meu_campo)
 app.include_router(roteador_da_campanha)
 app.include_router(roteador_da_visita)
 

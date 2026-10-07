@@ -32,6 +32,10 @@ class PessoaInvalida(Exception):
     """A pessoa do convite não existe ou está desativada."""
 
 
+class NaoEDirigente(Exception):
+    """O papel `dirigente` é só de quem dirige o campo (ou do superintendente)."""
+
+
 class PessoaJaTemConta(Exception):
     """Uma pessoa, uma conta: esta já tem a dela."""
 
@@ -50,13 +54,13 @@ def _hash(token: str) -> str:
 def criar(papel: str, criado_por: int, pessoa_id: int) -> ConviteCriado:
     """Gera o convite **de uma pessoa** do cadastro (ADR 0017).
 
-    Levanta PessoaInvalida ou PessoaJaTemConta. O aceite confere as duas de
-    novo, porque entre gerar e aceitar passam dias.
+    Levanta PessoaInvalida, PessoaJaTemConta ou NaoEDirigente. O aceite
+    confere as duas primeiras de novo, porque entre gerar e aceitar passam dias.
     """
     token = secrets.token_urlsafe(32)
     with conexao() as conn, conn.cursor() as cursor:
         cursor.execute(
-            "SELECT p.ativa, u.id FROM pessoa p"
+            "SELECT p.ativa, u.id, p.dirigente OR p.superintendente FROM pessoa p"
             " LEFT JOIN usuario u ON u.pessoa_id = p.id"
             " WHERE p.id = %s",
             (pessoa_id,),
@@ -66,6 +70,9 @@ def criar(papel: str, criado_por: int, pessoa_id: int) -> ConviteCriado:
             raise PessoaInvalida
         if pessoa[1] is not None:
             raise PessoaJaTemConta
+        # A conta que só vê "Meu campo" de quem não dirige não veria nada.
+        if papel == "dirigente" and not pessoa[2]:
+            raise NaoEDirigente
         cursor.execute(
             """
             INSERT INTO convite (token_hash, papel, criado_por, expira_em, pessoa_id)
@@ -83,13 +90,14 @@ def criar(papel: str, criado_por: int, pessoa_id: int) -> ConviteCriado:
 # O que faz um convite valer, nas duas consultas que o leem: não usado, no
 # prazo, abaixo do teto de falhas, para uma pessoa ativa e ainda sem conta
 # (dois convites para a mesma pessoa: o segundo deixa de valer quando o
-# primeiro é aceito). O convite sem pessoa, de antes do ADR 0017, não passa
-# pelo JOIN.
+# primeiro é aceito), e o de dirigente só enquanto ela dirige (ADR 0018). O
+# convite sem pessoa, de antes do ADR 0017, não passa pelo JOIN.
 _VALIDO = """
     FROM convite c JOIN pessoa p ON p.id = c.pessoa_id
     WHERE c.token_hash = %s AND c.usado_em IS NULL AND c.expira_em > now()
       AND c.falhas < %s AND p.ativa
       AND NOT EXISTS (SELECT 1 FROM usuario u WHERE u.pessoa_id = p.id)
+      AND (c.papel <> 'dirigente' OR p.dirigente OR p.superintendente)
 """
 
 

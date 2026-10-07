@@ -9,6 +9,7 @@ type Secao = {
   titulo: string;
   atalhos: Atalho[];
   soAdministrador?: boolean;
+  soDirigente?: boolean;
 };
 
 /**
@@ -17,6 +18,18 @@ type Secao = {
  * destes lugares, e o Início continua sendo o mapa completo.
  */
 const SECOES: Secao[] = [
+  {
+    id: "meu-campo",
+    titulo: "Meu campo",
+    soDirigente: true,
+    atalhos: [
+      {
+        para: "/meu-campo",
+        nome: "Meu campo",
+        apoio: "As saídas que você dirige nesta semana e na seguinte",
+      },
+    ],
+  },
   {
     id: "reuniao",
     titulo: "Reunião",
@@ -56,8 +69,9 @@ const SECOES: Secao[] = [
     atalhos: [
       {
         para: "/usuarios",
-        nome: "Usuários e convites",
-        apoio: "Quem tem acesso ao Mii e os links de convite",
+        nome: "Usuários",
+        apoio:
+          "Quem tem acesso ao Mii e com que papel; o convite fica na página da pessoa",
       },
     ],
   },
@@ -70,15 +84,20 @@ const SECOES: Secao[] = [
 export function Inicio({
   nome,
   administrador = false,
+  dirigente = false,
 }: {
   nome: string;
   administrador?: boolean;
+  /** A pessoa da conta dirige o campo: "Meu campo" vem primeiro. */
+  dirigente?: boolean;
 }) {
   return (
     <>
       <Cabecalho titulo={`Olá, ${nome}.`} aba="Início" />
 
-      {SECOES.filter((s) => administrador || !s.soAdministrador).map((secao) => (
+      {SECOES.filter(
+        (s) => (administrador || !s.soAdministrador) && (dirigente || !s.soDirigente),
+      ).map((secao) => (
         <section key={secao.id} className={estilo.secao} aria-labelledby={secao.id}>
           <h2 id={secao.id} className={estilo.tituloDaSecao}>
             {secao.titulo}

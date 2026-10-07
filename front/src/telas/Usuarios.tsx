@@ -13,7 +13,7 @@ import botoes from "../estilos/botoes.module.css";
 import campos from "../estilos/formulario.module.css";
 import { TEXTOS } from "../grupos";
 import { ordenarPorNome } from "../ordenar";
-import { PAPEIS, ROTULO_DO_PAPEL } from "../papeis";
+import { papeisPara, ROTULO_DO_PAPEL } from "../papeis";
 import lista from "./Irmas.module.css";
 import estilo from "./telas.module.css";
 
@@ -138,7 +138,10 @@ export function Usuarios({ podeAlterar }: { podeAlterar: boolean }) {
                         value={u.papel}
                         onChange={(e) => void mudar(u, { papel: e.target.value })}
                       >
-                        {PAPEIS.map((papel) => (
+                        {/* O papel atual fica na lista mesmo que a marca de
+                            dirigente tenha saído do cadastro: senão o
+                            seletor mostraria outro valor. */}
+                        {[...new Set([...papeisPara(pessoa), u.papel])].map((papel) => (
                           <option key={papel} value={papel}>
                             {ROTULO_DO_PAPEL[papel]}
                           </option>

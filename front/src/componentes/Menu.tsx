@@ -24,6 +24,10 @@ import estilo from "./Menu.module.css";
  * Irmãs e Irmãos são dois itens, lado a lado (decisão do dono). Os ícones
  * contam o que separa os dois grupos no Mii: duas pessoas, porque a irmã
  * faz em dupla; uma, porque o irmão faz sozinho.
+ *
+ * **Meu campo** (ADR 0018) aparece para quem dirige, seja qual for o papel:
+ * na coluna lateral para quem vê o resto (no celular, pelo Início), e sozinho,
+ * na barra, para o papel `dirigente`, que só tem essa tela.
  */
 
 type Item = {
@@ -34,6 +38,8 @@ type Item = {
   soNaLateral?: boolean;
   /** Só para quem administra. */
   soAdministrador?: boolean;
+  /** Só para quem dirige o campo. */
+  soDirigente?: boolean;
 };
 
 /*
@@ -108,6 +114,18 @@ const ITENS: Item[] = [
     ),
   },
   {
+    para: "/meu-campo",
+    rotulo: "Meu campo",
+    soNaLateral: true,
+    soDirigente: true,
+    icone: (
+      <>
+        <path d="M6 21V3.5" />
+        <path className={estilo.preenche} d="M6 4h11.5l-2.5 4 2.5 4H6z" />
+      </>
+    ),
+  },
+  {
     para: "/partes",
     rotulo: "Cadastro de partes",
     soNaLateral: true,
@@ -162,14 +180,33 @@ const ITENS: Item[] = [
   },
 ];
 
-export function Menu({ administrador = false }: { administrador?: boolean }) {
+export function Menu({
+  administrador = false,
+  dirigente = false,
+  soMeuCampo = false,
+}: {
+  administrador?: boolean;
+  /** A pessoa da conta dirige o campo. */
+  dirigente?: boolean;
+  /** O papel `dirigente`: o menu é só "Meu campo". */
+  soMeuCampo?: boolean;
+}) {
+  const itens = soMeuCampo
+    ? ITENS.filter((item) => item.para === "/meu-campo").map((item) => ({
+        ...item,
+        soNaLateral: false,
+      }))
+    : ITENS.filter(
+        (item) =>
+          (administrador || !item.soAdministrador) && (dirigente || !item.soDirigente),
+      );
   const { pathname } = useLocation();
   // A visão do mês é uma aba de Registrar semana: acende o mesmo item.
   const noMes = pathname === "/mes";
   return (
     <nav className={estilo.menu} aria-label="Seções">
       <ul className={estilo.itens}>
-        {ITENS.filter((item) => administrador || !item.soAdministrador).map((item) => {
+        {itens.map((item) => {
           const conteudo = (
             <>
               <span className={estilo.icone}>

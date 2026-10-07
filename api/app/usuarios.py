@@ -16,7 +16,7 @@ from .banco import conexao
 # do banco é a outra ponta, e um teste confere que as duas coincidem. Papel
 # novo: acrescentar aqui, numa migração que troque o CHECK, e decidir em
 # `dependencias.py` o que ele pode alterar (por padrão, nada).
-Papel = Literal["administrador", "consulta", "territorio"]
+Papel = Literal["administrador", "consulta", "territorio", "dirigente"]
 PAPEIS: tuple[str, ...] = get_args(Papel)
 
 
