@@ -9,6 +9,7 @@ import {
   sair,
   type Usuario,
 } from "./api/cliente";
+import { esquecerEsteAparelho } from "./avisos";
 import { Estrutura } from "./componentes/Estrutura";
 import { TelaDeConvite } from "./componentes/TelaDeConvite";
 import { TelaDeLogin } from "./componentes/TelaDeLogin";
@@ -76,6 +77,7 @@ export function App() {
 
   async function encerrar() {
     try {
+      await esquecerEsteAparelho();
       await sair();
     } finally {
       // No `finally` de propósito: mesmo que a revogação falhe, a tela

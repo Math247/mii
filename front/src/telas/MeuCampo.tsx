@@ -5,6 +5,7 @@ import {
   type MinhaSaida,
   urlDaFoto,
 } from "../api/cliente";
+import { AvisoNaVespera } from "../componentes/AvisoNaVespera";
 import { Cabecalho } from "../componentes/Cabecalho";
 import { dataLonga } from "../datas";
 import { somarDias } from "../eventos";
@@ -81,6 +82,8 @@ export function MeuCampo() {
           )}
         </section>
       ))}
+
+      {dados && <AvisoNaVespera />}
     </>
   );
 }

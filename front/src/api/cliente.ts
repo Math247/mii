@@ -1155,6 +1155,28 @@ export type MinhaSaida = {
 
 export type MeuCampo = { segunda: string; saidas: MinhaSaida[] };
 
+/** A chave pública do Mii para o Web Push, ou `null` se o aviso está desligado. */
+export async function buscarChaveDoAviso(): Promise<string | null> {
+  const resposta = await pedir("/api/avisos/chave");
+  return ((await resposta.json()) as { chave_publica: string | null }).chave_publica;
+}
+
+/** Guarda a inscrição deste aparelho (o `toJSON()` da `PushSubscription`). */
+export async function inscreverNoAviso(inscricao: PushSubscriptionJSON): Promise<void> {
+  await pedir("/api/avisos/inscricao", {
+    method: "POST",
+    body: JSON.stringify(inscricao),
+  });
+}
+
+/** Apaga a inscrição deste aparelho. */
+export async function cancelarAviso(endpoint: string): Promise<void> {
+  await pedir("/api/avisos/inscricao", {
+    method: "DELETE",
+    body: JSON.stringify({ endpoint }),
+  });
+}
+
 /** As saídas que eu dirijo nesta semana e na seguinte. */
 export async function buscarMeuCampo(): Promise<MeuCampo> {
   return (await (await pedir("/api/meu-campo")).json()) as MeuCampo;

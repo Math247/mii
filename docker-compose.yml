@@ -105,6 +105,8 @@ services:
     # funciona.
     volumes:
       - ./front/src:/app/src:ro
+      # O que vai para o build como está: o manifesto, os ícones e o sw.js.
+      - ./front/public:/app/public:ro
       - ./front/index.html:/app/index.html:ro
       - ./front/vite.config.ts:/app/vite.config.ts:ro
 

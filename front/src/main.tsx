@@ -36,3 +36,16 @@ createRoot(raiz).render(
     </BrowserRouter>
   </StrictMode>,
 );
+
+// O service worker do aviso da véspera (ADR 0019). Registrado aqui, e não num
+// <script> no HTML, porque a CSP só aceita script de arquivo da própria
+// origem. Registrar só põe o worker no ar: inscrever-se no aviso é um toque
+// do dirigente em Meu campo, que é quando o navegador pede a permissão.
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/sw.js").catch(() => {
+      // Sem o worker, o Mii funciona igual; só o aviso fica indisponível, e a
+      // tela Meu campo diz isso.
+    });
+  });
+}

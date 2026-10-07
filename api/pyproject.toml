@@ -65,6 +65,13 @@ plugins = ["pydantic.mypy"]
 pretty = true
 show_error_codes = true
 
+# As duas bibliotecas do Web Push (ADR 0019) nao trazem anotacao de tipo.
+# Sem isto, o strict recusa o import; com isto, o que vem delas e `Any`, e a
+# tipagem do Mii continua conferida da fronteira para dentro.
+[[tool.mypy.overrides]]
+module = ["http_ece", "py_vapid"]
+ignore_missing_imports = true
+
 # =====================================================================
 # pytest -- testes
 # =====================================================================

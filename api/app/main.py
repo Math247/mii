@@ -22,6 +22,7 @@ from .cabecalhos import instalar_cabecalhos
 from .config import config
 from .respostas import sobrecarregado
 from .rotas_ausencias import roteador as roteador_ausencias
+from .rotas_avisos import roteador as roteador_avisos
 from .rotas_campo import roteador as roteador_campo
 from .rotas_campo import roteador_da_campanha, roteador_da_visita
 from .rotas_designacoes import roteador as roteador_designacoes
@@ -116,6 +117,7 @@ app.include_router(roteador_territorio)
 app.include_router(roteador_campo)
 app.include_router(roteador_fotos)
 app.include_router(roteador_meu_campo)
+app.include_router(roteador_avisos)
 app.include_router(roteador_da_campanha)
 app.include_router(roteador_da_visita)
 
@@ -320,6 +322,10 @@ def pronto() -> dict[str, str]:
     return {"status": "ok"}
 
 
+# Os arquivos que o navegador precisa reler a cada visita (ver abaixo).
+SEM_CACHE = frozenset({"sw.js", "manifest.webmanifest"})
+
+
 def servir_o_front(aplicacao: FastAPI, pasta: Path) -> None:
     """Faz a API entregar o build do front, para haver uma origem só.
 
@@ -331,6 +337,16 @@ def servir_o_front(aplicacao: FastAPI, pasta: Path) -> None:
     É registrado por último, de propósito: as rotas da API vêm antes e
     têm precedência. Um caminho sob `/api` que não existe continua sendo
     404 em JSON, e não a tela inicial.
+
+    Duas exceções para o app instalável (ADR 0019):
+
+    - **Arquivo que falta é 404.** Um caminho com extensão (`/sw.js`,
+      `/icone.png`) é um arquivo, e não uma rota do React. Devolver o
+      `index.html` no lugar dele faria o registro do service worker falhar
+      em silêncio, por tipo errado, em vez de dizer que o arquivo sumiu.
+    - **O service worker e o manifesto não ficam em cache.** É o navegador
+      quem confere se o `sw.js` mudou; se o Cloudflare guardasse uma cópia
+      velha, a versão nova nunca chegaria aos celulares.
     """
     raiz = pasta.resolve()
     index = raiz / "index.html"
@@ -343,7 +359,11 @@ def servir_o_front(aplicacao: FastAPI, pasta: Path) -> None:
         # `is_relative_to` barra `..` na URL: o arquivo precisa estar
         # dentro da pasta do build.
         if candidato.is_file() and candidato.is_relative_to(raiz):
+            if caminho in SEM_CACHE:
+                return FileResponse(candidato, headers={"Cache-Control": "no-cache"})
             return FileResponse(candidato)
+        if "." in caminho.rsplit("/", 1)[-1]:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
         return FileResponse(index)
 
 

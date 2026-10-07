@@ -1344,6 +1344,109 @@ de backup local, que o script de backup já limpa depois de 7 dias.
   **transparência de certificado**, que avisa por e-mail quando alguém emite um
   certificado para o domínio.
 
+## O aviso da véspera
+
+Às 20h, o Mii avisa no celular de cada dirigente qual território ele dirige no dia
+seguinte (ADR 0019). O aviso é Web Push, sem serviço pago: o próprio servidor
+manda, pelo serviço de notificação do Google (Android) ou da Apple (iPhone). Faça
+estes passos **depois** do deploy da versão que traz o aviso, porque é a migração
+que cria as tabelas.
+
+**1. As chaves, no servidor Mii.** O Mii se identifica para os serviços de
+notificação com um par de chaves, gerado uma vez só. A privada assina cada envio
+e nunca sai do servidor; a pública vai para o celular quando o dirigente ativa o
+aviso. Troque `SEU-EMAIL` por um e-mail seu. É o contato que os serviços usam se
+o Mii abusar.
+
+```
+cd ~/mii
+echo >> .env
+docker compose -f docker-compose.producao.yml run --rm --no-deps app \
+  python -m app.avisos chaves >> .env
+echo 'MII_VAPID_CONTATO=mailto:SEU-EMAIL' >> .env
+grep -c MII_VAPID .env
+docker compose -f docker-compose.producao.yml up -d
+```
+
+O `grep` tem de responder `3`, e o `up -d` recria o container com as variáveis
+novas. **Trocar as chaves depois invalida todas as inscrições**: cada celular
+teria de ativar o aviso de novo.
+
+**2. No celular.** Abra `miiracle.com.br`, entre e vá em **Meu campo**, que só
+aparece para quem tem a marca de dirigente. No fim da tela, toque em **Receber
+aviso na véspera** e aceite a permissão.
+
+No **iPhone**, antes disso: toque em Compartilhar, depois em **Adicionar à Tela de
+Início**, e abra o Mii pelo ícone. Fora disso, o iPhone não recebe notificação de
+site; é regra da Apple, a partir do iOS 16.4.
+
+**3. No navegador (healthchecks.io):** crie o check `mii-aviso`, com **Period** de
+1 dia e **Grace Time** de 2 horas. Copie a *ping URL*.
+
+**4. No servidor Mii**, guarde a URL e teste com uma data em que você dirige
+(troque `AAAA-MM-DD`). Com data explícita, o comando manda a qualquer hora:
+
+```
+cd ~/mii
+umask 077
+read -r -p "Cole a ping URL do mii-aviso e dê Enter: " URL
+printf '%s\n' "$URL" > ~/mii-dados/aviso.ping-url; unset URL
+COMPOSE_FILE=docker-compose.producao.yml scripts/avisar-vespera.sh --data AAAA-MM-DD
+```
+
+Tem de imprimir `AAAA-MM-DD: 1 avisado(s), 0 sem entrega, 0 inscrição(ões)
+removida(s).`. A notificação chega no celular e o check fica verde.
+
+Rodar de novo com a mesma data responde `0 avisado(s)`: o Mii guarda quem já foi
+avisado e não repete. Se a resposta for `0 avisado(s)` logo na primeira vez,
+confira em Meu campo se a data mostra você dirigindo.
+
+**5. Agendar, no servidor Mii** (troque `SEU-USUARIO`):
+
+```
+sudo tee /etc/systemd/system/mii-aviso.service <<'FIM'
+[Unit]
+Description=Aviso da vespera do Mii
+After=docker.service
+
+[Service]
+Type=oneshot
+User=SEU-USUARIO
+WorkingDirectory=/home/SEU-USUARIO/mii
+Environment=COMPOSE_FILE=docker-compose.producao.yml
+ExecStart=/home/SEU-USUARIO/mii/scripts/avisar-vespera.sh
+FIM
+sudo tee /etc/systemd/system/mii-aviso.timer <<'FIM'
+[Unit]
+Description=Aviso da vespera do Mii, todo dia as 20h
+
+[Timer]
+OnCalendar=*-*-* 20:00:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+FIM
+sudo systemctl daemon-reload
+sudo systemctl enable --now mii-aviso.timer
+systemctl list-timers mii-aviso.timer --no-pager
+```
+
+O `list-timers` mostra a próxima execução às 20h. O horário é o do servidor;
+confira com `timedatectl` que ele está em `America/Sao_Paulo`.
+
+O `Persistent=true` faz o aviso sair ao ligar o notebook, se ele estava desligado
+às 20h. Mesmo assim, o comando só manda entre 18h e 23h, para não acordar ninguém
+quando o notebook liga de madrugada.
+
+**Quando o check ficar vermelho**, o e-mail traz a saída do comando:
+
+- `Aviso desligado`: faltam as chaves no `.env` (volte ao passo 1).
+- `N sem entrega`: um serviço de notificação recusou o envio. O motivo está em
+  `docker compose -f docker-compose.producao.yml logs app`.
+- `inscrição(ões) removida(s)`: o celular desinstalou o Mii ou tirou a
+  permissão. Não é erro; aquele dirigente só precisa ativar o aviso de novo.
+
 ## Subir uma versão nova
 
 A cada versão do Mii que chega à `main`, o servidor se atualiza com **um
