@@ -964,6 +964,24 @@ describe("o dia em que o dirigente pega o território", () => {
     });
   });
 
+  it("o próximo território, proposto depois do Terminou, sai na vez seguinte do dia", async () => {
+    // Terminar a quarta numa quarta: o novo território sai na quarta seguinte, e
+    // não nessa mesma.
+    campo = COM_ATRIBUICAO;
+    respostaDoFeito = () => {
+      campo = { ...campo, atribuicoes: [] };
+      return json({ precisam_de_territorio: [] }, 201);
+    };
+    abrir();
+    const usuario = userEvent.setup();
+    await usuario.click(await screen.findByRole("button", { name: /Terminou/ }));
+    expect(await screen.findByLabelText(/Pegou em/)).toHaveValue("2026-10-14");
+    await usuario.click(screen.getByRole("button", { name: "Salvar semana" }));
+    expect(pedidosDe("/api/campo/atribuicoes")[0]?.corpo).toMatchObject({
+      data: "2026-10-14",
+    });
+  });
+
   it("terminar antes de o território ser pego avisa, e não bloqueia", async () => {
     campo = COM_ATRIBUICAO; // pego em 2026-10-01
     abrir();
