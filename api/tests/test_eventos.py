@@ -41,7 +41,13 @@ def test_grava_lista_troca_e_apaga(cliente: TestClient, administrador: None) -> 
     assert r.status_code == 200
     lista = cliente.get(f"/api/eventos?de={QUARTA}&ate={OUTRA_QUARTA}").json()
     assert lista == [
-        {"semana": QUARTA, "tipo": "muda_dia", "dia": "2097-03-04", "descricao": None}
+        {
+            "semana": QUARTA,
+            "tipo": "muda_dia",
+            "dia": "2097-03-04",
+            "descricao": None,
+            "visita": False,
+        }
     ]
     r = _put(cliente, QUARTA, tipo="sem_reuniao", descricao="  Visita  ")
     assert r.json()["descricao"] == "Visita" and r.json()["dia"] is None
@@ -114,3 +120,14 @@ def test_sem_reuniao_numa_semana_com_partes_e_409(
 def test_intervalo_enorme_e_recusado(cliente: TestClient, administrador: None) -> None:
     r = cliente.get("/api/eventos?de=2000-01-01&ate=2100-01-01")
     assert r.status_code == 422
+
+
+def test_a_marca_de_visita_se_grava_e_volta_ao_trocar_sem_ela(
+    cliente: TestClient, administrador: None
+) -> None:
+    r = _put(cliente, QUARTA, tipo="muda_dia", dia="2097-03-05", visita=True)
+    assert r.status_code == 200 and r.json()["visita"] is True
+    lista = cliente.get(f"/api/eventos?de={QUARTA}&ate={QUARTA}").json()
+    assert lista[0]["visita"] is True
+    # Trocar o evento sem a marca a tira: a marca é parte do que o evento diz.
+    assert _put(cliente, QUARTA, tipo="sem_reuniao").json()["visita"] is False

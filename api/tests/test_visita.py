@@ -1,14 +1,19 @@
-"""A semana da visita do superintendente: ligar, pausar, desligar.
+"""A semana da visita do superintendente: liga pelo evento, pausa, encerra.
 
-Tudo no cenário isolado do `conftest.py`: o que o campo e a visita gravam vai para
-uma transação que nunca confirma.
+Não há rota para ligar (ADR 0015): os testes ligam por `visita.iniciar`, o mesmo que o
+evento chama, e o ligar sozinho tem os seus testes mais abaixo. Tudo no cenário isolado
+do `conftest.py`: o que o campo e a visita gravam vai para uma transação que nunca
+confirma.
 """
 
+import datetime
 from typing import Any
 
 import pytest
 from conftest import DOMINGO, QUARTA, Cenario, csrf
 from fastapi.testclient import TestClient
+
+from app import visita as modulo_visita
 
 SEMANA_ANTES = "2097-02-27"  # uma quarta, a anterior à QUARTA
 
@@ -25,15 +30,12 @@ def _marcar(cenario: Cenario, quem: int | None) -> None:
             )
 
 
-def _ligar(cenario: Cenario, **corpo: Any) -> Any:
-    # Por padrão, o superintendente é o primeiro dirigente de teste.
-    if "marcar" not in corpo:
+def _ligar(cenario: Cenario, inicio: str = QUARTA, marcar: bool = True) -> None:
+    """Liga a visita como o evento a liga (na transação isolada). Por padrão, o
+    superintendente é o primeiro dirigente de teste."""
+    if marcar:
         _marcar(cenario, cenario.a)
-    corpo.pop("marcar", None)
-    corpo = {"inicio": QUARTA, "pausar": False} | corpo
-    return cenario.cliente.post(
-        "/api/campo/visita", json=corpo, headers=csrf(cenario.cliente)
-    )
+    modulo_visita.iniciar(datetime.date.fromisoformat(inicio))
 
 
 def _desligar(cenario: Cenario, data: str = DOMINGO) -> Any:
@@ -57,8 +59,7 @@ def test_sem_visita_o_estado_diz_nulo_e_nada_pausado(cenario: Cenario) -> None:
 
 @pytest.mark.banco
 def test_ligar_com_a_visita_aparece_no_estado(cenario: Cenario) -> None:
-    r = _ligar(cenario)
-    assert r.status_code == 201, r.text
+    _ligar(cenario)
     visita = cenario.estado()["visita"]
     assert visita["superintendente_id"] == cenario.a
     assert visita["inicio"] == QUARTA
@@ -71,7 +72,7 @@ def test_ligar_pausando_tira_o_que_estava_em_maos_e_guarda_o_inicio(
 ) -> None:
     t = cenario.t
     cenario.atribuir(cenario.quarta, t[0], SEMANA_ANTES)
-    assert _ligar(cenario, pausar=True).status_code == 201
+    _ligar(cenario)
     e = cenario.estado()
     assert e["atribuicoes"] == []
     assert _pausadas(cenario) == [t[0]]
@@ -84,7 +85,7 @@ def test_ligar_pausando_tira_o_que_estava_em_maos_e_guarda_o_inicio(
 def test_desligar_devolve_o_pausado_com_o_mesmo_inicio(cenario: Cenario) -> None:
     t = cenario.t
     cenario.atribuir(cenario.quarta, t[0], SEMANA_ANTES)
-    _ligar(cenario, pausar=True)
+    _ligar(cenario)
     assert _desligar(cenario).status_code == 204
     e = cenario.estado()
     assert e["visita"] is None
@@ -94,26 +95,17 @@ def test_desligar_devolve_o_pausado_com_o_mesmo_inicio(cenario: Cenario) -> None
 
 
 @pytest.mark.banco
-def test_ligar_sem_pausar_com_algo_em_maos_e_recusado(cenario: Cenario) -> None:
-    cenario.atribuir(cenario.quarta, cenario.t[0])
-    r = _ligar(cenario, pausar=False)
-    assert (r.status_code, r.json()["detail"]) == (409, "ainda_ha_em_maos")
-    assert cenario.estado()["visita"] is None
-    assert cenario.maos() == {cenario.t[0]: (3, 1)}
-
-
-@pytest.mark.banco
 def test_so_ha_uma_visita_por_vez(cenario: Cenario) -> None:
-    assert _ligar(cenario).status_code == 201
-    r = _ligar(cenario)
-    assert (r.status_code, r.json()["detail"]) == (409, "visita_em_andamento")
+    _ligar(cenario)
+    with pytest.raises(modulo_visita.VisitaEmAndamento):
+        _ligar(cenario)
 
 
 @pytest.mark.banco
 def test_sem_superintendente_marcado_nao_liga(cenario: Cenario) -> None:
     _marcar(cenario, None)
-    r = _ligar(cenario, marcar=False)
-    assert (r.status_code, r.json()["detail"]) == (409, "sem_superintendente")
+    with pytest.raises(modulo_visita.SemSuperintendente):
+        _ligar(cenario, marcar=False)
     assert cenario.estado()["visita"] is None
 
 
@@ -123,15 +115,15 @@ def test_superintendente_desativado_nao_conta(cenario: Cenario) -> None:
     with cenario.conn.cursor() as cursor:
         cursor.execute("UPDATE pessoa SET ativa = false WHERE id = %s", (cenario.a,))
     assert cenario.estado()["superintendente"] is None
-    r = _ligar(cenario, marcar=False)
-    assert (r.status_code, r.json()["detail"]) == (409, "sem_superintendente")
+    with pytest.raises(modulo_visita.SemSuperintendente):
+        _ligar(cenario, marcar=False)
 
 
 @pytest.mark.banco
 def test_o_superintendente_da_visita_e_o_marcado_no_cadastro(cenario: Cenario) -> None:
     _marcar(cenario, cenario.b)
     assert cenario.estado()["superintendente"]["id"] == cenario.b
-    assert _ligar(cenario, marcar=False).status_code == 201
+    _ligar(cenario, marcar=False)
     assert cenario.estado()["visita"]["superintendente_id"] == cenario.b
     # Mudar a marca depois não troca o superintendente de uma visita em andamento.
     _marcar(cenario, cenario.a)
@@ -204,7 +196,7 @@ def test_desligar_fecha_o_da_visita_como_interrompida_e_a_fila_nao_muda(
 ) -> None:
     t = cenario.t
     cenario.atribuir(cenario.quarta, t[0], SEMANA_ANTES)
-    _ligar(cenario, pausar=True)
+    _ligar(cenario)
     cenario.atribuir(cenario.quarta, t[1], QUARTA, acrescentar=True)
     fila_antes = cenario.fila()
     assert _desligar(cenario).status_code == 204
@@ -227,25 +219,109 @@ def test_desligar_fecha_o_da_visita_como_interrompida_e_a_fila_nao_muda(
 @pytest.mark.banco
 def test_o_pausado_nao_atrapalha_a_visita_nem_a_proposta(cenario: Cenario) -> None:
     t = cenario.t
-    cenario.atribuir(cenario.quarta, t[0])
-    _ligar(cenario, pausar=True)
+    cenario.atribuir(cenario.quarta, t[0], SEMANA_ANTES)
+    _ligar(cenario)
     r = cenario.cliente.get("/api/campo/propostas", params={"saidas": [cenario.quarta]})
     # O t[0], pausado, não está em mãos: volta a ser o primeiro da fila.
     assert r.json()["propostas"][0]["territorio_id"] == t[0]
 
 
 @pytest.mark.banco
-def test_quem_so_consulta_nao_liga_nem_desliga(
-    cliente: TestClient, consulta: None
+def test_quem_so_consulta_nao_encerra(cliente: TestClient, consulta: None) -> None:
+    r = cliente.post(
+        "/api/campo/visita/encerrar", json={"data": DOMINGO}, headers=csrf(cliente)
+    )
+    assert r.status_code == 403
+    # Não existe rota para ligar: a visita liga pelo evento.
+    r = cliente.post(
+        "/api/campo/visita",
+        json={"inicio": QUARTA, "pausar": False},
+        headers=csrf(cliente),
+    )
+    assert r.status_code in (404, 405)
+
+
+def _evento_de_visita(
+    cenario: Cenario, desvio_em_semanas: int = 0, visita: bool = True
+) -> str:
+    """Põe, na transação isolada, o evento da semana de hoje (ou de outra).
+
+    Devolve a segunda-feira dessa semana.
+    """
+    with cenario.conn.cursor() as cursor:
+        cursor.execute(
+            "INSERT INTO evento (semana, tipo, descricao, visita)"
+            " VALUES (date_trunc('week', CURRENT_DATE)::date + 2 + %s,"
+            " 'sem_reuniao', NULL, %s)"
+            " ON CONFLICT (semana) DO UPDATE SET visita = EXCLUDED.visita"
+            " RETURNING semana - 2",
+            (7 * desvio_em_semanas, visita),
+        )
+        linha = cursor.fetchone()
+    assert linha is not None
+    return str(linha[0])
+
+
+@pytest.mark.banco
+def test_a_visita_cadastrada_em_eventos_liga_sozinha_na_semana_dela(
+    cenario: Cenario,
 ) -> None:
-    corpo = {"inicio": QUARTA, "pausar": False}
-    assert (
-        cliente.post("/api/campo/visita", json=corpo, headers=csrf(cliente)).status_code
-        == 403
-    )
-    assert (
-        cliente.post(
-            "/api/campo/visita/encerrar", json={"data": DOMINGO}, headers=csrf(cliente)
-        ).status_code
-        == 403
-    )
+    segunda = _evento_de_visita(cenario)
+    _marcar(cenario, cenario.a)
+    cenario.atribuir(cenario.quarta, cenario.t[0], "2020-01-01")
+
+    visita = cenario.estado()["visita"]
+    assert visita is not None
+    assert visita["inicio"] == segunda
+    assert visita["superintendente_id"] == cenario.a
+    # O que estava em mãos ficou pausado, como no padrão de quem liga à mão.
+    assert cenario.maos() == {}
+    assert _pausadas(cenario) == [cenario.t[0]]
+
+
+@pytest.mark.banco
+def test_sem_superintendente_marcado_a_visita_nao_liga(cenario: Cenario) -> None:
+    _evento_de_visita(cenario)
+    _marcar(cenario, None)
+    assert cenario.estado()["visita"] is None
+
+
+@pytest.mark.banco
+def test_evento_sem_a_marca_ou_de_outra_semana_nao_liga(cenario: Cenario) -> None:
+    _marcar(cenario, cenario.a)
+    _evento_de_visita(cenario, visita=False)
+    assert cenario.estado()["visita"] is None
+    _evento_de_visita(cenario, desvio_em_semanas=1)
+    assert cenario.estado()["visita"] is None
+
+
+@pytest.mark.banco
+def test_encerrada_a_mao_a_visita_da_semana_nao_liga_de_novo(cenario: Cenario) -> None:
+    _evento_de_visita(cenario)
+    _marcar(cenario, cenario.a)
+    assert cenario.estado()["visita"] is not None
+    assert _desligar(cenario).status_code == 204
+    assert cenario.estado()["visita"] is None
+    assert cenario.estado()["visita"] is None
+
+
+@pytest.mark.banco
+def test_ler_o_estado_nao_liga_uma_segunda_visita_por_cima_da_ligada_a_mao(
+    cenario: Cenario,
+) -> None:
+    _evento_de_visita(cenario)
+    _marcar(cenario, cenario.a)
+    _ligar(cenario)
+    primeiro = cenario.estado()["visita"]
+    assert cenario.estado()["visita"] == primeiro
+
+
+@pytest.mark.banco
+def test_ao_ligar_so_pausa_o_que_comecou_antes_da_visita(cenario: Cenario) -> None:
+    t = cenario.t
+    # t[0] vinha de antes; t[3] o dono já preencheu para a própria semana da visita.
+    cenario.atribuir(cenario.quarta, t[0], SEMANA_ANTES)
+    cenario.atribuir(cenario.quarta, t[3], QUARTA, acrescentar=True)
+    _ligar(cenario, inicio=QUARTA)
+    assert _pausadas(cenario) == [t[0]]
+    assert set(cenario.maos()) == {t[3]}

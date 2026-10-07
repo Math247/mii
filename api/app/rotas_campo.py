@@ -10,10 +10,15 @@
 - `POST /api/campo/feitos`: o dirigente terminou um território.
 - `PUT` e `DELETE /api/campo/feitos/{id}`: corrige ou apaga um território já
   registrado.
-- `POST /api/campo/visita` e `/visita/encerrar`: liga e desliga a semana da visita do
-  superintendente (ADR 0012).
+- `POST /api/campo/visita/encerrar`: encerra a semana da visita, em Fechar a semana
+  (ADR 0016). Ela liga sozinha, pelo evento (ADR 0015).
 - `POST /api/campo/atribuicoes`: dá um território a uma saída (substituindo o
   que ela tinha, trocando só um, ou acrescentando: `no_lugar_de`, `acrescentar`).
+- `POST /api/campo/atribuicoes/{id}/liberar`: o território volta para a fila sem
+  contar como feito (Fechar a semana, ADR 0016).
+- `POST /api/campo/atribuicoes/{id}/pausar` e `POST /api/campo/pausadas/retomar`: põe um
+  território em espera para a visita e devolve o que esperava (Fechar a semana).
+- `PUT /api/campo/semanas-fechadas/{segunda}`: marca a semana como fechada.
 - `PUT` e `DELETE /api/campo/sem-saida/{data}/{posicao}`: marca ou desmarca que a
   saída não acontece naquela semana.
 
@@ -30,7 +35,7 @@ from fastapi import APIRouter, Depends, HTTPException, Path, Query, Response, st
 from pydantic import BaseModel, Field, model_validator
 from pydantic_core import PydanticCustomError
 
-from . import campanha, campo, visita
+from . import campanha, campo, escala, visita
 from .dependencias import ExigeCsrf, ExigeEscritaDoTerritorio, UsuarioAtual
 from .respostas import recusa
 from .territorios import NaoEDirigente, TerritorioInvalido
@@ -106,10 +111,14 @@ class EstadoResposta(BaseModel):
     sem_saida: list[SemSaidaResposta]
     # O que está pausado para a visita (aberto, mas o campo o ignora até ela acabar).
     pausadas: list[AtribuicaoResposta]
+    # As segundas das semanas que o dono fechou (as últimas oito).
+    semanas_fechadas: list[datetime.date]
 
 
 @roteador.get("")
 def ver(_: UsuarioAtual) -> EstadoResposta:
+    # Na semana de uma visita cadastrada em Eventos, ela liga sozinha (ADR 0015).
+    visita.ligar_a_da_semana()
     e = campo.estado()
     c = campanha.atual()
     v = visita.atual()
@@ -164,6 +173,7 @@ def ver(_: UsuarioAtual) -> EstadoResposta:
             )
             for a in e.pausadas
         ],
+        semanas_fechadas=e.semanas_fechadas,
     )
 
 
@@ -426,6 +436,60 @@ def atribuir(
     return AtribuicaoFeita(id=r.id, avisos=r.avisos)
 
 
+class DadosDaLiberacao(BaseModel):
+    # O dia em que o território volta para a fila.
+    data: Data
+
+
+@roteador.post(
+    "/atribuicoes/{atribuicao_id}/liberar", status_code=status.HTTP_204_NO_CONTENT
+)
+def liberar(
+    atribuicao_id: Annotated[int, Path(gt=0)],
+    dados: DadosDaLiberacao,
+    _: ExigeEscritaDoTerritorio,
+    __: ExigeCsrf,
+) -> None:
+    """O território volta para a fila sem contar como feito (Fechar a semana)."""
+    try:
+        campo.liberar(atribuicao_id, dados.data)
+    except campo.AtribuicaoInvalida as erro:
+        raise recusa("atribuicao_invalida") from erro
+
+
+@roteador.post(
+    "/atribuicoes/{atribuicao_id}/pausar", status_code=status.HTTP_204_NO_CONTENT
+)
+def pausar(
+    atribuicao_id: Annotated[int, Path(gt=0)],
+    _: ExigeEscritaDoTerritorio,
+    __: ExigeCsrf,
+) -> None:
+    """O território espera pela visita e volta depois dela (Fechar a semana)."""
+    try:
+        campo.pausar(atribuicao_id)
+    except campo.AtribuicaoInvalida as erro:
+        raise recusa("atribuicao_invalida") from erro
+
+
+@roteador.post("/pausadas/retomar", status_code=status.HTTP_204_NO_CONTENT)
+def retomar_pausadas(_: ExigeEscritaDoTerritorio, __: ExigeCsrf) -> None:
+    """O que esperava pela visita volta para as saídas (Fechar a semana da visita)."""
+    campo.retomar_pausadas()
+
+
+@roteador.put("/semanas-fechadas/{segunda}", status_code=status.HTTP_204_NO_CONTENT)
+def fechar_semana(
+    segunda: Annotated[datetime.date, Path(ge=PRIMEIRA_DATA, le=ULTIMA_DATA)],
+    _: ExigeEscritaDoTerritorio,
+    __: ExigeCsrf,
+) -> None:
+    """Marca a semana como fechada: o aviso de semana em aberto deixa de aparecer."""
+    if segunda.isoweekday() != 1:
+        raise recusa("semana_nao_e_segunda")
+    campo.fechar_semana(segunda)
+
+
 @roteador.put("/sem-saida/{data}/{posicao}", status_code=status.HTTP_204_NO_CONTENT)
 def marcar_sem_saida(
     data: Annotated[datetime.date, Path(ge=PRIMEIRA_DATA, le=ULTIMA_DATA)],
@@ -448,6 +512,87 @@ def desmarcar_sem_saida(
     __: ExigeCsrf,
 ) -> None:
     campo.desmarcar_sem_saida(data, posicao)
+
+
+# ---------------------------------------------------------------------
+# A escala (o calendário)
+# ---------------------------------------------------------------------
+
+
+class DaEscalaResposta(BaseModel):
+    data: datetime.date
+    posicao: int
+    dirigente_id: int | None
+    saida_id: int | None
+
+
+class DoLugarResposta(BaseModel):
+    atribuicao_id: int
+    territorio_id: int
+    data: datetime.date
+    posicao: int
+    saida_id: int | None
+    em_maos: bool
+
+
+class CalendarioResposta(BaseModel):
+    escala: list[DaEscalaResposta]
+    sem_saida: list[SemSaidaResposta]
+    territorios: list[DoLugarResposta]
+    # As segundas das semanas com visita do superintendente, marcadas em Eventos.
+    semanas_de_visita: list[datetime.date]
+
+
+class DadosDaEscala(BaseModel):
+    # Os dois vazios apagam a escala do lugar.
+    dirigente_id: int | None = None
+    saida_id: int | None = None
+
+
+@roteador.get("/escala")
+def calendario(
+    _: UsuarioAtual,
+    de: Annotated[datetime.date, Query(ge=PRIMEIRA_DATA, le=ULTIMA_DATA)],
+    ate: Annotated[datetime.date, Query(ge=PRIMEIRA_DATA, le=ULTIMA_DATA)],
+) -> CalendarioResposta:
+    """A escala, o "sem saída" e os territórios de cada lugar, de `de` a `ate`."""
+    try:
+        c = escala.listar(de, ate)
+    except escala.IntervaloInvalido as erro:
+        raise recusa("intervalo_invalido") from erro
+    return CalendarioResposta(
+        escala=[DaEscalaResposta(**vars(e)) for e in c.escala],
+        sem_saida=[SemSaidaResposta(data=d, posicao=p) for d, p in c.sem_saida],
+        territorios=[DoLugarResposta(**vars(t)) for t in c.territorios],
+        semanas_de_visita=c.semanas_de_visita,
+    )
+
+
+@roteador.put("/escala/{data}/{posicao}", status_code=status.HTTP_204_NO_CONTENT)
+def gravar_escala(
+    data: Annotated[datetime.date, Path(ge=PRIMEIRA_DATA, le=ULTIMA_DATA)],
+    posicao: Annotated[int, Path(ge=1, le=9)],
+    dados: DadosDaEscala,
+    _: ExigeEscritaDoTerritorio,
+    __: ExigeCsrf,
+) -> None:
+    """Diz quem dirige e qual a casa do lugar naquela data."""
+    try:
+        escala.gravar(data, posicao, dados.dirigente_id, dados.saida_id)
+    except campo.SaidaInvalida as erro:
+        raise recusa("saida_invalida") from erro
+    except NaoEDirigente as erro:
+        raise recusa("nao_e_dirigente") from erro
+
+
+@roteador.delete("/escala/{data}/{posicao}", status_code=status.HTTP_204_NO_CONTENT)
+def apagar_escala(
+    data: Annotated[datetime.date, Path(ge=PRIMEIRA_DATA, le=ULTIMA_DATA)],
+    posicao: Annotated[int, Path(ge=1, le=9)],
+    _: ExigeEscritaDoTerritorio,
+    __: ExigeCsrf,
+) -> None:
+    escala.apagar(data, posicao)
 
 
 # ---------------------------------------------------------------------
@@ -506,27 +651,6 @@ def encerrar_campanha(
 roteador_da_visita = APIRouter(
     prefix="/api/campo/visita", tags=["campo"], dependencies=[Depends(_sem_cache)]
 )
-
-
-class NovaVisita(BaseModel):
-    inicio: Data
-    # O que está em mãos fica pausado até a visita acabar. Sem isso, a tela já
-    # terminou tudo, e sobrar território em mãos é recusado.
-    pausar: bool = False
-
-
-@roteador_da_visita.post("", status_code=status.HTTP_201_CREATED)
-def iniciar_visita(
-    dados: NovaVisita, _: ExigeEscritaDoTerritorio, __: ExigeCsrf
-) -> None:
-    try:
-        visita.iniciar(dados.inicio, dados.pausar)
-    except visita.VisitaEmAndamento as erro:
-        raise recusa("visita_em_andamento", status.HTTP_409_CONFLICT) from erro
-    except visita.AindaHaEmMaos as erro:
-        raise recusa("ainda_ha_em_maos", status.HTTP_409_CONFLICT) from erro
-    except visita.SemSuperintendente as erro:
-        raise recusa("sem_superintendente", status.HTTP_409_CONFLICT) from erro
 
 
 class EncerramentoDaVisita(BaseModel):

@@ -465,13 +465,36 @@ requisitos em docs/requisitos-do-territorio.md)*
       ("Semana do dia 05/10/2026", a segunda, com setas), e a data de cada lugar é a segunda
       mais o dia dele; o mesmo vale para "Sem saída" e para a Mensagem de segunda. O
       campo "Pegou em" saiu do cartão; o "Terminou" escolhe o dia da semana e manda o
-      `atribuicao_id` (qual atribuição fecha); o próximo sai no mesmo dia da semana
-      seguinte
+      `atribuicao_id` (qual atribuição fecha; hoje dentro de Fechar a semana, ADR 0016)
     - **Relatório** (aba ao lado de Fila): um cartão por território ativo,
       Mês ou 6 meses, com quem fez, quando pegou e quando entregou;
       pelo próprio relatório se corrige ou se apaga um registro (Editar, Apagar). O
       "pegou" é o dia em que o dirigente sai ao campo, ligado ao feito por
       `territorio_feito.atribuicao_id`
+    - **Calendário e escala do campo** (09/10/2026, ADR 0014): uma aba ao lado de Fila e
+      Relatório onde o dono diz, **por data**, quem dirige cada saída, a casa do domingo e
+      se a saída acontece (`escala_do_campo`, por data e posição; o "sem saída" segue em
+      `lugar_sem_saida`). A mensagem de segunda e o "Terminou" leem a escala: sem ela, os
+      dirigentes fixos (a terça traz os dois); com dois fixos e nenhuma escala, o
+      "Terminou" pergunta quem dirigiu. Saem da Fila o seletor de casa e o botão "Sem
+      saída", e da mensagem os seletores "Quem dirige"
+    - **A visita vem dos Eventos** (09/10/2026, ADR 0015): o evento tem a marca
+      `visita` (caixa em Eventos). Na semana dele a visita **liga sozinha** e pausa o que
+      estava em mãos (a primeira leitura de `GET /api/campo` a liga; encerrada, não liga
+      de novo). **Não há chave** de ligar nem de desligar (o dono não quer): ela acaba em
+      Fechar a semana. O Calendário e a mensagem de segunda usam o superintendente nessas
+      semanas, mesmo antes de ligar
+    - **Fechar a semana** (09/10/2026, ADR 0016): um passo no fim da semana do campo, em que
+      o dono diz de cada território em mãos se **continua** (o padrão), **terminou** (e em
+      que dia) ou **volta para a fila** (`POST /api/campo/atribuicoes/{id}/liberar`, sem
+      contar como feito). Substitui o "Terminou" por cartão e o encerrar da visita (que
+      acaba com a semana). Marca a semana (`semana_fechada`), vai para a seguinte e propõe
+      sozinho; um aviso lembra a semana anterior em aberto. **A semana seguinte só se
+      mostra com a atual fechada** (a de visita passa livre; as que já passaram andam
+      livres). "Volta para a fila" não é feito: sem registro, fila intacta. Antes da visita,
+      o fechamento não propõe e "Continua" fica pausado até depois dela; a semana marcada
+      como visita é à mão desde o evento e só mostra o que começou nela (o que continuava
+      é pausado no fechamento anterior e volta depois da visita)
 
 **No radar** *(pedidos do dono, sem fase definida)*
 

@@ -12,6 +12,7 @@ import { Estrutura } from "./componentes/Estrutura";
 import { TelaDeConvite } from "./componentes/TelaDeConvite";
 import { TelaDeLogin } from "./componentes/TelaDeLogin";
 import { CadastroDePartes } from "./telas/CadastroDePartes";
+import { CalendarioDoCampo } from "./telas/CalendarioDoCampo";
 import { Campanha } from "./telas/Campanha";
 import { Campo } from "./telas/Campo";
 import { DiasDeCampo } from "./telas/DiasDeCampo";
@@ -152,6 +153,10 @@ export function App() {
         <Route
           path="territorio/relatorio"
           element={<RelatorioDoCampo podeAlterar={podeAlterarOCampo} />}
+        />
+        <Route
+          path="territorio/calendario"
+          element={<CalendarioDoCampo podeAlterar={podeAlterarOCampo} />}
         />
         <Route path="campo" element={<Navigate to="/campo/territorios" replace />} />
         <Route

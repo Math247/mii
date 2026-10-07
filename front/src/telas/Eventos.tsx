@@ -37,6 +37,7 @@ export function Eventos({ podeAlterar }: { podeAlterar: boolean }) {
   const [tipo, setTipo] = useState<TipoDeEvento>("muda_dia");
   const [dia, setDia] = useState("");
   const [descricao, setDescricao] = useState("");
+  const [visita, setVisita] = useState(false);
 
   const carregar = useCallback(async () => {
     try {
@@ -71,11 +72,13 @@ export function Eventos({ podeAlterar }: { podeAlterar: boolean }) {
         tipo,
         dia: tipo === "muda_dia" ? dia : null,
         descricao: descricao.trim() || null,
+        visita,
       });
       setAviso(`Evento gravado na semana de ${dataCurta(quarta)}.`);
       setData("");
       setDia("");
       setDescricao("");
+      setVisita(false);
       await carregar();
     } catch (falha) {
       setErro(
@@ -190,6 +193,22 @@ export function Eventos({ podeAlterar }: { podeAlterar: boolean }) {
               value={descricao}
               onChange={(e) => setDescricao(e.target.value)}
             />
+          </div>
+
+          <div className={campos.grupo}>
+            <label className={campos.rotulo} htmlFor="evento-visita">
+              <input
+                id="evento-visita"
+                type="checkbox"
+                checked={visita}
+                onChange={(e) => setVisita(e.target.checked)}
+              />{" "}
+              É a visita do superintendente
+            </label>
+            <p className={campos.apoio}>
+              Na segunda dessa semana o Território liga a semana da visita sozinho, e o
+              Calendário mostra o superintendente como dirigente.
+            </p>
           </div>
 
           <div className={botoes.acoes}>

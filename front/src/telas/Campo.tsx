@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Link } from "react-router";
 import { type Territorio, urlDaFoto } from "../api/cliente";
 import { hojeLocal } from "../ausencias";
@@ -7,8 +7,11 @@ import { Aviso } from "../componentes/Aviso";
 import { Cabecalho } from "../componentes/Cabecalho";
 import { SeletorDeSemana } from "../componentes/SeletorDeSemana";
 import { dataCurta } from "../datas";
+import botoes from "../estilos/botoes.module.css";
 import campos from "../estilos/formulario.module.css";
+import { somarDias } from "../eventos";
 import { segundaDaSemana } from "../mensagem";
+import { FecharASemana } from "./FecharASemana";
 import { FormularioFeito } from "./FormularioDeFeito";
 import lista from "./Irmas.module.css";
 import { MensagemDeSegunda } from "./MensagemDeSegunda";
@@ -16,6 +19,7 @@ import { SemanaDaVisita } from "./SemanaDaVisita";
 import { SemanaDoCampo } from "./SemanaDoCampo";
 import telas from "./telas.module.css";
 import { DIAS, useCampo } from "./useCampo";
+import { useEscala } from "./useEscala";
 
 // O que cada quadrado do mosaico quer dizer.
 const LEGENDA = [
@@ -60,6 +64,44 @@ export function Campo({ podeAlterar }: { podeAlterar: boolean }) {
   );
   const visita = campo?.visita ?? null;
   const segunda = visita ? segundaDaSemana(visita.inicio) : segundaEscolhida;
+  // Quem dirige e a casa de cada lugar nesta semana, montados no Calendário.
+  const { escala, semanaDeVisita, proximaDeVisita, pronta } = useEscala(segunda);
+  // Depois de Fechar a semana, a semana seguinte se preenche sozinha (uma vez por pedido).
+  const pedidos = useRef(0);
+  const [pedidoDePreencher, setPedidoDePreencher] = useState<{
+    id: number;
+    excluidos: number[];
+    resumo: string;
+  } | null>(null);
+
+  // O aviso de semana em aberto: a anterior já passou (há pouco), tem território em
+  // mãos e o dono ainda não a fechou. Um território que continua atravessa semanas,
+  // e por isso se olha o fechamento, e não só o que está em mãos.
+  const anterior = somarDias(segunda, -7);
+  const hoje = hojeLocal();
+  const semanaAnteriorEmAberto =
+    podeAlterar &&
+    visita === null &&
+    campo !== null &&
+    campo.atribuicoes.length > 0 &&
+    !(campo.semanas_fechadas ?? []).includes(anterior) &&
+    somarDias(anterior, 6) < hoje &&
+    somarDias(anterior, 6) >= somarDias(hoje, -28);
+
+  // A semana seguinte só se mostra depois de fechar a atual. Passa livre: o que já
+  // passou ou é a de hoje (semanas antigas nunca foram fechadas), e a semana da visita.
+  const proximaSegunda = somarDias(segunda, 7);
+  const proximaBloqueada =
+    proximaSegunda > segundaDaSemana(hoje) &&
+    !proximaDeVisita &&
+    !(campo?.semanas_fechadas ?? []).includes(segunda);
+
+  // Na semana da visita (marcada em Eventos, ligada ou não) só aparece o que começou nela:
+  // o que já estava em mãos espera, e volta na semana depois dela.
+  const campoDaSemana =
+    campo !== null && (visita !== null || semanaDeVisita)
+      ? { ...campo, atribuicoes: campo.atribuicoes.filter((a) => a.inicio >= segunda) }
+      : campo;
 
   const porId = new Map(territorios.map((t) => [t.id, t]));
   const fila = (campo?.fila ?? []).filter((n) => porId.has(n.territorio_id));
@@ -197,21 +239,32 @@ export function Campo({ podeAlterar }: { podeAlterar: boolean }) {
         segunda={segunda}
         aoMudar={setSegundaEscolhida}
         fixa={visita !== null}
+        proximaBloqueada={proximaBloqueada}
       />
+
+      {semanaAnteriorEmAberto && (
+        <section className={telas.cartao} aria-label="Semana anterior em aberto">
+          <p className={telas.apoio}>
+            A semana do dia {dataCurta(anterior)} ainda não foi fechada, e há{" "}
+            {campo?.atribuicoes.length}{" "}
+            {campo?.atribuicoes.length === 1 ? "território" : "territórios"} em mãos.
+            Feche-a para dizer o que continua, o que terminou e o que volta para a fila.
+          </p>
+          <button
+            type="button"
+            className={`${botoes.botao} ${botoes.secundario}`}
+            onClick={() => setSegundaEscolhida(anterior)}
+          >
+            Ir para a semana do dia {dataCurta(anterior)}
+          </button>
+        </section>
+      )}
 
       <SemanaDaVisita
         segunda={segunda}
         territorios={territorios}
-        dirigentes={dirigentes}
-        dias={dias}
         campo={campo}
-        podeAlterar={podeAlterar}
-        recarregar={carregar}
-        anunciar={(m) => {
-          setErro(null);
-          setRecado(m);
-        }}
-        falhar={setErro}
+        semanaDeVisita={semanaDeVisita}
       />
 
       <SemanaDoCampo
@@ -220,7 +273,11 @@ export function Campo({ podeAlterar }: { podeAlterar: boolean }) {
         dirigentes={dirigentes}
         dias={dias}
         saidas={saidas}
-        campo={campo}
+        campo={campoDaSemana}
+        escala={escala}
+        pedidoDePreencher={pedidoDePreencher}
+        escalaPronta={pronta}
+        semanaDeVisita={semanaDeVisita}
         podeAlterar={podeAlterar}
         recarregar={carregar}
         anunciar={(m) => {
@@ -230,13 +287,48 @@ export function Campo({ podeAlterar }: { podeAlterar: boolean }) {
         falhar={setErro}
       />
 
+      {podeAlterar && (
+        <FecharASemana
+          segunda={segunda}
+          territorios={territorios}
+          dirigentes={dirigentes}
+          dias={dias}
+          campo={campoDaSemana}
+          escala={escala}
+          proximaDeVisita={proximaDeVisita}
+          semanaDeVisita={semanaDeVisita}
+          recarregar={carregar}
+          falhar={setErro}
+          aoFechar={(voltaram, resumo, semProposta) => {
+            // A tela vai para a semana seguinte, que se preenche sozinha, a menos que
+            // seja a da visita, que se preenche à mão.
+            setSegundaEscolhida(somarDias(segunda, 7));
+            if (semProposta) {
+              setErro(null);
+              setRecado(
+                `${resumo} A semana seguinte é a da visita: escolha os territórios à mão.`,
+              );
+              return;
+            }
+            pedidos.current += 1;
+            setPedidoDePreencher({
+              id: pedidos.current,
+              excluidos: voltaram,
+              resumo,
+            });
+          }}
+        />
+      )}
+
       <MensagemDeSegunda
         segunda={segunda}
         territorios={todosOsTerritorios}
         dirigentes={dirigentes}
         dias={dias}
         saidas={saidas}
-        campo={campo}
+        campo={campoDaSemana}
+        escala={escala}
+        semanaDeVisita={semanaDeVisita}
         anunciar={(m) => {
           setErro(null);
           setRecado(m);

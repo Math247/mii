@@ -1,14 +1,14 @@
-"""A semana da visita do superintendente: um modo do campo que se liga e se desliga.
+"""A semana da visita do superintendente: um modo do campo, de uma só ativa por vez.
 
 Durante a visita o dono põe à mão os territórios que quiser em cada dia, sem a
-fila, e o dirigente de tudo é o superintendente (ADR 0012). Como a campanha, é
-uma chave de uma só ativa por vez, e nada acontece sozinho: o dono liga e desliga.
+fila, e o dirigente de tudo é o superintendente (ADR 0012). Ela **liga sozinha** na
+semana de um evento marcado como visita (ADR 0015) e acaba em "Fechar a semana"
+(ADR 0016): o dono não tem chave para ligar nem para desligar.
 
 Diferente da campanha, ela **mexe no que está em mãos**:
 
-- ao ligar, o que havia em mãos foi terminado (a tela registra cada feito antes) ou
-  fica **pausado**: a atribuição segue aberta, com o mesmo início, e o campo a
-  ignora (`pausada`);
+- ao ligar, o que havia em mãos fica **pausado**: a atribuição segue aberta, com o
+  mesmo início, e o campo a ignora (`pausada`);
 - ao desligar, o que a visita deixou em mãos volta para a fila (`interrompida`, sem
   feito: a fila não muda) e o que estava pausado volta a valer. O que foi feito na
   visita a tela registrou antes, como feito normal.
@@ -20,6 +20,8 @@ pausado, então, ao desligar, toda aberta que não está pausada é da visita.
 import datetime
 from dataclasses import dataclass
 
+import psycopg
+
 from .banco import conexao
 
 
@@ -29,10 +31,6 @@ class VisitaEmAndamento(Exception):
 
 class SemVisita(Exception):
     """Não há visita em andamento."""
-
-
-class AindaHaEmMaos(Exception):
-    """Há território em mãos, e a visita foi ligada sem pausá-lo."""
 
 
 class SemSuperintendente(Exception):
@@ -73,12 +71,13 @@ def atual() -> Visita | None:
         return Visita(int(linha[0]), int(linha[1]), str(linha[2]), linha[3])
 
 
-def iniciar(inicio: datetime.date, pausar: bool) -> None:
+def iniciar(inicio: datetime.date) -> None:
     """Liga a visita, com o irmão marcado como superintendente de circuito.
 
-    Com `pausar`, o que está em mãos fica pausado. Sem `pausar`, a tela já terminou o
-    que havia; se ainda sobrar território em mãos, `AindaHaEmMaos`: o de antes não se
-    mistura com o da visita. Sem superintendente marcado, `SemSuperintendente`.
+    O que está em mãos e **começou antes da visita** fica pausado até ela acabar; o que
+    já começa nela (preenchido com antecedência pelo dono) não é tocado. Só quem liga é
+    `ligar_a_da_semana`, a partir do evento marcado como visita (ADR 0015): não há
+    chave para o dono. Sem superintendente marcado, `SemSuperintendente`.
     """
     with conexao() as conn, conn.cursor() as cursor:
         cursor.execute("SELECT 1 FROM visita WHERE estado = 'ativa' FOR UPDATE")
@@ -88,19 +87,48 @@ def iniciar(inicio: datetime.date, pausar: bool) -> None:
         marcado = cursor.fetchone()
         if marcado is None:
             raise SemSuperintendente
-        if pausar:
-            cursor.execute("UPDATE atribuicao SET pausada = true WHERE fim IS NULL")
-        else:
-            cursor.execute(
-                "SELECT 1 FROM atribuicao WHERE fim IS NULL AND NOT pausada LIMIT 1"
-            )
-            if cursor.fetchone() is not None:
-                raise AindaHaEmMaos
+        cursor.execute(
+            "UPDATE atribuicao SET pausada = true WHERE fim IS NULL AND inicio < %s",
+            (inicio,),
+        )
         cursor.execute(
             "INSERT INTO visita (superintendente_id, inicio, estado)"
             " VALUES (%s, %s, 'ativa')",
             (int(marcado[0]), inicio),
         )
+
+
+def ligar_a_da_semana() -> bool:
+    """Liga a visita se hoje cai na semana de um evento marcado como visita (ADR 0015).
+
+    A semana do evento vai da segunda ao domingo em volta da quarta que o guarda. O que
+    estava em mãos fica **pausado**, o padrão de quem liga à mão. Não faz nada se já há
+    visita em andamento, se ninguém está marcado como superintendente, ou se a visita
+    daquela semana já foi ligada (e encerrada) antes: encerrar à mão vale, e a leitura
+    seguinte não a liga de novo. Devolve se ligou.
+    """
+    with conexao() as conn, conn.cursor() as cursor:
+        cursor.execute(
+            "SELECT semana - 2 FROM evento WHERE visita"
+            " AND CURRENT_DATE BETWEEN semana - 2 AND semana + 4"
+        )
+        achada = cursor.fetchone()
+    if achada is None:
+        return False
+    segunda: datetime.date = achada[0]
+    with conexao() as conn, conn.cursor() as cursor:
+        cursor.execute(
+            "SELECT 1 FROM visita WHERE inicio BETWEEN %s AND %s",
+            (segunda, segunda + datetime.timedelta(days=6)),
+        )
+        if cursor.fetchone() is not None:
+            return False
+    try:
+        iniciar(segunda)
+    except (VisitaEmAndamento, SemSuperintendente, psycopg.errors.UniqueViolation):
+        # Já ligada (também por uma leitura ao mesmo tempo), ou sem a quem dar a visita.
+        return False
+    return True
 
 
 def encerrar(fim: datetime.date) -> None:

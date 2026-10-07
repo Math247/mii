@@ -192,6 +192,8 @@ class Estado:
     sem_saida: list[tuple[datetime.date, int]]
     # O que está pausado para a visita do superintendente (aberto, mas ignorado).
     pausadas: list[Atribuicao]
+    # As segundas-feiras das semanas fechadas pelo dono (as últimas oito).
+    semanas_fechadas: list[datetime.date]
 
 
 def _ultima_vez(cursor: psycopg.Cursor[Any]) -> dict[int, tuple[datetime.date, int]]:
@@ -258,6 +260,11 @@ def estado() -> Estado:
             " WHERE data >= CURRENT_DATE - 7 ORDER BY data, posicao"
         )
         sem_saida = [(f[0], int(f[1])) for f in cursor.fetchall()]
+        cursor.execute(
+            "SELECT segunda FROM semana_fechada"
+            " WHERE segunda >= CURRENT_DATE - 56 ORDER BY segunda"
+        )
+        semanas_fechadas = [f[0] for f in cursor.fetchall()]
         return Estado(
             abertas,
             [
@@ -270,6 +277,7 @@ def estado() -> Estado:
             ],
             sem_saida,
             _pausadas(cursor),
+            semanas_fechadas,
         )
 
 
@@ -819,3 +827,54 @@ def desmarcar_sem_saida(data: datetime.date, posicao: int) -> None:
             "DELETE FROM lugar_sem_saida WHERE data = %s AND posicao = %s",
             (data, posicao),
         )
+
+
+def liberar(atribuicao_id: int, data: datetime.date) -> None:
+    """Devolve o território à fila **sem** contar como feito.
+
+    A atribuição precisa estar em mãos (aberta e não pausada), senão
+    `AtribuicaoInvalida`. Fecha como `interrompida`, o mesmo fim que a visita dá ao
+    que sobrou: a fila não muda, porque o território não foi feito.
+    """
+    with conexao() as conn, conn.cursor() as cursor:
+        cursor.execute(
+            "SELECT 1 FROM atribuicao WHERE id = %s AND fim IS NULL AND NOT pausada"
+            " FOR UPDATE",
+            (atribuicao_id,),
+        )
+        if cursor.fetchone() is None:
+            raise AtribuicaoInvalida
+        _fechar(cursor, atribuicao_id, data, "interrompida")
+
+
+def fechar_semana(segunda: datetime.date) -> None:
+    """Marca a semana (pela segunda-feira) como fechada. Repetir não faz nada."""
+    with conexao() as conn, conn.cursor() as cursor:
+        cursor.execute(
+            "INSERT INTO semana_fechada (segunda) VALUES (%s) ON CONFLICT DO NOTHING",
+            (segunda,),
+        )
+
+
+def pausar(atribuicao_id: int) -> None:
+    """Põe o território em espera: segue aberto, com o mesmo início, e o campo o ignora.
+
+    É o "Continua (depois da visita)" do fechamento da semana que antecede a visita: o
+    território sai da semana da visita e volta para a saída quando a visita acaba
+    (`retomar_pausadas`, ou o encerrar da visita). Precisa estar em mãos, senão
+    `AtribuicaoInvalida`.
+    """
+    with conexao() as conn, conn.cursor() as cursor:
+        cursor.execute(
+            "UPDATE atribuicao SET pausada = true"
+            " WHERE id = %s AND fim IS NULL AND NOT pausada",
+            (atribuicao_id,),
+        )
+        if cursor.rowcount == 0:
+            raise AtribuicaoInvalida
+
+
+def retomar_pausadas() -> None:
+    """Devolve às saídas tudo o que estava em espera para a visita."""
+    with conexao() as conn, conn.cursor() as cursor:
+        cursor.execute("UPDATE atribuicao SET pausada = false WHERE pausada")

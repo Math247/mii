@@ -34,8 +34,13 @@ DO_CAMPO = [
     # A data antes de 2000 é inválida de propósito: o servidor só a recusa depois
     # de a permissão passar, e nada é gravado.
     ("PUT", "/api/campo/sem-saida/1999-01-01/1"),
+    ("PUT", "/api/campo/escala/1999-01-01/1"),
+    ("PUT", "/api/campo/semanas-fechadas/1999-01-04"),
+    ("POST", "/api/campo/atribuicoes/1/liberar"),
+    # O 0 é recusado pelo caminho antes de tocar em dado algum.
+    ("POST", "/api/campo/atribuicoes/0/pausar"),
     ("POST", "/api/campanha"),
-    ("POST", "/api/campo/visita"),
+    ("POST", "/api/campo/visita/encerrar"),
 ]
 
 

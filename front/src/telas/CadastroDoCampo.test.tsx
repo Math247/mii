@@ -108,7 +108,7 @@ describe("o Cadastro do campo", () => {
 });
 
 describe("a tela Território", () => {
-  it("tem só as abas Fila e Relatório, e o menu acende nela", async () => {
+  it("tem as abas Fila, Relatório e Calendário, e o menu acende nela", async () => {
     const menu = await abrirEm("/territorio");
     expect(
       await screen.findByRole("heading", { name: "Território", level: 1 }),
@@ -117,6 +117,7 @@ describe("a tela Território", () => {
     expect(abas.getAllByRole("link").map((a) => a.textContent)).toEqual([
       "Fila",
       "Relatório",
+      "Calendário",
     ]);
     expect(within(menu).getByRole("link", { name: "Território" })).toHaveAttribute(
       "aria-current",

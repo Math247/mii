@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -19,6 +19,14 @@ type Atribuicao = {
 let atribuicoes: Atribuicao[];
 let domingoLigado: boolean;
 let semSaida: { data: string; posicao: number }[];
+// A escala do Calendário: quem dirige e a casa de cada lugar, por data.
+let semanasDeVisita: string[];
+let escala: {
+  data: string;
+  posicao: number;
+  dirigente_id: number | null;
+  saida_id: number | null;
+}[];
 
 const saida = (
   id: number,
@@ -40,6 +48,8 @@ beforeEach(() => {
   window.localStorage.clear();
   domingoLigado = false;
   semSaida = [];
+  semanasDeVisita = [];
+  escala = [];
   atribuicoes = [
     {
       id: 1,
@@ -92,7 +102,22 @@ beforeEach(() => {
       if (caminho === "/api/fotos-dos-territorios")
         return json({ geral: false, territorios: [] });
       if (caminho === "/api/campo")
-        return json({ campanha: null, atribuicoes, fila: [], sem_saida: semSaida });
+        return json({
+          campanha: null,
+          visita: null,
+          superintendente: { id: 12, nome: "Irmão Gama" },
+          atribuicoes,
+          fila: [],
+          sem_saida: semSaida,
+          pausadas: [],
+        });
+      if (caminho.startsWith("/api/campo/escala"))
+        return json({
+          escala,
+          sem_saida: semSaida,
+          territorios: [],
+          semanas_de_visita: semanasDeVisita,
+        });
       if (caminho === "/api/campo/atribuicoes") {
         // Salvar a semana troca o território da saída no servidor.
         const corpo = JSON.parse(String(opcoes.body)) as {
@@ -138,61 +163,72 @@ async function texto(): Promise<string> {
 }
 
 describe("a mensagem de segunda", () => {
-  it("monta o texto com o território do dia e marca só os dirigentes fixos", async () => {
+  it("monta o texto com o território do dia e quem a escala diz que dirige", async () => {
+    escala = [{ data: "2026-10-03", posicao: 1, dirigente_id: 12, saida_id: null }];
     abrir();
-    const usuario = userEvent.setup();
     await paraASemanaDe28();
-    await screen.findByLabelText("Quem dirige no sábado");
-    await usuario.selectOptions(
-      screen.getByLabelText("Quem dirige no sábado"),
-      "Irmão Gama",
-    );
 
     const m = await texto();
     expect(m).toContain("Os territórios da semana 28/09:");
-    expect(m).toContain("- Terça (@Irmão Alfa) - 24"); // território do dia
+    expect(m).toContain("- Terça (@Irmão Alfa e @Irmão Beta) - 24"); // sem escala: os dois fixos
     expect(m).toContain("- Sábado (@Irmão Gama) - 21"); // com @ em todos os dias
     expect(m).not.toContain("Segunda"); // dia sem campo não entra
   });
 
-  it("nos dois dirigentes da terça, alterna a partir da última mensagem copiada", async () => {
-    window.localStorage.setItem("mii.mensagem.ultimo.2", "10");
+  it("não há mais seletor de quem dirige: isso se diz no Calendário", async () => {
     abrir();
-    await screen.findByLabelText("Quem dirige na terça");
-    // O último foi o Alfa, então esta semana é do Beta.
-    expect(screen.getByLabelText("Quem dirige na terça")).toHaveValue("11");
-    expect(await texto()).toContain("(@Irmão Beta)");
+    await texto();
+    expect(screen.queryByLabelText(/Quem dirige/)).toBeNull();
   });
 
-  it("copia a mensagem e lembra quem dirigiu na terça", async () => {
+  it("na terça, a escala vale mais que os dois dirigentes fixos", async () => {
+    escala = [{ data: "2026-09-29", posicao: 1, dirigente_id: 11, saida_id: null }];
+    abrir();
+    await paraASemanaDe28();
+    const m = await texto();
+    expect(m).toContain("- Terça (@Irmão Beta) - 24");
+    expect(m).not.toContain("@Irmão Alfa");
+  });
+
+  it("sem escala nem fixo, a linha sai sem o @ e o aviso leva ao Calendário", async () => {
+    abrir();
+    await paraASemanaDe28();
+    expect(await texto()).toContain("- Sábado - 21");
+    expect(await screen.findByText(/Sem dirigente em sábado/)).toBeInTheDocument();
+    const cartao = screen
+      .getByRole("heading", { name: "Mensagem de segunda" })
+      .closest("section") as HTMLElement;
+    expect(within(cartao).getByRole("link", { name: "Calendário" })).toHaveAttribute(
+      "href",
+      "/territorio/calendario",
+    );
+  });
+
+  it("copia a mensagem", async () => {
     abrir();
     const usuario = userEvent.setup();
     // Depois do `setup`, que instala a sua própria área de transferência.
     const escrever = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue();
-    await screen.findByLabelText("Quem dirige na terça");
+    await texto();
     await usuario.click(screen.getByRole("button", { name: "Copiar mensagem" }));
 
     expect(escrever).toHaveBeenCalledOnce();
     expect(
       await screen.findByText("Mensagem copiada. É só colar no grupo."),
     ).toBeInTheDocument();
-    expect(window.localStorage.getItem("mii.mensagem.ultimo.2")).toBe("10");
-    // Copiar não faz o seletor girar para o outro dirigente: a alternância só
-    // vale na próxima vez que a mensagem é aberta.
-    expect(screen.getByLabelText("Quem dirige na terça")).toHaveValue("10");
   });
 
   it("usa o que foi salvo, e não o rascunho da semana", async () => {
     abrir();
     const usuario = userEvent.setup();
-    expect(await texto()).toContain("- Terça (@Irmão Alfa) - 24");
+    expect(await texto()).toContain("- Terça (@Irmão Alfa e @Irmão Beta) - 24");
     // O dono escolhe outro território na terça, sem salvar: a mensagem não muda.
     await usuario.selectOptions(
       await screen.findByLabelText("Território de terça"),
       "Território 21, em mãos no sábado",
     );
-    expect(await texto()).toContain("- Terça (@Irmão Alfa) - 24");
-    expect(await texto()).not.toContain("- Terça (@Irmão Alfa) - 21");
+    expect(await texto()).toContain("- Terça (@Irmão Alfa e @Irmão Beta) - 24");
+    expect(await texto()).not.toContain("- Terça (@Irmão Alfa e @Irmão Beta) - 21");
   });
 
   it("depois de Salvar semana, a mensagem passa a usar o território novo", async () => {
@@ -204,10 +240,10 @@ describe("a mensagem de segunda", () => {
     );
     await usuario.click(screen.getByRole("button", { name: "Salvar semana" }));
     await screen.findByText(/Semana salva: terça\./);
-    expect(await texto()).toContain("- Terça (@Irmão Alfa) - 21");
+    expect(await texto()).toContain("- Terça (@Irmão Alfa e @Irmão Beta) - 21");
   });
 
-  it("o domingo tem uma linha por saída: a casa pelo nome, a outra pelo dirigente", async () => {
+  it("o domingo tem uma linha por saída: a casa e o dirigente vêm da escala", async () => {
     domingoLigado = true;
     atribuicoes = [
       ...atribuicoes,
@@ -231,27 +267,47 @@ describe("a mensagem de segunda", () => {
       },
     ];
     abrir();
-    const usuario = userEvent.setup();
     await paraASemanaDe28();
-    // Cada saída do domingo tem o seu "Quem dirige".
-    await usuario.selectOptions(
-      await screen.findByLabelText("Quem dirige no domingo 1"),
-      "Irmão Alfa",
-    );
     // Sem dirigente na saída 2, a linha leva só o nome da casa.
     expect(await texto()).toContain("- Domingo (Casa Clarice) - 24");
-    await usuario.selectOptions(
-      screen.getByLabelText("Quem dirige no domingo 2"),
-      "Irmão Beta",
-    );
+    escala = [
+      { data: "2026-10-04", posicao: 1, dirigente_id: 10, saida_id: null },
+      { data: "2026-10-04", posicao: 2, dirigente_id: 11, saida_id: 33 },
+    ];
+    // A escala chega ao trocar de semana e voltar.
+    fireEvent.click(screen.getByRole("button", { name: "Próxima semana" }));
+    fireEvent.click(screen.getByRole("button", { name: "Semana anterior" }));
+    await vi.waitFor(async () => {
+      const m = await texto();
+      expect(m).toContain("- Domingo (@Irmão Alfa) - 21");
+      expect(m).toContain("- Domingo (Casa Clarice, @Irmão Beta) - 24");
+    });
     const m = await texto();
-    expect(m).toContain("- Domingo (@Irmão Alfa) - 21");
-    expect(m).toContain("- Domingo (Casa Clarice, @Irmão Beta) - 24");
     // Domingo 1 vem antes do domingo 2.
     expect(m.indexOf("@Irmão Alfa) - 21")).toBeLessThan(m.indexOf("Casa Clarice"));
   });
 
+  it("a casa da escala vale mais que a do território em mãos", async () => {
+    domingoLigado = true;
+    atribuicoes = [
+      {
+        id: 4,
+        territorio_id: 1,
+        dirigente_id: null,
+        dia_da_semana: 7,
+        posicao: 2,
+        saida_id: 33,
+        inicio: "2026-10-04",
+      },
+    ];
+    escala = [{ data: "2026-10-04", posicao: 2, dirigente_id: null, saida_id: 34 }];
+    abrir();
+    await paraASemanaDe28();
+    expect(await texto()).toContain("- Domingo (Casa Sadi) - 24");
+  });
+
   it("a saída com mais de um território leva os números juntos, na mesma linha", async () => {
+    escala = [{ data: "2026-10-03", posicao: 1, dirigente_id: 12, saida_id: null }];
     atribuicoes = [
       ...atribuicoes,
       {
@@ -265,13 +321,20 @@ describe("a mensagem de segunda", () => {
       },
     ];
     abrir();
-    const usuario = userEvent.setup();
     await paraASemanaDe28();
-    await usuario.selectOptions(
-      await screen.findByLabelText("Quem dirige no sábado"),
-      "Irmão Gama",
-    );
     expect(await texto()).toContain("- Sábado (@Irmão Gama) - 21 e 24");
+  });
+
+  it("na semana marcada como visita em Eventos, o superintendente dirige tudo, mesmo antes de ligar", async () => {
+    semanasDeVisita = ["2026-09-28"];
+    escala = [{ data: "2026-10-03", posicao: 1, dirigente_id: 11, saida_id: null }];
+    abrir();
+    await paraASemanaDe28();
+    const m = await texto();
+    expect(m).toContain("- Terça (@Irmão Gama) - 24");
+    expect(m).toContain("- Sábado (@Irmão Gama) - 21");
+    expect(m).not.toContain("@Irmão Alfa");
+    expect(m).not.toContain("@Irmão Beta");
   });
 
   it("a saída marcada como sem saída nesta semana não entra na mensagem", async () => {

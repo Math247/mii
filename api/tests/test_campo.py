@@ -1072,19 +1072,26 @@ def test_nas_casas_so_as_vagas_da_primeira_do_pedido_entram(
     assert len({t for _, t in vagas}) == 2
 
 
+def _sem_saida_de_teste(cenario: Cenario) -> list[dict[str, Any]]:
+    """As marcas "sem saída" das datas de teste (2097); as do dono ficam de fora."""
+    return [
+        m for m in cenario.estado()["sem_saida"] if str(m["data"]).startswith("2097")
+    ]
+
+
 @pytest.mark.banco
 def test_marcar_sem_saida_aparece_no_estado_e_se_desmarca(cenario: Cenario) -> None:
     c = cenario.cliente
-    assert cenario.estado()["sem_saida"] == []
+    assert _sem_saida_de_teste(cenario) == []
     r = c.put(f"/api/campo/sem-saida/{QUARTA}/1", headers=csrf(c))
     assert r.status_code == 204, r.text
     # Repetir não faz nada, e não dá erro.
     assert c.put(f"/api/campo/sem-saida/{QUARTA}/1", headers=csrf(c)).status_code == 204
-    assert cenario.estado()["sem_saida"] == [{"data": QUARTA, "posicao": 1}]
+    assert _sem_saida_de_teste(cenario) == [{"data": QUARTA, "posicao": 1}]
     assert (
         c.delete(f"/api/campo/sem-saida/{QUARTA}/1", headers=csrf(c)).status_code == 204
     )
-    assert cenario.estado()["sem_saida"] == []
+    assert _sem_saida_de_teste(cenario) == []
 
 
 @pytest.mark.banco
@@ -1093,7 +1100,7 @@ def test_marcar_sem_saida_num_lugar_sem_saida_e_recusado(cenario: Cenario) -> No
     # Não há saída na posição 9, em dia nenhum.
     r = c.put(f"/api/campo/sem-saida/{QUARTA}/9", headers=csrf(c))
     assert (r.status_code, r.json()["detail"]) == (422, "saida_invalida")
-    assert cenario.estado()["sem_saida"] == []
+    assert _sem_saida_de_teste(cenario) == []
 
 
 @pytest.mark.banco
@@ -1113,3 +1120,153 @@ def test_quem_so_consulta_nao_marca_sem_saida(
     caminho = f"/api/campo/sem-saida/{QUARTA}/1"
     assert cliente.put(caminho, headers=csrf(cliente)).status_code == 403
     assert cliente.delete(caminho, headers=csrf(cliente)).status_code == 403
+
+
+# ---------------------------------------------------------------------
+# Fechar a semana: liberar um território e marcar a semana como fechada
+# ---------------------------------------------------------------------
+
+SEGUNDA_DA_QUARTA = "2097-03-04"
+
+
+def _liberar(cenario: Cenario, atribuicao_id: int, data: str = QUINTA) -> Any:
+    return cenario.cliente.post(
+        f"/api/campo/atribuicoes/{atribuicao_id}/liberar",
+        json={"data": data},
+        headers=csrf(cenario.cliente),
+    )
+
+
+@pytest.mark.banco
+def test_liberar_devolve_o_territorio_a_fila_sem_contar_como_feito(
+    cenario: Cenario,
+) -> None:
+    t = cenario.t
+    cenario.atribuir(cenario.quarta, t[3], QUARTA)
+    em_maos = cenario.estado()["atribuicoes"]
+    assert [a["territorio_id"] for a in em_maos] == [t[3]]
+    fila_antes = cenario.fila()
+
+    assert _liberar(cenario, em_maos[0]["id"]).status_code == 204
+
+    assert cenario.maos() == {}
+    # Não foi feito: a fila não mudou, e o relatório não tem feito nenhum dele.
+    assert cenario.fila() == fila_antes
+    with cenario.conn.cursor() as cursor:
+        cursor.execute(
+            "SELECT motivo_do_fim, fim FROM atribuicao WHERE id = %s",
+            (em_maos[0]["id"],),
+        )
+        assert cursor.fetchone() == ("interrompida", datetime.date(2097, 3, 7))
+        cursor.execute(
+            "SELECT count(*) FROM territorio_feito WHERE territorio_id = %s", (t[3],)
+        )
+        assert cursor.fetchone() == (0,)
+
+
+@pytest.mark.banco
+def test_liberar_o_que_nao_esta_em_maos_e_recusado(cenario: Cenario) -> None:
+    t = cenario.t
+    cenario.atribuir(cenario.quarta, t[3], QUARTA)
+    id_ = cenario.estado()["atribuicoes"][0]["id"]
+    assert _liberar(cenario, id_).status_code == 204
+    # Já devolvido: não está mais em mãos.
+    r = _liberar(cenario, id_)
+    assert (r.status_code, r.json()["detail"]) == (422, "atribuicao_invalida")
+    # Um número que não existe.
+    r = _liberar(cenario, 999999999)
+    assert (r.status_code, r.json()["detail"]) == (422, "atribuicao_invalida")
+
+
+@pytest.mark.banco
+def test_liberar_nao_mexe_no_que_esta_pausado_pela_visita(cenario: Cenario) -> None:
+    t = cenario.t
+    cenario.atribuir(cenario.quarta, t[3], QUARTA)
+    id_ = cenario.estado()["atribuicoes"][0]["id"]
+    with cenario.conn.cursor() as cursor:
+        cursor.execute("UPDATE atribuicao SET pausada = true WHERE id = %s", (id_,))
+    r = _liberar(cenario, id_)
+    assert (r.status_code, r.json()["detail"]) == (422, "atribuicao_invalida")
+
+
+def _fechadas_de_teste(cenario: Cenario) -> list[str]:
+    todas = cenario.estado()["semanas_fechadas"]
+    return [str(d) for d in todas if str(d).startswith("2097")]
+
+
+@pytest.mark.banco
+def test_fechar_a_semana_aparece_no_estado_e_repetir_nao_da_erro(
+    cenario: Cenario,
+) -> None:
+    c = cenario.cliente
+    assert _fechadas_de_teste(cenario) == []
+    caminho = f"/api/campo/semanas-fechadas/{SEGUNDA_DA_QUARTA}"
+    assert c.put(caminho, headers=csrf(c)).status_code == 204
+    assert c.put(caminho, headers=csrf(c)).status_code == 204
+    assert _fechadas_de_teste(cenario) == [SEGUNDA_DA_QUARTA]
+
+
+@pytest.mark.banco
+def test_fechar_a_semana_so_aceita_a_segunda_feira(cenario: Cenario) -> None:
+    c = cenario.cliente
+    r = c.put(f"/api/campo/semanas-fechadas/{QUARTA}", headers=csrf(c))
+    assert (r.status_code, r.json()["detail"]) == (422, "semana_nao_e_segunda")
+    assert _fechadas_de_teste(cenario) == []
+
+
+def _pausar(cenario: Cenario, atribuicao_id: int) -> Any:
+    return cenario.cliente.post(
+        f"/api/campo/atribuicoes/{atribuicao_id}/pausar", headers=csrf(cenario.cliente)
+    )
+
+
+@pytest.mark.banco
+def test_pausar_tira_o_territorio_da_semana_e_retomar_o_devolve(
+    cenario: Cenario,
+) -> None:
+    t = cenario.t
+    cenario.atribuir(cenario.quarta, t[3], QUARTA)
+    antes = cenario.estado()["atribuicoes"][0]
+
+    assert _pausar(cenario, antes["id"]).status_code == 204
+    estado = cenario.estado()
+    assert estado["atribuicoes"] == []
+    assert [a["id"] for a in estado["pausadas"]] == [antes["id"]]
+    # Mesmo início: o território só espera.
+    assert estado["pausadas"][0]["inicio"] == antes["inicio"]
+
+    r = cenario.cliente.post(
+        "/api/campo/pausadas/retomar", headers=csrf(cenario.cliente)
+    )
+    assert r.status_code == 204
+    estado = cenario.estado()
+    assert estado["pausadas"] == []
+    assert [a["id"] for a in estado["atribuicoes"]] == [antes["id"]]
+
+
+@pytest.mark.banco
+def test_pausar_o_que_nao_esta_em_maos_e_recusado(cenario: Cenario) -> None:
+    t = cenario.t
+    cenario.atribuir(cenario.quarta, t[3], QUARTA)
+    id_ = cenario.estado()["atribuicoes"][0]["id"]
+    assert _pausar(cenario, id_).status_code == 204
+    # Já pausado, e um que não existe: não estão em mãos.
+    for alvo in (id_, 999999999):
+        r = _pausar(cenario, alvo)
+        assert (r.status_code, r.json()["detail"]) == (422, "atribuicao_invalida")
+
+
+@pytest.mark.banco
+def test_quem_so_consulta_nao_pausa_nem_retoma(
+    cliente: TestClient, consulta: None
+) -> None:
+    assert (
+        cliente.post(
+            "/api/campo/atribuicoes/1/pausar", headers=csrf(cliente)
+        ).status_code
+        == 403
+    )
+    assert (
+        cliente.post("/api/campo/pausadas/retomar", headers=csrf(cliente)).status_code
+        == 403
+    )
