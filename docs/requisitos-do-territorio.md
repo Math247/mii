@@ -312,10 +312,38 @@ saída.
   do dono a partir do território de cada dia. Nos dias com dois dirigentes,
   sugere o que não dirigiu na última mensagem copiada (lembrado no aparelho).
 
-## As abas do Território (06/10/2026)
+## As abas do Território (atualizado em 07/10/2026)
 
-Rodada (visão geral: contagem e mosaico por estado, em andamento com o botão
-Terminou, e o que falta e o que foi feito), Lançamentos (registrar um
-território feito e dar um território a um dia ou dirigente: servem para
-começar a rodada, lançar o que já foi feito e corrigir), Campanha, Territórios
-(cadastro e fotos), Dias de campo e Mensagem.
+A tela **Território** tem duas abas. **Fila** é o trabalho do dia a dia, numa
+tela só: a fila, a semana do campo (Preencher, Terminou), a mensagem de
+segunda e o registro de um território feito. **Relatório** é o registro, só
+para ler. O que se mexe de vez em quando fica no Cadastro do campo, em
+outras três abas: Territórios (com as fotos), Dias de campo (com as saídas) e
+Campanha.
+
+## O relatório (07/10/2026)
+
+O território é também **registro**: o dono precisa saber quando foi pego,
+quando foi entregue e por quem, e (todo mês e a cada 6 meses) se cada
+território foi feito e quantas vezes. A aba Relatório mostra um cartão por
+território ativo, com uma linha por vez: quem fez, quando pegou e quando
+entregou. Ela alterna entre **Mês** e **6 meses** (terminando no mês escolhido),
+com setas para andar no tempo.
+
+De onde vem cada dado, **sem nada novo gravado**:
+
+- **Entregou e quem fez:** `territorio_feito.data` e `.dirigente_id`, gravados
+  no "Terminou".
+- **Pegou:** o `inicio` da atribuição que aquele feito fechou. Não há ligação
+  gravada entre as duas tabelas, então ela se infere: a atribuição do mesmo
+  território cujo `fim` é a data do feito (`quando_pegou`, em `campo.py`, é
+  uma regra pura e tem testes). Um feito lançado à mão, sem atribuição, aparece
+  como "Pegou: não registrado".
+- **Em mãos agora:** a atribuição aberta, com o seu início.
+
+Decisões do dono: "quem pegou" usa o que já existe, sem mudar o fluxo de
+hoje; os territórios não feitos também têm cartão. **Fora do escopo, a
+propor:** exportar ou imprimir; pedir o nome do dirigente já ao atribuir (daria
+"quem pegou" também ao que está em mãos); e uma chave estrangeira entre o feito
+e a atribuição, mais robusta que a inferência por data, ao custo de uma
+migração.

@@ -876,10 +876,14 @@ describe("a semana do campo", () => {
 });
 
 describe("a tela Território, numa tela só", () => {
-  it("não tem abas: a fila, a semana, a mensagem e o registro ficam na mesma tela", async () => {
+  it("a fila, a semana, a mensagem e o registro ficam na mesma tela; só o relatório é outra aba", async () => {
     abrir();
     await screen.findByRole("heading", { name: "Semana do campo" });
-    expect(screen.queryByRole("navigation", { name: "Território" })).toBeNull();
+    const abas = within(screen.getByRole("navigation", { name: "Território" }));
+    expect(abas.getAllByRole("link").map((a) => a.textContent)).toEqual([
+      "Fila",
+      "Relatório",
+    ]);
     expect(
       screen.getByRole("heading", { name: "Mensagem de segunda" }),
     ).toBeInTheDocument();

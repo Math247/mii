@@ -1,0 +1,46 @@
+/* O cartão de cada território no relatório: o número com a cor dele, quantas
+   vezes foi feito, e uma linha por vez. */
+.topo {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-3);
+}
+
+.numero {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  font-weight: var(--peso-forte);
+  border: 1px solid var(--cor-borda);
+  border-bottom: 4px solid var(--cor-borda);
+  border-radius: var(--raio-2);
+}
+
+.vezes {
+  margin: 0;
+  font-size: var(--fs-300);
+  font-weight: var(--peso-forte);
+}
+
+.lista {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs-200);
+}
+
+.quem {
+  display: block;
+  color: var(--cor-texto-suave);
+}
+
+.escolha {
+  display: flex;
+  gap: var(--esp-2);
+  margin: 0 0 var(--esp-4);
+}

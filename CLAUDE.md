@@ -448,6 +448,9 @@ requisitos em docs/requisitos-do-territorio.md)*
       desde o início já vêm primeiro, por serem os mais antigos)
     - A mensagem de segunda tem uma linha por saída; na saída com casas, o
       parêntese leva o nome da casa
+    - **Relatório** (aba ao lado de Fila): um cartão por território ativo,
+      Mês ou 6 meses, com quem fez, quando pegou e quando entregou; só lê, e
+      não grava nada novo (o "pegou" é inferido da atribuição que o feito fechou)
 
 **No radar** *(pedidos do dono, sem fase definida)*
 

@@ -865,6 +865,29 @@ export async function buscarCampo(): Promise<EstadoDoCampo> {
   return (await (await pedir("/api/campo")).json()) as EstadoDoCampo;
 }
 
+/** Uma vez que o território foi feito. `pegou` vazio: foi lançado sem atribuição. */
+export type VezFeita = {
+  dirigente_id: number;
+  pegou: string | null;
+  entregou: string;
+};
+
+export type DoRelatorio = {
+  territorio_id: number;
+  feitos: VezFeita[];
+  /** Desde quando está em mãos agora, se está. */
+  em_maos_desde: string | null;
+  ultima_vez: string | null;
+};
+
+export async function buscarRelatorio(
+  inicio: string,
+  fim: string,
+): Promise<DoRelatorio[]> {
+  const resposta = await pedir(`/api/campo/relatorio?inicio=${inicio}&fim=${fim}`);
+  return ((await resposta.json()) as { territorios: DoRelatorio[] }).territorios;
+}
+
 export async function registrarFeito(dados: {
   territorio_id: number;
   data: string;

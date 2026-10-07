@@ -24,6 +24,7 @@ import { Mes } from "./telas/Mes";
 import { NaoEncontrada } from "./telas/NaoEncontrada";
 import { PaginaIrma } from "./telas/PaginaIrma";
 import { RegistrarSemana } from "./telas/RegistrarSemana";
+import { RelatorioDoCampo } from "./telas/RelatorioDoCampo";
 import { Territorio } from "./telas/Territorio";
 import { Usuarios } from "./telas/Usuarios";
 
@@ -148,6 +149,7 @@ export function App() {
         <Route path="eventos" element={<Eventos podeAlterar={podeAlterar} />} />
         <Route path="mes" element={<Mes />} />
         <Route path="territorio" element={<Campo podeAlterar={podeAlterarOCampo} />} />
+        <Route path="territorio/relatorio" element={<RelatorioDoCampo />} />
         <Route path="campo" element={<Navigate to="/campo/territorios" replace />} />
         <Route
           path="campo/territorios"

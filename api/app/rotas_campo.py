@@ -4,6 +4,8 @@
   mais tempo ao feito há menos. Qualquer sessão.
 - `GET /api/campo/proposta?saida=`: o território proposto para uma saída.
 - `GET /api/campo/propostas?saidas=`: um para cada saída vazia (o Preencher).
+- `GET /api/campo/relatorio?inicio=&fim=`: o que cada território teve no
+  período (quem fez, quando pegou, quando entregou). Qualquer sessão.
 - `POST /api/campo/feitos`: o dirigente terminou um território.
 - `POST /api/campo/atribuicoes`: dá um território a uma saída.
 
@@ -121,6 +123,52 @@ def proposta(_: UsuarioAtual, saida: Annotated[int, Query(gt=0)]) -> PropostaRes
     except campo.SaidaInvalida as erro:
         raise recusa("saida_invalida") from erro
     return PropostaResposta(territorio_id=territorio_id, motivo=motivo)
+
+
+# Seis meses cabem com folga; o limite só impede o pedido sem fim.
+MAXIMO_DO_RELATORIO = datetime.timedelta(days=366)
+
+
+class VezFeitaResposta(BaseModel):
+    dirigente_id: int
+    # Vazio: feito lançado sem atribuição.
+    pegou: datetime.date | None
+    entregou: datetime.date
+
+
+class DoRelatorioResposta(BaseModel):
+    territorio_id: int
+    feitos: list[VezFeitaResposta]
+    em_maos_desde: datetime.date | None
+    ultima_vez: datetime.date | None
+
+
+class RelatorioResposta(BaseModel):
+    territorios: list[DoRelatorioResposta]
+
+
+@roteador.get("/relatorio")
+def relatorio(_: UsuarioAtual, inicio: Data, fim: Data) -> RelatorioResposta:
+    if fim < inicio or fim - inicio > MAXIMO_DO_RELATORIO:
+        raise recusa("periodo_invalido")
+    return RelatorioResposta(
+        territorios=[
+            DoRelatorioResposta(
+                territorio_id=r.territorio_id,
+                feitos=[
+                    VezFeitaResposta(
+                        dirigente_id=v.dirigente_id,
+                        pegou=v.pegou,
+                        entregou=v.entregou,
+                    )
+                    for v in r.feitos
+                ],
+                em_maos_desde=r.em_maos_desde,
+                ultima_vez=r.ultima_vez,
+            )
+            for r in campo.relatorio(inicio, fim)
+        ]
+    )
 
 
 class PropostaDaSaida(BaseModel):
