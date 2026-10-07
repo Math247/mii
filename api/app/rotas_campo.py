@@ -35,8 +35,14 @@ from fastapi import APIRouter, Depends, HTTPException, Path, Query, Response, st
 from pydantic import BaseModel, Field, model_validator
 from pydantic_core import PydanticCustomError
 
-from . import campanha, campo, escala, visita
-from .dependencias import ExigeCsrf, ExigeEscritaDoTerritorio, UsuarioAtual
+from . import campanha, campo, escala, meu_campo, visita
+from .dependencias import (
+    PAPEIS_QUE_ALTERAM_O_TERRITORIO,
+    ExigeCsrf,
+    ExigeEscritaDoTerritorio,
+    QualquerSessao,
+    UsuarioAtual,
+)
 from .respostas import recusa
 from .territorios import NaoEDirigente, TerritorioInvalido
 
@@ -64,6 +70,10 @@ class AtribuicaoResposta(BaseModel):
     # Vazio nas de antes de a saída virar cadastro.
     saida_id: int | None
     inicio: datetime.date
+    # Até onde foi feito: a nota do território em mãos, e quem a escreveu.
+    nota: str | None = None
+    nota_em: datetime.datetime | None = None
+    nota_por_nome: str | None = None
 
 
 class NaFilaResposta(BaseModel):
@@ -115,6 +125,21 @@ class EstadoResposta(BaseModel):
     semanas_fechadas: list[datetime.date]
 
 
+def _atribuicao(a: campo.Atribuicao) -> AtribuicaoResposta:
+    return AtribuicaoResposta(
+        id=a.id,
+        territorio_id=a.territorio_id,
+        dirigente_id=a.dirigente_id,
+        dia_da_semana=a.dia_da_semana,
+        posicao=a.posicao,
+        saida_id=a.saida_id,
+        inicio=a.inicio,
+        nota=None if a.nota is None else a.nota.texto,
+        nota_em=None if a.nota is None else a.nota.em,
+        nota_por_nome=None if a.nota is None else a.nota.por_nome,
+    )
+
+
 @roteador.get("")
 def ver(_: UsuarioAtual) -> EstadoResposta:
     # Na semana de uma visita cadastrada em Eventos, ela liga sozinha (ADR 0015).
@@ -140,18 +165,7 @@ def ver(_: UsuarioAtual) -> EstadoResposta:
         else CampanhaResposta(
             nome=c.nome, inicio=c.inicio, fim_previsto=c.fim_previsto
         ),
-        atribuicoes=[
-            AtribuicaoResposta(
-                id=a.id,
-                territorio_id=a.territorio_id,
-                dirigente_id=a.dirigente_id,
-                dia_da_semana=a.dia_da_semana,
-                posicao=a.posicao,
-                saida_id=a.saida_id,
-                inicio=a.inicio,
-            )
-            for a in e.atribuicoes
-        ],
+        atribuicoes=[_atribuicao(a) for a in e.atribuicoes],
         fila=[
             NaFilaResposta(
                 territorio_id=n.territorio_id,
@@ -161,18 +175,7 @@ def ver(_: UsuarioAtual) -> EstadoResposta:
             for n in e.fila
         ],
         sem_saida=[SemSaidaResposta(data=d, posicao=p) for d, p in e.sem_saida],
-        pausadas=[
-            AtribuicaoResposta(
-                id=a.id,
-                territorio_id=a.territorio_id,
-                dirigente_id=a.dirigente_id,
-                dia_da_semana=a.dia_da_semana,
-                posicao=a.posicao,
-                saida_id=a.saida_id,
-                inicio=a.inicio,
-            )
-            for a in e.pausadas
-        ],
+        pausadas=[_atribuicao(a) for a in e.pausadas],
         semanas_fechadas=e.semanas_fechadas,
     )
 
@@ -442,6 +445,46 @@ def atribuir(
 class DadosDaLiberacao(BaseModel):
     # O dia em que o território volta para a fila.
     data: Data
+
+
+class NotaNova(BaseModel):
+    # Vazia apaga a nota. Sem o caractere nulo, que o PostgreSQL recusa em
+    # `text`: a recusa tem de ser 422 aqui, e não um 500 lá no banco.
+    nota: str = Field(max_length=campo.TAMANHO_DA_NOTA, pattern=r"^[^\x00]*$")
+
+
+@roteador.put(
+    "/atribuicoes/{atribuicao_id}/nota", status_code=status.HTTP_204_NO_CONTENT
+)
+def anotar(
+    atribuicao_id: Annotated[int, Path(gt=0)],
+    dados: NotaNova,
+    quem: QualquerSessao,
+    _: ExigeCsrf,
+) -> None:
+    """Até onde o território em mãos foi feito.
+
+    Quem altera o campo anota em qualquer um. Quem dirige (qualquer outro papel,
+    inclusive o `dirigente`) só no território de uma saída sua, desta semana ou
+    da seguinte: os outros respondem como o que não existe (404), como a foto.
+    """
+    # A mesma condição do `GET /api/meu-campo`: sem a marca de dirigente, a
+    # pessoa não vê as saídas, e também não escreve nelas.
+    if quem.papel not in PAPEIS_QUE_ALTERAM_O_TERRITORIO and (
+        quem.pessoa_id is None
+        or not quem.dirigente
+        or atribuicao_id
+        not in {
+            t.atribuicao_id
+            for s in meu_campo.da_pessoa(quem.pessoa_id)
+            for t in s.territorios
+        }
+    ):
+        raise recusa("sem_atribuicao", status.HTTP_404_NOT_FOUND)
+    try:
+        campo.anotar(atribuicao_id, dados.nota, quem.pessoa_id)
+    except campo.SemAtribuicao as erro:
+        raise recusa("sem_atribuicao", status.HTTP_404_NOT_FOUND) from erro
 
 
 @roteador.post(

@@ -13,6 +13,7 @@ import {
   type Territorio,
 } from "../api/cliente";
 import { IconeDeAtencao, IconeDeLapis } from "../componentes/IconesDaEtiqueta";
+import { NotaDoTerritorio } from "../componentes/NotaDoTerritorio";
 import { dataCurta } from "../datas";
 import botoes from "../estilos/botoes.module.css";
 import campos from "../estilos/formulario.module.css";
@@ -615,6 +616,17 @@ export function SemanaDoCampo({
                             ),
                           )}
                         </ul>
+
+                        {/* Até onde o território em mãos foi feito: quem dirige anota
+                            no Meu campo, e quem cuida do campo vê (e corrige) aqui. */}
+                        {salvo && !rascunho && (
+                          <NotaDoTerritorio
+                            key={`${salvo.id}-${salvo.nota_em ?? ""}`}
+                            atribuicaoId={salvo.id}
+                            inicial={salvo}
+                            podeEditar={podeAlterar}
+                          />
+                        )}
                       </div>
                     );
                   })}

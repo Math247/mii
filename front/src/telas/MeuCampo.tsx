@@ -7,6 +7,7 @@ import {
 } from "../api/cliente";
 import { AvisoNaVespera } from "../componentes/AvisoNaVespera";
 import { Cabecalho } from "../componentes/Cabecalho";
+import { NotaDoTerritorio } from "../componentes/NotaDoTerritorio";
 import { dataLonga } from "../datas";
 import { somarDias } from "../eventos";
 import lista from "./Irmas.module.css";
@@ -121,6 +122,15 @@ function Saida({ saida }: { saida: MinhaSaida }) {
                     Ver a foto
                   </a>
                 </>
+              )}
+              {/* A nota é de quem dirige: escreve aqui até onde chegou. */}
+              {t.atribuicao_id !== null && (
+                <NotaDoTerritorio
+                  key={t.atribuicao_id}
+                  atribuicaoId={t.atribuicao_id}
+                  inicial={t}
+                  podeEditar
+                />
               )}
             </span>
           ))

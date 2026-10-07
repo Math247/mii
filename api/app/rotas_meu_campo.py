@@ -29,6 +29,11 @@ class TerritorioResposta(BaseModel):
     numero: int
     cor: str | None
     tem_foto: bool
+    # A atribuição, para gravar a nota: até onde o território foi feito.
+    atribuicao_id: int | None
+    nota: str | None
+    nota_em: datetime.datetime | None
+    nota_por_nome: str | None
 
 
 class SaidaResposta(BaseModel):
@@ -60,7 +65,14 @@ def ver(quem: QualquerSessao) -> MeuCampoResposta:
                 casa=s.casa,
                 territorios=[
                     TerritorioResposta(
-                        id=t.id, numero=t.numero, cor=t.cor, tem_foto=t.tem_foto
+                        id=t.id,
+                        numero=t.numero,
+                        cor=t.cor,
+                        tem_foto=t.tem_foto,
+                        atribuicao_id=t.atribuicao_id,
+                        nota=None if t.nota is None else t.nota.texto,
+                        nota_em=None if t.nota is None else t.nota.em,
+                        nota_por_nome=None if t.nota is None else t.nota.por_nome,
                     )
                     for t in s.territorios
                 ],

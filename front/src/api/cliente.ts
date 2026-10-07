@@ -841,7 +841,25 @@ export type Atribuicao = {
   /** Vazio nas atribuições de antes de a saída virar cadastro. */
   saida_id: number | null;
   inicio: string;
+} & NotaDoTerritorio;
+
+/** Até onde o território em mãos foi feito, e quem anotou por último. */
+export type NotaDoTerritorio = {
+  nota?: string | null;
+  nota_em?: string | null;
+  nota_por_nome?: string | null;
 };
+
+/** Grava a nota do território em mãos. Texto vazio apaga. */
+export async function anotarTerritorio(
+  atribuicaoId: number,
+  nota: string,
+): Promise<void> {
+  await pedir(`/api/campo/atribuicoes/${atribuicaoId}/nota`, {
+    method: "PUT",
+    body: JSON.stringify({ nota }),
+  });
+}
 
 /** Um território na fila: do feito há mais tempo ao feito há menos. */
 export type NaFila = {
@@ -1140,7 +1158,9 @@ export type TerritorioDaSaida = {
   numero: number;
   cor: string | null;
   tem_foto: boolean;
-};
+  /** A atribuição deste território na saída: é nela que a nota se grava. */
+  atribuicao_id: number | null;
+} & NotaDoTerritorio;
 
 /** Uma saída que a pessoa da sessão dirige, com o que estava em mãos nela. */
 export type MinhaSaida = {
