@@ -7945,6 +7945,19 @@ A decisão e o porquê estão no [ADR 0011](adr/0011-varios-territorios-por-said
 | **Sem saída nesta semana** | Um **texto sublinhado** no pé do cartão (como o atalho do relatório), que vira "Vai ter saída" depois de marcado. Marcado, o cartão mostra a etiqueta "Sem saída em 10/10/2026", esconde o seletor e o "quantos", e só deixa o que está em mãos com o seu "Terminou" | Um botão cheio — competiria com o Terminou e o Salvar semana, que são o trabalho do cartão |
 | **A marca é gravada** | Por data e posição, no banco: a mensagem copiada em outro dia já sai sem a linha | Guardar só na tela — a marca se perderia ao recarregar |
 | **Mensagem** | Os números da mesma saída na mesma linha, com "e" no último: `21 e 23`, `21, 23 e 30` | Uma linha por território — o dia apareceria repetido |
+### 19. A semana da visita (08/10/2026)
+
+Uma chave no topo da semana do campo liga um modo de uma semana. A decisão e o porquê
+estão no [ADR 0012](adr/0012-semana-da-visita-do-superintendente.md).
+
+| Decisão | Escolha | Alternativa |
+| ------- | ------- | ----------- |
+| **Uma chave, e não um botão** | Um **interruptor** (`role="switch"`) com o nome "Semana da visita" ao lado, acima da semana do campo. Liga e desliga um modo, e o estado é lido por quem usa leitor de tela (`aria-checked`) | Um botão "Iniciar visita" — o estado ligado/desligado ficaria só no texto |
+| **Ligar abre um formulário no próprio cartão** | Superintendente, dia de início e, se há território em mãos, "Pausar e retomar depois da visita" (o padrão, a opção que não perde nada) ou "Terminar todos agora" | Perguntar numa janela à parte — a decisão vive junto da chave |
+| **Terminar todos pergunta por território** | Cada um com "Quem dirigiu" (o fixo do dia já escolhido) e a data; **tudo é conferido antes de registrar o primeiro**, para não deixar metade feito | Registrar um a um e parar no primeiro erro — sobraria metade |
+| **Ligada, a faixa diz o que muda** | "Semana da visita desde 05/10/2026. Superintendente: Nome." e, se houver, "Pausados para a visita: 7 (sábado)" | Só o interruptor ligado — ninguém saberia onde estão os pausados |
+| **Desligar pergunta, por território** | "Foi feito" (com data) ou "Volta para a fila", um grupo de opções por território. Sem nada em mãos: "é só desligar" | Terminar tudo ou devolver tudo de uma vez — um território pode ter sido feito e outro não |
+| **Na visita a tela é à mão** | "Quantos territórios" em todos os dias, sem Preencher, sem sinais de fora do grupo, e o "Terminou" não pergunta quem dirigiu | Manter o Preencher — ele propõe pela fila, que a visita ignora |
 ---
 
 ## Lacunas

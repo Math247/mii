@@ -190,6 +190,8 @@ class Estado:
     # Os lugares (data e posição) marcados "sem saída nesta semana", da última
     # semana em diante.
     sem_saida: list[tuple[datetime.date, int]]
+    # O que está pausado para a visita do superintendente (aberto, mas ignorado).
+    pausadas: list[Atribuicao]
 
 
 def _ultima_vez(cursor: psycopg.Cursor[Any]) -> dict[int, tuple[datetime.date, int]]:
@@ -208,11 +210,24 @@ def _ultima_vez(cursor: psycopg.Cursor[Any]) -> dict[int, tuple[datetime.date, i
 
 
 def _abertas(cursor: psycopg.Cursor[Any]) -> list[Atribuicao]:
-    """O que está em mãos agora."""
+    """O que está em mãos agora. O pausado para a visita não conta."""
     cursor.execute(
         "SELECT id, territorio_id, dirigente_id, dia_da_semana, posicao, saida_id,"
-        " inicio FROM atribuicao WHERE fim IS NULL ORDER BY id"
+        " inicio FROM atribuicao WHERE fim IS NULL AND NOT pausada ORDER BY id"
     )
+    return _lidas(cursor)
+
+
+def _pausadas(cursor: psycopg.Cursor[Any]) -> list[Atribuicao]:
+    """O que está pausado para a visita: segue aberto, mas o campo o ignora."""
+    cursor.execute(
+        "SELECT id, territorio_id, dirigente_id, dia_da_semana, posicao, saida_id,"
+        " inicio FROM atribuicao WHERE fim IS NULL AND pausada ORDER BY id"
+    )
+    return _lidas(cursor)
+
+
+def _lidas(cursor: psycopg.Cursor[Any]) -> list[Atribuicao]:
     return [
         Atribuicao(
             int(f[0]),
@@ -254,6 +269,7 @@ def estado() -> Estado:
                 for t in fila(ativos, ultima)
             ],
             sem_saida,
+            _pausadas(cursor),
         )
 
 
@@ -734,9 +750,15 @@ def atribuir(
         em_maos = {a.territorio_id for a in abertas if a.id not in ids_anteriores}
         aceitos = permitidos(saida, _ativos(cursor))
         proposto, _ = proxima(aceitos, em_maos, _ultima_vez(cursor))
+        # Na semana da visita a fila e os grupos não valem: o dono escolhe à mão, e
+        # o único sinal que sobra é o território que já está em mãos.
+        cursor.execute("SELECT 1 FROM visita WHERE estado = 'ativa'")
+        em_visita = cursor.fetchone() is not None
         if territorio_id in em_maos:
             resultado.avisos.append("com_outro")
-        if territorio_id not in aceitos:
+        if em_visita:
+            pass
+        elif territorio_id not in aceitos:
             resultado.avisos.append("fora_do_grupo")
         elif territorio_id not in em_maos and proposto not in (None, territorio_id):
             resultado.avisos.append("fora_da_ordem")

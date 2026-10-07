@@ -35,6 +35,7 @@ DO_CAMPO = [
     # de a permissão passar, e nada é gravado.
     ("PUT", "/api/campo/sem-saida/1999-01-01/1"),
     ("POST", "/api/campanha"),
+    ("POST", "/api/campo/visita"),
 ]
 
 

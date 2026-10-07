@@ -10,6 +10,8 @@
 - `POST /api/campo/feitos`: o dirigente terminou um território.
 - `PUT` e `DELETE /api/campo/feitos/{id}`: corrige ou apaga um território já
   registrado.
+- `POST /api/campo/visita` e `/visita/encerrar`: liga e desliga a semana da visita do
+  superintendente (ADR 0012).
 - `POST /api/campo/atribuicoes`: dá um território a uma saída (substituindo o
   que ela tinha, trocando só um, ou acrescentando: `no_lugar_de`, `acrescentar`).
 - `PUT` e `DELETE /api/campo/sem-saida/{data}/{posicao}`: marca ou desmarca que a
@@ -28,7 +30,7 @@ from fastapi import APIRouter, Depends, HTTPException, Path, Query, Response, st
 from pydantic import BaseModel, Field, model_validator
 from pydantic_core import PydanticCustomError
 
-from . import campanha, campo
+from . import campanha, campo, visita
 from .dependencias import ExigeCsrf, ExigeEscritaDoTerritorio, UsuarioAtual
 from .respostas import recusa
 from .territorios import NaoEDirigente, TerritorioInvalido
@@ -78,21 +80,37 @@ class SemSaidaResposta(BaseModel):
     posicao: int
 
 
+class VisitaResposta(BaseModel):
+    id: int
+    superintendente_id: int
+    inicio: datetime.date
+
+
 class EstadoResposta(BaseModel):
     campanha: CampanhaResposta | None
+    # A semana da visita do superintendente, se está ligada.
+    visita: VisitaResposta | None
     # Tudo o que está em mãos agora.
     atribuicoes: list[AtribuicaoResposta]
     # Todos os territórios ativos, do feito há mais tempo ao feito há menos.
     fila: list[NaFilaResposta]
     # Os lugares marcados "sem saída nesta semana" (da última semana em diante).
     sem_saida: list[SemSaidaResposta]
+    # O que está pausado para a visita (aberto, mas o campo o ignora até ela acabar).
+    pausadas: list[AtribuicaoResposta]
 
 
 @roteador.get("")
 def ver(_: UsuarioAtual) -> EstadoResposta:
     e = campo.estado()
     c = campanha.atual()
+    v = visita.atual()
     return EstadoResposta(
+        visita=None
+        if v is None
+        else VisitaResposta(
+            id=v.id, superintendente_id=v.superintendente_id, inicio=v.inicio
+        ),
         campanha=None
         if c is None
         else CampanhaResposta(
@@ -119,6 +137,18 @@ def ver(_: UsuarioAtual) -> EstadoResposta:
             for n in e.fila
         ],
         sem_saida=[SemSaidaResposta(data=d, posicao=p) for d, p in e.sem_saida],
+        pausadas=[
+            AtribuicaoResposta(
+                id=a.id,
+                territorio_id=a.territorio_id,
+                dirigente_id=a.dirigente_id,
+                dia_da_semana=a.dia_da_semana,
+                posicao=a.posicao,
+                saida_id=a.saida_id,
+                inicio=a.inicio,
+            )
+            for a in e.pausadas
+        ],
     )
 
 
@@ -450,3 +480,44 @@ def encerrar_campanha(
         campanha.encerrar(dados.data)
     except campanha.SemCampanha as erro:
         raise recusa("sem_campanha", status.HTTP_409_CONFLICT) from erro
+
+
+roteador_da_visita = APIRouter(
+    prefix="/api/campo/visita", tags=["campo"], dependencies=[Depends(_sem_cache)]
+)
+
+
+class NovaVisita(BaseModel):
+    inicio: Data
+    superintendente_id: int = Field(gt=0)
+    # O que está em mãos fica pausado até a visita acabar. Sem isso, a tela já
+    # terminou tudo, e sobrar território em mãos é recusado.
+    pausar: bool = False
+
+
+@roteador_da_visita.post("", status_code=status.HTTP_201_CREATED)
+def iniciar_visita(
+    dados: NovaVisita, _: ExigeEscritaDoTerritorio, __: ExigeCsrf
+) -> None:
+    try:
+        visita.iniciar(dados.inicio, dados.superintendente_id, dados.pausar)
+    except visita.VisitaEmAndamento as erro:
+        raise recusa("visita_em_andamento", status.HTTP_409_CONFLICT) from erro
+    except visita.AindaHaEmMaos as erro:
+        raise recusa("ainda_ha_em_maos", status.HTTP_409_CONFLICT) from erro
+    except NaoEDirigente as erro:
+        raise recusa("nao_e_dirigente") from erro
+
+
+class EncerramentoDaVisita(BaseModel):
+    data: Data
+
+
+@roteador_da_visita.post("/encerrar", status_code=status.HTTP_204_NO_CONTENT)
+def encerrar_visita(
+    dados: EncerramentoDaVisita, _: ExigeEscritaDoTerritorio, __: ExigeCsrf
+) -> None:
+    try:
+        visita.encerrar(dados.data)
+    except visita.SemVisita as erro:
+        raise recusa("sem_visita", status.HTTP_409_CONFLICT) from erro

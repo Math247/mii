@@ -26,6 +26,8 @@ type Atribuicao = {
 };
 type EstadoDeTeste = {
   campanha: unknown;
+  visita: { id: number; superintendente_id: number; inicio: string } | null;
+  pausadas: Atribuicao[];
   atribuicoes: Atribuicao[];
   fila: {
     territorio_id: number;
@@ -109,12 +111,16 @@ const FILA_PADRAO = [
 ];
 const SEM_NADA: EstadoDeTeste = {
   campanha: null,
+  visita: null,
+  pausadas: [],
   atribuicoes: [],
   fila: FILA_PADRAO,
   sem_saida: [],
 };
 const COM_ATRIBUICAO: EstadoDeTeste = {
   campanha: null,
+  visita: null,
+  pausadas: [],
   atribuicoes: [atribuicao(1, 3, 1, 20)],
   fila: FILA_PADRAO,
   sem_saida: [],
@@ -234,6 +240,8 @@ describe("a fila dos territórios", () => {
   it("lista do feito há mais tempo ao feito há menos, com a última vez e onde está", async () => {
     campo = {
       campanha: null,
+      visita: null,
+      pausadas: [],
       atribuicoes: [atribuicao(1, 3, 1, 20)],
       fila: [
         { territorio_id: 2, ultima_vez: null, em_maos_no_dia: null },
@@ -257,6 +265,8 @@ describe("a fila dos territórios", () => {
   it("o mosaico tem um quadrado por território, na ordem da fila, com o estado dito em palavras", async () => {
     campo = {
       campanha: null,
+      visita: null,
+      pausadas: [],
       atribuicoes: [atribuicao(1, 3, 1, 20)],
       fila: [
         { territorio_id: 2, ultima_vez: null, em_maos_no_dia: null },

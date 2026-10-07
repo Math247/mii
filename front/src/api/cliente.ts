@@ -823,11 +823,17 @@ export type Campanha = {
 /** Um lugar (a data e a posição nela) em que a saída não acontece na semana. */
 export type SemSaida = { data: string; posicao: number };
 
+/** A semana da visita do superintendente, quando está ligada. */
+export type Visita = { id: number; superintendente_id: number; inicio: string };
+
 export type EstadoDoCampo = {
   campanha: Campanha | null;
+  visita: Visita | null;
   atribuicoes: Atribuicao[];
   fila: NaFila[];
   sem_saida: SemSaida[];
+  /** O que está pausado para a visita: aberto, mas o campo o ignora até ela acabar. */
+  pausadas: Atribuicao[];
 };
 
 export type Proposta = {
@@ -951,6 +957,26 @@ export async function marcarSemSaida(data: string, posicao: number): Promise<voi
 /** Tira a marca: a saída volta a acontecer. */
 export async function desmarcarSemSaida(data: string, posicao: number): Promise<void> {
   await pedir(`/api/campo/sem-saida/${data}/${posicao}`, { method: "DELETE" });
+}
+
+/**
+ * Liga a semana da visita. Com `pausar`, o que está em mãos fica pausado até a
+ * visita acabar; sem ele, a tela já terminou o que havia.
+ */
+export async function iniciarVisita(dados: {
+  inicio: string;
+  superintendente_id: number;
+  pausar: boolean;
+}): Promise<void> {
+  await pedir("/api/campo/visita", { method: "POST", body: JSON.stringify(dados) });
+}
+
+/** Desliga a visita: o que sobrou dela em mãos volta para a fila, e o pausado volta. */
+export async function encerrarVisita(data: string): Promise<void> {
+  await pedir("/api/campo/visita/encerrar", {
+    method: "POST",
+    body: JSON.stringify({ data }),
+  });
 }
 
 export async function iniciarCampanha(dados: {

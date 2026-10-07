@@ -1,0 +1,76 @@
+/* A chave "Semana da visita", no topo da semana do campo: um interruptor com o
+   nome ao lado, e não um botão, porque liga e desliga um modo. */
+.chave {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--esp-3);
+  min-height: var(--toque-min);
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  font-weight: var(--peso-medio);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.trilho {
+  position: relative;
+  flex: none;
+  width: 2.75rem;
+  height: 1.5rem;
+  border: 1px solid var(--cor-borda);
+  border-radius: 999px;
+}
+
+.trilho::after {
+  content: "";
+  position: absolute;
+  top: 0.15rem;
+  left: 0.15rem;
+  width: 1rem;
+  height: 1rem;
+  background: var(--cor-texto-suave);
+  border-radius: 50%;
+  transition: transform 120ms ease;
+}
+
+.chave[aria-checked="true"] .trilho {
+  border-color: var(--cor-primaria-texto);
+}
+
+.chave[aria-checked="true"] .trilho::after {
+  background: var(--cor-primaria-texto);
+  transform: translateX(1.25rem);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .trilho::after {
+    transition: none;
+  }
+}
+
+.formulario {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-3);
+  margin-top: var(--esp-3);
+}
+
+.opcoes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.linha {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-2);
+  padding: var(--esp-3);
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio-2);
+}

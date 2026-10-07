@@ -96,8 +96,13 @@ export function MensagemDeSegunda({
       dias.map((d) => [d.dia_da_semana, sugerido(d)]),
     );
   }
+  // Na semana da visita o superintendente dirige tudo, e a alternância da terça fica
+  // de lado (e não avança ao copiar).
+  const visita = campo?.visita ?? null;
   const valorDe = (dia: number, posicao: number): number | "" =>
-    escolhas[chaveDoLugar(dia, posicao)] ?? sugestoes.current[dia] ?? "";
+    escolhas[chaveDoLugar(dia, posicao)] ??
+    (visita ? visita.superintendente_id : sugestoes.current[dia]) ??
+    "";
   /** As saídas de cada dia; o dia sem saída cadastrada conta como uma só. */
   const posicoesDe = (dia: number): number[] => {
     const lugares = lugaresDoDia(saidas, dia);
@@ -156,7 +161,7 @@ export function MensagemDeSegunda({
       for (const d of dias) {
         // Num dia de dois dirigentes que se alternam, vale o da primeira saída.
         const escolhido = valorDe(d.dia_da_semana, posicoesDe(d.dia_da_semana)[0] ?? 1);
-        if (d.dirigentes.length > 1 && typeof escolhido === "number") {
+        if (!visita && d.dirigentes.length > 1 && typeof escolhido === "number") {
           guardarUltimo(d.dia_da_semana, escolhido);
         }
       }
@@ -196,11 +201,11 @@ export function MensagemDeSegunda({
 
       {dias.map((d) => {
         const opcoes =
-          d.dirigentes.length > 0
+          d.dirigentes.length > 0 && !visita
             ? dirigentes.filter((x) => d.dirigentes.includes(x.id))
             : dirigentes;
         const nomeDoDia = DIAS[d.dia_da_semana - 1] ?? "";
-        if (opcoes.length <= 1 && d.dirigentes.length > 0) return null;
+        if (!visita && opcoes.length <= 1 && d.dirigentes.length > 0) return null;
         const posicoes = posicoesDe(d.dia_da_semana);
         return posicoes.map((posicao) => {
           const chave = chaveDoLugar(d.dia_da_semana, posicao);

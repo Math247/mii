@@ -14,7 +14,7 @@ import psycopg
 import pytest
 from fastapi.testclient import TestClient
 
-from app import campanha, campo
+from app import campanha, campo, visita
 from app.banco import conexao
 from app.config import config
 from app.csrf import CABECALHO
@@ -380,11 +380,13 @@ def cenario(
 
     monkeypatch.setattr(campo, "conexao", conexao_isolada)
     monkeypatch.setattr(campanha, "conexao", conexao_isolada)
+    monkeypatch.setattr(visita, "conexao", conexao_isolada)
     with isolada.cursor() as cursor:
         cursor.execute("DELETE FROM campanha")
+        cursor.execute("DELETE FROM visita")
         cursor.execute(
-            "UPDATE atribuicao SET fim = inicio, motivo_do_fim = 'interrompida'"
-            " WHERE fim IS NULL"
+            "UPDATE atribuicao SET fim = inicio, motivo_do_fim = 'interrompida',"
+            " pausada = false WHERE fim IS NULL"
         )
         cursor.execute("UPDATE territorio SET ativo = false WHERE numero < 9000")
 

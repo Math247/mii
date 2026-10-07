@@ -8,6 +8,7 @@ import campos from "../estilos/formulario.module.css";
 import { FormularioFeito } from "./FormularioDeFeito";
 import lista from "./Irmas.module.css";
 import { MensagemDeSegunda } from "./MensagemDeSegunda";
+import { SemanaDaVisita } from "./SemanaDaVisita";
 import { SemanaDoCampo } from "./SemanaDoCampo";
 import telas from "./telas.module.css";
 import { DIAS, useCampo } from "./useCampo";
@@ -180,6 +181,20 @@ export function Campo({ podeAlterar }: { podeAlterar: boolean }) {
           </p>
         </section>
       )}
+
+      <SemanaDaVisita
+        territorios={territorios}
+        dirigentes={dirigentes}
+        dias={dias}
+        campo={campo}
+        podeAlterar={podeAlterar}
+        recarregar={carregar}
+        anunciar={(m) => {
+          setErro(null);
+          setRecado(m);
+        }}
+        falhar={setErro}
+      />
 
       <SemanaDoCampo
         territorios={territorios}

@@ -453,6 +453,12 @@ requisitos em docs/requisitos-do-territorio.md)*
       pergunta "quantos" nos dias sem dirigente fixo), e o dono marca "Sem saída
       nesta semana" (por data, gravado) para a saída que não acontece: o Preencher e
       a mensagem a pulam. A mensagem junta os números: `- Sábado (@Dirigente) - 21 e 23`
+    - **Semana da visita** (08/10/2026, ADR 0012): uma chave no topo da semana do
+      campo. Ligada, o dono põe à mão quantos territórios quiser em cada dia, sem
+      a fila, e o dirigente de tudo é o superintendente (um irmão do cadastro). Ao
+      ligar, o que estava em mãos é terminado ou pausado (`atribuicao.pausada`, com
+      o mesmo "pegou"); ao desligar, cada território da visita foi feito ou volta
+      para a fila (`interrompida`)
     - **Relatório** (aba ao lado de Fila): um cartão por território ativo,
       Mês ou 6 meses, com quem fez, quando pegou e quando entregou;
       pelo próprio relatório se corrige ou se apaga um registro (Editar, Apagar). O

@@ -387,3 +387,24 @@ Decisões do dono, com o porquê no [ADR 0011](adr/0011-varios-territorios-por-s
   que estava em mãos continua em mãos, podendo ser terminado.
 - **Mensagem de segunda:** a saída com mais de um território junta os números:
   `- Sábado (@Dirigente) - 21 e 23` (três: `21, 23 e 30`).
+
+## A semana da visita do superintendente (08/10/2026)
+
+Decisões do dono, com o porquê no [ADR 0012](adr/0012-semana-da-visita-do-superintendente.md):
+
+- **Uma chave no topo da semana do campo**, "Semana da visita". Ligada, o dono põe à
+  mão os territórios que quiser em **cada dia de campo** (todos perguntam "quantos
+  territórios"), sem a fila: não há Preencher, e a escolha não leva aviso de fila nem
+  de grupo (só o de um território que já está em mãos).
+- **O superintendente** é um irmão do cadastro com a marca de dirigente, escolhido ao
+  ligar. Na visita ele é o dirigente de tudo: o "Terminou" o registra sem perguntar, e a
+  mensagem de segunda o marca em todas as linhas.
+- **Ao ligar, o que estava em mãos:** "Pausar e retomar depois da visita" (o padrão; o
+  território volta para a mesma saída, com o mesmo "pegou") ou "Terminar todos agora"
+  (a tela pergunta quem dirigiu cada um e a data, e registra cada feito).
+- **Ao desligar,** para cada território que ficou em mãos na visita: "Foi feito" (com a
+  data; vira feito do superintendente) ou "Volta para a fila" (sem contar como feito). O
+  que estava pausado volta para as suas saídas.
+- Os feitos da visita contam na fila e aparecem no relatório como qualquer outro.
+- Não há prazo automático: o dono liga e desliga.
+

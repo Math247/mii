@@ -130,6 +130,9 @@ export function SemanaDoCampo({
   const lugares = diasComCampo.flatMap((d) => lugaresDoDia(saidas, d.dia_da_semana));
   const atribuicoes = campo?.atribuicoes ?? [];
   const semSaida = campo?.sem_saida ?? [];
+  // Na semana da visita o dono põe os territórios à mão, em qualquer dia, e o
+  // dirigente de tudo é o superintendente.
+  const visita = campo?.visita ?? null;
   const nomeDe = (id: number) => dirigentes.find((d) => d.id === id)?.nome ?? "—";
   const numeroDe = (id: number) => territorios.find((t) => t.id === id)?.numero ?? "?";
 
@@ -145,8 +148,9 @@ export function SemanaDoCampo({
         a.territorio_id === territorioId &&
         !(a.dia_da_semana === l.dia && a.posicao === l.posicao),
     )?.dia_da_semana;
-  /** O lugar pergunta "quantos"? Só nos dias em que quem dirigir pega o território. */
+  /** O lugar pergunta "quantos"? Nos dias em que quem dirigir pega o território, e em todos na visita. */
   const perguntaQuantos = (l: Lugar) =>
+    visita !== null ||
     diasComCampo.find((d) => d.dia_da_semana === l.dia)?.dirigentes.length === 0;
   /** A data da próxima vez que o lugar acontece: a da marca "sem saída". */
   const dataDoLugar = (l: Lugar) => proximaOcorrenciaDoDia(l.dia, hojeLocal());
@@ -431,7 +435,9 @@ export function SemanaDoCampo({
     // Nos dias com dirigente fixo, registra-se o primeiro deles; nos outros
     // (o sábado e o domingo), quem dirigiu é dito aqui.
     const fixos = diasComCampo.find((d) => d.dia_da_semana === l.dia)?.dirigentes ?? [];
-    const quem = atribuicao.dirigente_id ?? fixos[0] ?? escolhido;
+    const quem = visita
+      ? visita.superintendente_id
+      : (atribuicao.dirigente_id ?? fixos[0] ?? escolhido);
     if (quem === undefined) {
       falhar("Escolha quem dirigiu.");
       return;
@@ -452,14 +458,16 @@ export function SemanaDoCampo({
       const fresco = await buscarCampo();
       await recarregar();
       const vagasAntes = todasAsVagas;
+      // Na visita não há fila: o dono põe o próximo à mão.
       const aProporLugares = lugares.filter(
         (x) =>
+          !visita &&
           atribuicoes.filter(
             (a) => a.dia_da_semana === x.dia && a.posicao === x.posicao,
           ).length >
-          fresco.atribuicoes.filter(
-            (a: Atribuicao) => a.dia_da_semana === x.dia && a.posicao === x.posicao,
-          ).length,
+            fresco.atribuicoes.filter(
+              (a: Atribuicao) => a.dia_da_semana === x.dia && a.posicao === x.posicao,
+            ).length,
       );
       // Uma vaga nova por território que saiu de mãos e ainda não tem rascunho.
       const novasVagas: Vaga[] = [];
@@ -582,7 +590,11 @@ export function SemanaDoCampo({
       <p className={telas.apoio}>
         O território é da saída: quem dirigir nela fica com o território até terminar.
         {podeAlterar &&
+          !visita &&
           " Preencher propõe território só para as vagas vazias; nada é gravado até Salvar semana."}
+        {podeAlterar &&
+          visita &&
+          " Na semana da visita você escolhe os territórios à mão, em quantos quiser, e o dirigente é o superintendente; nada é gravado até Salvar semana."}
       </p>
 
       {diasComCampo.length === 0 ? (
@@ -718,7 +730,7 @@ export function SemanaDoCampo({
                               {territorios.map((t) => {
                                 const outro = emMaosEmOutroLugar(t.id, l);
                                 const sinais = [
-                                  aceita(saida, t.id)
+                                  visita || aceita(saida, t.id)
                                     ? ""
                                     : "fora do que esta saída usa",
                                   outro !== undefined ? `em mãos ${em(outro)}` : "",
@@ -792,7 +804,9 @@ export function SemanaDoCampo({
                             pegouEm={salvo.inicio}
                             titulo={`Território ${numeroDe(salvo.territorio_id)}, ${nome}`}
                             dirigentesParaEscolher={
-                              salvo.dirigente_id === null && d.dirigentes.length === 0
+                              !visita &&
+                              salvo.dirigente_id === null &&
+                              d.dirigentes.length === 0
                                 ? dirigentes
                                 : undefined
                             }
@@ -845,14 +859,16 @@ export function SemanaDoCampo({
 
       {podeAlterar && lugares.length > 0 && (
         <div className={estilo.botoes}>
-          <button
-            type="button"
-            className={`${botoes.botao} ${botoes.secundario}`}
-            onClick={() => void preencher()}
-            disabled={ocupado}
-          >
-            Preencher
-          </button>
+          {!visita && (
+            <button
+              type="button"
+              className={`${botoes.botao} ${botoes.secundario}`}
+              onClick={() => void preencher()}
+              disabled={ocupado}
+            >
+              Preencher
+            </button>
+          )}
           <button
             type="button"
             className={`${botoes.botao} ${botoes.primario} ${semEfeito ? estilo.semEfeito : ""}`}
