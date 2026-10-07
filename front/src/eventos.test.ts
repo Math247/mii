@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   diaDaReuniao,
+  proximaOcorrenciaDoDia,
   quartaDaSemana,
   quartasDoMes,
   somarMeses,
@@ -99,5 +100,23 @@ describe("ultimaOcorrenciaDoDia", () => {
     // 2026-01-01 é uma quinta-feira.
     expect(ultimaOcorrenciaDoDia(3, "2026-01-01")).toBe("2025-12-31");
     expect(ultimaOcorrenciaDoDia(5, "2026-01-01")).toBe("2025-12-26");
+  });
+});
+
+describe("proximaOcorrenciaDoDia", () => {
+  // 2097-03-06 é uma quarta-feira.
+  it("no próprio dia da semana, é hoje", () => {
+    expect(proximaOcorrenciaDoDia(3, "2097-03-06")).toBe("2097-03-06");
+  });
+
+  it("nos outros, é a próxima vez, para a frente", () => {
+    expect(proximaOcorrenciaDoDia(4, "2097-03-06")).toBe("2097-03-07"); // quinta
+    expect(proximaOcorrenciaDoDia(7, "2097-03-06")).toBe("2097-03-10"); // domingo
+    expect(proximaOcorrenciaDoDia(2, "2097-03-06")).toBe("2097-03-12"); // terça
+  });
+
+  it("atravessa o mês e o ano", () => {
+    // 2025-12-31 é uma quarta-feira.
+    expect(proximaOcorrenciaDoDia(5, "2025-12-31")).toBe("2026-01-02");
   });
 });

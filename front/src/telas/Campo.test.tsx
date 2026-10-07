@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -925,5 +925,56 @@ describe("a tela Território, numa tela só", () => {
     expect(
       await screen.findByText(/Use Preencher na semana do campo/),
     ).toBeInTheDocument();
+  });
+});
+
+describe("o dia em que o dirigente pega o território", () => {
+  // Hoje é quarta (2026-10-07): o sábado seguinte é 2026-10-10.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 9, 7, 12, 0, 0));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("ao salvar, o padrão é a próxima vez que o dia da saída acontece, e não hoje", async () => {
+    diasDoCampo = [SABADO];
+    abrir();
+    const usuario = userEvent.setup();
+    await usuario.click(await screen.findByRole("button", { name: "Preencher" }));
+    expect(await screen.findByLabelText(/Pegou em/)).toHaveValue("2026-10-10");
+    await usuario.click(screen.getByRole("button", { name: "Salvar semana" }));
+    expect(pedidosDe("/api/campo/atribuicoes")[0]?.corpo).toMatchObject({
+      saida_id: 21,
+      data: "2026-10-10",
+    });
+  });
+
+  it("o dono muda o dia em que pegou, e é esse que vai ao servidor", async () => {
+    diasDoCampo = [SABADO];
+    abrir();
+    const usuario = userEvent.setup();
+    await usuario.click(await screen.findByRole("button", { name: "Preencher" }));
+    const campoDaData = await screen.findByLabelText(/Pegou em/);
+    fireEvent.change(campoDaData, { target: { value: "2026-10-03" } });
+    await usuario.click(screen.getByRole("button", { name: "Salvar semana" }));
+    expect(pedidosDe("/api/campo/atribuicoes")[0]?.corpo).toMatchObject({
+      data: "2026-10-03",
+    });
+  });
+
+  it("terminar antes de o território ser pego avisa, e não bloqueia", async () => {
+    campo = COM_ATRIBUICAO; // pego em 2026-10-01
+    abrir();
+    const usuario = userEvent.setup();
+    const data = await screen.findByLabelText(/Data em que terminou/);
+    expect(screen.queryByRole("status")).toBeNull();
+    fireEvent.change(data, { target: { value: "2026-09-30" } });
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Este território só foi pego em 01/10/2026",
+    );
+    await usuario.click(screen.getByRole("button", { name: /Terminou/ }));
+    expect(pedidosDe("/api/campo/feitos")).toHaveLength(1);
   });
 });
