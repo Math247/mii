@@ -1,17 +1,22 @@
-import { useEffect, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 import {
+  apagarFeito,
   buscarRelatorio,
+  corrigirFeito,
   type Dirigente,
   type DoRelatorio,
+  FalhaNaApi,
   listarDirigentes,
   listarTerritorios,
   type Territorio,
+  type VezFeita,
 } from "../api/cliente";
 import { hojeLocal } from "../ausencias";
 import { AbasDoTerritorio } from "../componentes/AbasDoTerritorio";
 import { Cabecalho } from "../componentes/Cabecalho";
 import { dataCurta, mesPorExtenso } from "../datas";
 import botoes from "../estilos/botoes.module.css";
+import campos from "../estilos/formulario.module.css";
 import { somarDias, somarMeses } from "../eventos";
 import estilo from "./RelatorioDoCampo.module.css";
 import telas from "./telas.module.css";
@@ -44,14 +49,18 @@ function titulo(anoMes: string, visao: Visao) {
  * período, por quem, quando foi pego e quando foi entregue. Só para ler;
  * o que se grava continua na tela Território.
  */
-export function RelatorioDoCampo() {
+export function RelatorioDoCampo({ podeAlterar }: { podeAlterar: boolean }) {
   const [anoMes, setAnoMes] = useState(() => hojeLocal().slice(0, 7));
   const [visao, setVisao] = useState<Visao>("mes");
   const [estado, setEstado] = useState<Estado>({ nome: "carregando" });
   const [territorios, setTerritorios] = useState<Territorio[]>([]);
   const [dirigentes, setDirigentes] = useState<Dirigente[]>([]);
+  // Sobe depois de corrigir ou apagar, para ler o relatório de novo.
+  const [recarga, setRecarga] = useState(0);
 
   useEffect(() => {
+    // `recarga` só existe para rodar o efeito de novo depois de uma correção.
+    void recarga;
     let atual = true;
     setEstado({ nome: "carregando" });
     (async () => {
@@ -73,7 +82,7 @@ export function RelatorioDoCampo() {
     return () => {
       atual = false;
     };
-  }, [anoMes, visao]);
+  }, [anoMes, visao, recarga]);
 
   const territorioDe = (id: number) => territorios.find((t) => t.id === id);
   const nomeDe = (id: number) => dirigentes.find((d) => d.id === id)?.nome ?? "—";
@@ -171,13 +180,15 @@ export function RelatorioDoCampo() {
                 {r.feitos.length > 0 && (
                   <ul className={estilo.lista}>
                     {r.feitos.map((f) => (
-                      <li key={`${f.entregou}-${f.dirigente_id}`}>
-                        <span className={estilo.quem}>{nomeDe(f.dirigente_id)}</span>
-                        {f.pegou
-                          ? `Pegou em ${dataCurta(f.pegou)}`
-                          : "Pegou: não registrado"}
-                        {`, entregou em ${dataCurta(f.entregou)}`}
-                      </li>
+                      <VezDoRelatorio
+                        key={f.id}
+                        vez={f}
+                        numero={t?.numero ?? "?"}
+                        nomeDe={nomeDe}
+                        dirigentes={dirigentes.filter((d) => d.dirigente)}
+                        podeAlterar={podeAlterar}
+                        aoMudar={() => setRecarga((n) => n + 1)}
+                      />
                     ))}
                   </ul>
                 )}
@@ -187,5 +198,194 @@ export function RelatorioDoCampo() {
         </ul>
       )}
     </>
+  );
+}
+
+type Modo = "ver" | "editar" | "apagar";
+
+/**
+ * Uma vez em que o território foi feito: quem fez, quando pegou, quando entregou.
+ * Quem pode alterar o campo corrige ou apaga aqui mesmo, sem sair do relatório.
+ */
+function VezDoRelatorio({
+  vez,
+  numero,
+  nomeDe,
+  dirigentes,
+  podeAlterar,
+  aoMudar,
+}: {
+  vez: VezFeita;
+  numero: number | string;
+  nomeDe: (id: number) => string;
+  dirigentes: Dirigente[];
+  podeAlterar: boolean;
+  aoMudar: () => void;
+}) {
+  const [modo, setModo] = useState<Modo>("ver");
+  const [quem, setQuem] = useState(String(vez.dirigente_id));
+  const [pegou, setPegou] = useState(vez.pegou ?? "");
+  const [entregou, setEntregou] = useState(vez.entregou);
+  const [ocupado, setOcupado] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+  const titulo = `território ${numero}, entregue em ${dataCurta(vez.entregou)}`;
+
+  function abrirEdicao() {
+    setQuem(String(vez.dirigente_id));
+    setPegou(vez.pegou ?? "");
+    setEntregou(vez.entregou);
+    setErro(null);
+    setModo("editar");
+  }
+
+  async function salvar(evento: FormEvent) {
+    evento.preventDefault();
+    if (pegou && pegou > entregou) {
+      setErro("O dia em que pegou não pode vir depois do dia em que entregou.");
+      return;
+    }
+    setOcupado(true);
+    try {
+      await corrigirFeito(vez.id, {
+        data: entregou,
+        dirigente_id: Number(quem),
+        pegou: pegou || null,
+      });
+      aoMudar();
+    } catch (falha) {
+      setErro(
+        falha instanceof FalhaNaApi && falha.detalhe === "ja_feito"
+          ? "Este território já foi registrado nesse dia."
+          : "Não foi possível salvar a correção.",
+      );
+      setOcupado(false);
+    }
+  }
+
+  async function apagar() {
+    setOcupado(true);
+    try {
+      await apagarFeito(vez.id);
+      aoMudar();
+    } catch {
+      setErro("Não foi possível apagar.");
+      setOcupado(false);
+    }
+  }
+
+  if (modo === "editar") {
+    return (
+      <li>
+        <form onSubmit={(e) => void salvar(e)} noValidate>
+          <label className={campos.rotulo} htmlFor={`vez-${vez.id}-quem`}>
+            Quem fez ({titulo})
+          </label>
+          <select
+            id={`vez-${vez.id}-quem`}
+            className={campos.campo}
+            value={quem}
+            onChange={(e) => setQuem(e.target.value)}
+          >
+            {dirigentes.map((d) => (
+              <option key={d.id} value={d.id}>
+                {d.nome}
+              </option>
+            ))}
+          </select>
+          <label className={campos.rotulo} htmlFor={`vez-${vez.id}-pegou`}>
+            Dia em que pegou ({titulo})
+          </label>
+          <input
+            id={`vez-${vez.id}-pegou`}
+            type="date"
+            className={campos.campo}
+            value={pegou}
+            onChange={(e) => setPegou(e.target.value)}
+          />
+          <label className={campos.rotulo} htmlFor={`vez-${vez.id}-entregou`}>
+            Dia em que entregou ({titulo})
+          </label>
+          <input
+            id={`vez-${vez.id}-entregou`}
+            type="date"
+            className={campos.campo}
+            value={entregou}
+            onChange={(e) => setEntregou(e.target.value)}
+          />
+          {erro && (
+            <p role="alert" className={telas.apoio}>
+              {erro}
+            </p>
+          )}
+          <div className={botoes.acoes}>
+            <button
+              type="submit"
+              className={`${botoes.botao} ${botoes.primario}`}
+              disabled={ocupado}
+            >
+              Salvar correção <span className={telas.soLeitor}>{titulo}</span>
+            </button>
+            <button
+              type="button"
+              className={`${botoes.botao} ${botoes.secundario}`}
+              onClick={() => setModo("ver")}
+            >
+              Cancelar
+            </button>
+          </div>
+        </form>
+      </li>
+    );
+  }
+
+  return (
+    <li>
+      <span className={estilo.quem}>{nomeDe(vez.dirigente_id)}</span>
+      {vez.pegou ? `Pegou em ${dataCurta(vez.pegou)}` : "Pegou: não registrado"}
+      {`, entregou em ${dataCurta(vez.entregou)}`}
+      {podeAlterar && modo === "ver" && (
+        <span className={estilo.acoesDaVez}>
+          <button type="button" className={estilo.textoBotao} onClick={abrirEdicao}>
+            Editar <span className={telas.soLeitor}>{titulo}</span>
+          </button>
+          <button
+            type="button"
+            className={estilo.textoBotao}
+            onClick={() => {
+              setErro(null);
+              setModo("apagar");
+            }}
+          >
+            Apagar <span className={telas.soLeitor}>{titulo}</span>
+          </button>
+        </span>
+      )}
+      {modo === "apagar" && (
+        <div role="alert" className={estilo.confirmacao}>
+          <p>
+            Apagar este registro? O território volta na fila como se não tivesse sido
+            feito nesse dia.
+          </p>
+          {erro && <p>{erro}</p>}
+          <div className={botoes.acoes}>
+            <button
+              type="button"
+              className={`${botoes.botao} ${botoes.perigo}`}
+              disabled={ocupado}
+              onClick={() => void apagar()}
+            >
+              Apagar de vez <span className={telas.soLeitor}>{titulo}</span>
+            </button>
+            <button
+              type="button"
+              className={`${botoes.botao} ${botoes.secundario}`}
+              onClick={() => setModo("ver")}
+            >
+              Cancelar
+            </button>
+          </div>
+        </div>
+      )}
+    </li>
   );
 }

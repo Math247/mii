@@ -7,6 +7,8 @@
 - `GET /api/campo/relatorio?inicio=&fim=`: o que cada território teve no
   período (quem fez, quando pegou, quando entregou). Qualquer sessão.
 - `POST /api/campo/feitos`: o dirigente terminou um território.
+- `PUT` e `DELETE /api/campo/feitos/{id}`: corrige ou apaga um território já
+  registrado.
 - `POST /api/campo/atribuicoes`: dá um território a uma saída.
 
 Gravar: administrador e CSRF. Nada vai para cache. O sistema propõe e
@@ -18,7 +20,7 @@ troca).
 import datetime
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Response, status
 from pydantic import BaseModel, Field, model_validator
 from pydantic_core import PydanticCustomError
 
@@ -130,8 +132,9 @@ MAXIMO_DO_RELATORIO = datetime.timedelta(days=366)
 
 
 class VezFeitaResposta(BaseModel):
+    id: int
     dirigente_id: int
-    # Vazio: feito lançado sem atribuição.
+    # Vazio: o feito não tem atribuição ligada.
     pegou: datetime.date | None
     entregou: datetime.date
 
@@ -157,6 +160,7 @@ def relatorio(_: UsuarioAtual, inicio: Data, fim: Data) -> RelatorioResposta:
                 territorio_id=r.territorio_id,
                 feitos=[
                     VezFeitaResposta(
+                        id=v.id,
                         dirigente_id=v.dirigente_id,
                         pegou=v.pegou,
                         entregou=v.entregou,
@@ -220,6 +224,8 @@ class NovoFeito(BaseModel):
     troca: Literal["outro_fica_com_o_meu", "eu_fico_com_o_meu"] | None = None
     # De qual saída o dirigente é; só importa no dia com mais de uma (o domingo).
     saida_id: int | None = Field(default=None, gt=0)
+    # O dia em que o dirigente saiu com o território; vazio: não se sabe.
+    pegou: Data | None = None
 
 
 class Precisa(BaseModel):
@@ -242,7 +248,10 @@ def feito(
             dados.dirigente_id,
             dados.troca,
             dados.saida_id,
+            dados.pegou,
         )
+    except campo.PegouDepoisDeEntregar as erro:
+        raise recusa("pegou_depois_de_entregar") from erro
     except campo.SaidaInvalida as erro:
         raise recusa("saida_invalida") from erro
     except TerritorioInvalido as erro:
@@ -268,6 +277,43 @@ def feito(
             Precisa(dirigente_id=d, dia_da_semana=dia) for d, dia in r.precisam
         ],
     )
+
+
+class FeitoCorrigido(BaseModel):
+    """O registro inteiro como deve ficar. `pegou` vazio: não se sabe quando pegou."""
+
+    data: Data
+    dirigente_id: int = Field(gt=0)
+    pegou: Data | None = None
+
+
+@roteador.put("/feitos/{feito_id}", status_code=status.HTTP_204_NO_CONTENT)
+def corrigir_feito(
+    feito_id: Annotated[int, Path(gt=0)],
+    dados: FeitoCorrigido,
+    _: ExigeEscritaDoTerritorio,
+    __: ExigeCsrf,
+) -> None:
+    try:
+        campo.corrigir_feito(feito_id, dados.data, dados.dirigente_id, dados.pegou)
+    except campo.FeitoInexistente as erro:
+        raise recusa("feito_inexistente", status.HTTP_404_NOT_FOUND) from erro
+    except campo.PegouDepoisDeEntregar as erro:
+        raise recusa("pegou_depois_de_entregar") from erro
+    except NaoEDirigente as erro:
+        raise recusa("nao_e_dirigente") from erro
+    except campo.JaFeito as erro:
+        raise recusa("ja_feito", status.HTTP_409_CONFLICT) from erro
+
+
+@roteador.delete("/feitos/{feito_id}", status_code=status.HTTP_204_NO_CONTENT)
+def apagar_feito(
+    feito_id: Annotated[int, Path(gt=0)], _: ExigeEscritaDoTerritorio, __: ExigeCsrf
+) -> None:
+    try:
+        campo.apagar_feito(feito_id)
+    except campo.FeitoInexistente as erro:
+        raise recusa("feito_inexistente", status.HTTP_404_NOT_FOUND) from erro
 
 
 class NovaAtribuicao(BaseModel):

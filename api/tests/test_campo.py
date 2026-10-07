@@ -8,15 +8,7 @@ from conftest import DOMINGO, QUARTA, QUINTA, Cenario, csrf
 from fastapi.testclient import TestClient
 
 from app.banco import conexao
-from app.campo import (
-    Fechada,
-    Feito,
-    fila,
-    permitidos,
-    propostas_para,
-    proxima,
-    quando_pegou,
-)
+from app.campo import fila, permitidos, propostas_para, proxima
 from app.territorios import Saida
 
 D = datetime.date
@@ -582,34 +574,6 @@ def test_so_ha_uma_campanha_por_vez_e_encerrar_sem_campanha_da_409(
 # ---------------------------------------------------------------------
 
 
-def test_o_feito_foi_pego_no_inicio_da_atribuicao_que_ele_fechou() -> None:
-    feitos = [Feito(1, 10, D(2097, 3, 6), 7)]
-    fechadas = [Fechada(10, D(2097, 2, 27), D(2097, 3, 6))]
-    assert quando_pegou(feitos, fechadas) == {1: D(2097, 2, 27)}
-
-
-def test_com_duas_atribuicoes_no_mesmo_dia_vale_a_de_inicio_mais_recente() -> None:
-    feitos = [Feito(1, 10, D(2097, 3, 6), 7)]
-    fechadas = [
-        Fechada(10, D(2097, 2, 20), D(2097, 3, 6)),
-        Fechada(10, D(2097, 3, 1), D(2097, 3, 6)),
-    ]
-    assert quando_pegou(feitos, fechadas) == {1: D(2097, 3, 1)}
-
-
-def test_cada_atribuicao_serve_a_um_feito_so() -> None:
-    feitos = [Feito(1, 10, D(2097, 3, 6), 7), Feito(2, 10, D(2097, 3, 6), 8)]
-    fechadas = [Fechada(10, D(2097, 3, 1), D(2097, 3, 6))]
-    assert len(quando_pegou(feitos, fechadas)) == 1
-
-
-def test_feito_sem_atribuicao_ou_de_outro_territorio_fica_sem_pegou() -> None:
-    feitos = [Feito(1, 10, D(2097, 3, 6), 7)]
-    assert quando_pegou(feitos, []) == {}
-    assert quando_pegou(feitos, [Fechada(11, D(2097, 3, 1), D(2097, 3, 6))]) == {}
-    assert quando_pegou(feitos, [Fechada(10, D(2097, 3, 1), D(2097, 3, 7))]) == {}
-
-
 SEMANA_ANTES = "2097-02-27"  # uma quarta, a anterior à QUARTA
 ANO = {"inicio": "2097-01-01", "fim": "2097-12-31"}
 
@@ -627,9 +591,13 @@ def test_o_relatorio_traz_quem_fez_quando_pegou_e_quando_entregou(
     t = cenario.t
     cenario.atribuir(cenario.quarta, t[0], SEMANA_ANTES)
     assert cenario.feito(t[0], cenario.a).status_code == 201
-    assert _relatorio(cenario)[t[0]]["feitos"] == [
-        {"dirigente_id": cenario.a, "pegou": SEMANA_ANTES, "entregou": QUARTA}
-    ]
+    [vez] = _relatorio(cenario)[t[0]]["feitos"]
+    assert vez | {"id": 0} == {
+        "id": 0,
+        "dirigente_id": cenario.a,
+        "pegou": SEMANA_ANTES,
+        "entregou": QUARTA,
+    }
 
 
 @pytest.mark.banco
@@ -686,3 +654,223 @@ def test_o_relatorio_recusa_periodo_invertido_ou_longo_demais(
 def test_quem_so_consulta_le_o_relatorio(cliente: TestClient, consulta: None) -> None:
     r = cliente.get("/api/campo/relatorio", params=ANO)
     assert r.status_code == 200
+
+
+# ---------------------------------------------------------------------
+# Registrar com o dia em que pegou, corrigir e apagar
+# ---------------------------------------------------------------------
+
+
+def _vezes(cenario: Cenario, territorio: int) -> list[dict[str, Any]]:
+    return list(_relatorio(cenario)[territorio]["feitos"])
+
+
+def _corrigir(cenario: Cenario, feito: int, **corpo: Any) -> Any:
+    return cenario.cliente.put(
+        f"/api/campo/feitos/{feito}", json=corpo, headers=csrf(cenario.cliente)
+    )
+
+
+def _apagar(cenario: Cenario, feito: int) -> Any:
+    return cenario.cliente.delete(
+        f"/api/campo/feitos/{feito}", headers=csrf(cenario.cliente)
+    )
+
+
+@pytest.mark.banco
+def test_registrar_com_o_dia_em_que_pegou_vira_um_feito_completo(
+    cenario: Cenario,
+) -> None:
+    t = cenario.t
+    r = cenario.feito(t[1], cenario.a, QUARTA, pegou=SEMANA_ANTES)
+    assert r.status_code == 201, r.text
+    [vez] = _vezes(cenario, t[1])
+    assert (vez["pegou"], vez["entregou"]) == (SEMANA_ANTES, QUARTA)
+
+
+@pytest.mark.banco
+def test_pegou_depois_de_entregar_e_recusado(cenario: Cenario) -> None:
+    r = cenario.feito(cenario.t[1], cenario.a, SEMANA_ANTES, pegou=QUARTA)
+    assert r.status_code == 422
+    assert r.json()["detail"] == "pegou_depois_de_entregar"
+    assert _vezes(cenario, cenario.t[1]) == []
+
+
+@pytest.mark.banco
+def test_terminar_o_que_estava_em_maos_liga_o_feito_a_atribuicao(
+    cenario: Cenario,
+) -> None:
+    t = cenario.t
+    cenario.atribuir(cenario.quarta, t[0], SEMANA_ANTES)
+    cenario.feito(t[0], cenario.a)
+    assert _vezes(cenario, t[0])[0]["pegou"] == SEMANA_ANTES
+
+
+@pytest.mark.banco
+def test_terminar_antes_de_pegar_nao_liga_e_o_relatorio_diz_nao_registrado(
+    cenario: Cenario,
+) -> None:
+    t = cenario.t
+    cenario.atribuir(cenario.quarta, t[0], QUARTA)
+    cenario.feito(t[0], cenario.a, SEMANA_ANTES)
+    assert _vezes(cenario, t[0])[0]["pegou"] is None
+
+
+@pytest.mark.banco
+def test_o_pegou_do_formulario_corrige_o_inicio_da_atribuicao_em_maos(
+    cenario: Cenario,
+) -> None:
+    t = cenario.t
+    cenario.atribuir(cenario.quarta, t[0], QUARTA)
+    cenario.feito(t[0], cenario.a, QUARTA, pegou=SEMANA_ANTES)
+    assert _vezes(cenario, t[0])[0]["pegou"] == SEMANA_ANTES
+
+
+@pytest.mark.banco
+def test_corrigir_muda_quem_fez_e_as_duas_datas(cenario: Cenario) -> None:
+    t = cenario.t
+    cenario.atribuir(cenario.quarta, t[0], SEMANA_ANTES)
+    cenario.feito(t[0], cenario.a)
+    feito = _vezes(cenario, t[0])[0]["id"]
+    r = _corrigir(cenario, feito, data=QUINTA, dirigente_id=cenario.b, pegou=QUARTA)
+    assert r.status_code == 204, r.text
+    [vez] = _vezes(cenario, t[0])
+    assert vez == {
+        "id": feito,
+        "dirigente_id": cenario.b,
+        "pegou": QUARTA,
+        "entregou": QUINTA,
+    }
+
+
+@pytest.mark.banco
+def test_corrigir_sem_pegou_apaga_a_atribuicao_ligada(cenario: Cenario) -> None:
+    t = cenario.t
+    cenario.atribuir(cenario.quarta, t[0], SEMANA_ANTES)
+    cenario.feito(t[0], cenario.a)
+    feito = _vezes(cenario, t[0])[0]["id"]
+    assert (
+        _corrigir(
+            cenario, feito, data=QUARTA, dirigente_id=cenario.a, pegou=None
+        ).status_code
+        == 204
+    )
+    assert _vezes(cenario, t[0])[0]["pegou"] is None
+    with cenario.conn.cursor() as cursor:
+        cursor.execute(
+            "SELECT count(*) FROM atribuicao"
+            " WHERE territorio_id = %s AND fim IS NOT NULL",
+            (t[0],),
+        )
+        assert cursor.fetchone() == (0,)
+
+
+@pytest.mark.banco
+def test_corrigir_um_feito_sem_atribuicao_pode_dar_o_dia_em_que_pegou(
+    cenario: Cenario,
+) -> None:
+    t = cenario.t
+    cenario.feito(t[2], cenario.a)
+    feito = _vezes(cenario, t[2])[0]["id"]
+    assert _vezes(cenario, t[2])[0]["pegou"] is None
+    assert (
+        _corrigir(
+            cenario, feito, data=QUARTA, dirigente_id=cenario.a, pegou=SEMANA_ANTES
+        ).status_code
+        == 204
+    )
+    assert _vezes(cenario, t[2])[0]["pegou"] == SEMANA_ANTES
+
+
+@pytest.mark.banco
+def test_corrigir_recusa_o_que_nao_faz_sentido(cenario: Cenario) -> None:
+    t = cenario.t
+    cenario.feito(t[0], cenario.a, QUARTA)
+    cenario.feito(t[0], cenario.a, SEMANA_ANTES)
+    primeiro, segundo = (v["id"] for v in _vezes(cenario, t[0]))
+    # Pegou depois de entregar.
+    r = _corrigir(
+        cenario, primeiro, data=SEMANA_ANTES, dirigente_id=cenario.a, pegou=QUARTA
+    )
+    assert (r.status_code, r.json()["detail"]) == (422, "pegou_depois_de_entregar")
+    # Já há outro feito do mesmo território nessa data.
+    r = _corrigir(cenario, primeiro, data=QUARTA, dirigente_id=cenario.a, pegou=None)
+    assert (r.status_code, r.json()["detail"]) == (409, "ja_feito")
+    # Quem não é dirigente.
+    r = _corrigir(
+        cenario, segundo, data=SEMANA_ANTES, dirigente_id=999999999, pegou=None
+    )
+    assert r.status_code == 422
+    # Feito que não existe.
+    r = _corrigir(cenario, 999999999, data=QUARTA, dirigente_id=cenario.a, pegou=None)
+    assert (r.status_code, r.json()["detail"]) == (404, "feito_inexistente")
+
+
+@pytest.mark.banco
+def test_apagar_tira_o_feito_e_o_territorio_volta_na_fila(cenario: Cenario) -> None:
+    t = cenario.t
+    cenario.atribuir(cenario.quarta, t[0], SEMANA_ANTES)
+    cenario.feito(t[0], cenario.a)
+    assert cenario.fila() == [*t[1:], t[0]]
+    feito = _vezes(cenario, t[0])[0]["id"]
+    assert _apagar(cenario, feito).status_code == 204
+    assert _vezes(cenario, t[0]) == []
+    assert cenario.fila() == t
+    with cenario.conn.cursor() as cursor:  # a atribuição que ele fechou sumiu junto
+        cursor.execute(
+            "SELECT count(*) FROM atribuicao"
+            " WHERE territorio_id = %s AND fim IS NOT NULL",
+            (t[0],),
+        )
+        assert cursor.fetchone() == (0,)
+    assert _apagar(cenario, feito).status_code == 404
+
+
+@pytest.mark.banco
+def test_apagar_nao_toca_no_que_esta_em_maos(cenario: Cenario) -> None:
+    t = cenario.t
+    cenario.feito(t[0], cenario.a, SEMANA_ANTES)
+    cenario.atribuir(cenario.quarta, t[1], QUARTA)
+    feito = _vezes(cenario, t[0])[0]["id"]
+    _apagar(cenario, feito)
+    assert t[1] in cenario.maos()
+
+
+@pytest.mark.banco
+def test_o_que_a_rodada_guardou_nao_se_corrige_nem_se_apaga(
+    cenario: Cenario,
+) -> None:
+    t = cenario.t
+    with cenario.conn.cursor() as cursor:
+        cursor.execute(
+            "INSERT INTO rodada (inicio, estado) VALUES ('2097-01-01', 'encerrada')"
+            " RETURNING id"
+        )
+        rodada = cursor.fetchone()
+        assert rodada is not None
+        cursor.execute(
+            "INSERT INTO territorio_feito (rodada_id, territorio_id, data,"
+            " dirigente_id) VALUES (%s, %s, '2097-02-01', %s) RETURNING id",
+            (rodada[0], t[0], cenario.a),
+        )
+        antigo = cursor.fetchone()
+        assert antigo is not None
+    assert _apagar(cenario, antigo[0]).status_code == 404
+    r = _corrigir(cenario, antigo[0], data=QUARTA, dirigente_id=cenario.a, pegou=None)
+    assert r.status_code == 404
+
+
+@pytest.mark.banco
+def test_so_quem_altera_o_campo_corrige_ou_apaga(
+    cliente: TestClient, consulta: None
+) -> None:
+    corpo = {"data": QUARTA, "dirigente_id": 1, "pegou": None}
+    assert (
+        cliente.put(
+            "/api/campo/feitos/1", json=corpo, headers=csrf(cliente)
+        ).status_code
+        == 403
+    )
+    assert (
+        cliente.delete("/api/campo/feitos/1", headers=csrf(cliente)).status_code == 403
+    )

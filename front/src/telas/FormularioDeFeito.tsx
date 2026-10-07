@@ -12,7 +12,12 @@ import campos from "../estilos/formulario.module.css";
 import telas from "./telas.module.css";
 
 type TrocaPendente = {
-  dados: { territorio_id: number; data: string; dirigente_id: number };
+  dados: {
+    territorio_id: number;
+    data: string;
+    dirigente_id: number;
+    pegou?: string;
+  };
   // Quem tem o território feito: um dirigente (dados antigos), ou o dia.
   comDirigente: number | null;
   comDia: number;
@@ -39,6 +44,8 @@ export function FormularioFeito({
   const [territorio, setTerritorio] = useState("");
   const [dirigente, setDirigente] = useState("");
   const [data, setData] = useState(hojeLocal());
+  // Opcional: o dia em que o dirigente saiu com o território.
+  const [pegou, setPegou] = useState("");
   const [pendente, setPendente] = useState<TrocaPendente | null>(null);
 
   async function enviar(dados: TrocaPendente["dados"], troca?: Troca) {
@@ -47,6 +54,7 @@ export function FormularioFeito({
       aoRegistrar();
       setPendente(null);
       setTerritorio("");
+      setPegou("");
     } catch (falha) {
       if (falha instanceof FalhaNaApi && falha.detalhe === "troca_pendente") {
         setPendente({
@@ -63,7 +71,9 @@ export function FormularioFeito({
       aoFalhar(
         falha instanceof FalhaNaApi && falha.detalhe === "ja_feito"
           ? "Este território já foi registrado nesta data."
-          : "Não foi possível registrar.",
+          : falha instanceof FalhaNaApi && falha.detalhe === "pegou_depois_de_entregar"
+            ? "O dia em que pegou não pode vir depois do dia em que entregou."
+            : "Não foi possível registrar.",
       );
     }
   }
@@ -74,10 +84,15 @@ export function FormularioFeito({
       aoFalhar("Escolha o território e o dirigente.");
       return;
     }
+    if (pegou && pegou > data) {
+      aoFalhar("O dia em que pegou não pode vir depois do dia em que entregou.");
+      return;
+    }
     void enviar({
       territorio_id: Number(territorio),
       data,
       dirigente_id: Number(dirigente),
+      pegou: pegou || undefined,
     });
   }
 
@@ -121,8 +136,18 @@ export function FormularioFeito({
           </option>
         ))}
       </select>
+      <label className={campos.rotulo} htmlFor="feito-pegou">
+        Dia em que pegou (opcional)
+      </label>
+      <input
+        id="feito-pegou"
+        type="date"
+        className={campos.campo}
+        value={pegou}
+        onChange={(e) => setPegou(e.target.value)}
+      />
       <label className={campos.rotulo} htmlFor="feito-data">
-        Data
+        Dia em que entregou
       </label>
       <input
         id="feito-data"

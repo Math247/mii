@@ -332,26 +332,37 @@ e abre no mês corrente, por exemplo maio a outubro). As setas andam sempre um
 mês, e a janela desliza; não há futuro, então **Próximo** fica
 desativado no mês corrente, e o atalho "Voltar ao mês atual" (sob o título) some.
 
-De onde vem cada dado, **sem nada novo gravado**:
+De onde vem cada dado:
 
-- **Entregou e quem fez:** `territorio_feito.data` e `.dirigente_id`, gravados
-  no "Terminou".
-- **Pegou:** o `inicio` da atribuição que aquele feito fechou. É o dia em que o
+- **Entregou e quem fez:** `territorio_feito.data` e `.dirigente_id`.
+- **Pegou:** o `inicio` da atribuição que o feito fechou, ligada pela coluna
+  `territorio_feito.atribuicao_id` (migração `e6c1a8d4f927`). É o dia em que o
   dirigente **sai ao campo** com o território (decisão do dono, 07/10/2026), e
   não o dia em que a semana foi salva: no Salvar semana, cada cartão com
   rascunho tem o campo "Pegou em", que começa na próxima vez que o dia da saída
-  acontece e o dono pode corrigir. Depois de um "Terminou", o próximo
-  território proposto começa na vez seguinte do dia, depois da entrega (terminar
-  numa terça não o faz sair nessa mesma terça). O "Terminou" com data anterior
-  ao "Pegou" avisa, e aceita. Não há ligação
-  gravada entre as duas tabelas, então ela se infere: a atribuição do mesmo
-  território cujo `fim` é a data do feito (`quando_pegou`, em `campo.py`, é
-  uma regra pura e tem testes). Um feito lançado à mão, sem atribuição, aparece
-  como "Pegou: não registrado".
+  acontece e o dono pode corrigir. Depois de um "Terminou", o próximo território
+  proposto começa na vez seguinte do dia, depois da entrega. O "Terminou" com
+  data anterior ao "Pegou" avisa, e aceita (e aí não há ligação: o relatório diz
+  "Pegou: não registrado").
 - **Em mãos agora:** a atribuição aberta, com o seu início.
 
-Decisões do dono: "quem pegou" usa o que já existe, sem mudar o fluxo de
-hoje; os territórios não feitos também têm cartão. **Fora do escopo, a
+A migração ligou os feitos que já existiam pela regra que o relatório usava
+antes (mesmo território, fim na data do feito, início mais recente; cada
+atribuição serve a um feito só). O que não casou fica sem ligação.
+
+**Registrar e corrigir.** "Registrar território feito" pede o **dia em que
+entregou** e, opcionalmente, o **dia em que pegou**; com ele, o registro nasce
+completo (uma atribuição já terminada, ligada ao feito). No Relatório, quem
+altera o campo vê **Editar** (quem fez, dia em que pegou, dia em que entregou;
+pegou vazio diz "não sei" e apaga a atribuição ligada) e **Apagar** (com
+confirmação; leva junto a atribuição que o feito fechou, e o território volta na
+fila como se não tivesse sido feito). Rotas: `PUT` e `DELETE
+/api/campo/feitos/{id}`. O que a rodada antiga guardou fica como história e não
+se corrige. Erros: `pegou_depois_de_entregar` (422), `ja_feito` (409, outra vez do
+mesmo território no dia) e `feito_inexistente` (404).
+
+Decisões do dono: os territórios não feitos também têm cartão; o registro tem
+de permitir corrigir. **Fora do escopo, a
 propor:** exportar ou imprimir; pedir o nome do dirigente já ao atribuir (daria
 "quem pegou" também ao que está em mãos); e uma chave estrangeira entre o feito
 e a atribuição, mais robusta que a inferência por data, ao custo de uma
