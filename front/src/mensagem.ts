@@ -9,11 +9,18 @@ export type LinhaDaMensagem = {
   dirigente: string | null;
   /** A casa da saída, quando a saída tem opções (as casas do domingo). */
   casa?: string | null;
-  /** O número do território; vazio quando o dia ainda não tem um. */
-  territorio: number | null;
+  /** Os números dos territórios, na ordem; vazio quando o dia ainda não tem nenhum. */
+  territorios: number[];
 };
 
 const SEM_TERRITORIO = "—";
+
+/** "21", "21 e 23", "21, 23 e 30": como o dono escreve na mensagem. */
+function listaDeNumeros(numeros: number[]): string {
+  if (numeros.length === 0) return SEM_TERRITORIO;
+  if (numeros.length === 1) return String(numeros[0]);
+  return `${numeros.slice(0, -1).join(", ")} e ${numeros[numeros.length - 1]}`;
+}
 
 /** O nome do dia com a primeira letra maiúscula: "Terça". */
 function nomeDoDia(data: string): string {
@@ -41,7 +48,8 @@ export function segundaDaSemana(iso: string): string {
  *
  * O dirigente é sempre marcado com "@", em qualquer dia, e há um espaço antes
  * do parêntese. Na saída com casa, a casa vem antes do dirigente. Sem dirigente
- * nem casa, o parêntese some. Sem território, vai um traço.
+ * nem casa, o parêntese some. Sem território, vai um traço; com mais de um (o
+ * fim de semana), os números vêm juntos: `- Sábado (@Dirigente) - 21 e 23`.
  */
 export function mensagemDeSegunda(segunda: string, linhas: LinhaDaMensagem[]): string {
   const cabecalho = `Os territórios da semana ${dataCurta(segunda).slice(0, 5)}:`;
@@ -52,7 +60,7 @@ export function mensagemDeSegunda(segunda: string, linhas: LinhaDaMensagem[]): s
       l.dirigente === null ? null : `@${l.dirigente}`,
     ].filter((x): x is string => x !== null);
     const quem = partes.length > 0 ? ` (${partes.join(", ")})` : "";
-    return `- ${dia}${quem} - ${l.territorio ?? SEM_TERRITORIO}`;
+    return `- ${dia}${quem} - ${listaDeNumeros(l.territorios)}`;
   });
   return [cabecalho, "", ...corpo].join("\n");
 }

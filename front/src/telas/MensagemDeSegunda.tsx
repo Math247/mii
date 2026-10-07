@@ -111,29 +111,40 @@ export function MensagemDeSegunda({
     const numeroDe = (id: number | undefined) =>
       territorios.find((t) => t.id === id)?.numero ?? null;
     const lugares = lugaresDoDia(saidas, d.dia_da_semana);
-    return posicoesDe(d.dia_da_semana).map((posicao) => {
+    return posicoesDe(d.dia_da_semana).flatMap((posicao) => {
+      // A saída que não acontece nesta semana não entra na mensagem.
+      if (
+        (campo?.sem_saida ?? []).some((m) => m.data === data && m.posicao === posicao)
+      ) {
+        return [];
+      }
       const escolhido = valorDe(d.dia_da_semana, posicao);
       const nome =
         escolhido === ""
           ? null
           : (dirigentes.find((x) => x.id === escolhido)?.nome ?? null);
-      const a = (campo?.atribuicoes ?? []).find(
-        (x) =>
-          x.dia_da_semana === d.dia_da_semana &&
-          x.posicao === posicao &&
-          (x.dirigente_id === null || x.dirigente_id === escolhido),
-      );
+      // Um lugar pode ter mais de um território em mãos (o fim de semana).
+      const doLugar = (campo?.atribuicoes ?? [])
+        .filter(
+          (x) =>
+            x.dia_da_semana === d.dia_da_semana &&
+            x.posicao === posicao &&
+            (x.dirigente_id === null || x.dirigente_id === escolhido),
+        )
+        .sort((x, y) => x.id - y.id);
       const variantes = lugares.find((l) => l.posicao === posicao)?.variantes ?? [];
       const casa = variantes.length > 1;
       const nomeDaCasa = casa
-        ? variantes.find((v) => v.id === a?.saida_id)?.nome
+        ? variantes.find((v) => v.id === doLugar[0]?.saida_id)?.nome
         : undefined;
-      return {
-        data,
-        dirigente: nome,
-        casa: nomeDaCasa ?? null,
-        territorio: numeroDe(a?.territorio_id),
-      };
+      return [
+        {
+          data,
+          dirigente: nome,
+          casa: nomeDaCasa ?? null,
+          territorios: doLugar.flatMap((x) => numeroDe(x.territorio_id) ?? []),
+        },
+      ];
     });
   });
 
@@ -244,8 +255,8 @@ export function MensagemDeSegunda({
         </button>
       </div>
       <p className={campos.apoio}>
-        Saída sem território mostra um traço: dê o território na semana do campo. A O
-        "@" já vai no texto; ao colar no WhatsApp, é só escolher a pessoa.
+        Saída sem território mostra um traço: dê o território na semana do campo. O "@"
+        já vai no texto; ao colar no WhatsApp, é só escolher a pessoa.
       </p>
     </section>
   );

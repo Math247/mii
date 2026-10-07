@@ -3,13 +3,17 @@
 - `GET /api/campo`: o que está em mãos e a fila dos territórios, do feito há
   mais tempo ao feito há menos. Qualquer sessão.
 - `GET /api/campo/proposta?saida=`: o território proposto para uma saída.
-- `GET /api/campo/propostas?saidas=`: um para cada saída vazia (o Preencher).
+- `GET /api/campo/propostas?saidas=`: um território para cada vaga pedida (o
+  Preencher); a mesma saída repetida pede mais de um.
 - `GET /api/campo/relatorio?inicio=&fim=`: o que cada território teve no
   período (quem fez, quando pegou, quando entregou). Qualquer sessão.
 - `POST /api/campo/feitos`: o dirigente terminou um território.
 - `PUT` e `DELETE /api/campo/feitos/{id}`: corrige ou apaga um território já
   registrado.
-- `POST /api/campo/atribuicoes`: dá um território a uma saída.
+- `POST /api/campo/atribuicoes`: dá um território a uma saída (substituindo o
+  que ela tinha, trocando só um, ou acrescentando: `no_lugar_de`, `acrescentar`).
+- `PUT` e `DELETE /api/campo/sem-saida/{data}/{posicao}`: marca ou desmarca que a
+  saída não acontece naquela semana.
 
 Gravar: administrador e CSRF. Nada vai para cache. O sistema propõe e
 sinaliza; as recusas (`409`) são só para o que não faz sentido (território
@@ -69,12 +73,19 @@ class CampanhaResposta(BaseModel):
     fim_previsto: datetime.date
 
 
+class SemSaidaResposta(BaseModel):
+    data: datetime.date
+    posicao: int
+
+
 class EstadoResposta(BaseModel):
     campanha: CampanhaResposta | None
     # Tudo o que está em mãos agora.
     atribuicoes: list[AtribuicaoResposta]
     # Todos os territórios ativos, do feito há mais tempo ao feito há menos.
     fila: list[NaFilaResposta]
+    # Os lugares marcados "sem saída nesta semana" (da última semana em diante).
+    sem_saida: list[SemSaidaResposta]
 
 
 @roteador.get("")
@@ -107,6 +118,7 @@ def ver(_: UsuarioAtual) -> EstadoResposta:
             )
             for n in e.fila
         ],
+        sem_saida=[SemSaidaResposta(data=d, posicao=p) for d, p in e.sem_saida],
     )
 
 
@@ -198,14 +210,14 @@ def propostas(
         list[Annotated[int, Field(gt=0)]] | None, Query(max_length=40)
     ] = None,
 ) -> PropostasResposta:
-    """Um território para cada saída vazia pedida, sem repetir (o Preencher).
+    """Um território para cada vaga pedida, sem repetir (o Preencher).
 
-    `saidas` repete o parâmetro (`?saidas=3&saidas=5`). O que o dono já escolheu e
-    não salvou vai em `reservados`; o que não se quer propor agora, como o
-    território que uma saída acabou de entregar, vai em `excluidos`. As saídas
-    cujo lugar (dia e posição) já tem território em mãos **não aparecem** na
-    resposta: o território fica com a saída até terminar. Duas variantes do mesmo
-    lugar (as casas do domingo): vale a primeira do pedido.
+    `saidas` repete o parâmetro (`?saidas=3&saidas=5`), e cada id é uma vaga: a
+    mesma saída duas vezes pede dois territórios. Quem pede só as vagas que estão
+    vazias é a tela. O que o dono já escolheu e não salvou vai em `reservados`; o
+    que não se quer propor agora, como o território que uma saída acabou de
+    entregar, vai em `excluidos`. Duas variantes do mesmo lugar (as casas do
+    domingo): vale a primeira do pedido, e só as vagas dela entram.
     """
     return PropostasResposta(
         propostas=[
@@ -321,9 +333,24 @@ class NovaAtribuicao(BaseModel):
     saida_id: int = Field(gt=0)
     territorio_id: int = Field(gt=0)
     data: Data
+    # Sem nenhum dos dois, substitui tudo o que o lugar tinha (a troca de casa).
+    # `no_lugar_de`: o id da atribuição aberta, deste lugar, que sai; as outras ficam.
+    # `acrescentar`: nada sai, e o lugar ganha mais um (o sábado com dois).
+    no_lugar_de: int | None = Field(default=None, gt=0)
+    acrescentar: bool = False
+
+    @model_validator(mode="after")
+    def _um_modo_so(self) -> "NovaAtribuicao":
+        if self.no_lugar_de is not None and self.acrescentar:
+            raise PydanticCustomError(
+                "modo_da_atribuicao", "no_lugar_de e acrescentar não valem juntos"
+            )
+        return self
 
 
 class AtribuicaoFeita(BaseModel):
+    # A atribuição que nasceu.
+    id: int
     avisos: list[str]
 
 
@@ -332,12 +359,44 @@ def atribuir(
     dados: NovaAtribuicao, _: ExigeEscritaDoTerritorio, __: ExigeCsrf
 ) -> AtribuicaoFeita:
     try:
-        r = campo.atribuir(dados.saida_id, dados.territorio_id, dados.data)
+        r = campo.atribuir(
+            dados.saida_id,
+            dados.territorio_id,
+            dados.data,
+            no_lugar_de=dados.no_lugar_de,
+            acrescentar=dados.acrescentar,
+        )
     except TerritorioInvalido as erro:
         raise recusa("territorio_invalido") from erro
     except campo.SaidaInvalida as erro:
         raise recusa("saida_invalida") from erro
-    return AtribuicaoFeita(avisos=r.avisos)
+    except campo.AtribuicaoInvalida as erro:
+        raise recusa("atribuicao_invalida") from erro
+    return AtribuicaoFeita(id=r.id, avisos=r.avisos)
+
+
+@roteador.put("/sem-saida/{data}/{posicao}", status_code=status.HTTP_204_NO_CONTENT)
+def marcar_sem_saida(
+    data: Annotated[datetime.date, Path(ge=PRIMEIRA_DATA, le=ULTIMA_DATA)],
+    posicao: Annotated[int, Path(ge=1, le=9)],
+    _: ExigeEscritaDoTerritorio,
+    __: ExigeCsrf,
+) -> None:
+    """Marca que esta saída não acontece na semana (o domingo do morro)."""
+    try:
+        campo.marcar_sem_saida(data, posicao)
+    except campo.SaidaInvalida as erro:
+        raise recusa("saida_invalida") from erro
+
+
+@roteador.delete("/sem-saida/{data}/{posicao}", status_code=status.HTTP_204_NO_CONTENT)
+def desmarcar_sem_saida(
+    data: Annotated[datetime.date, Path(ge=PRIMEIRA_DATA, le=ULTIMA_DATA)],
+    posicao: Annotated[int, Path(ge=1, le=9)],
+    _: ExigeEscritaDoTerritorio,
+    __: ExigeCsrf,
+) -> None:
+    campo.desmarcar_sem_saida(data, posicao)
 
 
 # ---------------------------------------------------------------------

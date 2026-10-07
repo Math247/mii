@@ -275,8 +275,10 @@ class Cenario:
             "/api/campo/feitos", json=corpo, headers=csrf(self.cliente)
         )
 
-    def atribuir(self, saida: int, territorio: int, data: str = QUARTA) -> Any:
-        corpo = {"saida_id": saida, "territorio_id": territorio, "data": data}
+    def atribuir(
+        self, saida: int, territorio: int, data: str = QUARTA, **extra: Any
+    ) -> Any:
+        corpo = {"saida_id": saida, "territorio_id": territorio, "data": data} | extra
         return self.cliente.post(
             "/api/campo/atribuicoes", json=corpo, headers=csrf(self.cliente)
         )

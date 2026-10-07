@@ -184,8 +184,9 @@ o território **do dia** até fechá-lo. Consequências, já no código:
 
 - Dar um território pede só o **dia** e o **território**. O dirigente deixou de
   ser perguntado, e só os dias em que há campo (Dias de campo) são oferecidos.
-- Um dia nunca fica com dois territórios em mãos: dar outro substitui o que
-  havia, inclusive atribuições antigas de dirigente (de antes da regra).
+- Dar outro território à saída **substitui** o que ela tinha, inclusive
+  atribuições antigas de dirigente (de antes da regra) — salvo no fim de semana,
+  que pode levar mais de um (veja "O fim de semana com vários territórios").
 - Quem terminou é dito **ao registrar o feito**. Nos dias com dirigente fixo, o
   Mii registra o primeiro deles; nos outros (o fim de semana), o "Terminou"
   pergunta quem dirigiu.
@@ -367,3 +368,22 @@ propor:** exportar ou imprimir; pedir o nome do dirigente já ao atribuir (daria
 "quem pegou" também ao que está em mãos); e uma chave estrangeira entre o feito
 e a atribuição, mais robusta que a inferência por data, ao custo de uma
 migração.
+
+## O fim de semana com vários territórios, e a saída que não acontece (08/10/2026)
+
+Decisões do dono, com o porquê no [ADR 0011](adr/0011-varios-territorios-por-saida-e-saida-que-nao-acontece.md):
+
+- **Mais de um território por saída.** Nos dias em que "quem dirigir pega o
+  território" (hoje, sábado e domingo; a regra vem do cadastro dos dias), o cartão da
+  saída pergunta **quantos territórios** a semana leva, e mostra uma **vaga** para
+  cada um. O Preencher propõe um território diferente para cada vaga vazia. Cada
+  território termina sozinho, com o seu "Terminou", e o que não terminou segue em
+  mãos. Salvar troca só o território da vaga que mudou (`no_lugar_de`) ou acrescenta
+  o das vagas novas (`acrescentar`).
+- **Saída que não acontece na semana.** Cada cartão tem o botão **Sem saída nesta
+  semana** (e **Vai ter saída**, para desfazer), para a data da próxima vez que o dia
+  acontece. A marca fica no banco (`lugar_sem_saida`, por data e posição). O Preencher
+  não propõe para a saída marcada, a mensagem de segunda não traz a linha dela, e o
+  que estava em mãos continua em mãos, podendo ser terminado.
+- **Mensagem de segunda:** a saída com mais de um território junta os números:
+  `- Sábado (@Dirigente) - 21 e 23` (três: `21, 23 e 30`).

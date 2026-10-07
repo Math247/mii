@@ -152,3 +152,18 @@
     border-color: var(--cor-primaria-texto);
   }
 }
+
+/* "Sem saída nesta semana": um texto sublinhado, para não competir com o Terminou
+   nem com o Salvar semana, que são o trabalho do cartão. */
+.semSaida {
+  align-self: flex-start;
+  min-height: var(--toque-min);
+  padding: 0;
+  color: var(--cor-primaria-texto);
+  font: inherit;
+  font-size: var(--fs-200);
+  text-decoration: underline;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}

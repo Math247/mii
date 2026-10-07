@@ -820,10 +820,14 @@ export type Campanha = {
   fim_previsto: string;
 };
 
+/** Um lugar (a data e a posição nela) em que a saída não acontece na semana. */
+export type SemSaida = { data: string; posicao: number };
+
 export type EstadoDoCampo = {
   campanha: Campanha | null;
   atribuicoes: Atribuicao[];
   fila: NaFila[];
+  sem_saida: SemSaida[];
 };
 
 export type Proposta = {
@@ -837,10 +841,10 @@ export type PropostaDaSaida = Proposta & {
 };
 
 /**
- * Um território para cada saída vazia pedida, sem repetir (o Preencher). O
- * servidor descarta a saída cujo lugar já tem território em mãos. `reservados`
- * são os que o dono já escolheu e ainda não salvou; `excluidos`, os que não se
- * quer propor agora (o que uma saída acabou de entregar).
+ * Um território para cada vaga pedida, sem repetir (o Preencher): a mesma saída
+ * repetida pede mais de um. `reservados` são os que o dono já escolheu e ainda
+ * não salvou; `excluidos`, os que não se quer propor agora (o que uma saída
+ * acabou de entregar).
  */
 export async function buscarPropostas(
   saidas: number[],
@@ -927,12 +931,26 @@ export async function atribuirTerritorio(dados: {
   saida_id: number;
   territorio_id: number;
   data: string;
-}): Promise<{ avisos: string[] }> {
+  /** O id da atribuição aberta, deste lugar, que sai; as outras ficam. */
+  no_lugar_de?: number;
+  /** Nada sai, e o lugar ganha mais um território (o sábado com dois). */
+  acrescentar?: boolean;
+}): Promise<{ id: number; avisos: string[] }> {
   const resposta = await pedir("/api/campo/atribuicoes", {
     method: "POST",
     body: JSON.stringify(dados),
   });
-  return (await resposta.json()) as { avisos: string[] };
+  return (await resposta.json()) as { id: number; avisos: string[] };
+}
+
+/** Marca que a saída deste lugar não acontece na semana da data. */
+export async function marcarSemSaida(data: string, posicao: number): Promise<void> {
+  await pedir(`/api/campo/sem-saida/${data}/${posicao}`, { method: "PUT" });
+}
+
+/** Tira a marca: a saída volta a acontecer. */
+export async function desmarcarSemSaida(data: string, posicao: number): Promise<void> {
+  await pedir(`/api/campo/sem-saida/${data}/${posicao}`, { method: "DELETE" });
 }
 
 export async function iniciarCampanha(dados: {

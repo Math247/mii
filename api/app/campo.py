@@ -37,6 +37,10 @@ class PegouDepoisDeEntregar(ValueError):
     """O dia em que pegou vem depois do dia em que entregou."""
 
 
+class AtribuicaoInvalida(Exception):
+    """A atribuição a substituir não existe, já terminou ou é de outro lugar."""
+
+
 class SaidaInvalida(Exception):
     """A saída não existe, ou está fora de uso."""
 
@@ -183,6 +187,9 @@ class Estado:
     atribuicoes: list[Atribuicao]
     # Todos os territórios ativos, do feito há mais tempo ao feito há menos.
     fila: list[NaFila]
+    # Os lugares (data e posição) marcados "sem saída nesta semana", da última
+    # semana em diante.
+    sem_saida: list[tuple[datetime.date, int]]
 
 
 def _ultima_vez(cursor: psycopg.Cursor[Any]) -> dict[int, tuple[datetime.date, int]]:
@@ -231,6 +238,11 @@ def estado() -> Estado:
         ativos = _ativos(cursor)
         ultima = _ultima_vez(cursor)
         em_maos = {a.territorio_id: a.dia_da_semana for a in abertas}
+        cursor.execute(
+            "SELECT data, posicao FROM lugar_sem_saida"
+            " WHERE data >= CURRENT_DATE - 7 ORDER BY data, posicao"
+        )
+        sem_saida = [(f[0], int(f[1])) for f in cursor.fetchall()]
         return Estado(
             abertas,
             [
@@ -241,6 +253,7 @@ def estado() -> Estado:
                 )
                 for t in fila(ativos, ultima)
             ],
+            sem_saida,
         )
 
 
@@ -345,28 +358,29 @@ def propor_varios(
     reservados: Sequence[int] = (),
     excluidos: Sequence[int] = (),
 ) -> list[tuple[int, int | None, Motivo]]:
-    """Os territórios a propor para várias saídas vazias, de uma vez.
+    """Os territórios a propor para as vagas pedidas, de uma vez.
 
-    **Só as saídas vazias.** O território fica com a saída até terminar, e essa
-    regra mora aqui, e não só na tela: uma saída cujo dia e posição já têm
-    território em mãos é descartada do resultado, mesmo que venha no pedido.
-    Duas variantes do mesmo dia e posição (as casas do domingo) disputam o mesmo
-    lugar: vale a primeira do pedido. Não grava nada.
+    Cada id em `saidas` é **uma vaga**: a mesma saída repetida pede mais de um
+    território (o sábado com dois), e nenhum se repete. Quem diz quais vagas estão
+    vazias é a tela, que pede só o que falta; o servidor não adivinha, porque um
+    lugar pode ter território em mãos e ainda querer outro. Duas variantes do
+    mesmo dia e posição (as casas do domingo) disputam o mesmo lugar: vale a
+    primeira do pedido, e só as vagas dela entram. Não grava nada.
     """
     with conexao() as conn, conn.cursor() as cursor:
         abertas = _abertas(cursor)
-        ocupadas = {(a.dia_da_semana, a.posicao) for a in abertas}
         cadastradas = {s.id: s for s in _saidas(cursor, list(saidas))}
-        escolhidas: dict[tuple[int, int], Saida] = {}
+        do_lugar: dict[tuple[int, int], int] = {}
+        vagas: list[Saida] = []
         for pedido in saidas:
             saida = cadastradas.get(pedido)
             if saida is None or not saida.ativa:
                 continue
             lugar = (saida.dia_da_semana, saida.posicao)
-            if lugar not in ocupadas:
-                escolhidas.setdefault(lugar, saida)
+            if do_lugar.setdefault(lugar, saida.id) == saida.id:
+                vagas.append(saida)
         return propostas_para(
-            list(escolhidas.values()),
+            vagas,
             _ativos(cursor),
             {a.territorio_id for a in abertas},
             reservados,
@@ -405,13 +419,17 @@ def _abrir(
     posicao: int,
     saida_id: int | None,
     data: datetime.date,
-) -> None:
+) -> int:
     cursor.execute(
         "INSERT INTO atribuicao"
         " (territorio_id, dirigente_id, dia_da_semana, posicao, saida_id, inicio)"
-        " VALUES (%s, %s, %s, %s, %s, %s)",
+        " VALUES (%s, %s, %s, %s, %s, %s) RETURNING id",
         (territorio_id, dirigente_id, dia, posicao, saida_id, data),
     )
+    linha = cursor.fetchone()
+    if linha is None:  # não acontece: o INSERT ... RETURNING devolve a linha
+        raise RuntimeError("o banco não devolveu o id da atribuição")
+    return int(linha[0])
 
 
 def _a_do_dirigente(
@@ -426,7 +444,8 @@ def _a_do_dirigente(
 
     O território do dia vale para quem dirigir nele. Quando o dia tem mais de
     uma saída (o domingo), vale a que tem o território feito; se não há, a da
-    saída informada; e, sem nenhuma pista, só se houver uma saída no dia.
+    saída informada, se ela tem um território só; e, sem nenhuma pista, só se
+    houver uma saída no dia.
     """
     do_dia = [
         a
@@ -439,7 +458,9 @@ def _a_do_dirigente(
     if saida_id is not None and posicao_da_saida is not None:
         da_saida = [a for a in do_dia if a.posicao == posicao_da_saida]
         if da_saida:
-            return da_saida[0]
+            # Com dois na mesma saída, só o território diz qual: sem ele, não se
+            # adivinha (e não se pergunta uma troca que não existe).
+            return da_saida[0] if len(da_saida) == 1 else None
     return do_dia[0] if len(do_dia) == 1 else None
 
 
@@ -660,32 +681,55 @@ def apagar_feito(feito_id: int) -> None:
 class ResultadoDaAtribuicao:
     # Sinais, e nunca recusas: `com_outro`, `fora_do_grupo`, `fora_da_ordem`.
     avisos: list[str] = field(default_factory=list)
+    # A atribuição que nasceu: a tela guarda os avisos nela.
+    id: int = 0
 
 
 def atribuir(
-    saida_id: int, territorio_id: int, data: datetime.date
+    saida_id: int,
+    territorio_id: int,
+    data: datetime.date,
+    *,
+    no_lugar_de: int | None = None,
+    acrescentar: bool = False,
 ) -> ResultadoDaAtribuicao:
-    """Dá o território à **saída**, no lugar do que ela tinha.
+    """Dá o território à **saída**.
 
     O território é sempre da saída, e não de um dirigente: quem dirigir nela
     fica com ele até terminar, seja o dirigente fixo da semana ou quem vier de
     fora no sábado e no domingo. Por isso não se diz quem recebe.
 
-    Substitui **tudo** o que o dia e a posição da saída tinham em mãos, inclusive
-    atribuições antigas de dirigente: o lugar nunca fica com duas. Escolher a
-    outra casa do domingo troca o território da saída 2, e não abre uma terceira.
+    Três jeitos, conforme o que o lugar (dia e posição) já tinha em mãos:
+
+    - `no_lugar_de`: o id de uma atribuição **aberta deste lugar**. Só ela é
+      fechada (`substituida`) e o novo território entra no lugar dela; as outras
+      do lugar seguem como estão. Sem ela, `AtribuicaoInvalida`.
+    - `acrescentar`: nada é fechado, e o lugar ganha mais um (o sábado com dois).
+    - nenhum dos dois: substitui **tudo** o que o lugar tinha, inclusive
+      atribuições antigas de dirigente. É o que a troca de casa do domingo usa:
+      escolher a outra casa troca o território da saída 2, e não abre uma terceira.
 
     Os avisos dizem o que o Mii não proporia: o território está em mãos em outra
     saída (`com_outro`), a saída não o aceita (`fora_do_grupo`) ou há um mais
     antigo na fila do grupo (`fora_da_ordem`).
     """
+    if no_lugar_de is not None and acrescentar:
+        raise ValueError("no_lugar_de e acrescentar não valem juntos")
     resultado = ResultadoDaAtribuicao()
     with conexao() as conn, conn.cursor() as cursor:
         saida = _saida(cursor, saida_id)
         _conferir_territorio(cursor, territorio_id)
         lugar = (saida.dia_da_semana, saida.posicao)
         abertas = _abertas(cursor)
-        anteriores = [a for a in abertas if (a.dia_da_semana, a.posicao) == lugar]
+        do_lugar = [a for a in abertas if (a.dia_da_semana, a.posicao) == lugar]
+        if no_lugar_de is not None:
+            anteriores = [a for a in do_lugar if a.id == no_lugar_de]
+            if not anteriores:
+                raise AtribuicaoInvalida
+        elif acrescentar:
+            anteriores = []
+        else:
+            anteriores = do_lugar
         ids_anteriores = {a.id for a in anteriores}
         em_maos = {a.territorio_id for a in abertas if a.id not in ids_anteriores}
         aceitos = permitidos(saida, _ativos(cursor))
@@ -699,7 +743,7 @@ def atribuir(
 
         for anterior in anteriores:
             _fechar(cursor, anterior.id, data, "substituida")
-        _abrir(
+        resultado.id = _abrir(
             cursor,
             territorio_id,
             None,
@@ -709,3 +753,34 @@ def atribuir(
             data,
         )
     return resultado
+
+
+def marcar_sem_saida(data: datetime.date, posicao: int) -> None:
+    """Marca que o lugar (a data e a posição nela) **não tem saída nesta semana**.
+
+    É por data, e não o `ativa` do cadastro: a saída continua existindo, só não
+    acontece naquele dia. Repetir a marca não faz nada. O lugar precisa ter uma
+    saída ativa no dia da semana da data, senão `SaidaInvalida`.
+    """
+    with conexao() as conn, conn.cursor() as cursor:
+        cursor.execute(
+            "SELECT 1 FROM saida_de_campo"
+            " WHERE dia_da_semana = %s AND posicao = %s AND ativa",
+            (data.isoweekday(), posicao),
+        )
+        if cursor.fetchone() is None:
+            raise SaidaInvalida
+        cursor.execute(
+            "INSERT INTO lugar_sem_saida (data, posicao) VALUES (%s, %s)"
+            " ON CONFLICT DO NOTHING",
+            (data, posicao),
+        )
+
+
+def desmarcar_sem_saida(data: datetime.date, posicao: int) -> None:
+    """Tira a marca: a saída volta a acontecer naquela semana."""
+    with conexao() as conn, conn.cursor() as cursor:
+        cursor.execute(
+            "DELETE FROM lugar_sem_saida WHERE data = %s AND posicao = %s",
+            (data, posicao),
+        )

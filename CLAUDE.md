@@ -448,6 +448,11 @@ requisitos em docs/requisitos-do-territorio.md)*
       desde o início já vêm primeiro, por serem os mais antigos)
     - A mensagem de segunda tem uma linha por saída; na saída com casas, o
       parêntese leva o nome da casa
+    - **Fim de semana com vários territórios** (08/10/2026, ADR 0011): uma saída
+      pode levar mais de um território (cada um com o seu "Terminou"; o cartão
+      pergunta "quantos" nos dias sem dirigente fixo), e o dono marca "Sem saída
+      nesta semana" (por data, gravado) para a saída que não acontece: o Preencher e
+      a mensagem a pulam. A mensagem junta os números: `- Sábado (@Dirigente) - 21 e 23`
     - **Relatório** (aba ao lado de Fila): um cartão por território ativo,
       Mês ou 6 meses, com quem fez, quando pegou e quando entregou;
       pelo próprio relatório se corrige ou se apaga um registro (Editar, Apagar). O

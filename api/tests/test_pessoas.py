@@ -255,6 +255,8 @@ def test_toda_rota_que_grava_exige_papel_e_csrf() -> None:
         ("PUT", "/api/campo/feitos/{feito_id}"),
         ("DELETE", "/api/campo/feitos/{feito_id}"),
         ("POST", "/api/campo/atribuicoes"),
+        ("PUT", "/api/campo/sem-saida/{data}/{posicao}"),
+        ("DELETE", "/api/campo/sem-saida/{data}/{posicao}"),
         ("POST", "/api/campanha"),
         ("POST", "/api/campanha/encerrar"),
     }

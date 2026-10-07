@@ -32,6 +32,7 @@ type EstadoDeTeste = {
     ultima_vez: string | null;
     em_maos_no_dia: number | null;
   }[];
+  sem_saida: { data: string; posicao: number }[];
 };
 
 let pedidos: Pedido[];
@@ -46,6 +47,8 @@ let campo: EstadoDeTeste;
 let respostaDasPropostas: (url: URL) => Response;
 // Os avisos que a API devolve ao dar um território a uma saída.
 let avisosDaAtribuicao: (corpo: Record<string, unknown> | undefined) => string[];
+// O id da próxima atribuição que o servidor de mentira cria.
+let proximoId: number;
 
 const json = (corpo: unknown, status = 200) =>
   new Response(JSON.stringify(corpo), { status });
@@ -87,9 +90,10 @@ function atribuicao(
   dia: number,
   posicao = 1,
   saidaId: number | null = null,
+  id: number = 1000 + dia * 10 + posicao,
 ): Atribuicao {
   return {
-    id: 1000 + dia * 10 + posicao,
+    id,
     territorio_id: territorio,
     dirigente_id: null,
     dia_da_semana: dia,
@@ -103,11 +107,17 @@ const FILA_PADRAO = [
   { territorio_id: 2, ultima_vez: null, em_maos_no_dia: null },
   { territorio_id: 1, ultima_vez: "2026-10-02", em_maos_no_dia: null },
 ];
-const SEM_NADA: EstadoDeTeste = { campanha: null, atribuicoes: [], fila: FILA_PADRAO };
+const SEM_NADA: EstadoDeTeste = {
+  campanha: null,
+  atribuicoes: [],
+  fila: FILA_PADRAO,
+  sem_saida: [],
+};
 const COM_ATRIBUICAO: EstadoDeTeste = {
   campanha: null,
   atribuicoes: [atribuicao(1, 3, 1, 20)],
   fila: FILA_PADRAO,
+  sem_saida: [],
 };
 
 beforeEach(() => {
@@ -125,6 +135,7 @@ beforeEach(() => {
     });
   };
   avisosDaAtribuicao = () => [];
+  proximoId = 5000;
   diasDoCampo = [QUARTA_FIXA];
   campo = SEM_NADA;
   respostaDoFeito = () => json({ precisam_de_territorio: [] }, 201);
@@ -152,28 +163,46 @@ beforeEach(() => {
         return respostaDasPropostas(new URL(caminho, "http://teste"));
       if (caminho === "/api/campo/feitos") return respostaDoFeito();
       if (caminho === "/api/campo/atribuicoes") {
-        // Como o servidor: dar um território à saída o põe em mãos, no lugar do
-        // que o dia e a posição tinham, e a tela o vê ao recarregar o campo.
+        // Como o servidor: dar um território à saída o põe em mãos. Sem `no_lugar_de`
+        // nem `acrescentar`, no lugar do que o dia e a posição tinham; com
+        // `no_lugar_de`, só no lugar daquela; com `acrescentar`, ao lado das outras.
+        // A tela o vê ao recarregar o campo.
         const destino = saidas.find((s) => s.id === corpo?.saida_id);
+        const doLugar = (a: Atribuicao) =>
+          a.dia_da_semana === destino?.dia_da_semana && a.posicao === destino?.posicao;
+        const sai = (a: Atribuicao) =>
+          corpo?.no_lugar_de !== undefined
+            ? a.id === corpo.no_lugar_de
+            : corpo?.acrescentar === true
+              ? false
+              : doLugar(a);
+        const id = proximoId++;
         campo = {
           ...campo,
           atribuicoes: [
-            ...campo.atribuicoes.filter(
-              (a) =>
-                !(
-                  a.dia_da_semana === destino?.dia_da_semana &&
-                  a.posicao === destino?.posicao
-                ),
-            ),
+            ...campo.atribuicoes.filter((a) => !sai(a)),
             atribuicao(
               Number(corpo?.territorio_id),
               destino?.dia_da_semana ?? 0,
               destino?.posicao ?? 1,
               destino?.id ?? null,
+              id,
             ),
           ],
         };
-        return json({ avisos: avisosDaAtribuicao(corpo) }, 201);
+        return json({ id, avisos: avisosDaAtribuicao(corpo) }, 201);
+      }
+      if (caminho.startsWith("/api/campo/sem-saida/")) {
+        const [data, posicao] = caminho.split("/").slice(-2) as [string, string];
+        const outras = campo.sem_saida.filter(
+          (m) => !(m.data === data && m.posicao === Number(posicao)),
+        );
+        campo = {
+          ...campo,
+          sem_saida:
+            metodo === "PUT" ? [...outras, { data, posicao: Number(posicao) }] : outras,
+        };
+        return new Response(null, { status: 204 });
       }
       if (caminho === "/api/campanha") return json({}, 201);
       if (caminho === "/api/campanha/encerrar")
@@ -187,10 +216,10 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function abrir() {
+function abrir(podeAlterar = true) {
   render(
     <MemoryRouter>
-      <Campo podeAlterar />
+      <Campo podeAlterar={podeAlterar} />
     </MemoryRouter>,
   );
 }
@@ -210,6 +239,7 @@ describe("a fila dos territórios", () => {
         { territorio_id: 2, ultima_vez: null, em_maos_no_dia: null },
         { territorio_id: 1, ultima_vez: "2026-10-02", em_maos_no_dia: 3 },
       ],
+      sem_saida: [],
     };
     abrir();
     // A lista com as datas fica recolhida, e abre ao clicar.
@@ -232,6 +262,7 @@ describe("a fila dos territórios", () => {
         { territorio_id: 2, ultima_vez: null, em_maos_no_dia: null },
         { territorio_id: 1, ultima_vez: "2026-10-02", em_maos_no_dia: 3 },
       ],
+      sem_saida: [],
     };
     abrir();
     const mosaico = await screen.findByRole("list", { name: "Mapa da fila" });
@@ -1035,5 +1066,169 @@ describe("o dia em que o dirigente pega o território", () => {
     await usuario.click(screen.getByRole("button", { name: "Registrar" }));
     expect(pedidosDe("/api/campo/feitos")).toHaveLength(0);
     expect(await screen.findByText(/não pode vir depois/)).toBeInTheDocument();
+  });
+});
+
+describe("o fim de semana com mais de um território, e a saída que não acontece", () => {
+  // Hoje é quarta (2026-10-07): o sábado seguinte é 2026-10-10 e o domingo, 2026-10-11.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 9, 7, 12, 0, 0));
+    diasDoCampo = [QUARTA_FIXA, SABADO];
+    // Mais territórios para propor ao sábado.
+    respostaDasPropostas = (url) => {
+      const ids = [2, 1];
+      const pedidas = url.searchParams.getAll("saidas").map(Number);
+      return json({
+        propostas: pedidas.map((id, i) => ({
+          saida_id: id,
+          territorio_id: ids[i] ?? null,
+          motivo: "fila",
+        })),
+      });
+    };
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('"Quantos territórios" só aparece nos dias sem dirigente fixo', async () => {
+    abrir();
+    expect(
+      await screen.findByLabelText(/Quantos territórios \(sábado\)/),
+    ).toBeVisible();
+    expect(screen.queryByLabelText(/Quantos territórios \(quarta\)/)).toBeNull();
+  });
+
+  it("com quantos = 2, o sábado mostra duas vagas e o Preencher pede a saída duas vezes", async () => {
+    diasDoCampo = [SABADO];
+    abrir();
+    const usuario = userEvent.setup();
+    const quantos = await screen.findByLabelText(/Quantos territórios \(sábado\)/);
+    fireEvent.change(quantos, { target: { value: "2" } });
+    expect(screen.getByLabelText("Território 1 de sábado")).toBeVisible();
+    expect(screen.getByLabelText("Território 2 de sábado")).toBeVisible();
+    await usuario.click(screen.getByRole("button", { name: "Preencher" }));
+    await screen.findAllByText(/Proposto pelo Mii/);
+    expect(propostasPedidas().at(-1)?.getAll("saidas")).toEqual(["21", "21"]);
+    expect(screen.getByLabelText("Território 1 de sábado")).toHaveValue("2");
+    expect(screen.getByLabelText("Território 2 de sábado")).toHaveValue("1");
+  });
+
+  it("salvar manda acrescentar nas vagas novas, na data do sábado", async () => {
+    diasDoCampo = [SABADO];
+    abrir();
+    const usuario = userEvent.setup();
+    fireEvent.change(await screen.findByLabelText(/Quantos territórios \(sábado\)/), {
+      target: { value: "2" },
+    });
+    await usuario.click(screen.getByRole("button", { name: "Preencher" }));
+    await screen.findAllByText(/Proposto pelo Mii/);
+    await usuario.click(screen.getByRole("button", { name: "Salvar semana" }));
+    const sabado = pedidosDe("/api/campo/atribuicoes").filter(
+      (p) => p.corpo?.saida_id === 21,
+    );
+    expect(sabado).toHaveLength(2);
+    expect(sabado.every((p) => p.corpo?.acrescentar === true)).toBe(true);
+    expect(sabado.every((p) => p.corpo?.data === "2026-10-10")).toBe(true);
+    // Salvos, os dois estão em mãos.
+    expect(await screen.findAllByText("Em mãos")).toHaveLength(2);
+  });
+
+  it("trocar o território de uma vaga em mãos manda no_lugar_de, só dela", async () => {
+    diasDoCampo = [SABADO];
+    campo = {
+      ...SEM_NADA,
+      atribuicoes: [atribuicao(1, 6, 1, 21, 701), atribuicao(2, 6, 1, 21, 702)],
+    };
+    abrir();
+    const usuario = userEvent.setup();
+    // O 7 (id 2) está em mãos na vaga 2; trocá-lo pelo 3 (id 1) muda só ela.
+    await usuario.selectOptions(
+      await screen.findByLabelText("Território 2 de sábado"),
+      "Território 3",
+    );
+    await usuario.click(screen.getByRole("button", { name: "Salvar semana" }));
+    const gravados = pedidosDe("/api/campo/atribuicoes");
+    expect(gravados).toHaveLength(1);
+    expect(gravados[0]?.corpo).toMatchObject({ no_lugar_de: 702, territorio_id: 1 });
+    expect(gravados[0]?.corpo).not.toHaveProperty("acrescentar");
+  });
+
+  it("cada território em mãos tem o seu Terminou, e terminar um deixa o outro", async () => {
+    campo = {
+      ...SEM_NADA,
+      atribuicoes: [atribuicao(1, 6, 1, 21, 701), atribuicao(2, 6, 1, 21, 702)],
+    };
+    respostaDoFeito = () => {
+      campo = { ...campo, atribuicoes: campo.atribuicoes.filter((a) => a.id !== 701) };
+      return json({ precisam_de_territorio: [] }, 201);
+    };
+    abrir();
+    const usuario = userEvent.setup();
+    const botoes = await screen.findAllByRole("button", { name: /^Terminou/ });
+    expect(botoes).toHaveLength(2);
+    await usuario.selectOptions(
+      screen.getAllByLabelText(/Quem dirigiu/)[0] as HTMLElement,
+      "10",
+    );
+    await usuario.click(botoes[0] as HTMLElement);
+    expect(pedidosDe("/api/campo/feitos")[0]?.corpo).toMatchObject({
+      territorio_id: 1,
+    });
+    // O outro continua em mãos, e o que terminou vira uma vaga a preencher.
+    expect(await screen.findByText(/Propus o território/)).toBeInTheDocument();
+    expect(screen.getAllByText("Em mãos")).toHaveLength(1);
+  });
+
+  it("marcar a saída como sem saída chama o servidor e tira o Preencher dela", async () => {
+    abrir();
+    const usuario = userEvent.setup();
+    await usuario.click(
+      await screen.findByRole("button", { name: /Sem saída nesta semana \(sábado\)/ }),
+    );
+    const marca = pedidos.find((p) => p.caminho.startsWith("/api/campo/sem-saida/"));
+    expect(marca).toMatchObject({
+      metodo: "PUT",
+      caminho: "/api/campo/sem-saida/2026-10-10/1",
+    });
+    expect(await screen.findByText("Sem saída em 10/10/2026")).toBeVisible();
+    expect(screen.queryByLabelText(/Território de sábado/)).toBeNull();
+    await usuario.click(screen.getByRole("button", { name: "Preencher" }));
+    // Só a quarta, que tem saída, entrou no pedido.
+    const pedido = propostasPedidas().at(-1);
+    expect(pedido?.getAll("saidas")).toEqual(["20"]);
+  });
+
+  it("desmarcar volta a pedir território para a saída", async () => {
+    campo = { ...SEM_NADA, sem_saida: [{ data: "2026-10-10", posicao: 1 }] };
+    abrir();
+    const usuario = userEvent.setup();
+    await usuario.click(
+      await screen.findByRole("button", { name: /Vai ter saída \(sábado\)/ }),
+    );
+    expect(
+      pedidos.find((p) => p.caminho === "/api/campo/sem-saida/2026-10-10/1")?.metodo,
+    ).toBe("DELETE");
+    expect(await screen.findByLabelText(/Território de sábado/)).toBeVisible();
+  });
+
+  it("o que estava em mãos continua em mãos numa saída marcada, e pode terminar", async () => {
+    campo = {
+      ...SEM_NADA,
+      atribuicoes: [atribuicao(1, 6, 1, 21, 701)],
+      sem_saida: [{ data: "2026-10-10", posicao: 1 }],
+    };
+    abrir();
+    expect(await screen.findByText("Sem saída em 10/10/2026")).toBeVisible();
+    expect(screen.getByText("Território 3", { selector: "p" })).toBeVisible();
+    expect(screen.getByRole("button", { name: /^Terminou/ })).toBeVisible();
+  });
+
+  it("quem só consulta não vê o quantos nem o botão de sem saída", async () => {
+    abrir(false);
+    await screen.findByText("Semana do campo");
+    expect(screen.queryByLabelText(/Quantos territórios \(/)).toBeNull();
+    expect(screen.queryByRole("button", { name: /Sem saída nesta semana/ })).toBeNull();
   });
 });
