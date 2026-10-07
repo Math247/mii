@@ -113,14 +113,23 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.useRealTimers();
 });
 
+// Hoje é quarta (2026-10-07), então a tela abre na semana do dia 5.
 function abrir() {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(2026, 9, 7, 12, 0, 0));
   render(
     <MemoryRouter>
       <Campo podeAlterar />
     </MemoryRouter>,
   );
+}
+
+/** A semana do dia 28/09: uma seta para trás a partir da semana de hoje. */
+async function paraASemanaDe28() {
+  fireEvent.click(await screen.findByRole("button", { name: "Semana anterior" }));
 }
 
 async function texto(): Promise<string> {
@@ -132,9 +141,7 @@ describe("a mensagem de segunda", () => {
   it("monta o texto com o território do dia e marca só os dirigentes fixos", async () => {
     abrir();
     const usuario = userEvent.setup();
-    fireEvent.change(await screen.findByLabelText("Uma data da semana"), {
-      target: { value: "2026-09-28" },
-    });
+    await paraASemanaDe28();
     await screen.findByLabelText("Quem dirige no sábado");
     await usuario.selectOptions(
       screen.getByLabelText("Quem dirige no sábado"),
@@ -225,9 +232,7 @@ describe("a mensagem de segunda", () => {
     ];
     abrir();
     const usuario = userEvent.setup();
-    fireEvent.change(await screen.findByLabelText("Uma data da semana"), {
-      target: { value: "2026-09-28" },
-    });
+    await paraASemanaDe28();
     // Cada saída do domingo tem o seu "Quem dirige".
     await usuario.selectOptions(
       await screen.findByLabelText("Quem dirige no domingo 1"),
@@ -261,9 +266,7 @@ describe("a mensagem de segunda", () => {
     ];
     abrir();
     const usuario = userEvent.setup();
-    fireEvent.change(await screen.findByLabelText("Uma data da semana"), {
-      target: { value: "2026-09-28" },
-    });
+    await paraASemanaDe28();
     await usuario.selectOptions(
       await screen.findByLabelText("Quem dirige no sábado"),
       "Irmão Gama",
@@ -275,9 +278,7 @@ describe("a mensagem de segunda", () => {
     domingoLigado = true;
     semSaida = [{ data: "2026-10-04", posicao: 1 }];
     abrir();
-    fireEvent.change(await screen.findByLabelText("Uma data da semana"), {
-      target: { value: "2026-09-28" },
-    });
+    await paraASemanaDe28();
     const m = await texto();
     // O domingo 1 (a posição 1) não acontece; o domingo 2 (as casas), sim.
     expect(m).toContain("Terça");

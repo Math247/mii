@@ -924,6 +924,8 @@ export async function registrarFeito(dados: {
   saida_id?: number;
   /** O dia em que o dirigente saiu com o território; vazio: não se sabe. */
   pegou?: string;
+  /** Qual atribuição em mãos este feito termina: o dia da data não decide o lugar. */
+  atribuicao_id?: number;
 }): Promise<FeitoRegistrado> {
   const resposta = await pedir("/api/campo/feitos", {
     method: "POST",

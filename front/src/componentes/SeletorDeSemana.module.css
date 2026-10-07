@@ -1,0 +1,20 @@
+/* "Semana do dia 5" entre as setas da semana anterior e da próxima. */
+.barra {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-2);
+}
+
+.titulo {
+  margin: 0;
+  flex: 1;
+  text-align: center;
+  font-weight: 600;
+}
+
+.seta {
+  width: var(--altura-controle);
+  min-width: var(--altura-controle);
+  padding: 0;
+  font-size: var(--fs-400);
+}

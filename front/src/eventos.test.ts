@@ -1,13 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   diaDaReuniao,
-  proximaOcorrenciaDoDia,
   quartaDaSemana,
   quartasDoMes,
   somarMeses,
   somarMesesAData,
   textoDoEvento,
-  ultimaOcorrenciaDoDia,
 } from "./eventos";
 
 describe("quartaDaSemana", () => {
@@ -80,43 +78,5 @@ describe("somarMesesAData", () => {
     expect(somarMesesAData("2026-10-06", 2)).toBe("2026-12-06");
     expect(somarMesesAData("2026-01-31", 1)).toBe("2026-02-28");
     expect(somarMesesAData("2026-12-15", 2)).toBe("2027-02-15");
-  });
-});
-
-describe("ultimaOcorrenciaDoDia", () => {
-  // 2097-03-06 é uma quarta-feira.
-  it("no próprio dia da semana, é hoje", () => {
-    expect(ultimaOcorrenciaDoDia(3, "2097-03-06")).toBe("2097-03-06");
-  });
-
-  it("nos outros, é a vez mais recente, para trás", () => {
-    expect(ultimaOcorrenciaDoDia(2, "2097-03-06")).toBe("2097-03-05"); // terça
-    expect(ultimaOcorrenciaDoDia(1, "2097-03-06")).toBe("2097-03-04"); // segunda
-    expect(ultimaOcorrenciaDoDia(7, "2097-03-06")).toBe("2097-03-03"); // domingo
-    expect(ultimaOcorrenciaDoDia(4, "2097-03-06")).toBe("2097-02-28"); // quinta passada
-  });
-
-  it("atravessa o mês e o ano", () => {
-    // 2026-01-01 é uma quinta-feira.
-    expect(ultimaOcorrenciaDoDia(3, "2026-01-01")).toBe("2025-12-31");
-    expect(ultimaOcorrenciaDoDia(5, "2026-01-01")).toBe("2025-12-26");
-  });
-});
-
-describe("proximaOcorrenciaDoDia", () => {
-  // 2097-03-06 é uma quarta-feira.
-  it("no próprio dia da semana, é hoje", () => {
-    expect(proximaOcorrenciaDoDia(3, "2097-03-06")).toBe("2097-03-06");
-  });
-
-  it("nos outros, é a próxima vez, para a frente", () => {
-    expect(proximaOcorrenciaDoDia(4, "2097-03-06")).toBe("2097-03-07"); // quinta
-    expect(proximaOcorrenciaDoDia(7, "2097-03-06")).toBe("2097-03-10"); // domingo
-    expect(proximaOcorrenciaDoDia(2, "2097-03-06")).toBe("2097-03-12"); // terça
-  });
-
-  it("atravessa o mês e o ano", () => {
-    // 2025-12-31 é uma quarta-feira.
-    expect(proximaOcorrenciaDoDia(5, "2025-12-31")).toBe("2026-01-02");
   });
 });

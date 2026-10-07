@@ -16,12 +16,11 @@ import {
   type Saida,
   type Territorio,
 } from "../api/cliente";
-import { hojeLocal } from "../ausencias";
 import { IconeDeAtencao, IconeDeLapis } from "../componentes/IconesDaEtiqueta";
 import { dataCurta } from "../datas";
 import botoes from "../estilos/botoes.module.css";
 import campos from "../estilos/formulario.module.css";
-import { proximaOcorrenciaDoDia, somarDias, ultimaOcorrenciaDoDia } from "../eventos";
+import { somarDias } from "../eventos";
 import { aceita, chaveDoLugar, type Lugar, lugaresDoDia, nomeDoLugar } from "../saidas";
 import estilo from "./SemanaDoCampo.module.css";
 import telas from "./telas.module.css";
@@ -44,6 +43,8 @@ const TEXTO_DO_MOTIVO: Record<Motivo, string> = {
 };
 
 type Props = {
+  /** A segunda-feira da semana mostrada: dela saem as datas de cada dia. */
+  segunda: string;
   territorios: Territorio[];
   dirigentes: Dirigente[];
   dias: DiaDoCampo[];
@@ -88,6 +89,7 @@ type Vaga = {
  * escolhido, e o que o Mii sabe vai como sinal.
  */
 export function SemanaDoCampo({
+  segunda,
   territorios,
   dirigentes,
   dias,
@@ -119,9 +121,9 @@ export function SemanaDoCampo({
     setDestacados(chaves);
     temporizador.current = setTimeout(() => setDestacados([]), 2600);
   }
-  // O dia em que o dirigente sai com o território, quando o dono o muda: por
-  // padrão é a próxima vez que o dia da saída acontece (por chave do lugar).
-  const [pegouEm, setPegouEm] = useState<Record<string, string>>({});
+  // O dia do próximo território depois de um Terminou: o mesmo dia da semana
+  // seguinte (por chave do lugar). Sem isto, vale o dia do lugar na semana mostrada.
+  const [diaDoProximo, setDiaDoProximo] = useState<Record<string, string>>({});
   const titulos = useRef<Record<string, HTMLHeadingElement | null>>({});
 
   const diasComCampo = dias
@@ -153,12 +155,11 @@ export function SemanaDoCampo({
     visita !== null ||
     diasComCampo.find((d) => d.dia_da_semana === l.dia)?.dirigentes.length === 0;
   /**
-   * A data em que o lugar acontece: a da marca "sem saída" e o "Pegou em" que vem
-   * pronto. É a próxima vez do dia; na semana da visita, a vez do dia a partir do
-   * começo dela (e não de hoje), para a terça da visita ser a terça da visita.
+   * A data em que o lugar acontece na semana mostrada: a segunda mais o dia (terça
+   * é segunda + 1). É a da marca "sem saída" e o dia em que o dirigente pega o
+   * território que se dá agora.
    */
-  const dataDoLugar = (l: Lugar) =>
-    proximaOcorrenciaDoDia(l.dia, visita ? visita.inicio : hojeLocal());
+  const dataDoLugar = (l: Lugar) => somarDias(segunda, l.dia - 1);
   const semSaidaNoLugar = (l: Lugar) =>
     semSaida.some((m) => m.data === dataDoLugar(l) && m.posicao === l.posicao);
   /** As vagas do lugar: as que têm território em mãos e as novas até o total. */
@@ -212,7 +213,7 @@ export function SemanaDoCampo({
       .map((x) => x.rascunho.territorioId);
   const lugarDaSaida = (saidaId: number) =>
     lugares.find((l) => l.variantes.some((v) => v.id === saidaId));
-  const pegouDe = (l: Lugar) => pegouEm[chaveL(l)] || dataDoLugar(l);
+  const pegouDe = (l: Lugar) => diaDoProximo[chaveL(l)] || dataDoLugar(l);
   const vagasParaSalvar = rascunhosVisiveis.map((x) => x.vaga);
 
   /** Reparte as propostas (na ordem do pedido) pelas vagas que as pediram. */
@@ -422,7 +423,7 @@ export function SemanaDoCampo({
       // O que foi salvo vai ser relido do servidor, e a quantidade que o dono
       // disse vale como piso: não encolhe sozinha.
       const lugaresSalvos = new Set(nomesDosLugares(salvos).map((l) => chaveL(l)));
-      setPegouEm((atuais) => {
+      setDiaDoProximo((atuais) => {
         const resto = { ...atuais };
         for (const chave of lugaresSalvos) delete resto[chave];
         return resto;
@@ -454,6 +455,7 @@ export function SemanaDoCampo({
         data,
         dirigente_id: quem,
         saida_id: atribuicao.saida_id ?? undefined,
+        atribuicao_id: atribuicao.id,
       });
       const numeroTerminado = numeroDe(atribuicao.territorio_id);
       // O que ficou vazio: em cada lugar, quantos territórios em mãos ele tinha e já
@@ -507,16 +509,13 @@ export function SemanaDoCampo({
           );
           const { novos } = repartir(propostas, novasVagas);
           setRascunhos((atuais) => ({ ...atuais, ...novos }));
-          // O próximo sai na vez seguinte do dia, depois da entrega: terminar na
-          // própria terça não faz o novo território sair nessa mesma terça.
-          setPegouEm((atuais) => {
+          // O próximo sai no mesmo dia da semana seguinte: terminar na própria
+          // terça não faz o novo território sair nessa mesma terça.
+          setDiaDoProximo((atuais) => {
             const proximos = { ...atuais };
             for (const n of novasVagas) {
               if (novos[n.chave]) {
-                proximos[chaveL(n.lugar)] = proximaOcorrenciaDoDia(
-                  n.lugar.dia,
-                  somarDias(data, 1),
-                );
+                proximos[chaveL(n.lugar)] = somarDias(dataDoLugar(n.lugar), 7);
               }
             }
             return proximos;
@@ -632,7 +631,6 @@ export function SemanaDoCampo({
               const vagas = vagasDoLugar(l);
               const marcado = semSaidaNoLugar(l);
               const idDaSaida = `semana-saida-${chave}`;
-              const algumRascunho = vagas.some((v) => rascunhos[v.chave]);
               return (
                 <li
                   key={chave}
@@ -799,14 +797,11 @@ export function SemanaDoCampo({
 
                         {podeAlterar && salvo && !rascunho && (
                           <Terminou
+                            datas={diasParaTerminar(segunda, salvo.inicio)}
                             dataInicial={
-                              // Nunca antes de o território ser pego.
-                              [
-                                ultimaOcorrenciaDoDia(dia, hojeLocal()),
-                                salvo.inicio,
-                              ].sort()[1] ?? salvo.inicio
+                              // O dia do lugar na semana, nunca antes de o território ser pego.
+                              [dataDoLugar(l), salvo.inicio].sort()[1] ?? salvo.inicio
                             }
-                            pegouEm={salvo.inicio}
                             titulo={`Território ${numeroDe(salvo.territorio_id)}, ${nome}`}
                             dirigentesParaEscolher={
                               !visita &&
@@ -822,27 +817,6 @@ export function SemanaDoCampo({
                       </div>
                     );
                   })}
-
-                  {podeAlterar && !marcado && algumRascunho && (
-                    <div>
-                      <label
-                        className={campos.rotulo}
-                        htmlFor={`semana-pegou-${chave}`}
-                      >
-                        Pegou em ({nome})
-                      </label>
-                      <input
-                        id={`semana-pegou-${chave}`}
-                        type="date"
-                        className={campos.campo}
-                        value={pegouDe(l)}
-                        onChange={(e) =>
-                          setPegouEm((p) => ({ ...p, [chave]: e.target.value }))
-                        }
-                        disabled={ocupado}
-                      />
-                    </div>
-                  )}
 
                   {podeAlterar && (
                     <button
@@ -930,18 +904,32 @@ function em(dia: number): string {
   return dia >= 6 ? `no ${nome}` : `na ${nome}`;
 }
 
+/** Os dias da semana mostrada em que um território pego em `inicio` pode terminar. */
+function diasParaTerminar(segunda: string, inicio: string): string[] {
+  const dias = Array.from({ length: 7 }, (_, i) => somarDias(segunda, i)).filter(
+    (d) => d >= inicio,
+  );
+  return dias.length > 0 ? dias : [inicio];
+}
+
+/** "Terça (13/10/2026)": o dia da semana e a data, para escolher onde o território termina. */
+function rotuloDoDia(data: string): string {
+  const dia = ((new Date(`${data}T00:00:00Z`).getUTCDay() + 6) % 7) + 1;
+  return `${DIAS[dia - 1] ?? ""} (${dataCurta(data)})`;
+}
+
 function Terminou({
+  datas,
   dataInicial,
-  pegouEm,
   titulo,
   dirigentesParaEscolher,
   ocupado,
   aoTerminar,
 }: {
-  /** A última vez que o dia aconteceu: onde um território costuma terminar. */
+  /** Os dias da semana em que o território pode terminar. */
+  datas: string[];
+  /** O dia do lugar na semana: onde um território costuma terminar. */
   dataInicial: string;
-  /** Quando o território foi pego: terminar antes disso não faz sentido. */
-  pegouEm: string;
   titulo: string;
   /** Só nos dias sem dirigente fixo: quem dirigiu precisa ser dito aqui. */
   dirigentesParaEscolher?: Dirigente[];
@@ -967,19 +955,18 @@ function Terminou({
           ))}
         </select>
       )}
-      <input
-        type="date"
+      <select
         className={campos.campo}
         value={data}
         onChange={(e) => setData(e.target.value)}
-        aria-label={`Data em que terminou: ${titulo}`}
-      />
-      {data < pegouEm && (
-        <p className={telas.apoio} role="status">
-          Este território só foi pego em {dataCurta(pegouEm)}. Com uma data anterior, o
-          relatório não terá o dia em que foi pego.
-        </p>
-      )}
+        aria-label={`Dia em que terminou: ${titulo}`}
+      >
+        {datas.map((d) => (
+          <option key={d} value={d}>
+            {rotuloDoDia(d)}
+          </option>
+        ))}
+      </select>
       <button
         type="button"
         className={`${botoes.botao} ${botoes.primario}`}

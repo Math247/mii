@@ -19,28 +19,6 @@ export function somarDias(iso: string, dias: number): string {
   return paraIso(d);
 }
 
-/**
- * A data mais recente, até `hoje` (inclusive), que cai no dia da semana pedido
- * (1 = segunda ... 7 = domingo). É onde o "Terminou" da semana do campo começa:
- * o território de um dia termina nesse dia, e o servidor descobre de que dia é o
- * registro pelo dia da semana da data. Com a data de "hoje", terminar na quarta o
- * território da terça seria entendido como outro território feito na quarta.
- */
-export function ultimaOcorrenciaDoDia(dia: number, hoje: string): string {
-  const atual = ((paraData(hoje).getUTCDay() + 6) % 7) + 1; // segunda = 1
-  return somarDias(hoje, -((atual - dia + 7) % 7));
-}
-
-/**
- * A próxima vez que o dia da semana (1 = segunda ... 7 = domingo) acontece, a
- * partir de hoje, contando hoje. É o dia em que o dirigente sai com o território
- * que se está dando agora à saída.
- */
-export function proximaOcorrenciaDoDia(dia: number, hoje: string): string {
-  const atual = ((paraData(hoje).getUTCDay() + 6) % 7) + 1; // segunda = 1
-  return somarDias(hoje, (dia - atual + 7) % 7);
-}
-
 /** A quarta-feira da semana (segunda a domingo) em que a data cai. */
 export function quartaDaSemana(iso: string): string {
   const dia = paraData(iso).getUTCDay(); // domingo = 0

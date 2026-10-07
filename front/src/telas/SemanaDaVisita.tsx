@@ -15,12 +15,14 @@ import { hojeLocal } from "../ausencias";
 import { dataCurta } from "../datas";
 import botoes from "../estilos/botoes.module.css";
 import campos from "../estilos/formulario.module.css";
-import { ultimaOcorrenciaDoDia } from "../eventos";
+import { somarDias } from "../eventos";
 import estilo from "./SemanaDaVisita.module.css";
 import telas from "./telas.module.css";
 import { DIAS } from "./useCampo";
 
 type Props = {
+  /** A segunda-feira da semana mostrada (a da visita, quando ela está ligada). */
+  segunda: string;
   territorios: Territorio[];
   dirigentes: Dirigente[];
   dias: DiaDoCampo[];
@@ -47,12 +49,9 @@ function motivoDaFalha(falha: unknown): string {
   return "Não foi possível concluir.";
 }
 
-/** A data de um território que termina: a última vez do dia, nunca antes de pego. */
-function dataDoTermino(a: Atribuicao): string {
-  return (
-    [ultimaOcorrenciaDoDia(a.dia_da_semana, hojeLocal()), a.inicio].sort()[1] ??
-    a.inicio
-  );
+/** A data de um território que termina: o dia dele na semana, nunca antes de pego. */
+function dataDoTermino(a: Atribuicao, segunda: string): string {
+  return [somarDias(segunda, a.dia_da_semana - 1), a.inicio].sort()[1] ?? a.inicio;
 }
 
 /**
@@ -64,6 +63,7 @@ function dataDoTermino(a: Atribuicao): string {
  * desligar, o que sobrou da visita em mãos é terminado ou volta para a fila.
  */
 export function SemanaDaVisita({
+  segunda,
   territorios,
   dirigentes,
   dias,
@@ -124,6 +124,7 @@ export function SemanaDaVisita({
 
       {podeAlterar && aberto && visita === null && (
         <Ligar
+          segunda={segunda}
           dirigentes={dirigentes}
           dias={dias}
           campo={campo}
@@ -137,6 +138,7 @@ export function SemanaDaVisita({
       )}
       {podeAlterar && aberto && visita !== null && (
         <Desligar
+          segunda={segunda}
           superintendente={visita.superintendente_id}
           campo={campo}
           numeroDe={numeroDe}
@@ -154,6 +156,7 @@ export function SemanaDaVisita({
 type Termino = { quem: string; data: string };
 
 function Ligar({
+  segunda,
   dirigentes,
   dias,
   campo,
@@ -164,6 +167,7 @@ function Ligar({
   falhar,
   aoFechar,
 }: {
+  segunda: string;
   dirigentes: Dirigente[];
   dias: DiaDoCampo[];
   campo: EstadoDoCampo;
@@ -177,7 +181,11 @@ function Ligar({
   const emMaos = [...campo.atribuicoes].sort((a, b) => a.id - b.id);
   // O superintendente é o irmão marcado no cadastro: não se escolhe a cada visita.
   const superintendente = campo.superintendente;
-  const [inicio, setInicio] = useState(hojeLocal());
+  // Hoje, se hoje está na semana mostrada; senão, a segunda dela.
+  const [inicio, setInicio] = useState(() => {
+    const hoje = hojeLocal();
+    return hoje >= segunda && hoje <= somarDias(segunda, 6) ? hoje : segunda;
+  });
   const [escolha, setEscolha] = useState<"pausar" | "terminar">("pausar");
   // Quem dirigiu e quando cada território que estava em mãos terminou.
   const fixoDe = (a: Atribuicao) =>
@@ -188,7 +196,7 @@ function Ligar({
     Object.fromEntries(
       emMaos.map((a) => [
         a.id,
-        { quem: String(fixoDe(a) ?? ""), data: dataDoTermino(a) },
+        { quem: String(fixoDe(a) ?? ""), data: dataDoTermino(a, segunda) },
       ]),
     ),
   );
@@ -223,6 +231,7 @@ function Ligar({
             data: t.data,
             dirigente_id: Number(t.quem),
             saida_id: a.saida_id ?? undefined,
+            atribuicao_id: a.id,
           });
         }
       }
@@ -363,6 +372,7 @@ function Ligar({
 type Destino = { escolha: "feito" | "fila"; data: string };
 
 function Desligar({
+  segunda,
   superintendente,
   campo,
   numeroDe,
@@ -372,6 +382,7 @@ function Desligar({
   falhar,
   aoFechar,
 }: {
+  segunda: string;
   superintendente: number;
   campo: EstadoDoCampo;
   numeroDe: (id: number) => number | string;
@@ -384,7 +395,7 @@ function Desligar({
   const emMaos = [...campo.atribuicoes].sort((a, b) => a.id - b.id);
   const [destino, setDestino] = useState<Record<number, Destino>>(() =>
     Object.fromEntries(
-      emMaos.map((a) => [a.id, { escolha: "feito", data: dataDoTermino(a) }]),
+      emMaos.map((a) => [a.id, { escolha: "feito", data: dataDoTermino(a, segunda) }]),
     ),
   );
   const [ocupado, setOcupado] = useState(false);
@@ -400,6 +411,7 @@ function Desligar({
           data: d.data,
           dirigente_id: superintendente,
           saida_id: a.saida_id ?? undefined,
+          atribuicao_id: a.id,
         });
       }
       await encerrarVisita(hojeLocal());

@@ -1,10 +1,14 @@
+import { useState } from "react";
 import { Link } from "react-router";
 import { type Territorio, urlDaFoto } from "../api/cliente";
+import { hojeLocal } from "../ausencias";
 import { AbasDoTerritorio } from "../componentes/AbasDoTerritorio";
 import { Aviso } from "../componentes/Aviso";
 import { Cabecalho } from "../componentes/Cabecalho";
+import { SeletorDeSemana } from "../componentes/SeletorDeSemana";
 import { dataCurta } from "../datas";
 import campos from "../estilos/formulario.module.css";
+import { segundaDaSemana } from "../mensagem";
 import { FormularioFeito } from "./FormularioDeFeito";
 import lista from "./Irmas.module.css";
 import { MensagemDeSegunda } from "./MensagemDeSegunda";
@@ -49,6 +53,13 @@ export function Campo({ podeAlterar }: { podeAlterar: boolean }) {
     titularDe,
     depoisDeRegistrar,
   } = useCampo();
+
+  // A semana mostrada, pela segunda-feira. Na semana da visita, é a dela.
+  const [segundaEscolhida, setSegundaEscolhida] = useState(() =>
+    segundaDaSemana(hojeLocal()),
+  );
+  const visita = campo?.visita ?? null;
+  const segunda = visita ? segundaDaSemana(visita.inicio) : segundaEscolhida;
 
   const porId = new Map(territorios.map((t) => [t.id, t]));
   const fila = (campo?.fila ?? []).filter((n) => porId.has(n.territorio_id));
@@ -182,7 +193,14 @@ export function Campo({ podeAlterar }: { podeAlterar: boolean }) {
         </section>
       )}
 
+      <SeletorDeSemana
+        segunda={segunda}
+        aoMudar={setSegundaEscolhida}
+        fixa={visita !== null}
+      />
+
       <SemanaDaVisita
+        segunda={segunda}
         territorios={territorios}
         dirigentes={dirigentes}
         dias={dias}
@@ -197,6 +215,7 @@ export function Campo({ podeAlterar }: { podeAlterar: boolean }) {
       />
 
       <SemanaDoCampo
+        segunda={segunda}
         territorios={territorios}
         dirigentes={dirigentes}
         dias={dias}
@@ -212,6 +231,7 @@ export function Campo({ podeAlterar }: { podeAlterar: boolean }) {
       />
 
       <MensagemDeSegunda
+        segunda={segunda}
         territorios={todosOsTerritorios}
         dirigentes={dirigentes}
         dias={dias}

@@ -6,11 +6,11 @@ import type {
   Saida,
   Territorio,
 } from "../api/cliente";
-import { hojeLocal } from "../ausencias";
+import { tituloDaSemana } from "../componentes/SeletorDeSemana";
 import botoes from "../estilos/botoes.module.css";
 import campos from "../estilos/formulario.module.css";
 import { somarDias } from "../eventos";
-import { type LinhaDaMensagem, mensagemDeSegunda, segundaDaSemana } from "../mensagem";
+import { type LinhaDaMensagem, mensagemDeSegunda } from "../mensagem";
 import { chaveDoLugar, lugaresDoDia } from "../saidas";
 import telas from "./telas.module.css";
 
@@ -69,7 +69,10 @@ export function MensagemDeSegunda({
   saidas,
   campo,
   anunciar,
+  segunda,
 }: {
+  /** A segunda-feira da semana mostrada no topo da tela. */
+  segunda: string;
   territorios: Territorio[];
   dirigentes: Dirigente[];
   dias: DiaDoCampo[];
@@ -79,7 +82,6 @@ export function MensagemDeSegunda({
   anunciar: (mensagem: string) => void;
 }) {
   const [erro, setErro] = useState<string | null>(null);
-  const [data, setData] = useState(hojeLocal());
   // Quem dirige cada saída, pela chave do lugar (dia e posição).
   const [escolhas, setEscolhas] = useState<Record<string, number | "">>({});
   const dias = useMemo(() => todosOsDias.filter((x) => x.ativo), [todosOsDias]);
@@ -116,8 +118,6 @@ export function MensagemDeSegunda({
     const lugares = lugaresDoDia(saidas, dia);
     return lugares.length === 0 ? [1] : lugares.map((l) => l.posicao);
   };
-
-  const segunda = data ? segundaDaSemana(data) : segundaDaSemana(hojeLocal());
 
   const linhas: LinhaDaMensagem[] = dias.flatMap((d) => {
     const data = somarDias(segunda, d.dia_da_semana - 1);
@@ -186,26 +186,14 @@ export function MensagemDeSegunda({
       </h2>
       <p className={telas.apoio}>
         O texto para o grupo, com o território de cada dia de campo. A mensagem usa o
-        que foi salvo na semana do campo.
+        que foi salvo na semana do campo, a mesma que está no topo (
+        {tituloDaSemana(segunda).toLowerCase()}).
       </p>
       {erro !== null && (
         <p role="alert" className={campos.erro}>
           {erro}
         </p>
       )}
-
-      <label className={campos.rotulo} htmlFor="mensagem-data">
-        Uma data da semana
-      </label>
-      <input
-        id="mensagem-data"
-        type="date"
-        className={campos.campo}
-        value={data}
-        onChange={(e) => {
-          setData(e.target.value);
-        }}
-      />
 
       {dias.map((d) => {
         const opcoes =

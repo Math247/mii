@@ -461,6 +461,12 @@ requisitos em docs/requisitos-do-territorio.md)*
       ligar, o que estava em mãos é terminado ou pausado (`atribuicao.pausada`, com
       o mesmo "pegou"); ao desligar, cada território da visita foi feito ou volta
       para a fila (`interrompida`)
+    - **A semana no território** (08/10/2026, ADR 0013): a tela do campo tem semana
+      ("Semana do dia 05/10/2026", a segunda, com setas), e a data de cada lugar é a segunda
+      mais o dia dele; o mesmo vale para "Sem saída" e para a Mensagem de segunda. O
+      campo "Pegou em" saiu do cartão; o "Terminou" escolhe o dia da semana e manda o
+      `atribuicao_id` (qual atribuição fecha); o próximo sai no mesmo dia da semana
+      seguinte
     - **Relatório** (aba ao lado de Fila): um cartão por território ativo,
       Mês ou 6 meses, com quem fez, quando pegou e quando entregou;
       pelo próprio relatório se corrige ou se apaga um registro (Editar, Apagar). O
