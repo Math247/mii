@@ -316,3 +316,22 @@ describe("o dirigente (ADR 0018)", () => {
     expect(menu.queryByRole("link", { name: "Meu campo" })).toBeNull();
   });
 });
+
+describe("o Início", () => {
+  it("leva a toda tela que não cabe na barra de baixo do celular", async () => {
+    await abrirEm("/");
+    const inicio = within(screen.getByRole("main"));
+    // Os itens do menu marcados "só na lateral": no celular, o Início é o
+    // único caminho até eles.
+    for (const nome of [
+      "Cadastro de partes",
+      "Cadastro do campo",
+      "Eventos",
+      "Usuários",
+    ]) {
+      expect(
+        inicio.getByRole("link", { name: new RegExp(`^${nome}`) }),
+      ).toBeInTheDocument();
+    }
+  });
+});

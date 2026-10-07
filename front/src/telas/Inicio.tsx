@@ -58,7 +58,14 @@ const SECOES: Secao[] = [
       {
         para: "/territorio",
         nome: "Território",
-        apoio: "Territórios, dias de campo, dirigentes e preferências",
+        apoio: "A semana do campo, a fila, o relatório e o calendário",
+      },
+      {
+        // Na tela larga ele está na coluna lateral; no celular, que só tem a
+        // barra de baixo, este atalho é o único caminho.
+        para: "/campo",
+        nome: "Cadastro do campo",
+        apoio: "Territórios, dias de campo, saídas, dirigentes fixos e campanha",
       },
     ],
   },
