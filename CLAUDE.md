@@ -148,6 +148,15 @@ decisão pedagógica consciente: o objetivo é entender hash de senha, sessão,
 cookie, CSRF e rate limit, não configurar uma dependência que faça isso
 escondido. Não substitua por uma biblioteca sem combinar antes.
 
+Papéis dos usuários, desde 07/10/2026: `administrador` (altera tudo),
+`territorio` (altera só o campo e apenas vê a reunião: os irmãos que cuidam
+do território) e `consulta` (só vê). A trava é por papel, em duas
+dependências do servidor (`ExigeAdministrador` e `ExigeEscritaDoTerritorio`),
+e um teste estrutural lista exatamente as rotas que o `territorio` altera,
+então abrir uma permissão é um ato consciente. A marca de dirigente no
+cadastro do irmão continua só do administrador (decisão do dono). Limitar
+por tela dentro de um papel seria a próxima camada.
+
 ## Como rodar
 
     docker compose up -d        # sobe tudo
@@ -352,8 +361,8 @@ o ADR 0007. O preparo do notebook está em docs/guias/o-notebook-servidor.md)*
        `miiracle.com.br` (Registro.br, DNS e Cloudflare Tunnel, plano
        gratuito; o único custo é o domínio), com os dados reais. O DNSSEC
        está ativo e o teste de reinício do servidor foi feito (06/10/2026).
-       Falta, antes de ser a única cópia, o primeiro backup automático
-       conferido. O deploy é
+       O primeiro backup automático foi conferido em 07/10/2026 (check
+       verde e arquivo novo no Drive). O deploy é
        um comando, `scripts/deploy.sh` (backup, `git pull`, `build migracao`,
        migração e só então `up -d --build`, com conferência pelo endereço
        público; o roteiro e o porquê estão em "Subir uma versão nova", em
@@ -415,7 +424,10 @@ semana**, um bloco em Registrar semana em que o dono diz quais partes a
 semana tem e quantas de cada, e o Mii monta os cartões (só acrescenta,
 usando antes os em branco). Spec em `docs/design-system.md`.
 
-O item 17, Mensagens, foi adiado pelo dono e está em "No radar".
+O item 17, Mensagens, foi adiado pelo dono em 30/09/2026 (uma integração
+com o WhatsApp é cara, e por ora não é preciso) e saiu do radar. O plano
+original era copiar uma mensagem de um modelo salvo e enviar pelo próprio
+celular; se voltar, a saída gratuita é o link `wa.me`.
 
 **Fase 6 — Território** *(sem rodada desde o ADR 0010, de 06/10/2026;
 requisitos em docs/requisitos-do-territorio.md)*
@@ -439,27 +451,12 @@ requisitos em docs/requisitos-do-territorio.md)*
 
 **No radar** *(pedidos do dono, sem fase definida)*
 
-- **Mensagens para as irmãs.** Era o item 17 da Fase 5, e o dono o adiou
-  em 30/09/2026: uma integração com o WhatsApp é cara, e por ora não é
-  preciso. O plano original nem era integrar, e sim copiar uma mensagem de
-  um modelo salvo e enviar pelo próprio celular. Se voltar, a saída
-  gratuita é o link `wa.me`, que abre o WhatsApp com o texto já escrito
-  para a irmã e deixa o envio com o dono.
-- **Permissões mais finas para quem é convidado.** Há três papéis desde
-  07/10/2026: `administrador` (altera tudo), `territorio` (altera só o campo
-  e apenas vê a reunião: os irmãos que cuidam do território) e `consulta`
-  (só vê). A trava é por papel, em duas dependências do servidor
-  (`ExigeAdministrador` e `ExigeEscritaDoTerritorio`), e um teste estrutural
-  lista exatamente as rotas que o `territorio` altera, então abrir uma
-  permissão é um ato consciente. A marca de dirigente no cadastro do irmão
-  continua só do administrador (decisão do dono). Se um dia for preciso
-  limitar por tela dentro de um papel, é a próxima camada; a administração
-  de usuários e os convites já existem (#35).
-- **A fila do rodízio das irmãs.** O dono notou uma irmã na 2ª posição;
-  no banco de desenvolvimento ela aparece em 1º (nunca fez, e desempata por
-  ordem alfabética com outra que também nunca fez). Esperando o dono dizer
-  o que esperava ver.
 - **Esqueci minha senha.** Exige mandar e-mail, o que pede um serviço de
   envio que caiba em plano gratuito. O link precisa de token de uso único
   e com validade curta, e a resposta da tela não pode revelar se o e-mail
   existe — a mesma defesa contra enumeração que o login já tem.
+- **Dependabot.** Sugerido, não pedido: abriria PRs sozinho quando uma
+  dependência tiver versão nova ou corrigida.
+- **`source-map-js`.** O `npm audit` o aponta como alta, mas só no grupo de
+  desenvolvimento (dependência indireta do Vite, via PostCSS); não vai para
+  produção e por isso não reprova a esteira. Não corrigido.
