@@ -31,6 +31,9 @@ DO_CAMPO = [
     ("POST", "/api/saidas-do-campo"),
     ("POST", "/api/campo/feitos"),
     ("PUT", "/api/campo/feitos/1"),
+    # A data antes de 2000 é inválida de propósito: o servidor só a recusa depois
+    # de a permissão passar, e nada é gravado.
+    ("PUT", "/api/campo/sem-saida/1999-01-01/1"),
     ("POST", "/api/campanha"),
 ]
 

@@ -7931,6 +7931,20 @@ foi pego, quando foi entregue e por quem. A aba **Relatório**, ao lado de
 | **"Registrar território feito" com início e fim** | "Dia em que pegou (opcional)" e "Dia em que entregou", e o registro já nasce completo | Só uma data — o relatório diria "não registrado" em tudo o que não passou pela semana |
 | **"Pegou: não registrado"** | O que foi lançado à mão, sem atribuição, não tem data de pegar, e a tela **diz isso**, em vez de esconder a linha ou inventar uma data | Omitir a data de pegar — pareceria que ela não importa |
 
+### 18. Vários territórios por saída, e a saída que não acontece (08/10/2026)
+
+O cartão da saída passa a ter **vagas**: uma por território que ela leva na semana.
+A decisão e o porquê estão no [ADR 0011](adr/0011-varios-territorios-por-saida-e-saida-que-nao-acontece.md).
+
+| Decisão | Escolha | Alternativa |
+| ------- | ------- | ----------- |
+| **Perguntar "quantos" antes** | Um campo numérico **"Quantos territórios (sábado)"** no topo do cartão, só nos dias sem dirigente fixo, de 1 a 9; nunca abaixo do que já está em mãos | Perguntar nos cartões de todos os dias — a terça e as outras ficariam com um campo que nunca muda |
+| **Uma vaga por território** | Cada vaga é um seletor, com o rótulo **"Território 1 de sábado"** quando há mais de um (com um só, o "Território de sábado" de sempre). Cada uma leva as suas etiquetas e o seu "Terminou" | Um seletor múltiplo — não dá para terminar um e deixar o outro |
+| **O dia em que pegou é do lugar** | Um só "Pegou em" por cartão, para todas as vagas que mudaram | Um por vaga — o dirigente sai com os dois no mesmo dia |
+| **Terminar uma vaga** | O que terminou vira uma vaga nova, com a proposta do Mii; o outro continua em mãos. A quantidade do cartão não encolhe sozinha | Encolher a quantidade — na semana seguinte o dono teria de refazer o número |
+| **Sem saída nesta semana** | Um **texto sublinhado** no pé do cartão (como o atalho do relatório), que vira "Vai ter saída" depois de marcado. Marcado, o cartão mostra a etiqueta "Sem saída em 10/10/2026", esconde o seletor e o "quantos", e só deixa o que está em mãos com o seu "Terminou" | Um botão cheio — competiria com o Terminou e o Salvar semana, que são o trabalho do cartão |
+| **A marca é gravada** | Por data e posição, no banco: a mensagem copiada em outro dia já sai sem a linha | Guardar só na tela — a marca se perderia ao recarregar |
+| **Mensagem** | Os números da mesma saída na mesma linha, com "e" no último: `21 e 23`, `21, 23 e 30` | Uma linha por território — o dia apareceria repetido |
 ---
 
 ## Lacunas

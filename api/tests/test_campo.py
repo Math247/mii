@@ -466,14 +466,20 @@ def test_o_preencher_nao_repete_territorio_entre_as_saidas(cenario: Cenario) -> 
 
 
 @pytest.mark.banco
-def test_o_preencher_deixa_de_fora_o_lugar_que_ja_tem_territorio(
+def test_o_preencher_nao_esconde_mais_o_lugar_que_ja_tem_territorio(
     cenario: Cenario,
 ) -> None:
+    """Quem decide quais vagas estão vazias é a tela, que pede só o que falta.
+
+    Um lugar com território em mãos pode querer outro (o sábado com dois): o
+    servidor propõe, e o que está em mãos só fica de fora da conta.
+    """
     t = cenario.t
     cenario.atribuir(cenario.quarta, t[0])
     r = _propostas(cenario, [cenario.quarta, cenario.casa_a])
-    assert cenario.quarta not in r
-    assert r == {cenario.casa_a: t[1]}  # o t[0] está em mãos
+    # A quarta ainda recebe (o t[1]); a casa A só aceita t[0] e t[1]: o primeiro está
+    # em mãos e o outro foi para a quarta.
+    assert r == {cenario.quarta: t[1], cenario.casa_a: None}
 
 
 @pytest.mark.banco
@@ -874,3 +880,172 @@ def test_so_quem_altera_o_campo_corrige_ou_apaga(
     assert (
         cliente.delete("/api/campo/feitos/1", headers=csrf(cliente)).status_code == 403
     )
+
+
+# ---------------------------------------------------------------------
+# Mais de um território por lugar, e "sem saída nesta semana"
+# ---------------------------------------------------------------------
+
+
+def _abertas(cenario: Cenario) -> dict[int, int]:
+    """território -> id da atribuição aberta."""
+    return {a["territorio_id"]: a["id"] for a in cenario.estado()["atribuicoes"]}
+
+
+def _vagas(cenario: Cenario, saidas: list[int]) -> list[tuple[int, int | None]]:
+    r = cenario.cliente.get("/api/campo/propostas", params={"saidas": saidas})
+    assert r.status_code == 200, r.text
+    return [(p["saida_id"], p["territorio_id"]) for p in r.json()["propostas"]]
+
+
+@pytest.mark.banco
+def test_acrescentar_abre_um_segundo_no_mesmo_lugar(cenario: Cenario) -> None:
+    t = cenario.t
+    cenario.atribuir(cenario.quarta, t[0])
+    r = cenario.atribuir(cenario.quarta, t[1], acrescentar=True)
+    assert r.status_code == 201, r.text
+    assert cenario.maos() == {t[0]: (3, 1), t[1]: (3, 1)}
+
+
+@pytest.mark.banco
+def test_no_lugar_de_troca_so_aquele_e_deixa_o_outro(cenario: Cenario) -> None:
+    t = cenario.t
+    cenario.atribuir(cenario.quarta, t[0])
+    cenario.atribuir(cenario.quarta, t[1], acrescentar=True)
+    r = cenario.atribuir(cenario.quarta, t[2], no_lugar_de=_abertas(cenario)[t[1]])
+    assert r.status_code == 201, r.text
+    assert cenario.maos() == {t[0]: (3, 1), t[2]: (3, 1)}
+
+
+@pytest.mark.banco
+def test_no_lugar_de_recusa_o_que_nao_e_deste_lugar_aberto(cenario: Cenario) -> None:
+    t = cenario.t
+    cenario.atribuir(cenario.quarta, t[0])
+    cenario.atribuir(cenario.domingo1, t[3], DOMINGO)
+    abertas = _abertas(cenario)
+    # De outro lugar.
+    r = cenario.atribuir(cenario.quarta, t[1], no_lugar_de=abertas[t[3]])
+    assert (r.status_code, r.json()["detail"]) == (422, "atribuicao_invalida")
+    # Que não existe.
+    r = cenario.atribuir(cenario.quarta, t[1], no_lugar_de=999999999)
+    assert (r.status_code, r.json()["detail"]) == (422, "atribuicao_invalida")
+    # Já terminada.
+    cenario.feito(t[0], cenario.a)
+    r = cenario.atribuir(cenario.quarta, t[1], no_lugar_de=abertas[t[0]])
+    assert (r.status_code, r.json()["detail"]) == (422, "atribuicao_invalida")
+    assert cenario.maos() == {t[3]: (7, 1)}
+
+
+@pytest.mark.banco
+def test_no_lugar_de_e_acrescentar_juntos_sao_recusados(cenario: Cenario) -> None:
+    t = cenario.t
+    cenario.atribuir(cenario.quarta, t[0])
+    r = cenario.atribuir(
+        cenario.quarta, t[1], no_lugar_de=_abertas(cenario)[t[0]], acrescentar=True
+    )
+    assert r.status_code == 422
+    assert cenario.maos() == {t[0]: (3, 1)}
+
+
+@pytest.mark.banco
+def test_terminar_um_dos_dois_fecha_so_ele_e_o_relatorio_liga_cada_um(
+    cenario: Cenario,
+) -> None:
+    t = cenario.t
+    cenario.atribuir(cenario.quarta, t[0], SEMANA_ANTES)
+    cenario.atribuir(cenario.quarta, t[1], SEMANA_ANTES, acrescentar=True)
+    assert cenario.feito(t[1], cenario.a).status_code == 201
+    assert cenario.maos() == {t[0]: (3, 1)}
+    assert _vezes(cenario, t[1])[0]["pegou"] == SEMANA_ANTES
+    assert cenario.feito(t[0], cenario.b).status_code == 201
+    assert cenario.maos() == {}
+    assert _vezes(cenario, t[0])[0]["pegou"] == SEMANA_ANTES
+
+
+@pytest.mark.banco
+def test_fazer_um_terceiro_com_dois_em_maos_nao_pergunta_troca(
+    cenario: Cenario,
+) -> None:
+    """Com dois no mesmo lugar, só o território diz qual era o do dirigente.
+
+    O t[2] está em mãos no domingo; o dirigente o fez numa quarta em que a saída
+    tinha dois (t[0] e t[1]). Adivinhar o primeiro como "o que ele deixou" levantaria
+    uma troca que não existe.
+    """
+    t = cenario.t
+    cenario.atribuir(cenario.quarta, t[0])
+    cenario.atribuir(cenario.quarta, t[1], acrescentar=True)
+    cenario.atribuir(cenario.casa_b, t[2], DOMINGO)
+    r = cenario.feito(t[2], cenario.a, QUARTA, saida_id=cenario.quarta)
+    assert r.status_code == 201, r.text
+    assert cenario.maos() == {t[0]: (3, 1), t[1]: (3, 1)}
+
+
+@pytest.mark.banco
+def test_a_mesma_saida_repetida_pede_mais_de_um_territorio_sem_repetir(
+    cenario: Cenario,
+) -> None:
+    t = cenario.t
+    vagas = _vagas(cenario, [cenario.quarta, cenario.quarta])
+    assert vagas == [(cenario.quarta, t[0]), (cenario.quarta, t[1])]
+
+
+@pytest.mark.banco
+def test_lugar_com_territorio_em_maos_ainda_recebe_proposta_para_mais_um(
+    cenario: Cenario,
+) -> None:
+    t = cenario.t
+    cenario.atribuir(cenario.quarta, t[0])
+    assert _vagas(cenario, [cenario.quarta]) == [(cenario.quarta, t[1])]
+
+
+@pytest.mark.banco
+def test_nas_casas_so_as_vagas_da_primeira_do_pedido_entram(
+    cenario: Cenario,
+) -> None:
+    vagas = _vagas(cenario, [cenario.casa_b, cenario.casa_a, cenario.casa_b])
+    assert [s for s, _ in vagas] == [cenario.casa_b, cenario.casa_b]
+    assert len({t for _, t in vagas}) == 2
+
+
+@pytest.mark.banco
+def test_marcar_sem_saida_aparece_no_estado_e_se_desmarca(cenario: Cenario) -> None:
+    c = cenario.cliente
+    assert cenario.estado()["sem_saida"] == []
+    r = c.put(f"/api/campo/sem-saida/{QUARTA}/1", headers=csrf(c))
+    assert r.status_code == 204, r.text
+    # Repetir não faz nada, e não dá erro.
+    assert c.put(f"/api/campo/sem-saida/{QUARTA}/1", headers=csrf(c)).status_code == 204
+    assert cenario.estado()["sem_saida"] == [{"data": QUARTA, "posicao": 1}]
+    assert (
+        c.delete(f"/api/campo/sem-saida/{QUARTA}/1", headers=csrf(c)).status_code == 204
+    )
+    assert cenario.estado()["sem_saida"] == []
+
+
+@pytest.mark.banco
+def test_marcar_sem_saida_num_lugar_sem_saida_e_recusado(cenario: Cenario) -> None:
+    c = cenario.cliente
+    # Não há saída na posição 9, em dia nenhum.
+    r = c.put(f"/api/campo/sem-saida/{QUARTA}/9", headers=csrf(c))
+    assert (r.status_code, r.json()["detail"]) == (422, "saida_invalida")
+    assert cenario.estado()["sem_saida"] == []
+
+
+@pytest.mark.banco
+def test_sem_saida_nao_tira_o_que_esta_em_maos(cenario: Cenario) -> None:
+    t = cenario.t
+    cenario.atribuir(cenario.quarta, t[0])
+    cenario.cliente.put(
+        f"/api/campo/sem-saida/{QUARTA}/1", headers=csrf(cenario.cliente)
+    )
+    assert cenario.maos() == {t[0]: (3, 1)}
+
+
+@pytest.mark.banco
+def test_quem_so_consulta_nao_marca_sem_saida(
+    cliente: TestClient, consulta: None
+) -> None:
+    caminho = f"/api/campo/sem-saida/{QUARTA}/1"
+    assert cliente.put(caminho, headers=csrf(cliente)).status_code == 403
+    assert cliente.delete(caminho, headers=csrf(cliente)).status_code == 403

@@ -18,6 +18,7 @@ type Atribuicao = {
 };
 let atribuicoes: Atribuicao[];
 let domingoLigado: boolean;
+let semSaida: { data: string; posicao: number }[];
 
 const saida = (
   id: number,
@@ -38,6 +39,7 @@ const saida = (
 beforeEach(() => {
   window.localStorage.clear();
   domingoLigado = false;
+  semSaida = [];
   atribuicoes = [
     {
       id: 1,
@@ -90,7 +92,7 @@ beforeEach(() => {
       if (caminho === "/api/fotos-dos-territorios")
         return json({ geral: false, territorios: [] });
       if (caminho === "/api/campo")
-        return json({ campanha: null, atribuicoes, fila: [] });
+        return json({ campanha: null, atribuicoes, fila: [], sem_saida: semSaida });
       if (caminho === "/api/campo/atribuicoes") {
         // Salvar a semana troca o território da saída no servidor.
         const corpo = JSON.parse(String(opcoes.body)) as {
@@ -242,5 +244,43 @@ describe("a mensagem de segunda", () => {
     expect(m).toContain("- Domingo (Casa Clarice, @Irmão Beta) - 24");
     // Domingo 1 vem antes do domingo 2.
     expect(m.indexOf("@Irmão Alfa) - 21")).toBeLessThan(m.indexOf("Casa Clarice"));
+  });
+
+  it("a saída com mais de um território leva os números juntos, na mesma linha", async () => {
+    atribuicoes = [
+      ...atribuicoes,
+      {
+        id: 5,
+        territorio_id: 1,
+        dirigente_id: 12,
+        dia_da_semana: 6,
+        posicao: 1,
+        saida_id: 31,
+        inicio: "2026-10-03",
+      },
+    ];
+    abrir();
+    const usuario = userEvent.setup();
+    fireEvent.change(await screen.findByLabelText("Uma data da semana"), {
+      target: { value: "2026-09-28" },
+    });
+    await usuario.selectOptions(
+      await screen.findByLabelText("Quem dirige no sábado"),
+      "Irmão Gama",
+    );
+    expect(await texto()).toContain("- Sábado (@Irmão Gama) - 21 e 24");
+  });
+
+  it("a saída marcada como sem saída nesta semana não entra na mensagem", async () => {
+    domingoLigado = true;
+    semSaida = [{ data: "2026-10-04", posicao: 1 }];
+    abrir();
+    fireEvent.change(await screen.findByLabelText("Uma data da semana"), {
+      target: { value: "2026-09-28" },
+    });
+    const m = await texto();
+    // O domingo 1 (a posição 1) não acontece; o domingo 2 (as casas), sim.
+    expect(m).toContain("Terça");
+    expect(m.split("Domingo").length - 1).toBe(1);
   });
 });
