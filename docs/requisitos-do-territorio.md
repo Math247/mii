@@ -327,8 +327,10 @@ O território é também **registro**: o dono precisa saber quando foi pego,
 quando foi entregue e por quem, e (todo mês e a cada 6 meses) se cada
 território foi feito e quantas vezes. A aba Relatório mostra um cartão por
 território ativo, com uma linha por vez: quem fez, quando pegou e quando
-entregou. Ela alterna entre **Mês** e **6 meses** (terminando no mês escolhido),
-com setas para andar no tempo.
+entregou. Ela alterna entre **Mês** e **6 meses** (a janela termina no mês escolhido
+e abre no mês corrente, por exemplo maio a outubro). As setas andam sempre um
+mês, e a janela desliza; não há futuro, então **Próximo** e **Hoje** ficam
+desativados no mês corrente.
 
 De onde vem cada dado, **sem nada novo gravado**:
 

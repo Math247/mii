@@ -77,7 +77,8 @@ export function RelatorioDoCampo() {
 
   const territorioDe = (id: number) => territorios.find((t) => t.id === id);
   const nomeDe = (id: number) => dirigentes.find((d) => d.id === id)?.nome ?? "—";
-  const passo = visao === "mes" ? 1 : 6;
+  // O mês corrente é o último que existe: não há futuro para ver.
+  const mesAtual = hojeLocal().slice(0, 7);
   const unidade = visao === "mes" ? "mês" : "período";
 
   return (
@@ -102,13 +103,21 @@ export function RelatorioDoCampo() {
         >
           6 meses
         </button>
+        <button
+          type="button"
+          className={`${botoes.botao} ${botoes.secundario}`}
+          disabled={anoMes === mesAtual}
+          onClick={() => setAnoMes(mesAtual)}
+        >
+          Hoje
+        </button>
       </div>
 
       <div className={telas.navegacaoDoMes}>
         <button
           type="button"
           className={`${botoes.botao} ${botoes.secundario}`}
-          onClick={() => setAnoMes((m) => somarMeses(m, -passo))}
+          onClick={() => setAnoMes((m) => somarMeses(m, -1))}
         >
           Anterior
         </button>
@@ -118,7 +127,8 @@ export function RelatorioDoCampo() {
         <button
           type="button"
           className={`${botoes.botao} ${botoes.secundario}`}
-          onClick={() => setAnoMes((m) => somarMeses(m, passo))}
+          disabled={anoMes >= mesAtual}
+          onClick={() => setAnoMes((m) => somarMeses(m, 1))}
         >
           Próximo
         </button>

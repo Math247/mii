@@ -7925,7 +7925,7 @@ foi pego, quando foi entregue e por quem. A aba **Relatório**, ao lado de
 | ------- | ------- | ----------- |
 | **Um cartão por território ativo** | O mesmo cartão e a mesma grade da aba Mês de Registrar semana. **Os não feitos também têm cartão** ("Não foi feito"), porque saber o que ficou de fora é metade do relatório | Só os feitos — o que falta teria de ser deduzido |
 | **Dentro do cartão** | O número com a cor do território, "Feito N vezes" e **uma linha por vez**: quem fez, "Pegou em", "entregou em". O que está em mãos leva a etiqueta "Em mãos desde" | Uma tabela — no celular, as colunas não caberiam |
-| **Mês ou 6 meses** | Dois botões (`aria-pressed`) e setas que andam **um mês** ou **seis**; os 6 meses terminam no mês escolhido | Duas abas fixas, sempre relativas a hoje — não se olha um período passado |
+| **Mês ou 6 meses** | Dois botões (`aria-pressed`) e setas que andam **sempre um mês**: nos 6 meses a janela desliza (maio a outubro, depois abril a setembro). Abre terminando no mês corrente; **Próximo** e **Hoje** ficam desativados nele, porque não há futuro para ver | Setas que pulam seis meses — não se ajusta a janela; duas abas fixas — não se olha um período passado |
 | **"Pegou: não registrado"** | O que foi lançado à mão, sem atribuição, não tem data de pegar, e a tela **diz isso**, em vez de esconder a linha ou inventar uma data | Omitir a data de pegar — pareceria que ela não importa |
 
 ---

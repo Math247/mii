@@ -118,7 +118,7 @@ describe("o relatório do território", () => {
     );
   });
 
-  it("as setas andam um mês, ou seis na visão de 6 meses", async () => {
+  it("as setas andam um mês, nas duas visões", async () => {
     const usuario = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     abrir();
     await screen.findByText("Feito 2 vezes");
@@ -131,7 +131,22 @@ describe("o relatório do território", () => {
     await usuario.click(screen.getByRole("button", { name: "Anterior" }));
     await screen.findByText("Feito 2 vezes");
     expect(pedidoDoRelatorio()).toBe(
-      "/api/campo/relatorio?inicio=2025-10-01&fim=2026-03-31",
+      "/api/campo/relatorio?inicio=2026-03-01&fim=2026-08-31",
+    );
+  });
+
+  it("não há futuro: Próximo e Hoje ficam desativados no mês corrente", async () => {
+    const usuario = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    abrir();
+    await screen.findByText("Feito 2 vezes");
+    expect(screen.getByRole("button", { name: "Próximo" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Hoje" })).toBeDisabled();
+    await usuario.click(screen.getByRole("button", { name: "Anterior" }));
+    expect(screen.getByRole("button", { name: "Próximo" })).toBeEnabled();
+    await usuario.click(screen.getByRole("button", { name: "Hoje" }));
+    await screen.findByText("Feito 2 vezes");
+    expect(pedidoDoRelatorio()).toBe(
+      "/api/campo/relatorio?inicio=2026-10-01&fim=2026-10-31",
     );
   });
 
