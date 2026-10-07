@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -57,6 +57,17 @@ let respostaDasPropostas: (url: URL) => Response;
 let avisosDaAtribuicao: (corpo: Record<string, unknown> | undefined) => string[];
 // O id da próxima atribuição que o servidor de mentira cria.
 let proximoId: number;
+// As semanas que o dono fechou (segundas).
+let fechadas: string[];
+// As segundas das semanas marcadas como visita em Eventos.
+let semanasDeVisita: string[];
+// A escala do Calendário: quem dirige e a casa de cada lugar, por data.
+let escala: {
+  data: string;
+  posicao: number;
+  dirigente_id: number | null;
+  saida_id: number | null;
+}[];
 
 const json = (corpo: unknown, status = 200) =>
   new Response(JSON.stringify(corpo), { status });
@@ -150,6 +161,9 @@ beforeEach(() => {
   };
   avisosDaAtribuicao = () => [];
   proximoId = 5000;
+  fechadas = [];
+  semanasDeVisita = [];
+  escala = [];
   diasDoCampo = [QUARTA_FIXA];
   campo = SEM_NADA;
   respostaDoFeito = () => json({ precisam_de_territorio: [] }, 201);
@@ -172,7 +186,15 @@ beforeEach(() => {
         ]);
       if (caminho === "/api/dias-do-campo") return json(diasDoCampo);
       if (caminho === "/api/saidas-do-campo") return json(saidas);
-      if (caminho === "/api/campo") return json(campo);
+      if (caminho === "/api/campo")
+        return json({ ...campo, semanas_fechadas: fechadas });
+      if (caminho.startsWith("/api/campo/escala"))
+        return json({
+          escala,
+          sem_saida: campo.sem_saida,
+          territorios: [],
+          semanas_de_visita: semanasDeVisita,
+        });
       if (caminho.startsWith("/api/campo/propostas"))
         return respostaDasPropostas(new URL(caminho, "http://teste"));
       if (caminho === "/api/campo/feitos") return respostaDoFeito();
@@ -216,6 +238,33 @@ beforeEach(() => {
           sem_saida:
             metodo === "PUT" ? [...outras, { data, posicao: Number(posicao) }] : outras,
         };
+        return new Response(null, { status: 204 });
+      }
+      if (caminho.endsWith("/pausar")) {
+        const id = Number(caminho.split("/").slice(-2)[0]);
+        const alvo = campo.atribuicoes.find((a) => a.id === id);
+        campo = {
+          ...campo,
+          atribuicoes: campo.atribuicoes.filter((a) => a.id !== id),
+          pausadas: [...(campo.pausadas ?? []), ...(alvo ? [alvo] : [])],
+        };
+        return new Response(null, { status: 204 });
+      }
+      if (caminho === "/api/campo/pausadas/retomar") {
+        campo = {
+          ...campo,
+          atribuicoes: [...campo.atribuicoes, ...(campo.pausadas ?? [])],
+          pausadas: [],
+        };
+        return new Response(null, { status: 204 });
+      }
+      if (caminho.endsWith("/liberar")) {
+        const id = Number(caminho.split("/").slice(-2)[0]);
+        campo = { ...campo, atribuicoes: campo.atribuicoes.filter((a) => a.id !== id) };
+        return new Response(null, { status: 204 });
+      }
+      if (caminho.startsWith("/api/campo/semanas-fechadas/")) {
+        fechadas = [...fechadas, caminho.split("/").slice(-1)[0] as string];
         return new Response(null, { status: 204 });
       }
       if (caminho === "/api/campanha") return json({}, 201);
@@ -346,126 +395,7 @@ describe("a fila dos territórios", () => {
   });
 });
 
-describe("terminar um território", () => {
-  it("registra o feito e deixa o próximo como rascunho, sem devolver o entregue", async () => {
-    campo = COM_ATRIBUICAO;
-    respostaDoFeito = () => {
-      campo = { ...campo, atribuicoes: [] };
-      return json(
-        { precisam_de_territorio: [{ dirigente_id: null, dia_da_semana: 3 }] },
-        201,
-      );
-    };
-    abrir();
-    const usuario = userEvent.setup();
-    await usuario.click(await screen.findByRole("button", { name: /Terminou/ }));
-
-    const feito = pedidosDe("/api/campo/feitos")[0];
-    expect(feito?.corpo).toMatchObject({
-      territorio_id: 1,
-      dirigente_id: 10,
-      saida_id: 20,
-    });
-
-    // O próximo vem como rascunho, e nada foi gravado ainda.
-    expect(await screen.findByText(/Proposto pelo Mii/)).toBeInTheDocument();
-    expect(pedidosDe("/api/campo/atribuicoes")).toHaveLength(0);
-    // O território entregue vai como excluído da proposta.
-    const pedida = propostasPedidas()[0];
-    expect(pedida?.getAll("saidas")).toEqual(["20"]);
-    expect(pedida?.getAll("excluidos")).toEqual(["1"]);
-
-    await usuario.click(screen.getByRole("button", { name: "Salvar semana" }));
-    const gravado = pedidosDe("/api/campo/atribuicoes")[0];
-    expect(gravado?.corpo).toMatchObject({ saida_id: 20, territorio_id: 2 });
-    // O território é da saída: o dirigente nem viaja no pedido.
-    expect(gravado?.corpo).not.toHaveProperty("dirigente_id");
-  });
-
-  it("no sábado, quem terminou o território é dito ao terminar", async () => {
-    diasDoCampo = [SABADO];
-    campo = { ...SEM_NADA, atribuicoes: [atribuicao(1, 6, 1, 21)] };
-    abrir();
-    const usuario = userEvent.setup();
-    await usuario.click(await screen.findByRole("button", { name: /Terminou/ }));
-    // Sem dizer quem dirigiu, nada é registrado.
-    expect(await screen.findByText("Escolha quem dirigiu.")).toBeInTheDocument();
-    expect(pedidosDe("/api/campo/feitos")).toHaveLength(0);
-
-    await usuario.selectOptions(screen.getByLabelText(/Quem dirigiu/), "Irmão Beta");
-    await usuario.click(screen.getByRole("button", { name: /Terminou/ }));
-    const feito = pedidosDe("/api/campo/feitos")[0];
-    expect(feito?.corpo).toMatchObject({ territorio_id: 1, dirigente_id: 11 });
-  });
-
-  it("na quarta, com dirigente fixo, não pergunta quem dirigiu", async () => {
-    campo = COM_ATRIBUICAO;
-    abrir();
-    const usuario = userEvent.setup();
-    await usuario.click(await screen.findByRole("button", { name: /Terminou/ }));
-    expect(screen.queryByLabelText(/Quem dirigiu/)).toBeNull();
-    expect(pedidosDe("/api/campo/feitos")[0]?.corpo).toMatchObject({
-      territorio_id: 1,
-      dirigente_id: 10,
-    });
-  });
-
-  it("no domingo, termina a saída certa e só ela fica para propor", async () => {
-    diasDoCampo = [DOMINGO];
-    campo = {
-      ...SEM_NADA,
-      atribuicoes: [atribuicao(2, 7, 1, 22), atribuicao(1, 7, 2, 23)],
-    };
-    respostaDoFeito = () => {
-      campo = { ...campo, atribuicoes: [atribuicao(2, 7, 1, 22)] };
-      return json(
-        { precisam_de_territorio: [{ dirigente_id: null, dia_da_semana: 7 }] },
-        201,
-      );
-    };
-    abrir();
-    const usuario = userEvent.setup();
-    await usuario.selectOptions(
-      await screen.findByLabelText(/Quem dirigiu: Território 3, domingo 2/),
-      "Irmão Beta",
-    );
-    await usuario.click(
-      screen.getByRole("button", { name: /Terminou Território 3, domingo 2/ }),
-    );
-    expect(pedidosDe("/api/campo/feitos")[0]?.corpo).toMatchObject({
-      territorio_id: 1,
-      saida_id: 23,
-    });
-    await screen.findByText(/Proposto pelo Mii/);
-    // Só a saída 2 ficou vazia: é a única que se pede.
-    expect(propostasPedidas()[0]?.getAll("saidas")).toEqual(["23"]);
-  });
-
-  it("no domingo, terminar a saída 1 não propõe nada para a saída 2, que já estava vazia", async () => {
-    diasDoCampo = [DOMINGO];
-    campo = { ...SEM_NADA, atribuicoes: [atribuicao(2, 7, 1, 22)] };
-    respostaDoFeito = () => {
-      campo = { ...campo, atribuicoes: [] };
-      return json(
-        { precisam_de_territorio: [{ dirigente_id: null, dia_da_semana: 7 }] },
-        201,
-      );
-    };
-    abrir();
-    const usuario = userEvent.setup();
-    await usuario.selectOptions(
-      await screen.findByLabelText(/Quem dirigiu: Território 7, domingo 1/),
-      "Irmão Beta",
-    );
-    await usuario.click(
-      screen.getByRole("button", { name: /Terminou Território 7, domingo 1/ }),
-    );
-    await screen.findByText(/Proposto pelo Mii/);
-    // Só a saída 1 foi pedida, e só ela tem proposta: a saída 2 fica como estava.
-    expect(propostasPedidas()[0]?.getAll("saidas")).toEqual(["22"]);
-    expect(screen.getAllByText(/Proposto pelo Mii/)).toHaveLength(1);
-  });
-
+describe("registrar um território feito, avulso", () => {
   it("fez o de outro: pergunta a troca e repete o pedido com a escolha", async () => {
     let primeira = true;
     respostaDoFeito = () => {
@@ -505,32 +435,280 @@ describe("terminar um território", () => {
     expect(feitos).toHaveLength(2);
     expect(feitos[1]?.corpo).toMatchObject({ troca: "outro_fica_com_o_meu" });
   });
+});
 
-  it("o Terminou começa no dia do lugar na semana mostrada, e não em hoje", async () => {
-    // Hoje é quarta (2026-10-07), e a semana é a do dia 5. O território da terça
-    // começa em terça 6; o da quarta, em quarta 7.
+describe("fechar a semana", () => {
+  // Hoje é quarta (2026-10-07): a semana é a do dia 5, e a seguinte, a do dia 12.
+  beforeEach(() => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date(2026, 9, 7, 12, 0, 0));
-    try {
-      diasDoCampo = [{ dia_da_semana: 2, ativo: true, dirigentes: [10] }, QUARTA_FIXA];
-      saidas = [saida(19, 2, 1, "Terça", "todos_menos", []), ...SAIDAS];
-      campo = {
-        ...SEM_NADA,
-        atribuicoes: [atribuicao(1, 2, 1, 19), atribuicao(2, 3, 1, 20)],
-      };
-      abrir();
-      expect(
-        await screen.findByLabelText(/Dia em que terminou: Território 3, terça/),
-      ).toHaveValue("2026-10-06");
-      expect(
-        screen.getByLabelText(/Dia em que terminou: Território 7, quarta/),
-      ).toHaveValue("2026-10-07");
-    } finally {
-      vi.useRealTimers();
-    }
+  });
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
-  it("se a data cai em outro dia da semana, explica em vez do erro genérico", async () => {
+  async function abrirOFechamento() {
+    abrir();
+    const usuario = userEvent.setup();
+    await usuario.click(await screen.findByRole("button", { name: "Fechar a semana" }));
+    return usuario;
+  }
+  const confirmar = (usuario: ReturnType<typeof userEvent.setup>) =>
+    usuario.click(screen.getByRole("button", { name: "Confirmar o fechamento" }));
+  const marcadas = () =>
+    pedidos.filter((p) => p.caminho.includes("/semanas-fechadas/"));
+  const liberacoes = () => pedidos.filter((p) => p.caminho.endsWith("/liberar"));
+
+  it("o padrão é Continua: fechar sem mexer não registra nada, só marca a semana e avança", async () => {
+    campo = COM_ATRIBUICAO;
+    const usuario = await abrirOFechamento();
+    expect(screen.getByLabelText(/^Continua/)).toBeChecked();
+    await confirmar(usuario);
+
+    expect(await screen.findByText("Semana do dia 12/10/2026")).toBeInTheDocument();
+    expect(pedidosDe("/api/campo/feitos")).toHaveLength(0);
+    expect(liberacoes()).toHaveLength(0);
+    expect(marcadas().map((p) => [p.metodo, p.caminho])).toEqual([
+      ["PUT", "/api/campo/semanas-fechadas/2026-10-05"],
+    ]);
+    expect(
+      await screen.findByText("Semana de 05/10/2026 fechada: 1 continua."),
+    ).toBeInTheDocument();
+  });
+
+  it("sem nada em mãos, é só fechar", async () => {
+    const usuario = await abrirOFechamento();
+    expect(screen.getByText(/Nada em mãos: é só fechar/)).toBeVisible();
+    await confirmar(usuario);
+    expect(await screen.findByText("Semana do dia 12/10/2026")).toBeInTheDocument();
+    expect(marcadas()).toHaveLength(1);
+  });
+
+  it("Terminou registra o feito com a atribuição e o dia escolhido, e a semana seguinte propõe o próximo", async () => {
+    campo = COM_ATRIBUICAO; // pego em 2026-10-01, a quarta
+    respostaDoFeito = () => {
+      campo = { ...campo, atribuicoes: [] };
+      return json({ precisam_de_territorio: [] }, 201);
+    };
+    const usuario = await abrirOFechamento();
+    await usuario.click(screen.getByLabelText(/^Terminou/));
+    await usuario.selectOptions(
+      screen.getByLabelText(/Dia em que terminou/),
+      "2026-10-08",
+    );
+    await confirmar(usuario);
+
+    const feito = pedidosDe("/api/campo/feitos")[0]?.corpo;
+    expect(feito).toMatchObject({
+      territorio_id: 1,
+      dirigente_id: 10,
+      saida_id: 20,
+      data: "2026-10-08",
+      atribuicao_id: 1031,
+    });
+    // A semana seguinte já vem com a proposta, como rascunho: nada foi gravado.
+    expect(await screen.findByText("Semana do dia 12/10/2026")).toBeInTheDocument();
+    expect(await screen.findByText(/Proposto pelo Mii/)).toBeInTheDocument();
+    expect(pedidosDe("/api/campo/atribuicoes")).toHaveLength(0);
+    expect(propostasPedidas()[0]?.getAll("saidas")).toEqual(["20"]);
+    // O resumo do fechamento vai junto com o aviso do Preencher.
+    expect(
+      await screen.findByText(
+        /Semana de 05\/10\/2026 fechada: 1 terminou\. Preenchi quarta/,
+      ),
+    ).toBeInTheDocument();
+
+    // O novo território sai na quarta da semana seguinte, e não na mesma.
+    await usuario.click(screen.getByRole("button", { name: "Salvar semana" }));
+    expect(pedidosDe("/api/campo/atribuicoes")[0]?.corpo).toMatchObject({
+      saida_id: 20,
+      territorio_id: 2,
+      data: "2026-10-14",
+    });
+  });
+
+  it("Volta para a fila não conta como feito, e o território não é proposto de volta", async () => {
+    campo = COM_ATRIBUICAO;
+    const usuario = await abrirOFechamento();
+    await usuario.click(screen.getByLabelText(/^Volta para a fila/));
+    await confirmar(usuario);
+
+    await screen.findByText("Semana do dia 12/10/2026");
+    expect(pedidosDe("/api/campo/feitos")).toHaveLength(0);
+    expect(liberacoes().map((p) => [p.caminho, p.corpo])).toEqual([
+      ["/api/campo/atribuicoes/1031/liberar", { data: "2026-10-11" }],
+    ]);
+    await screen.findByText(/Proposto pelo Mii/);
+    expect(propostasPedidas()[0]?.getAll("excluidos")).toEqual(["1"]);
+  });
+
+  it("o fechamento começa no dia do lugar na semana, e só oferece dias a partir de quando foi pego", async () => {
+    diasDoCampo = [{ dia_da_semana: 2, ativo: true, dirigentes: [10] }, QUARTA_FIXA];
+    saidas = [saida(19, 2, 1, "Terça", "todos_menos", []), ...SAIDAS];
+    campo = {
+      ...SEM_NADA,
+      atribuicoes: [
+        atribuicao(1, 2, 1, 19),
+        // Pego numa quinta (2026-10-08): segunda a quarta da semana não servem.
+        { ...atribuicao(2, 3, 1, 20), inicio: "2026-10-08" },
+      ],
+    };
+    const usuario = await abrirOFechamento();
+    const radios = screen.getAllByLabelText(/^Terminou/);
+    await usuario.click(radios[0] as HTMLElement);
+    await usuario.click(radios[1] as HTMLElement);
+    expect(
+      screen.getByLabelText(/Dia em que terminou \(território 3, terça\)/),
+    ).toHaveValue("2026-10-06");
+    const quarta = screen.getByLabelText(
+      /Dia em que terminou \(território 7, quarta\)/,
+    );
+    expect(
+      within(quarta)
+        .getAllByRole("option")
+        .map((o) => (o as HTMLOptionElement).value),
+    ).toEqual(["2026-10-08", "2026-10-09", "2026-10-10", "2026-10-11"]);
+  });
+
+  it("no sábado, sem escala nem fixo, pergunta quem dirigiu e não registra sem resposta", async () => {
+    diasDoCampo = [SABADO];
+    campo = { ...SEM_NADA, atribuicoes: [atribuicao(1, 6, 1, 21)] };
+    const usuario = await abrirOFechamento();
+    await usuario.click(screen.getByLabelText(/^Terminou/));
+    await confirmar(usuario);
+    expect(
+      await screen.findByText("Escolha quem dirigiu o território 3, sábado."),
+    ).toBeInTheDocument();
+    expect(pedidosDe("/api/campo/feitos")).toHaveLength(0);
+    expect(marcadas()).toHaveLength(0);
+
+    await usuario.selectOptions(screen.getByLabelText(/Quem dirigiu/), "Irmão Beta");
+    await confirmar(usuario);
+    expect(pedidosDe("/api/campo/feitos")[0]?.corpo).toMatchObject({
+      territorio_id: 1,
+      dirigente_id: 11,
+    });
+  });
+
+  it("na quarta, com um dirigente fixo, não pergunta quem dirigiu", async () => {
+    campo = COM_ATRIBUICAO;
+    const usuario = await abrirOFechamento();
+    await usuario.click(screen.getByLabelText(/^Terminou/));
+    expect(screen.queryByLabelText(/Quem dirigiu/)).toBeNull();
+    await confirmar(usuario);
+    expect(pedidosDe("/api/campo/feitos")[0]?.corpo).toMatchObject({
+      dirigente_id: 10,
+    });
+  });
+
+  it("a escala do Calendário diz quem dirigiu, e o fechamento não pergunta", async () => {
+    diasDoCampo = [SABADO];
+    escala = [{ data: "2026-10-10", posicao: 1, dirigente_id: 11, saida_id: null }];
+    campo = { ...SEM_NADA, atribuicoes: [atribuicao(1, 6, 1, 21)] };
+    const usuario = await abrirOFechamento();
+    await usuario.click(screen.getByLabelText(/^Terminou/));
+    expect(screen.queryByLabelText(/Quem dirigiu/)).toBeNull();
+    await confirmar(usuario);
+    expect(pedidosDe("/api/campo/feitos")[0]?.corpo).toMatchObject({
+      territorio_id: 1,
+      dirigente_id: 11,
+    });
+  });
+
+  it("com dois dirigentes fixos e sem escala, pergunta só entre os fixos", async () => {
+    diasDoCampo = [{ dia_da_semana: 3, ativo: true, dirigentes: [10, 11] }];
+    campo = COM_ATRIBUICAO;
+    const usuario = await abrirOFechamento();
+    await usuario.click(screen.getByLabelText(/^Terminou/));
+    const quem = screen.getByLabelText(/Quem dirigiu/);
+    expect(
+      within(quem)
+        .getAllByRole("option")
+        .map((o) => o.textContent),
+    ).toEqual(["Escolha", "Irmão Alfa", "Irmão Beta"]);
+    // Gravar o primeiro fixo seria gravar quem pode não ter dirigido.
+    await confirmar(usuario);
+    expect(
+      await screen.findByText("Escolha quem dirigiu o território 3, quarta."),
+    ).toBeInTheDocument();
+    expect(pedidosDe("/api/campo/feitos")).toHaveLength(0);
+  });
+
+  it("com dois fixos e a escala dizendo quem dirige, não pergunta", async () => {
+    diasDoCampo = [{ dia_da_semana: 3, ativo: true, dirigentes: [10, 11] }];
+    escala = [{ data: "2026-10-07", posicao: 1, dirigente_id: 11, saida_id: null }];
+    campo = COM_ATRIBUICAO;
+    const usuario = await abrirOFechamento();
+    await usuario.click(screen.getByLabelText(/^Terminou/));
+    expect(screen.queryByLabelText(/Quem dirigiu/)).toBeNull();
+    await confirmar(usuario);
+    expect(pedidosDe("/api/campo/feitos")[0]?.corpo).toMatchObject({
+      dirigente_id: 11,
+    });
+  });
+
+  it("no domingo, termina a saída certa, a outra continua e só a vazia recebe proposta", async () => {
+    diasDoCampo = [DOMINGO];
+    campo = {
+      ...SEM_NADA,
+      atribuicoes: [atribuicao(2, 7, 1, 22), atribuicao(1, 7, 2, 23)],
+    };
+    respostaDoFeito = () => {
+      campo = { ...campo, atribuicoes: [atribuicao(2, 7, 1, 22)] };
+      return json({ precisam_de_territorio: [] }, 201);
+    };
+    const usuario = await abrirOFechamento();
+    await usuario.click(screen.getByLabelText(/^Terminou \(território 3, domingo\)/));
+    await usuario.selectOptions(screen.getByLabelText(/Quem dirigiu/), "Irmão Beta");
+    await confirmar(usuario);
+
+    const feitos = pedidosDe("/api/campo/feitos");
+    expect(feitos).toHaveLength(1);
+    expect(feitos[0]?.corpo).toMatchObject({ territorio_id: 1, saida_id: 23 });
+    await screen.findByText(/Proposto pelo Mii/);
+    // Só a saída 2 ficou vazia: é a única que se pede.
+    expect(propostasPedidas()[0]?.getAll("saidas")).toEqual(["23"]);
+    expect(screen.getAllByText(/Proposto pelo Mii/)).toHaveLength(1);
+  });
+
+  it("dois territórios na mesma saída: um termina e o outro continua", async () => {
+    diasDoCampo = [SABADO];
+    campo = {
+      ...SEM_NADA,
+      atribuicoes: [atribuicao(1, 6, 1, 21, 701), atribuicao(2, 6, 1, 21, 702)],
+    };
+    respostaDoFeito = () => {
+      campo = { ...campo, atribuicoes: campo.atribuicoes.filter((a) => a.id !== 701) };
+      return json({ precisam_de_territorio: [] }, 201);
+    };
+    const usuario = await abrirOFechamento();
+    expect(screen.getAllByLabelText(/^Continua/)).toHaveLength(2);
+    await usuario.click(screen.getAllByLabelText(/^Terminou/)[0] as HTMLElement);
+    await usuario.selectOptions(screen.getByLabelText(/Quem dirigiu/), "Irmão Alfa");
+    await confirmar(usuario);
+    const feitos = pedidosDe("/api/campo/feitos");
+    expect(feitos).toHaveLength(1);
+    expect(feitos[0]?.corpo).toMatchObject({ territorio_id: 1, atribuicao_id: 701 });
+    expect(
+      await screen.findByText(/Semana de 05\/10\/2026 fechada: 1 terminou, 1 continua/),
+    ).toBeInTheDocument();
+  });
+
+  it("uma saída marcada como sem saída pode ter o que estava em mãos terminado", async () => {
+    diasDoCampo = [SABADO];
+    campo = {
+      ...SEM_NADA,
+      atribuicoes: [atribuicao(1, 6, 1, 21, 701)],
+      sem_saida: [{ data: "2026-10-10", posicao: 1 }],
+    };
+    const usuario = await abrirOFechamento();
+    await usuario.click(screen.getByLabelText(/^Terminou/));
+    await usuario.selectOptions(screen.getByLabelText(/Quem dirigiu/), "Irmão Alfa");
+    await confirmar(usuario);
+    expect(pedidosDe("/api/campo/feitos")).toHaveLength(1);
+  });
+
+  it("se a data cai em outro dia da semana, explica e não marca a semana como fechada", async () => {
     campo = COM_ATRIBUICAO;
     respostaDoFeito = () =>
       json(
@@ -544,24 +722,98 @@ describe("terminar um território", () => {
         },
         409,
       );
-    abrir();
-    const usuario = userEvent.setup();
-    await usuario.click(await screen.findByRole("button", { name: /Terminou/ }));
+    const usuario = await abrirOFechamento();
+    await usuario.click(screen.getByLabelText(/^Terminou/));
+    await confirmar(usuario);
     expect(
       await screen.findByText(/A data cai em outro dia da semana/),
     ).toBeInTheDocument();
-    expect(screen.queryByText("Não foi possível registrar.")).toBeNull();
+    expect(marcadas()).toHaveLength(0);
+    expect(screen.getByText("Semana do dia 05/10/2026")).toBeInTheDocument();
   });
 
   it("um território já registrado na data é recusado com a palavra certa", async () => {
     campo = COM_ATRIBUICAO;
     respostaDoFeito = () => json({ detail: "ja_feito" }, 409);
+    const usuario = await abrirOFechamento();
+    await usuario.click(screen.getByLabelText(/^Terminou/));
+    await confirmar(usuario);
+    expect(
+      await screen.findByText("Um dos territórios já foi registrado nessa data."),
+    ).toBeInTheDocument();
+  });
+
+  it("cancelar não grava nada", async () => {
+    campo = COM_ATRIBUICAO;
+    const usuario = await abrirOFechamento();
+    await usuario.click(screen.getByRole("button", { name: "Cancelar" }));
+    expect(marcadas()).toHaveLength(0);
+    expect(screen.getByRole("button", { name: "Fechar a semana" })).toBeVisible();
+  });
+
+  it("quem só consulta não vê o fechamento", async () => {
+    campo = COM_ATRIBUICAO;
+    abrir(false);
+    await screen.findByText("Semana do campo");
+    expect(screen.queryByRole("button", { name: "Fechar a semana" })).toBeNull();
+  });
+});
+
+describe("o aviso de semana anterior em aberto", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 9, 7, 12, 0, 0));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("avisa quando a semana anterior passou sem fechar e há território em mãos", async () => {
+    campo = COM_ATRIBUICAO;
     abrir();
     const usuario = userEvent.setup();
-    await usuario.click(await screen.findByRole("button", { name: /Terminou/ }));
     expect(
-      await screen.findByText("Este território já foi registrado nesta data."),
+      await screen.findByText(
+        /A semana do dia 28\/09\/2026 ainda não foi fechada, e há 1 território em mãos/,
+      ),
     ).toBeInTheDocument();
+    await usuario.click(
+      screen.getByRole("button", { name: "Ir para a semana do dia 28/09/2026" }),
+    );
+    expect(screen.getByText("Semana do dia 28/09/2026")).toBeInTheDocument();
+  });
+
+  it("some quando a semana anterior já foi fechada", async () => {
+    campo = COM_ATRIBUICAO;
+    fechadas = ["2026-09-28"];
+    abrir();
+    await screen.findByText("Semana do campo");
+    expect(screen.queryByText(/ainda não foi fechada/)).toBeNull();
+  });
+
+  it("não avisa sem nada em mãos, nem para quem só consulta", async () => {
+    abrir();
+    await screen.findByText("Semana do campo");
+    expect(screen.queryByText(/ainda não foi fechada/)).toBeNull();
+    cleanup();
+    campo = COM_ATRIBUICAO;
+    abrir(false);
+    await screen.findByText("Semana do campo");
+    expect(screen.queryByText(/ainda não foi fechada/)).toBeNull();
+  });
+
+  it("não avisa sobre uma semana que ainda não passou", async () => {
+    campo = COM_ATRIBUICAO;
+    // Para chegar à semana seguinte, a de hoje precisa estar fechada.
+    fechadas = ["2026-10-05"];
+    abrir();
+    const usuario = userEvent.setup();
+    await screen.findByText("Semana do campo");
+    // A semana do dia 5 está em andamento: para quem olha a do dia 12, a anterior
+    // é a atual, que ainda não acabou.
+    await usuario.click(screen.getByRole("button", { name: "Próxima semana" }));
+    expect(screen.getByText("Semana do dia 12/10/2026")).toBeInTheDocument();
+    expect(screen.queryByText(/A semana do dia 05\/10\/2026 ainda não/)).toBeNull();
   });
 });
 
@@ -580,21 +832,24 @@ describe("a semana do campo", () => {
     expect(screen.getByText("Quem dirigir pega o território")).toBeInTheDocument();
   });
 
-  it("o domingo tem dois cartões, e a saída 2 deixa escolher a casa", async () => {
+  it("o domingo tem dois cartões, e a saída 2 mostra a casa que o Calendário escolheu", async () => {
     diasDoCampo = [DOMINGO];
+    escala = [{ data: "2026-10-11", posicao: 2, dirigente_id: null, saida_id: 24 }];
     abrir();
     expect(
       await screen.findByRole("heading", { name: "Domingo 1" }),
     ).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Domingo 2" })).toBeInTheDocument();
-    // Só a saída 2 tem mais de uma opção.
-    const casa = screen.getByLabelText("Saída de domingo 2");
-    expect(
-      within(casa)
-        .getAllByRole("option")
-        .map((o) => o.textContent),
-    ).toEqual(["Casa A", "Casa B"]);
-    expect(screen.queryByLabelText("Saída de domingo 1")).toBeNull();
+    // Só a saída 2 tem mais de uma opção, e a casa não se escolhe aqui.
+    expect(await screen.findByText("Saída: Casa B")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Saída de domingo 2")).toBeNull();
+    expect(screen.getAllByText(/^Saída: /)).toHaveLength(1);
+  });
+
+  it("sem casa no Calendário, a saída 2 fica com a primeira", async () => {
+    diasDoCampo = [DOMINGO];
+    abrir();
+    expect(await screen.findByText("Saída: Casa A")).toBeInTheDocument();
   });
 
   it("um dia ligado sem saída cadastrada manda cadastrar", async () => {
@@ -659,33 +914,15 @@ describe("a semana do campo", () => {
     expect(pedidosDe("/api/campo/atribuicoes")).toHaveLength(0);
   });
 
-  it("Preencher usa a casa que o dono escolheu para o domingo 2", async () => {
+  it("Preencher usa a casa que o Calendário escolheu para o domingo 2", async () => {
     diasDoCampo = [DOMINGO];
+    escala = [{ data: "2026-10-11", posicao: 2, dirigente_id: null, saida_id: 24 }];
     abrir();
     const usuario = userEvent.setup();
-    await usuario.selectOptions(
-      await screen.findByLabelText("Saída de domingo 2"),
-      "Casa B",
-    );
+    await screen.findByText("Saída: Casa B");
     await usuario.click(screen.getByRole("button", { name: "Preencher" }));
     await screen.findByText(/Preenchi domingo 1 e domingo 2/);
     expect(propostasPedidas()[0]?.getAll("saidas")).toEqual(["22", "24"]);
-  });
-
-  it("trocar a casa de uma proposta do Mii propõe de novo para a casa escolhida", async () => {
-    diasDoCampo = [DOMINGO];
-    abrir();
-    const usuario = userEvent.setup();
-    await usuario.click(await screen.findByRole("button", { name: "Preencher" }));
-    await screen.findByText(/Preenchi domingo 1 e domingo 2/);
-    // A proposta saiu para a Casa A (a primeira). Trocar para a Casa B refaz.
-    await usuario.selectOptions(screen.getByLabelText("Saída de domingo 2"), "Casa B");
-    await vi.waitFor(() => expect(propostasPedidas()).toHaveLength(2));
-    expect(propostasPedidas()[1]?.getAll("saidas")).toEqual(["24"]);
-    // A nova proposta é do Mii, e não uma escolha do dono nem um território de fora.
-    expect(screen.getAllByText(/Proposto pelo Mii/)).toHaveLength(2);
-    // O território novo é o que a Casa B usa (o 7), e não o da Casa A (o 3).
-    expect(screen.getByLabelText("Território de domingo 2")).toHaveValue("2");
   });
 
   it("Preencher refaz as propostas do Mii e só reserva o que o dono escolheu", async () => {
@@ -839,16 +1076,12 @@ describe("a semana do campo", () => {
       await screen.findByText("Este território está em mãos em outra saída."),
     ).toBeInTheDocument();
 
-    // A saída termina e fica vazia: o aviso do território de antes não é mais verdade.
-    respostaDoFeito = () => {
-      campo = { ...campo, atribuicoes: [] };
-      return json(
-        { precisam_de_territorio: [{ dirigente_id: null, dia_da_semana: 3 }] },
-        201,
-      );
-    };
-    await usuario.click(await screen.findByRole("button", { name: /Terminou/ }));
-    await screen.findByText(/Proposto pelo Mii/);
+    // A saída volta para a fila no fechamento e fica vazia: o aviso do território de
+    // antes não é mais verdade.
+    await usuario.click(await screen.findByRole("button", { name: "Fechar a semana" }));
+    await usuario.click(screen.getByLabelText(/^Volta para a fila/));
+    await usuario.click(screen.getByRole("button", { name: "Confirmar o fechamento" }));
+    await screen.findByText(/Semana de .* fechada/);
     expect(
       screen.queryByText("Este território está em mãos em outra saída."),
     ).toBeNull();
@@ -880,35 +1113,6 @@ describe("a semana do campo", () => {
     expect(screen.getByText("Nada para salvar")).toBeInTheDocument();
   });
 
-  it("trocar a casa com território em mãos vira rascunho e grava a outra saída", async () => {
-    diasDoCampo = [DOMINGO];
-    campo = { ...SEM_NADA, atribuicoes: [atribuicao(1, 7, 2, 23)] };
-    abrir();
-    const usuario = userEvent.setup();
-    const casa = await screen.findByLabelText("Saída de domingo 2");
-    expect(casa).toHaveValue("23");
-    await usuario.selectOptions(casa, "Casa B");
-    expect(screen.getByText("Escolhido por você")).toBeInTheDocument();
-    await usuario.click(screen.getByRole("button", { name: "Salvar semana" }));
-    await screen.findByText(/Semana salva: domingo 2\./);
-    expect(pedidosDe("/api/campo/atribuicoes")[0]?.corpo).toMatchObject({
-      saida_id: 24,
-      territorio_id: 1,
-    });
-  });
-
-  it("um cartão com rascunho não mostra o Terminou: o salvo ainda não é o que vale", async () => {
-    campo = COM_ATRIBUICAO;
-    abrir();
-    const usuario = userEvent.setup();
-    expect(await screen.findByRole("button", { name: /Terminou/ })).toBeInTheDocument();
-    await usuario.selectOptions(
-      screen.getByLabelText("Território de quarta"),
-      "Território 7",
-    );
-    expect(screen.queryByRole("button", { name: /Terminou/ })).toBeNull();
-  });
-
   it("quem só consulta vê a semana e nenhum controle", async () => {
     campo = COM_ATRIBUICAO;
     render(
@@ -927,13 +1131,14 @@ describe("a semana do campo", () => {
 });
 
 describe("a tela Território, numa tela só", () => {
-  it("a fila, a semana, a mensagem e o registro ficam na mesma tela; só o relatório é outra aba", async () => {
+  it("a fila, a semana, a mensagem e o registro ficam na mesma tela; o relatório e o calendário são outras abas", async () => {
     abrir();
     await screen.findByRole("heading", { name: "Semana do campo" });
     const abas = within(screen.getByRole("navigation", { name: "Território" }));
     expect(abas.getAllByRole("link").map((a) => a.textContent)).toEqual([
       "Fila",
       "Relatório",
+      "Calendário",
     ]);
     expect(
       screen.getByRole("heading", { name: "Mensagem de segunda" }),
@@ -1005,6 +1210,8 @@ describe("o dia em que o dirigente pega o território", () => {
 
   it("a tela abre na semana de hoje, e as setas andam de sete em sete dias", async () => {
     diasDoCampo = [SABADO];
+    // A semana seguinte só se mostra com a de hoje fechada.
+    fechadas = ["2026-10-05"];
     abrir();
     const usuario = userEvent.setup();
     expect(await screen.findByText("Semana do dia 05/10/2026")).toBeInTheDocument();
@@ -1018,51 +1225,6 @@ describe("o dia em que o dirigente pega o território", () => {
     await usuario.click(screen.getByRole("button", { name: "Semana anterior" }));
     await usuario.click(screen.getByRole("button", { name: "Semana anterior" }));
     expect(screen.getByText("Semana do dia 28/09/2026")).toBeInTheDocument();
-  });
-
-  it("o próximo território, proposto depois do Terminou, sai no mesmo dia da semana seguinte", async () => {
-    // Terminar a quarta 7: o novo território sai na quarta 14, e não nessa mesma.
-    campo = COM_ATRIBUICAO;
-    respostaDoFeito = () => {
-      campo = { ...campo, atribuicoes: [] };
-      return json({ precisam_de_territorio: [] }, 201);
-    };
-    abrir();
-    const usuario = userEvent.setup();
-    await usuario.click(await screen.findByRole("button", { name: /Terminou/ }));
-    await usuario.click(await screen.findByRole("button", { name: "Salvar semana" }));
-    expect(pedidosDe("/api/campo/atribuicoes")[0]?.corpo).toMatchObject({
-      data: "2026-10-14",
-    });
-  });
-
-  it("o Terminou manda a atribuição e o dia escolhido na semana", async () => {
-    campo = COM_ATRIBUICAO; // pego em 2026-10-01, a quarta
-    abrir();
-    const usuario = userEvent.setup();
-    const dia = await screen.findByLabelText(/Dia em que terminou/);
-    await usuario.selectOptions(dia, "2026-10-08");
-    await usuario.click(screen.getByRole("button", { name: /Terminou/ }));
-    const corpo = pedidosDe("/api/campo/feitos")[0]?.corpo;
-    expect(corpo).toMatchObject({ data: "2026-10-08" });
-    expect(corpo).toHaveProperty("atribuicao_id");
-  });
-
-  it("o Terminou só oferece os dias da semana a partir de quando o território foi pego", async () => {
-    // Pego numa quinta (2026-10-08): segunda a quarta da semana não servem.
-    campo = {
-      ...COM_ATRIBUICAO,
-      atribuicoes: (COM_ATRIBUICAO.atribuicoes ?? []).map((a) => ({
-        ...a,
-        inicio: "2026-10-08",
-      })),
-    };
-    abrir();
-    const dia = await screen.findByLabelText(/Dia em que terminou/);
-    const valores = within(dia)
-      .getAllByRole("option")
-      .map((o) => (o as HTMLOptionElement).value);
-    expect(valores).toEqual(["2026-10-08", "2026-10-09", "2026-10-10", "2026-10-11"]);
   });
 
   it("o formulário de território feito manda o dia em que pegou e o dia em que entregou", async () => {
@@ -1193,80 +1355,271 @@ describe("o fim de semana com mais de um território, e a saída que não aconte
     expect(gravados[0]?.corpo).not.toHaveProperty("acrescentar");
   });
 
-  it("cada território em mãos tem o seu Terminou, e terminar um deixa o outro", async () => {
-    campo = {
-      ...SEM_NADA,
-      atribuicoes: [atribuicao(1, 6, 1, 21, 701), atribuicao(2, 6, 1, 21, 702)],
-    };
-    respostaDoFeito = () => {
-      campo = { ...campo, atribuicoes: campo.atribuicoes.filter((a) => a.id !== 701) };
-      return json({ precisam_de_territorio: [] }, 201);
-    };
+  it("a saída marcada como sem saída no Calendário fica de fora do Preencher", async () => {
+    campo = { ...SEM_NADA, sem_saida: [{ data: "2026-10-10", posicao: 1 }] };
     abrir();
     const usuario = userEvent.setup();
-    const botoes = await screen.findAllByRole("button", { name: /^Terminou/ });
-    expect(botoes).toHaveLength(2);
-    await usuario.selectOptions(
-      screen.getAllByLabelText(/Quem dirigiu/)[0] as HTMLElement,
-      "10",
-    );
-    await usuario.click(botoes[0] as HTMLElement);
-    expect(pedidosDe("/api/campo/feitos")[0]?.corpo).toMatchObject({
-      territorio_id: 1,
-    });
-    // O outro continua em mãos, e o que terminou vira uma vaga a preencher.
-    expect(await screen.findByText(/Propus o território/)).toBeInTheDocument();
-    expect(screen.getAllByText("Em mãos")).toHaveLength(1);
-  });
-
-  it("marcar a saída como sem saída chama o servidor e tira o Preencher dela", async () => {
-    abrir();
-    const usuario = userEvent.setup();
-    await usuario.click(
-      await screen.findByRole("button", { name: /Sem saída nesta semana \(sábado\)/ }),
-    );
-    const marca = pedidos.find((p) => p.caminho.startsWith("/api/campo/sem-saida/"));
-    expect(marca).toMatchObject({
-      metodo: "PUT",
-      caminho: "/api/campo/sem-saida/2026-10-10/1",
-    });
     expect(await screen.findByText("Sem saída em 10/10/2026")).toBeVisible();
     expect(screen.queryByLabelText(/Território de sábado/)).toBeNull();
+    // A marca não se muda aqui: o cartão manda para o Calendário.
+    expect(screen.queryByRole("button", { name: /saída nesta semana/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Vai ter saída/ })).toBeNull();
     await usuario.click(screen.getByRole("button", { name: "Preencher" }));
     // Só a quarta, que tem saída, entrou no pedido.
     const pedido = propostasPedidas().at(-1);
     expect(pedido?.getAll("saidas")).toEqual(["20"]);
   });
 
-  it("desmarcar volta a pedir território para a saída", async () => {
-    campo = { ...SEM_NADA, sem_saida: [{ data: "2026-10-10", posicao: 1 }] };
-    abrir();
-    const usuario = userEvent.setup();
-    await usuario.click(
-      await screen.findByRole("button", { name: /Vai ter saída \(sábado\)/ }),
-    );
-    expect(
-      pedidos.find((p) => p.caminho === "/api/campo/sem-saida/2026-10-10/1")?.metodo,
-    ).toBe("DELETE");
-    expect(await screen.findByLabelText(/Território de sábado/)).toBeVisible();
-  });
-
-  it("o que estava em mãos continua em mãos numa saída marcada, e pode terminar", async () => {
-    campo = {
-      ...SEM_NADA,
-      atribuicoes: [atribuicao(1, 6, 1, 21, 701)],
-      sem_saida: [{ data: "2026-10-10", posicao: 1 }],
-    };
-    abrir();
-    expect(await screen.findByText("Sem saída em 10/10/2026")).toBeVisible();
-    expect(screen.getByText("Território 3", { selector: "p" })).toBeVisible();
-    expect(screen.getByRole("button", { name: /^Terminou/ })).toBeVisible();
-  });
-
-  it("quem só consulta não vê o quantos nem o botão de sem saída", async () => {
+  it("quem só consulta não vê o quantos", async () => {
     abrir(false);
     await screen.findByText("Semana do campo");
     expect(screen.queryByLabelText(/Quantos territórios \(/)).toBeNull();
-    expect(screen.queryByRole("button", { name: /Sem saída nesta semana/ })).toBeNull();
+  });
+});
+
+describe("a semana seguinte só depois de fechar a atual", () => {
+  // Hoje é quarta (2026-10-07): a semana de hoje é a do dia 5.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 9, 7, 12, 0, 0));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("a seta da próxima semana fica parada até a semana de hoje ser fechada", async () => {
+    abrir();
+    const proxima = await screen.findByRole("button", { name: "Próxima semana" });
+    expect(proxima).toBeDisabled();
+    expect(
+      screen.getByText(/A semana seguinte só aparece depois de fechar esta/),
+    ).toBeVisible();
+    expect(screen.getByRole("button", { name: "Semana anterior" })).toBeEnabled();
+  });
+
+  it("fechada a semana de hoje, a seguinte se mostra", async () => {
+    fechadas = ["2026-10-05"];
+    abrir();
+    const usuario = userEvent.setup();
+    const proxima = await screen.findByRole("button", { name: "Próxima semana" });
+    await vi.waitFor(() => expect(proxima).toBeEnabled());
+    expect(screen.queryByText(/só aparece depois de fechar esta/)).toBeNull();
+    await usuario.click(proxima);
+    expect(screen.getByText("Semana do dia 12/10/2026")).toBeInTheDocument();
+    // E a seguinte a essa, sem fechar a do dia 12, volta a ficar parada.
+    expect(screen.getByRole("button", { name: "Próxima semana" })).toBeDisabled();
+  });
+
+  it("as semanas que já passaram andam livremente, mesmo sem terem sido fechadas", async () => {
+    abrir();
+    const usuario = userEvent.setup();
+    await usuario.click(await screen.findByRole("button", { name: "Semana anterior" }));
+    await usuario.click(screen.getByRole("button", { name: "Semana anterior" }));
+    expect(screen.getByText("Semana do dia 21/09/2026")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Próxima semana" })).toBeEnabled();
+    await usuario.click(screen.getByRole("button", { name: "Próxima semana" }));
+    await usuario.click(screen.getByRole("button", { name: "Próxima semana" }));
+    expect(screen.getByText("Semana do dia 05/10/2026")).toBeInTheDocument();
+  });
+
+  it("a semana de visita passa livre, mesmo sem fechar a atual", async () => {
+    semanasDeVisita = ["2026-10-12"];
+    abrir();
+    const proxima = await screen.findByRole("button", { name: "Próxima semana" });
+    await vi.waitFor(() => expect(proxima).toBeEnabled());
+    expect(screen.queryByText(/só aparece depois de fechar esta/)).toBeNull();
+  });
+
+  it("uma visita só na outra semana não libera a seguinte à visita", async () => {
+    semanasDeVisita = ["2026-10-19"];
+    abrir();
+    await screen.findByRole("button", { name: "Próxima semana" });
+    await vi.waitFor(() =>
+      expect(screen.getByRole("button", { name: "Próxima semana" })).toBeDisabled(),
+    );
+  });
+});
+
+describe("a semana da visita, desde o evento (antes de a visita ligar)", () => {
+  // Hoje é quarta (2026-10-07): a semana da visita é a do dia 12, marcada em Eventos.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 9, 7, 12, 0, 0));
+    semanasDeVisita = ["2026-10-12"];
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  async function paraAVisita() {
+    abrir();
+    const usuario = userEvent.setup();
+    const proxima = await screen.findByRole("button", { name: "Próxima semana" });
+    await vi.waitFor(() => expect(proxima).toBeEnabled());
+    await usuario.click(proxima);
+    await screen.findByText("Semana do dia 12/10/2026");
+    return usuario;
+  }
+
+  it("todos os dias perguntam quantos territórios, inclusive o de dirigente fixo, e não há Preencher", async () => {
+    diasDoCampo = [QUARTA_FIXA, SABADO];
+    await paraAVisita();
+    expect(
+      await screen.findByLabelText(/Quantos territórios \(quarta\)/),
+    ).toBeVisible();
+    expect(screen.getByLabelText(/Quantos territórios \(sábado\)/)).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Preencher" })).toBeNull();
+  });
+
+  it("fechar a semana antes dela não propõe território novo, e a semana seguinte é a da visita", async () => {
+    campo = COM_ATRIBUICAO;
+    respostaDoFeito = () => {
+      campo = { ...campo, atribuicoes: [] };
+      return json({ precisam_de_territorio: [] }, 201);
+    };
+    abrir();
+    const usuario = userEvent.setup();
+    await usuario.click(await screen.findByRole("button", { name: "Fechar a semana" }));
+    expect(screen.getByText(/A semana seguinte é a da visita/)).toBeVisible();
+    await usuario.click(screen.getByLabelText(/^Terminou/));
+    await usuario.selectOptions(
+      screen.getByLabelText(/Dia em que terminou/),
+      "2026-10-07",
+    );
+    await usuario.click(screen.getByRole("button", { name: "Confirmar o fechamento" }));
+
+    expect(await screen.findByText("Semana do dia 12/10/2026")).toBeInTheDocument();
+    expect(
+      await screen.findByText(
+        "Semana de 05/10/2026 fechada: 1 terminou. A semana seguinte é a da visita: escolha os territórios à mão.",
+      ),
+    ).toBeInTheDocument();
+    // Nada foi proposto, e nenhum rascunho apareceu.
+    expect(propostasPedidas()).toHaveLength(0);
+    expect(screen.queryByText(/Proposto pelo Mii/)).toBeNull();
+  });
+
+  it("fechar a semana da visita antes de a visita ligar: sem Continua, só terminou ou volta para a fila", async () => {
+    // A semana do dia 12 é a da visita (Eventos), mas a visita só liga na segunda.
+    campo = {
+      ...SEM_NADA,
+      superintendente: { id: 99, nome: "Irmão Superintendente" },
+      atribuicoes: [
+        { ...atribuicao(1, 6, 1, 21, 701), inicio: "2026-10-12" },
+        { ...atribuicao(2, 7, 1, 22, 702), inicio: "2026-10-12" },
+      ],
+    };
+    diasDoCampo = [SABADO, DOMINGO];
+    const usuario = await paraAVisita();
+    await usuario.click(screen.getByRole("button", { name: "Fechar a semana" }));
+    expect(screen.queryByLabelText(/^Continua/)).toBeNull();
+    expect(screen.getByText(/A visita acaba com a semana/)).toBeVisible();
+    for (const r of screen.getAllByLabelText(/^Volta para a fila/)) {
+      expect(r).toBeChecked();
+    }
+    // Terminou do primeiro: dirige o superintendente, sem perguntar; o outro volta.
+    await usuario.click(screen.getAllByLabelText(/^Terminou/)[0] as HTMLElement);
+    expect(screen.queryByLabelText(/Quem dirigiu/)).toBeNull();
+    await usuario.click(screen.getByRole("button", { name: "Confirmar o fechamento" }));
+
+    await screen.findByText("Semana do dia 19/10/2026");
+    expect(pedidosDe("/api/campo/feitos")[0]?.corpo).toMatchObject({
+      territorio_id: 1,
+      dirigente_id: 99,
+      atribuicao_id: 701,
+    });
+    expect(
+      pedidos.filter((p) => p.caminho.endsWith("/liberar")).map((p) => p.caminho),
+    ).toEqual(["/api/campo/atribuicoes/702/liberar"]);
+    // A visita ainda não ligou: não há o que encerrar, mas o que esperava por ela volta.
+    expect(pedidosDe("/api/campo/visita/encerrar")).toHaveLength(0);
+    expect(pedidosDe("/api/campo/pausadas/retomar")).toHaveLength(1);
+    expect(
+      pedidos.some((p) => p.caminho === "/api/campo/semanas-fechadas/2026-10-12"),
+    ).toBe(true);
+  });
+
+  it("antes da visita, Continua diz que o território volta depois dela", async () => {
+    campo = COM_ATRIBUICAO;
+    abrir();
+    const usuario = userEvent.setup();
+    await usuario.click(await screen.findByRole("button", { name: "Fechar a semana" }));
+    expect(screen.getByLabelText(/^Continua \(depois da visita\)/)).toBeChecked();
+    expect(
+      screen.getByText(
+        /fica pausado durante a visita e volta para a saída na semana depois dela/,
+      ),
+    ).toBeVisible();
+    await usuario.click(screen.getByRole("button", { name: "Confirmar o fechamento" }));
+    await screen.findByText("Semana do dia 12/10/2026");
+    expect(pedidosDe("/api/campo/feitos")).toHaveLength(0);
+    expect(propostasPedidas()).toHaveLength(0);
+    // O que continua sai da semana da visita já: fica pausado, e volta depois dela.
+    expect(
+      pedidos.filter((p) => p.caminho.endsWith("/pausar")).map((p) => p.caminho),
+    ).toEqual(["/api/campo/atribuicoes/1031/pausar"]);
+  });
+
+  it("a semana da visita não mostra o que já estava em mãos antes dela", async () => {
+    diasDoCampo = [QUARTA_FIXA, SABADO];
+    campo = {
+      ...SEM_NADA,
+      atribuicoes: [
+        // Veio da semana anterior: espera pela visita, e volta na semana depois dela.
+        atribuicao(1, 3, 1, 20),
+        // Já é da visita.
+        { ...atribuicao(2, 6, 1, 21), inicio: "2026-10-12" },
+      ],
+    };
+    await paraAVisita();
+    expect(await screen.findByLabelText("Território de sábado")).toHaveValue("2");
+    expect(screen.getByLabelText("Território de quarta")).toHaveValue("");
+    expect(screen.getAllByText("Em mãos")).toHaveLength(1);
+  });
+});
+
+describe("o que cada resposta do fechamento quer dizer", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 9, 7, 12, 0, 0));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("explica que Volta para a fila é o que não foi feito, e onde registrar outro território", async () => {
+    campo = COM_ATRIBUICAO;
+    abrir();
+    const usuario = userEvent.setup();
+    await usuario.click(await screen.findByRole("button", { name: "Fechar a semana" }));
+    expect(screen.getByLabelText(/^Volta para a fila \(não foi feito\)/)).toBeVisible();
+    expect(
+      screen.getByText(
+        /não foi feito \(por exemplo, a saída trabalhou outro território\)/,
+      ),
+    ).toBeVisible();
+    expect(
+      screen.getByText(/Registrar território feito/, { selector: "li" }),
+    ).toBeVisible();
+    expect(
+      screen.getByText(/não aparece no Relatório e a posição dele na fila não muda/),
+    ).toBeVisible();
+  });
+
+  it("o que só começa depois da semana (a visita preenchida antes) não entra no fechamento", async () => {
+    diasDoCampo = [QUARTA_FIXA, SABADO];
+    campo = {
+      ...SEM_NADA,
+      atribuicoes: [
+        atribuicao(1, 3, 1, 20),
+        { ...atribuicao(2, 6, 1, 21), inicio: "2026-10-13" },
+      ],
+    };
+    abrir();
+    const usuario = userEvent.setup();
+    await usuario.click(await screen.findByRole("button", { name: "Fechar a semana" }));
+    expect(screen.getAllByLabelText(/^Continua/)).toHaveLength(1);
+    expect(screen.getByLabelText(/^Continua/)).toBeVisible();
+    expect(screen.queryByText(/Território 7, sábado/)).toBeNull();
   });
 });

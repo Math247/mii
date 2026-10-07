@@ -60,7 +60,8 @@ export function textoDoEvento(e: Evento): string {
       : e.dia
         ? `Reunião na ${diaDaSemana(e.dia)}`
         : "Reunião em outro dia";
-  return e.descricao ? `${base} — ${e.descricao}` : base;
+  const texto = e.descricao ? `${base} — ${e.descricao}` : base;
+  return e.visita ? `${texto} · visita do superintendente` : texto;
 }
 
 /** O dia em que a reunião acontece: a quarta, ou o dia do evento. */

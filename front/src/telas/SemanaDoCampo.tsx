@@ -3,16 +3,12 @@ import { Link } from "react-router";
 import {
   type Atribuicao,
   atribuirTerritorio,
-  buscarCampo,
   buscarPropostas,
+  type DaEscala,
   type DiaDoCampo,
   type Dirigente,
-  desmarcarSemSaida,
   type EstadoDoCampo,
-  FalhaNaApi,
-  marcarSemSaida,
   type PropostaDaSaida,
-  registrarFeito,
   type Saida,
   type Territorio,
 } from "../api/cliente";
@@ -25,6 +21,7 @@ import { aceita, chaveDoLugar, type Lugar, lugaresDoDia, nomeDoLugar } from "../
 import estilo from "./SemanaDoCampo.module.css";
 import telas from "./telas.module.css";
 import { AVISOS, DIAS } from "./useCampo";
+import { daEscala } from "./useEscala";
 
 type Motivo = PropostaDaSaida["motivo"];
 
@@ -50,11 +47,24 @@ type Props = {
   dias: DiaDoCampo[];
   saidas: Saida[];
   campo: EstadoDoCampo | null;
+  /** A escala da semana: quem dirige e a casa de cada lugar (Calendário). */
+  escala: DaEscala[];
   podeAlterar: boolean;
   /** Recarrega o campo depois de gravar. */
   recarregar: () => Promise<void>;
   anunciar: (mensagem: string) => void;
   falhar: (mensagem: string) => void;
+  /**
+   * Pedido para preencher a semana sozinha (depois de Fechar a semana): `id` muda a
+   * cada pedido, `excluidos` são os territórios que voltaram para a fila e não
+   * devem ser propostos de volta, e `resumo` é a frase do fechamento, que vai na frente
+   * do aviso do Preencher.
+   */
+  pedidoDePreencher?: { id: number; excluidos: number[]; resumo: string } | null;
+  /** A escala desta semana já chegou: a casa do domingo vem dela. */
+  escalaPronta?: boolean;
+  /** A semana foi marcada como visita em Eventos (a visita pode ainda não ter ligado). */
+  semanaDeVisita?: boolean;
 };
 
 /**
@@ -95,14 +105,16 @@ export function SemanaDoCampo({
   dias,
   saidas,
   campo,
+  escala,
   podeAlterar,
   recarregar,
   anunciar,
   falhar,
+  pedidoDePreencher = null,
+  escalaPronta = true,
+  semanaDeVisita = false,
 }: Props) {
   const [rascunhos, setRascunhos] = useState<Record<string, Rascunho>>({});
-  // A saída escolhida em cada lugar com mais de uma (as casas do domingo).
-  const [escolhidas, setEscolhidas] = useState<Record<string, number>>({});
   // Quantos territórios cada lugar leva, quando o dono mexeu (por chave do lugar).
   const [quantos, setQuantos] = useState<Record<string, number>>({});
   // O que o servidor disse ao salvar cada vaga (com_outro, fora_do_grupo...).
@@ -111,7 +123,7 @@ export function SemanaDoCampo({
   // Já salvou nesta tela: sem rascunho, o botão diz "Tudo salvo" em vez de "Nada
   // para salvar", que parece que o salvamento foi ignorado.
   const [tudoSalvo, setTudoSalvo] = useState(false);
-  // Os lugares que acabaram de mudar (Preencher, Terminou): o cartão pisca, para o
+  // Os lugares que acabaram de mudar (Preencher): o cartão pisca, para o
   // olho achar onde foi.
   const [destacados, setDestacados] = useState<string[]>([]);
   const temporizador = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -121,9 +133,6 @@ export function SemanaDoCampo({
     setDestacados(chaves);
     temporizador.current = setTimeout(() => setDestacados([]), 2600);
   }
-  // O dia do próximo território depois de um Terminou: o mesmo dia da semana
-  // seguinte (por chave do lugar). Sem isto, vale o dia do lugar na semana mostrada.
-  const [diaDoProximo, setDiaDoProximo] = useState<Record<string, string>>({});
   const titulos = useRef<Record<string, HTMLHeadingElement | null>>({});
 
   const diasComCampo = dias
@@ -135,6 +144,9 @@ export function SemanaDoCampo({
   // Na semana da visita o dono põe os territórios à mão, em qualquer dia, e o
   // dirigente de tudo é o superintendente.
   const visita = campo?.visita ?? null;
+  // A semana da visita vale desde que o evento a marca, mesmo antes de a visita ligar
+  // (na segunda): a semana inteira é à mão, sem a fila e sem proposta.
+  const modoVisita = visita !== null || semanaDeVisita;
   const nomeDe = (id: number) => dirigentes.find((d) => d.id === id)?.nome ?? "—";
   const numeroDe = (id: number) => territorios.find((t) => t.id === id)?.numero ?? "?";
 
@@ -152,7 +164,7 @@ export function SemanaDoCampo({
     )?.dia_da_semana;
   /** O lugar pergunta "quantos"? Nos dias em que quem dirigir pega o território, e em todos na visita. */
   const perguntaQuantos = (l: Lugar) =>
-    visita !== null ||
+    modoVisita ||
     diasComCampo.find((d) => d.dia_da_semana === l.dia)?.dirigentes.length === 0;
   /**
    * A data em que o lugar acontece na semana mostrada: a segunda mais o dia (terça
@@ -188,15 +200,20 @@ export function SemanaDoCampo({
     const r = rascunhos[v.chave];
     return r ? [{ vaga: v, rascunho: r }] : [];
   });
-  /** A saída que vale para o lugar: a escolhida, senão a que está em mãos, senão a primeira. */
+  /**
+   * A saída que vale para o lugar: a do rascunho, senão a casa que a escala diz
+   * para a data, senão a que está em mãos, senão a primeira.
+   */
   const saidaDe = (l: Lugar): Saida => {
     const doRascunho = l.variantes.find((v) =>
       vagasDoLugar(l).some((vaga) => rascunhos[vaga.chave]?.saidaId === v.id),
     );
-    const escolhida = l.variantes.find((v) => v.id === escolhidas[chaveL(l)]);
+    const daCasa = l.variantes.find(
+      (v) => v.id === daEscala(escala, dataDoLugar(l), l.posicao)?.saida_id,
+    );
     const salva = l.variantes.find((v) => v.id === emMaosDoLugar(l)[0]?.saida_id);
     // `variantes` nunca é vazio: o lugar só existe se tem uma saída.
-    return (doRascunho ?? escolhida ?? salva ?? l.variantes[0]) as Saida;
+    return (doRascunho ?? daCasa ?? salva ?? l.variantes[0]) as Saida;
   };
 
   // O que o Preencher refaz: as vagas vazias e as que só têm uma proposta do Mii
@@ -206,14 +223,12 @@ export function SemanaDoCampo({
     const rascunho = rascunhos[v.chave];
     return !v.salva && (!rascunho || rascunho.origem === "proposto");
   });
-  const reservados = () => rascunhosVisiveis.map((x) => x.rascunho.territorioId);
   const reservadosPeloDono = () =>
     rascunhosVisiveis
       .filter((x) => x.rascunho.origem === "escolhido")
       .map((x) => x.rascunho.territorioId);
   const lugarDaSaida = (saidaId: number) =>
     lugares.find((l) => l.variantes.some((v) => v.id === saidaId));
-  const pegouDe = (l: Lugar) => diaDoProximo[chaveL(l)] || dataDoLugar(l);
   const vagasParaSalvar = rascunhosVisiveis.map((x) => x.vaga);
 
   /** Reparte as propostas (na ordem do pedido) pelas vagas que as pediram. */
@@ -272,67 +287,14 @@ export function SemanaDoCampo({
     setQuantos((q) => ({ ...q, [chaveL(l)]: total }));
   }
 
-  async function trocarSaida(l: Lugar, saidaId: number) {
-    const vagas = vagasDoLugar(l);
-    const propostos = vagas.filter((v) => rascunhos[v.chave]?.origem === "proposto");
-    setEscolhidas((e) => ({ ...e, [chaveL(l)]: saidaId }));
-    setAvisos((a) =>
-      semAsChaves(
-        a,
-        vagas.map((v) => v.chave),
-      ),
-    );
-    let novos: Record<string, Rascunho> = {};
-    let falhou = false;
-    if (propostos.length > 0) {
-      // A proposta era para a outra casa, com a lista dela: propõe de novo, agora
-      // para a casa escolhida, e não deixa um território de fora do que ela usa.
-      setOcupado(true);
-      try {
-        const donos = new Set(propostos.map((v) => v.chave));
-        const outros = rascunhosVisiveis
-          .filter((x) => !donos.has(x.vaga.chave))
-          .map((x) => x.rascunho.territorioId);
-        const propostas = await buscarPropostas(
-          propostos.map(() => saidaId),
-          outros,
-        );
-        novos = repartir(propostas, propostos).novos;
-        destacar([chaveL(l)]);
-      } catch {
-        falhou = true;
-        falhar("Não foi possível propor o território para esta saída: use Preencher.");
-      } finally {
-        setOcupado(false);
-      }
-    }
-    setRascunhos((atuais) => {
-      const proximos = { ...atuais };
-      for (const v of vagas) {
-        const rascunho = atuais[v.chave];
-        if (rascunho?.origem === "proposto") {
-          const nova = novos[v.chave];
-          if (nova && !falhou) proximos[v.chave] = nova;
-          else delete proximos[v.chave];
-        } else if (rascunho) {
-          proximos[v.chave] = { ...rascunho, saidaId };
-        } else if (v.salva && v.salva.saida_id !== saidaId) {
-          // O território em mãos passa para a outra casa: é uma mudança a salvar.
-          proximos[v.chave] = {
-            saidaId,
-            territorioId: v.salva.territorio_id,
-            origem: "escolhido",
-          };
-        }
-      }
-      return proximos;
-    });
-  }
-
-  async function preencher() {
+  async function preencher(excluidos: number[] = [], resumo = "") {
+    // O resumo do fechamento vai na frente, para o aviso do Preencher não o apagar.
+    const frente = resumo ? `${resumo} ` : "";
     const pedidas = vazios.filter((v) => !semSaidaNoLugar(v.lugar));
     if (pedidas.length === 0) {
-      anunciar("Nenhuma saída vazia: o território fica com a saída até terminar.");
+      anunciar(
+        resumo || "Nenhuma saída vazia: o território fica com a saída até terminar.",
+      );
       return;
     }
     setOcupado(true);
@@ -340,6 +302,7 @@ export function SemanaDoCampo({
       const propostas = await buscarPropostas(
         pedidas.map((v) => saidaDe(v.lugar).id),
         reservadosPeloDono(),
+        excluidos,
       );
       const { novos, semLivre } = repartir(propostas, pedidas);
       const preenchidos = Object.keys(novos);
@@ -348,8 +311,8 @@ export function SemanaDoCampo({
       destacar(nomesDosLugares(preenchidos).map((l) => chaveL(l)));
       anunciar(
         preenchidos.length === 0
-          ? "Não há território livre para propor."
-          : `Preenchi ${listaDeNomes(nomesDosLugares(preenchidos).map(nomeDeLugar))}. Revise e use Salvar semana.${
+          ? `${frente}Não há território livre para propor.`
+          : `${frente}Preenchi ${listaDeNomes(nomesDosLugares(preenchidos).map(nomeDeLugar))}. Revise e use Salvar semana.${
               semLivre.length > 0
                 ? ` Sem território livre para ${listaDeNomes(semLivre.map(nomeDeLugar))}.`
                 : ""
@@ -363,11 +326,26 @@ export function SemanaDoCampo({
         setTimeout(() => titulos.current[chaveL(primeiro)]?.focus(), 0);
       }
     } catch {
-      falhar("Não foi possível propor os territórios.");
+      falhar(
+        resumo
+          ? `${frente}Não foi possível propor os territórios: use Preencher.`
+          : "Não foi possível propor os territórios.",
+      );
     } finally {
       setOcupado(false);
     }
   }
+
+  // Depois de Fechar a semana a tela vem para a semana seguinte e propõe sozinha, uma
+  // vez por pedido, quando a escala (a casa do domingo) e o campo já chegaram.
+  const pedidoAtendido = useRef(0);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: roda quando o pedido chega e a escala está pronta; `preencher` lê o estado daquele momento
+  useEffect(() => {
+    if (!pedidoDePreencher || pedidoDePreencher.id === pedidoAtendido.current) return;
+    if (!escalaPronta || campo === null || modoVisita) return;
+    pedidoAtendido.current = pedidoDePreencher.id;
+    void preencher(pedidoDePreencher.excluidos, pedidoDePreencher.resumo);
+  }, [pedidoDePreencher, escalaPronta, campo, modoVisita]);
 
   async function salvar() {
     if (vagasParaSalvar.length === 0) return;
@@ -384,7 +362,7 @@ export function SemanaDoCampo({
         const resposta = await atribuirTerritorio({
           saida_id: r.saidaId,
           territorio_id: r.territorioId,
-          data: pegouDe(vaga.lugar),
+          data: dataDoLugar(vaga.lugar),
           // Em mãos: troca só aquele. Vaga nova: acrescenta, sem tirar ninguém.
           ...(vaga.salva ? { no_lugar_de: vaga.salva.id } : { acrescentar: true }),
         });
@@ -422,145 +400,8 @@ export function SemanaDoCampo({
       });
       // O que foi salvo vai ser relido do servidor, e a quantidade que o dono
       // disse vale como piso: não encolhe sozinha.
-      const lugaresSalvos = new Set(nomesDosLugares(salvos).map((l) => chaveL(l)));
-      setDiaDoProximo((atuais) => {
-        const resto = { ...atuais };
-        for (const chave of lugaresSalvos) delete resto[chave];
-        return resto;
-      });
       setAvisos((a) => ({ ...a, ...avisosNovos }));
       await recarregar();
-      setOcupado(false);
-    }
-  }
-
-  async function terminou(v: Vaga, data: string, escolhido?: number) {
-    const l = v.lugar;
-    const atribuicao = v.salva;
-    if (!atribuicao) return;
-    // Nos dias com dirigente fixo, registra-se o primeiro deles; nos outros
-    // (o sábado e o domingo), quem dirigiu é dito aqui.
-    const fixos = diasComCampo.find((d) => d.dia_da_semana === l.dia)?.dirigentes ?? [];
-    const quem = visita
-      ? visita.superintendente_id
-      : (atribuicao.dirigente_id ?? fixos[0] ?? escolhido);
-    if (quem === undefined) {
-      falhar("Escolha quem dirigiu.");
-      return;
-    }
-    setOcupado(true);
-    try {
-      await registrarFeito({
-        territorio_id: atribuicao.territorio_id,
-        data,
-        dirigente_id: quem,
-        saida_id: atribuicao.saida_id ?? undefined,
-        atribuicao_id: atribuicao.id,
-      });
-      const numeroTerminado = numeroDe(atribuicao.territorio_id);
-      // O que ficou vazio: em cada lugar, quantos territórios em mãos ele tinha e já
-      // não tem (o que terminou, e o que uma troca esvaziou). Um lugar que já estava
-      // vazio antes, como a outra casa do domingo, não é tocado: o dono o preenche
-      // quando quiser.
-      const fresco = await buscarCampo();
-      await recarregar();
-      const vagasAntes = todasAsVagas;
-      // Na visita não há fila: o dono põe o próximo à mão.
-      const aProporLugares = lugares.filter(
-        (x) =>
-          !visita &&
-          atribuicoes.filter(
-            (a) => a.dia_da_semana === x.dia && a.posicao === x.posicao,
-          ).length >
-            fresco.atribuicoes.filter(
-              (a: Atribuicao) => a.dia_da_semana === x.dia && a.posicao === x.posicao,
-            ).length,
-      );
-      // Uma vaga nova por território que saiu de mãos e ainda não tem rascunho.
-      const novasVagas: Vaga[] = [];
-      for (const x of aProporLugares) {
-        const antes = atribuicoes.filter(
-          (a) => a.dia_da_semana === x.dia && a.posicao === x.posicao,
-        ).length;
-        const depois = fresco.atribuicoes.filter(
-          (a: Atribuicao) => a.dia_da_semana === x.dia && a.posicao === x.posicao,
-        ).length;
-        const total = vagasAntes.filter((y) => y.lugar === x).length;
-        // A quantidade do lugar fica a de antes: o que terminou vira vaga nova.
-        setQuantos((q) => ({ ...q, [chaveL(x)]: total }));
-        let falta = antes - depois;
-        for (let i = 0; i < total - depois && falta > 0; i++) {
-          const chave = `${chaveL(x)}-n${i}`;
-          if (rascunhos[chave]) continue;
-          novasVagas.push({ chave, lugar: x });
-          falta--;
-        }
-      }
-      setAvisos((a) => semAsChaves(a, [v.chave, ...novasVagas.map((n) => n.chave)]));
-      let depois = "";
-      if (novasVagas.length > 0) {
-        try {
-          // O território que acabou de ser entregue não é proposto de volta: ele
-          // vai como *excluído*, e não reservado, porque segue livre.
-          const propostas = await buscarPropostas(
-            novasVagas.map((n) => saidaDe(n.lugar).id),
-            reservados(),
-            [atribuicao.territorio_id],
-          );
-          const { novos } = repartir(propostas, novasVagas);
-          setRascunhos((atuais) => ({ ...atuais, ...novos }));
-          // O próximo sai no mesmo dia da semana seguinte: terminar na própria
-          // terça não faz o novo território sair nessa mesma terça.
-          setDiaDoProximo((atuais) => {
-            const proximos = { ...atuais };
-            for (const n of novasVagas) {
-              if (novos[n.chave]) {
-                proximos[chaveL(n.lugar)] = somarDias(dataDoLugar(n.lugar), 7);
-              }
-            }
-            return proximos;
-          });
-          const comProposta = novasVagas.filter((n) => novos[n.chave]);
-          const semProposta = novasVagas.filter((n) => !novos[n.chave]);
-          depois = [
-            ...comProposta.map(
-              (n) =>
-                ` Propus o território ${numeroDe(novos[n.chave]?.territorioId ?? 0)} para ${nomeDeLugar(n.lugar)}: revise e salve.`,
-            ),
-            semProposta.length > 0
-              ? ` ${listaDeNomes(semProposta.map((n) => nomeDeLugar(n.lugar)))} ficou sem território: não há outro livre para propor.`
-              : "",
-          ].join("");
-          destacar([chaveL(l), ...novasVagas.map((n) => chaveL(n.lugar))]);
-        } catch {
-          depois = " Não consegui propor o próximo: use Preencher.";
-        }
-      }
-      anunciar(
-        `Terminou: território ${numeroTerminado} de ${nomeDeLugar(l)} (${dataCurta(data)}).${depois}`,
-      );
-    } catch (falha) {
-      falhar(motivoDeNaoRegistrar(falha, DIAS[l.dia - 1] ?? ""));
-    } finally {
-      setOcupado(false);
-    }
-  }
-
-  async function mudarSemSaida(l: Lugar, semSaidaAgora: boolean) {
-    const data = dataDoLugar(l);
-    setOcupado(true);
-    try {
-      if (semSaidaAgora) {
-        await desmarcarSemSaida(data, l.posicao);
-        anunciar(`${nomeDeLugar(l)} volta a ter saída em ${dataCurta(data)}.`);
-      } else {
-        await marcarSemSaida(data, l.posicao);
-        anunciar(`Marquei: sem saída em ${nomeDeLugar(l)}, ${dataCurta(data)}.`);
-      }
-      await recarregar();
-    } catch {
-      falhar("Não foi possível mudar a marca de sem saída.");
-    } finally {
       setOcupado(false);
     }
   }
@@ -593,11 +434,13 @@ export function SemanaDoCampo({
       </h2>
       <p className={telas.apoio}>
         O território é da saída: quem dirigir nela fica com o território até terminar.
+        Quem dirige, a casa do domingo e a saída que não acontece se dizem no{" "}
+        <Link to="/territorio/calendario">Calendário</Link>.
         {podeAlterar &&
-          !visita &&
+          !modoVisita &&
           " Preencher propõe território só para as vagas vazias; nada é gravado até Salvar semana."}
         {podeAlterar &&
-          visita &&
+          modoVisita &&
           " Na semana da visita você escolhe os territórios à mão, em quantos quiser, e o dirigente é o superintendente; nada é gravado até Salvar semana."}
       </p>
 
@@ -630,7 +473,6 @@ export function SemanaDoCampo({
               const saida = saidaDe(l);
               const vagas = vagasDoLugar(l);
               const marcado = semSaidaNoLugar(l);
-              const idDaSaida = `semana-saida-${chave}`;
               return (
                 <li
                   key={chave}
@@ -657,30 +499,9 @@ export function SemanaDoCampo({
                     </p>
                   )}
 
-                  {!marcado &&
-                    l.variantes.length > 1 &&
-                    (podeAlterar ? (
-                      <div>
-                        <label className={campos.rotulo} htmlFor={idDaSaida}>
-                          Saída de {nome}
-                        </label>
-                        <select
-                          id={idDaSaida}
-                          className={campos.campo}
-                          value={saida.id}
-                          onChange={(e) => void trocarSaida(l, Number(e.target.value))}
-                          disabled={ocupado}
-                        >
-                          {l.variantes.map((v) => (
-                            <option key={v.id} value={v.id}>
-                              {v.nome}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    ) : (
-                      <p className={telas.apoio}>{saida.nome}</p>
-                    ))}
+                  {!marcado && l.variantes.length > 1 && (
+                    <p className={telas.apoio}>Saída: {saida.nome}</p>
+                  )}
 
                   {podeAlterar && !marcado && perguntaQuantos(l) && (
                     <div>
@@ -733,7 +554,7 @@ export function SemanaDoCampo({
                               {territorios.map((t) => {
                                 const outro = emMaosEmOutroLugar(t.id, l);
                                 const sinais = [
-                                  visita || aceita(saida, t.id)
+                                  modoVisita || aceita(saida, t.id)
                                     ? ""
                                     : "fora do que esta saída usa",
                                   outro !== undefined ? `em mãos ${em(outro)}` : "",
@@ -794,41 +615,9 @@ export function SemanaDoCampo({
                             ),
                           )}
                         </ul>
-
-                        {podeAlterar && salvo && !rascunho && (
-                          <Terminou
-                            datas={diasParaTerminar(segunda, salvo.inicio)}
-                            dataInicial={
-                              // O dia do lugar na semana, nunca antes de o território ser pego.
-                              [dataDoLugar(l), salvo.inicio].sort()[1] ?? salvo.inicio
-                            }
-                            titulo={`Território ${numeroDe(salvo.territorio_id)}, ${nome}`}
-                            dirigentesParaEscolher={
-                              !visita &&
-                              salvo.dirigente_id === null &&
-                              d.dirigentes.length === 0
-                                ? dirigentes
-                                : undefined
-                            }
-                            ocupado={ocupado}
-                            aoTerminar={(data, quem) => terminou(v, data, quem)}
-                          />
-                        )}
                       </div>
                     );
                   })}
-
-                  {podeAlterar && (
-                    <button
-                      type="button"
-                      className={estilo.semSaida}
-                      onClick={() => void mudarSemSaida(l, marcado)}
-                      disabled={ocupado}
-                    >
-                      {marcado ? "Vai ter saída" : "Sem saída nesta semana"}{" "}
-                      <span className={telas.soLeitor}>({nome})</span>
-                    </button>
-                  )}
                 </li>
               );
             });
@@ -838,7 +627,7 @@ export function SemanaDoCampo({
 
       {podeAlterar && lugares.length > 0 && (
         <div className={estilo.botoes}>
-          {!visita && (
+          {!modoVisita && (
             <button
               type="button"
               className={`${botoes.botao} ${botoes.secundario}`}
@@ -867,21 +656,6 @@ export function SemanaDoCampo({
   );
 }
 
-/**
- * Por que o servidor não registrou o território como terminado. A recusa mais
- * provável é a data cair em outro dia da semana: o servidor entende que foi
- * feito, naquele dia, o território de outra saída, e pergunta uma troca.
- */
-function motivoDeNaoRegistrar(falha: unknown, nomeDoDia: string): string {
-  if (falha instanceof FalhaNaApi && falha.detalhe === "ja_feito") {
-    return "Este território já foi registrado nesta data.";
-  }
-  if (falha instanceof FalhaNaApi && falha.detalhe === "troca_pendente") {
-    return `A data cai em outro dia da semana, e o Mii entendeu que foi feito o território de outra saída. Use uma data de ${nomeDoDia.toLowerCase()} ou, se foi mesmo outro território, o "Registrar território feito", abaixo.`;
-  }
-  return "Não foi possível registrar.";
-}
-
 /** Os avisos sem os dos lugares que mudaram: um aviso é do salvamento que o gerou. */
 function semAsChaves(
   avisos: Record<string, string[]>,
@@ -902,79 +676,4 @@ function listaDeNomes(nomes: string[]): string {
 function em(dia: number): string {
   const nome = DIAS[dia - 1]?.toLowerCase() ?? "";
   return dia >= 6 ? `no ${nome}` : `na ${nome}`;
-}
-
-/** Os dias da semana mostrada em que um território pego em `inicio` pode terminar. */
-function diasParaTerminar(segunda: string, inicio: string): string[] {
-  const dias = Array.from({ length: 7 }, (_, i) => somarDias(segunda, i)).filter(
-    (d) => d >= inicio,
-  );
-  return dias.length > 0 ? dias : [inicio];
-}
-
-/** "Terça (13/10/2026)": o dia da semana e a data, para escolher onde o território termina. */
-function rotuloDoDia(data: string): string {
-  const dia = ((new Date(`${data}T00:00:00Z`).getUTCDay() + 6) % 7) + 1;
-  return `${DIAS[dia - 1] ?? ""} (${dataCurta(data)})`;
-}
-
-function Terminou({
-  datas,
-  dataInicial,
-  titulo,
-  dirigentesParaEscolher,
-  ocupado,
-  aoTerminar,
-}: {
-  /** Os dias da semana em que o território pode terminar. */
-  datas: string[];
-  /** O dia do lugar na semana: onde um território costuma terminar. */
-  dataInicial: string;
-  titulo: string;
-  /** Só nos dias sem dirigente fixo: quem dirigiu precisa ser dito aqui. */
-  dirigentesParaEscolher?: Dirigente[];
-  ocupado: boolean;
-  aoTerminar: (data: string, dirigenteId?: number) => Promise<void>;
-}) {
-  const [data, setData] = useState(dataInicial);
-  const [quem, setQuem] = useState("");
-  return (
-    <div className={estilo.terminou}>
-      {dirigentesParaEscolher && (
-        <select
-          className={campos.campo}
-          value={quem}
-          onChange={(e) => setQuem(e.target.value)}
-          aria-label={`Quem dirigiu: ${titulo}`}
-        >
-          <option value="">Quem dirigiu</option>
-          {dirigentesParaEscolher.map((d) => (
-            <option key={d.id} value={d.id}>
-              {d.nome}
-            </option>
-          ))}
-        </select>
-      )}
-      <select
-        className={campos.campo}
-        value={data}
-        onChange={(e) => setData(e.target.value)}
-        aria-label={`Dia em que terminou: ${titulo}`}
-      >
-        {datas.map((d) => (
-          <option key={d} value={d}>
-            {rotuloDoDia(d)}
-          </option>
-        ))}
-      </select>
-      <button
-        type="button"
-        className={`${botoes.botao} ${botoes.primario}`}
-        disabled={ocupado}
-        onClick={() => void aoTerminar(data, quem ? Number(quem) : undefined)}
-      >
-        Terminou <span className={telas.soLeitor}>{titulo}</span>
-      </button>
-    </div>
-  );
 }

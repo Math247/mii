@@ -415,3 +415,57 @@ Decisões do dono, com o porquê no [ADR 0012](adr/0012-semana-da-visita-do-supe
 - Os feitos da visita contam na fila e aparecem no relatório como qualquer outro.
 - Não há prazo automático: o dono liga e desliga.
 
+## O calendário e a escala do campo (09/10/2026)
+
+Pedido do dono: o Mii já deveria receber os dirigentes de fim de semana do mês, que ele
+decide olhando o calendário, e a mensagem de segunda deveria sair sozinha, sem escolher quem
+dirige a terça. A solução é uma aba **Calendário** em Território ([ADR 0014](adr/0014-escala-do-campo.md)).
+
+Respostas do dono:
+
+- **Terça.** Sem escala para a data, a mensagem traz **os dois dirigentes fixos**
+  (`- Terça (@A e @B) - 24`). Com escala, vale a escala.
+- **"1 ou 2 saídas no fim de semana"** é **quantas saídas o dia tem**: o calendário passa a
+  ser o lugar do "Sem saída nesta semana". O "quantos territórios" do cartão não mudou.
+- **A casa do domingo** também se escolhe no calendário.
+- **Data sem escala** volta ao jeito de antes (os fixos do dia; sem fixos, o "Terminou"
+  pergunta e a mensagem sai sem o "@").
+
+## A visita vem dos Eventos (09/10/2026)
+
+Pedido do dono: em Eventos ele já cadastra a visita do superintendente e a data, e o
+Território deveria aproveitar isso ([ADR 0015](adr/0015-a-visita-vem-dos-eventos.md)).
+
+- **A marca** é uma caixa no evento, e não a descrição.
+- **Ao virar a semana**, a visita liga sozinha e **pausa** o que estava em mãos.
+- **Desligar** continua à mão (pergunta o que foi feito); depois do domingo a tela lembra.
+- **No Calendário**, o superintendente já aparece como dirigente na semana da visita, mesmo
+  antes de ligar, e a **mensagem de segunda** o usa.
+
+## Fechar a semana (09/10/2026)
+
+Ideia do dono: em vez do "Terminou" de cada cartão, ao passar a semana o Mii faz um resumo de
+tudo: o território continua, vai para a próxima ou terminou (e se foi no dia da saída), e a
+semana seguinte já vem com a nova sugestão ([ADR 0016](adr/0016-fechar-a-semana.md)).
+
+Decisões do dono:
+
+- **O padrão de cada território é "Continua"**, para um clique sem querer não registrar um
+  feito falso.
+- **Na semana da visita**, o fechamento é o encerrar que já existia: a visita acaba com a
+  semana.
+- **O "Terminou" por cartão sai** (migração completa, sem atalho), para não haver duas
+  funcionalidades em conflito.
+- **Um botão mais um aviso** ("a semana anterior ainda está em aberto"), e não a abertura
+  automática.
+
+## Sem chave da visita, e a semana seguinte só depois de fechar (09/10/2026)
+
+Duas decisões do dono, na sequência do fechamento ([ADR 0016](adr/0016-fechar-a-semana.md)):
+
+- **Não há mais liga e desliga da visita.** Cadastrada a visita em Eventos, o Território já
+  muda para o molde da visita; o fechamento faz as perguntas dela, como o encerrar fazia.
+- **A semana seguinte só se mostra se a anterior foi fechada.** A regra não vale quando a
+  semana seguinte é a da visita. Semanas que já passaram andam livremente.
+- **No Calendário**, a data aparece uma vez, no topo do cartão.
+

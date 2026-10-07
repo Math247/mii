@@ -647,6 +647,8 @@ export type Evento = {
   tipo: TipoDeEvento;
   dia: string | null;
   descricao: string | null;
+  /** A semana é a da visita do superintendente: o Território a liga sozinho. */
+  visita: boolean;
 };
 
 export async function listarEventos(de: string, ate: string): Promise<Evento[]> {
@@ -656,7 +658,12 @@ export async function listarEventos(de: string, ate: string): Promise<Evento[]> 
 
 export async function gravarEvento(
   semana: string,
-  dados: { tipo: TipoDeEvento; dia?: string | null; descricao?: string | null },
+  dados: {
+    tipo: TipoDeEvento;
+    dia?: string | null;
+    descricao?: string | null;
+    visita?: boolean;
+  },
 ): Promise<Evento> {
   const resposta = await pedir(`/api/eventos/${semana}`, {
     method: "PUT",
@@ -850,6 +857,8 @@ export type EstadoDoCampo = {
   sem_saida: SemSaida[];
   /** O que está pausado para a visita: aberto, mas o campo o ignora até ela acabar. */
   pausadas: Atribuicao[];
+  /** As segundas das semanas que o dono fechou (as últimas oito). */
+  semanas_fechadas: string[];
 };
 
 export type Proposta = {
@@ -967,6 +976,32 @@ export async function atribuirTerritorio(dados: {
   return (await resposta.json()) as { id: number; avisos: string[] };
 }
 
+/** O território volta para a fila sem contar como feito (Fechar a semana). */
+export async function liberarTerritorio(
+  atribuicaoId: number,
+  data: string,
+): Promise<void> {
+  await pedir(`/api/campo/atribuicoes/${atribuicaoId}/liberar`, {
+    method: "POST",
+    body: JSON.stringify({ data }),
+  });
+}
+
+/** O território espera pela visita e volta depois dela (Fechar a semana). */
+export async function pausarTerritorio(atribuicaoId: number): Promise<void> {
+  await pedir(`/api/campo/atribuicoes/${atribuicaoId}/pausar`, { method: "POST" });
+}
+
+/** O que esperava pela visita volta para as saídas. */
+export async function retomarPausadas(): Promise<void> {
+  await pedir("/api/campo/pausadas/retomar", { method: "POST" });
+}
+
+/** Marca a semana (pela segunda-feira) como fechada. */
+export async function fecharSemana(segunda: string): Promise<void> {
+  await pedir(`/api/campo/semanas-fechadas/${segunda}`, { method: "PUT" });
+}
+
 /** Marca que a saída deste lugar não acontece na semana da data. */
 export async function marcarSemSaida(data: string, posicao: number): Promise<void> {
   await pedir(`/api/campo/sem-saida/${data}/${posicao}`, { method: "PUT" });
@@ -977,16 +1012,53 @@ export async function desmarcarSemSaida(data: string, posicao: number): Promise<
   await pedir(`/api/campo/sem-saida/${data}/${posicao}`, { method: "DELETE" });
 }
 
-/**
- * Liga a semana da visita, com o superintendente marcado no cadastro. Com `pausar`,
- * o que está em mãos fica pausado até a visita acabar; sem ele, a tela já terminou
- * o que havia.
- */
-export async function iniciarVisita(dados: {
-  inicio: string;
-  pausar: boolean;
-}): Promise<void> {
-  await pedir("/api/campo/visita", { method: "POST", body: JSON.stringify(dados) });
+/** Quem dirige e a casa de um lugar (data e posição) numa data: a escala do campo. */
+export type DaEscala = {
+  data: string;
+  posicao: number;
+  dirigente_id: number | null;
+  /** A casa do domingo escolhida para a data (a variante da saída). */
+  saida_id: number | null;
+};
+
+/** Um território dado a um lugar numa data, em mãos ou já entregue. */
+export type DoLugar = {
+  atribuicao_id: number;
+  territorio_id: number;
+  data: string;
+  posicao: number;
+  saida_id: number | null;
+  em_maos: boolean;
+};
+
+/** A escala, o "sem saída" e os territórios de cada lugar num intervalo de datas. */
+export type CalendarioDoCampo = {
+  escala: DaEscala[];
+  sem_saida: SemSaida[];
+  territorios: DoLugar[];
+  /** As segundas das semanas com visita do superintendente, marcadas em Eventos. */
+  semanas_de_visita: string[];
+};
+
+/** O calendário de `de` a `ate` (aaaa-mm-dd), no máximo 62 dias. */
+export async function buscarEscala(
+  de: string,
+  ate: string,
+): Promise<CalendarioDoCampo> {
+  const resposta = await pedir(`/api/campo/escala?de=${de}&ate=${ate}`);
+  return (await resposta.json()) as CalendarioDoCampo;
+}
+
+/** Diz quem dirige e a casa do lugar na data. Os dois vazios apagam a escala. */
+export async function gravarEscala(
+  data: string,
+  posicao: number,
+  dados: { dirigente_id: number | null; saida_id: number | null },
+): Promise<void> {
+  await pedir(`/api/campo/escala/${data}/${posicao}`, {
+    method: "PUT",
+    body: JSON.stringify(dados),
+  });
 }
 
 /** Desliga a visita: o que sobrou dela em mãos volta para a fila, e o pausado volta. */

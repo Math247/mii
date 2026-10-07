@@ -356,6 +356,7 @@ _DEPENDENTES = (
     "DELETE FROM territorio_feito WHERE dirigente_id = %(id)s",
     "DELETE FROM atribuicao WHERE dirigente_id = %(id)s",
     "DELETE FROM dirigente_do_dia WHERE pessoa_id = %(id)s",
+    "DELETE FROM escala_do_campo WHERE dirigente_id = %(id)s",
     "DELETE FROM visita WHERE superintendente_id = %(id)s",
 )
 

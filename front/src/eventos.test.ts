@@ -42,6 +42,7 @@ describe("evento", () => {
     tipo: "muda_dia",
     dia: "2026-10-06",
     descricao: null,
+    visita: false,
   } as const;
   it("diz o dia em que a reunião acontece", () => {
     expect(diaDaReuniao("2026-10-07", muda)).toBe("2026-10-06");
@@ -59,6 +60,7 @@ describe("evento", () => {
         tipo: "sem_reuniao",
         dia: null,
         descricao: "Assembleia",
+        visita: false,
       }),
     ).toBe("Sem reunião — Assembleia");
     expect(
@@ -67,8 +69,18 @@ describe("evento", () => {
         tipo: "sem_reuniao",
         dia: null,
         descricao: null,
+        visita: false,
       }),
     ).toBe("Sem reunião");
+  });
+
+  it("diz que a semana é a da visita do superintendente", () => {
+    expect(textoDoEvento({ ...muda, visita: true })).toBe(
+      "Reunião na terça · visita do superintendente",
+    );
+    expect(textoDoEvento({ ...muda, descricao: "Visita", visita: true })).toBe(
+      "Reunião na terça — Visita · visita do superintendente",
+    );
   });
 });
 

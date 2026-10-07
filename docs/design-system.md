@@ -7974,6 +7974,59 @@ estão no [ADR 0013](adr/0013-o-territorio-tem-semana.md).
 | **O Terminou escolhe o dia da semana** | Um seletor com os dias da semana mostrada ("Terça (06/10/2026)"), começando no dia do lugar e só a partir de quando o território foi pego | Uma data livre com aviso — deixava gravar um dia que o relatório não entendia |
 | **O próximo sai uma semana depois** | Terminado o da terça 6, o rascunho do próximo vem com terça 13. É o único dia que foge da semana mostrada, e vale só até salvar | Colocar na mesma semana — o território entregue e o novo ficariam no mesmo dia |
 
+### 21. O calendário do campo (09/10/2026)
+
+Uma terceira aba do Território, **Calendário**, onde o dono diz, por data, quem dirige. A
+decisão e o porquê estão no [ADR 0014](adr/0014-escala-do-campo.md). Ela **substitui** a
+decisão 15 ("Quem dirige é só da mensagem"): a mensagem passa a ler a escala, e não tem
+mais seletor.
+
+| Decisão | Escolha | Alternativa |
+| ------- | ------- | ----------- |
+| **Uma lista por semana, e não uma grade** | Seletor de mês com setas (**Mês anterior**, **Próximo mês**); abaixo, um bloco por semana ("Semana do dia 05/10/2026") com um cartão por data de dia com campo. Uma coluna no celular; a partir de ~40rem, cartões lado a lado | Uma grade de sete colunas — não cabe no celular |
+| **A data aparece uma vez, no topo do cartão** | "Terça, 06/10/2026" é o título; os controles dizem só "Quem dirige", "Casa" e "Sem saída", e o dia e a data seguem no nome acessível, escondidos à vista | Repetir a data em cada rótulo — o cartão ficava poluído |
+| **Um bloco por saída dentro do cartão** | Só quando o dia tem mais de uma saída (o domingo): "Saída 1" e "Saída 2", cada uma com o seu **Quem dirige**, a sua **Casa** (só quando há variantes) e o seu **Sem saída**. Com uma saída só, não há legenda | Um dirigente por dia — o domingo tem duas saídas |
+| **O vazio diz o que vale** | A primeira opção do seletor é "Fixos: A e B" (dia com fixos) ou "Ninguém"; escolhê-la apaga a escala | Obrigar a escolher — o sistema propõe e não trava |
+| **Grava na hora** | Cada mudança chama o servidor e relê o mês; nada de "Salvar" | Um botão Salvar para o mês — a marca "Sem saída" já gravava na hora |
+| **Sem saída desliga o resto** | Marcada, quem dirige e a casa ficam desativados | Deixar escolher uma saída que não acontece |
+| **A visita manda** | Na semana da visita o cartão diz "Na semana da visita, dirige Irmão X." e não há seletor | Deixar escalar — a mensagem e o Terminou usariam o superintendente de qualquer jeito |
+| **Mostra o que a saída tem** | "Território 24" (ou "Territórios 21, 24"; "(feitos)" quando já foram entregues) | Só a escala — o dono monta o mês de olho no que está em mãos |
+| **Só leitura sem permissão** | Quem só consulta vê tudo, com os controles desativados | Esconder a tela |
+| **Na Fila, a casa e o "sem saída" só informam** | O cartão mostra "Saída: Casa B" e "Sem saída em 10/10/2026", e o texto do cartão manda para o Calendário | Manter os dois controles nos dois lugares — duas fontes para a mesma informação |
+| **A mensagem avisa o que falta** | Sem dirigente em alguma saída, um aviso lista quais e leva ao Calendário; a linha sai sem o "@" | Bloquear o Copiar |
+
+### 22. A visita vem dos Eventos (09/10/2026)
+
+A decisão e o porquê estão no [ADR 0015](adr/0015-a-visita-vem-dos-eventos.md).
+
+| Decisão | Escolha | Alternativa |
+| ------- | ------- | ----------- |
+| **Uma caixa no evento** | "É a visita do superintendente", abaixo da descrição, com uma linha de apoio dizendo o que ela faz. Volta desmarcada depois de gravar | Ler a descrição — um erro de digitação quebra em silêncio |
+| **A lista de eventos diz** | "Reunião na terça · visita do superintendente" | Só a descrição livre |
+| **Não há chave da visita** | Na semana do evento, o campo já está no molde da visita (sem a fila, com o superintendente), e o que estava em mãos fica pausado. Uma faixa diz "Semana da visita desde…"; antes de ligar, diz que "liga sozinha na segunda"; sem superintendente marcado, avisa para marcar no cadastro | Uma chave ligar/desligar — o dono não quer mais |
+| **O fim é em Fechar a semana, e lembrado** | Depois do domingo, uma linha no cartão da visita: "A semana da visita acabou. Use Fechar a semana…" | Encerrar sozinha — perderia o que o dono precisa dizer (feito ou volta para a fila) |
+| **O Calendário já mostra o superintendente** | Na semana do evento, o cartão de cada saída diz "Na semana da visita, dirige Irmão X." e não tem seletor; sem superintendente marcado, pede que se marque no cadastro | Esperar ligar — o mês seria montado sem ver a visita |
+| **A mensagem já usa o superintendente** | Nessas semanas a mensagem o marca em todas as linhas, mesmo antes de a visita ligar | Esperar ligar — a mensagem da véspera sairia com os dirigentes comuns |
+
+### 23. Fechar a semana (09/10/2026)
+
+Substitui o "Terminou" de cada cartão e o "Desligar" da visita. A decisão e o porquê estão
+no [ADR 0016](adr/0016-fechar-a-semana.md).
+
+| Decisão | Escolha | Alternativa |
+| ------- | ------- | ----------- |
+| **Um cartão "Fechar a semana"**, depois da semana do campo | Um botão. Aberto, uma linha por território em mãos ("Território 3, terça") com três opções em rádio: **Continua**, **Terminou**, **Volta para a fila**; embaixo, **Confirmar o fechamento** e **Cancelar** | Um botão por cartão — a revisão ficava espalhada |
+| **O padrão é Continua** | Fechar sem mexer em nada só marca a semana | "Terminou" como padrão — um clique sem querer registraria um feito falso |
+| **Cada resposta vem explicada** | Uma lista no alto do painel diz o que cada uma quer dizer. "Volta para a fila (não foi feito)": não foi feito (a saída trabalhou outro território, por exemplo), sai de mãos sem registro de feito, não aparece no Relatório e a posição na fila não muda; outro território feito se registra em "Registrar território feito" | Só os nomes das opções — "volta para a fila" não dizia que não conta como feito |
+| **Terminou pede o dia da semana** | Um seletor "Dia em que terminou", a partir do dia da saída e nunca antes de o território ser pego | Uma data livre |
+| **Quem dirigiu só aparece quando nada resolve** | Escala, atribuição, superintendente ou um fixo único respondem sozinhos; com dois fixos, a lista é só deles | Perguntar sempre — o dono já disse isso no Calendário |
+| **Na visita, sem Continua** | As opções são Terminou e Volta para a fila (o padrão); o texto diz que a visita acaba com a semana. Não há chave da visita | Manter o Desligar — um segundo caminho para fechar |
+| **A visita não mostra o que veio de antes** | Na semana da visita, os cartões, o fechamento e a mensagem só trazem o que começou nela. O que continuava ("Continua (depois da visita)") já foi pausado no fechamento anterior e volta para a saída na semana depois dela | Mostrar tudo e esperar a visita ligar na segunda — a semana aberta antes mostrava o território que devia esperar |
+| **Antes da visita, sem proposta** | Se a semana seguinte é a da visita (Eventos), o fechamento não propõe nada, "Continua" vira "Continua (depois da visita)" e a tela avisa "A semana seguinte é a da visita: escolha os territórios à mão." | Propor para a visita — ela se preenche à mão |
+| **O resumo e a próxima semana** | Depois de confirmar, a tela vai para a semana seguinte e já traz as propostas como rascunho, com o resumo na frente do aviso ("Semana de 05/10/2026 fechada: 1 terminou, 1 continua. Preenchi quarta…") | Voltar à mesma semana — o dono teria de navegar e apertar Preencher |
+| **A semana seguinte só depois de fechar** | A seta "Próxima semana" fica desativada, com a linha "A semana seguinte só aparece depois de fechar esta: use Fechar a semana.". Passam livres as semanas que já passaram (e a de hoje) e a seguinte quando é a da visita | Deixar ver qualquer semana futura — propostas sobre território ainda em mãos |
+| **O aviso de semana em aberto** | Um cartão acima da visita: "A semana do dia 28/09/2026 ainda não foi fechada, e há 1 território em mãos", com o botão "Ir para a semana do dia 28/09/2026". Só quando a anterior já passou, sem fechar, e há algo em mãos | Abrir o fechamento sozinho — atrapalharia quem só olha |
+
 ---
 
 ## Lacunas

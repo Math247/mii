@@ -18,3 +18,10 @@
   padding: 0;
   font-size: var(--fs-400);
 }
+
+/* Por que a seta da próxima semana está parada. */
+.dica {
+  margin: var(--esp-1) 0 0;
+  font-size: var(--fs-200);
+  color: var(--cor-texto-suave);
+}

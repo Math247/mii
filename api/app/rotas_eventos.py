@@ -2,7 +2,8 @@
 
 - `GET /api/eventos?de=&ate=`: qualquer sessão.
 - `PUT /api/eventos/{semana}`: administrador + CSRF; cria ou troca. A
-  descrição ("Visita do superintendente") é opcional nos dois tipos.
+  descrição é opcional nos dois tipos; `visita` marca a semana como a da visita
+  do superintendente (ADR 0015).
 - `DELETE /api/eventos/{semana}`: administrador + CSRF; a semana volta ao normal.
 
 `semana` é sempre a quarta-feira. "Sem reunião" numa semana que já tem
@@ -46,6 +47,8 @@ class DadosDoEvento(BaseModel):
     tipo: Literal["sem_reuniao", "muda_dia"]
     dia: Data | None = None
     descricao: str | None = Field(default=None, max_length=120)
+    # A semana é a da visita do superintendente: o Território liga a visita sozinho.
+    visita: bool = False
 
     @model_validator(mode="after")
     def _coerente(self) -> "DadosDoEvento":
@@ -63,11 +66,16 @@ class EventoResposta(BaseModel):
     tipo: str
     dia: datetime.date | None
     descricao: str | None
+    visita: bool
 
 
 def _resposta(e: eventos.Evento) -> EventoResposta:
     return EventoResposta(
-        semana=e.semana, tipo=e.tipo, dia=e.dia, descricao=e.descricao
+        semana=e.semana,
+        tipo=e.tipo,
+        dia=e.dia,
+        descricao=e.descricao,
+        visita=e.visita,
     )
 
 
@@ -99,7 +107,9 @@ def gravar(
     ):
         raise recusa("dia_fora_da_semana")
     try:
-        gravado = eventos.gravar(semana, dados.tipo, dados.dia, dados.descricao)
+        gravado = eventos.gravar(
+            semana, dados.tipo, dados.dia, dados.descricao, dados.visita
+        )
     except eventos.SemanaComPartes as erro:
         raise recusa("semana_com_partes", status.HTTP_409_CONFLICT) from erro
     return _resposta(gravado)

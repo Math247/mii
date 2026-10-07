@@ -16,6 +16,8 @@ class Evento:
     tipo: str
     dia: datetime.date | None
     descricao: str | None
+    # A semana é a da visita do superintendente (ADR 0015).
+    visita: bool
 
 
 def _evento(linha: tuple[object, ...]) -> Evento:
@@ -24,6 +26,7 @@ def _evento(linha: tuple[object, ...]) -> Evento:
         tipo=str(linha[1]),
         dia=linha[2],  # type: ignore[arg-type]
         descricao=None if linha[3] is None else str(linha[3]),
+        visita=bool(linha[4]),
     )
 
 
@@ -31,7 +34,7 @@ def listar(de: datetime.date, ate: datetime.date) -> list[Evento]:
     with conexao() as conn, conn.cursor() as cursor:
         cursor.execute(
             """
-            SELECT semana, tipo, dia, descricao FROM evento
+            SELECT semana, tipo, dia, descricao, visita FROM evento
             WHERE semana BETWEEN %s AND %s ORDER BY semana
             """,
             (de, ate),
@@ -40,7 +43,11 @@ def listar(de: datetime.date, ate: datetime.date) -> list[Evento]:
 
 
 def gravar(
-    semana: datetime.date, tipo: str, dia: datetime.date | None, descricao: str | None
+    semana: datetime.date,
+    tipo: str,
+    dia: datetime.date | None,
+    descricao: str | None,
+    visita: bool = False,
 ) -> Evento:
     """Cria ou troca a exceção da semana."""
     with conexao() as conn, conn.cursor() as cursor:
@@ -57,14 +64,14 @@ def gravar(
                 raise SemanaComPartes
         cursor.execute(
             """
-            INSERT INTO evento (semana, tipo, dia, descricao)
-            VALUES (%s, %s, %s, %s)
+            INSERT INTO evento (semana, tipo, dia, descricao, visita)
+            VALUES (%s, %s, %s, %s, %s)
             ON CONFLICT (semana) DO UPDATE
                 SET tipo = EXCLUDED.tipo, dia = EXCLUDED.dia,
-                    descricao = EXCLUDED.descricao
-            RETURNING semana, tipo, dia, descricao
+                    descricao = EXCLUDED.descricao, visita = EXCLUDED.visita
+            RETURNING semana, tipo, dia, descricao, visita
             """,
-            (semana, tipo, dia, descricao),
+            (semana, tipo, dia, descricao, visita),
         )
         linha = cursor.fetchone()
     if linha is None:  # não acontece com RETURNING, mas o tipo permite

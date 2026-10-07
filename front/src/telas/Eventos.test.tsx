@@ -65,6 +65,7 @@ describe("os eventos", () => {
       tipo: "muda_dia",
       dia: "2026-10-06",
       descricao: "Visita do superintendente",
+      visita: false,
     });
   });
 
@@ -88,6 +89,37 @@ describe("os eventos", () => {
       tipo: "sem_reuniao",
       dia: null,
       descricao: null,
+      visita: false,
     });
+  });
+
+  it("a caixa 'É a visita do superintendente' grava a marca e some depois de gravar", async () => {
+    render(
+      <MemoryRouter>
+        <Eventos podeAlterar />
+      </MemoryRouter>,
+    );
+    const usuario = userEvent.setup();
+    await usuario.type(
+      await screen.findByLabelText("Uma data da semana"),
+      "2026-10-07",
+    );
+    await usuario.selectOptions(
+      screen.getByLabelText("O que acontece"),
+      "Não há reunião",
+    );
+    const caixa = screen.getByLabelText("É a visita do superintendente");
+    expect(caixa).not.toBeChecked();
+    await usuario.click(caixa);
+    await usuario.click(screen.getByRole("button", { name: "Gravar evento" }));
+    expect(pedidos.find((p) => p.metodo === "PUT")?.corpo).toEqual({
+      tipo: "sem_reuniao",
+      dia: null,
+      descricao: null,
+      visita: true,
+    });
+    // O formulário volta ao começo: a próxima semana não herda a marca.
+    await screen.findByText(/Evento gravado/);
+    expect(screen.getByLabelText("É a visita do superintendente")).not.toBeChecked();
   });
 });

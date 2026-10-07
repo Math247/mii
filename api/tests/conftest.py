@@ -14,7 +14,7 @@ import psycopg
 import pytest
 from fastapi.testclient import TestClient
 
-from app import campanha, campo, visita
+from app import campanha, campo, escala, visita
 from app.banco import conexao
 from app.config import config
 from app.csrf import CABECALHO
@@ -381,6 +381,7 @@ def cenario(
     monkeypatch.setattr(campo, "conexao", conexao_isolada)
     monkeypatch.setattr(campanha, "conexao", conexao_isolada)
     monkeypatch.setattr(visita, "conexao", conexao_isolada)
+    monkeypatch.setattr(escala, "conexao", conexao_isolada)
     with isolada.cursor() as cursor:
         cursor.execute("DELETE FROM campanha")
         cursor.execute("DELETE FROM visita")
