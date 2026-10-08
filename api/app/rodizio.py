@@ -15,6 +15,15 @@ que as regras cedem"):
    regra 1: se o par já aconteceu, a sugestão pula para a seguinte.
 3. **Alternar principal e ajudante.** É preferência, não proibição.
 
+**A dupla invertida fica para quando não houver outra.** A regra 1 sozinha
+deixa B principal com A logo depois de A principal com B: as duas fizeram
+parte no mesmo dia, ficam lado a lado na fila, e a alternância pede
+justamente a troca dos papéis. Então a sugestão prefere, para a do topo,
+uma parceira com quem ela nunca fez em **nenhum** sentido. A invertida não
+é proibida -- as duas direções precisam acontecer --, só espera; quando
+sai, a etiqueta avisa. Esta preferência troca a parceira, nunca a do topo:
+o rodízio continua acima dela.
+
 **Como a regra 3 cede para a 2 sem ser ignorada.** O rodízio diz que a
 irmã do topo da fila precisa *fazer uma parte* -- não diz em que papel.
 Então a sugestão mantém a do topo e escolhe o **papel** dela pela
@@ -50,6 +59,7 @@ Par = tuple[int, int]
 # em português é da tela.
 Etiqueta = Literal[
     "par_repetido",
+    "dupla_invertida",
     "fora_da_ordem",
     "repetiu_principal",
     "repetiu_ajudante",
@@ -347,6 +357,9 @@ class Rodizio:
         beco sem saída. Pedir outra sugestão e receber a mesma seria o
         sistema não ouvir.
 
+        A parceira com quem a irmã já fez no sentido contrário só é escolhida
+        quando não há outra para ela; aí a sugestão leva `dupla_invertida`.
+
         As regras duras nunca cedem: quem é só ajudante nunca é principal,
         e a principal precisa ter este tipo de parte no cadastro.
 
@@ -398,6 +411,14 @@ class Rodizio:
         # aceita quem tem parte no mês, e a tela avisa -- é a regra que
         # "não trava". Só depois disso a sugestão repete um par, que o
         # CLAUDE.md põe como último recurso.
+        #
+        # **A dupla invertida cede primeiro, e sem pular a do topo.** Para
+        # cada âncora, a sugestão procura antes uma parceira com quem ela
+        # nunca fez em nenhum sentido, nos dois papéis; só depois aceita a
+        # invertida. O laço fica dentro da âncora de propósito: fora dele, a
+        # do topo seria pulada por não ter parceira nova, e a preferência
+        # passaria na frente do rodízio. E dentro da passada do mês, para a
+        # invertida ceder antes da regra do mês.
         for evitar_mes in (True, False):
             if not evitar_mes and not self._no_mes:
                 break
@@ -408,25 +429,38 @@ class Rodizio:
             for ancora in livres:
                 if no_mes(ancora):
                     continue
-                for papel in self._papeis_por_preferencia(ancora):
-                    if not pode(ancora, papel):
-                        continue
-                    outro = _oposto(papel)
-                    validas = [
-                        p
-                        for p in livres
-                        if p.id != ancora.id
-                        and not no_mes(p)
-                        and pode(p, outro)
-                        and _par(ancora, papel, p) not in feitos
-                        and _par(ancora, papel, p) not in recusados
-                    ]
-                    if validas:
-                        parceira = self._pela_alternancia(validas, outro)
-                        esta_principal, esta_ajudante = _papeis(ancora, papel, parceira)
-                        return self._montar(
-                            esta_principal, esta_ajudante, livres, fixas, repetido=False
-                        )
+                for evitar_invertida in (True, False):
+                    for papel in self._papeis_por_preferencia(ancora):
+                        if not pode(ancora, papel):
+                            continue
+                        outro = _oposto(papel)
+                        validas = [
+                            p
+                            for p in livres
+                            if p.id != ancora.id
+                            and not no_mes(p)
+                            and pode(p, outro)
+                            and _par(ancora, papel, p) not in feitos
+                            and _par(ancora, papel, p) not in recusados
+                            and not (
+                                evitar_invertida
+                                and _par(ancora, papel, p)[::-1] in feitos
+                            )
+                        ]
+                        if validas:
+                            parceira = self._pela_alternancia(validas, outro)
+                            esta_principal, esta_ajudante = _papeis(
+                                ancora, papel, parceira
+                            )
+                            return self._montar(
+                                esta_principal,
+                                esta_ajudante,
+                                livres,
+                                fixas,
+                                repetido=False,
+                                invertida=(esta_ajudante.id, esta_principal.id)
+                                in feitos,
+                            )
 
         # Beco sem saída: todo par possível já aconteceu. Repete o que
         # aconteceu há mais tempo, e a etiqueta avisa. O importado, sem
@@ -581,6 +615,7 @@ class Rodizio:
         livres: list[pessoas.Pessoa],
         fixas: set[int],
         repetido: bool,
+        invertida: bool = False,
     ) -> Sugestao:
         """A dupla com as etiquetas do que foi afrouxado para chegar nela.
 
@@ -594,6 +629,10 @@ class Rodizio:
         etiquetas: list[Etiqueta] = []
         if repetido:
             etiquetas.append("par_repetido")
+        # Só fora do beco sem saída: lá o par repetido já é o aviso mais
+        # forte, e dizer também que é invertido seria ruído.
+        elif invertida:
+            etiquetas.append("dupla_invertida")
 
         # Fora da ordem: alguém livre fez parte há MAIS tempo que uma das
         # sugeridas e ficou de fora. Estritamente mais tempo -- ficar de

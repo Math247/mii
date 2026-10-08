@@ -168,8 +168,9 @@ def test_o_par_importado_do_notion_conta_mas_nao_mexe_na_fila() -> None:
 
     assert rodizio.par_feito(A, B)
     assert ids(rodizio.fila()) == [A, B]
-    # A direção que falta é a que a sugestão oferece.
-    assert dupla(rodizio) == (B, A, ())
+    # A direção que falta é a que a sugestão oferece -- e, como é a
+    # invertida de um par feito, avisa.
+    assert dupla(rodizio) == (B, A, ("dupla_invertida",))
 
 
 def test_antes_de_repetir_um_par_a_sugestao_tenta_outra_principal() -> None:
@@ -181,6 +182,62 @@ def test_antes_de_repetir_um_par_a_sugestao_tenta_outra_principal() -> None:
     )
 
     assert dupla(rodizio) == (B, C, ())
+
+
+# ---------------------------------------------------------------------
+# A dupla invertida fica para quando não houver outra
+# ---------------------------------------------------------------------
+
+
+def test_a_dupla_nao_volta_invertida_na_volta_seguinte() -> None:
+    # O caso que o dono levantou. Alfa principal com Bravo, Charlie com
+    # Delta, na mesma noite: as quatro empatam, e Alfa (principal da última
+    # vez) entra como ajudante. Bravo, a primeira empatada, alternaria -- mas
+    # seria a mesma dupla com os papéis trocados. A parceira é Delta.
+    rodizio = Rodizio(
+        [irma(A), irma(B), irma(C), irma(D)],
+        [feita("2026-10-07", A, B), feita("2026-10-07", C, D)],
+    )
+
+    assert dupla(rodizio) == (D, A, ())
+
+
+def test_sem_outra_parceira_a_invertida_sai_e_e_sinalizada() -> None:
+    rodizio = Rodizio([irma(A), irma(B)], [feita("2026-10-07", A, B)])
+
+    # Não é par repetido: a direção é outra, e a regra 1 não cedeu.
+    assert dupla(rodizio) == (B, A, ("dupla_invertida",))
+
+
+def test_a_invertida_troca_a_parceira_e_nao_a_do_topo() -> None:
+    # Alfa, no topo, só tem parceira na invertida: já foi principal com
+    # Bravo e com Charlie. Bravo com Charlie seria uma dupla nova, mas
+    # deixaria de fora a primeira da fila. O rodízio vem antes: Alfa entra,
+    # e a etiqueta avisa.
+    rodizio = Rodizio([irma(A), irma(B), irma(C)], [], importados=[(A, B), (A, C)])
+
+    assert dupla(rodizio) == (B, A, ("dupla_invertida",))
+
+
+def test_a_invertida_de_uma_dupla_do_rascunho_tambem_e_evitada() -> None:
+    # Bravo principal com Alfa já está noutra parte desta semana. Alfa
+    # principal com Bravo, logo em seguida, seria a mesma dupla trocada.
+    rodizio = Rodizio([irma(A), irma(B), irma(C)], [])
+
+    assert dupla(rodizio, rascunho=[(B, A)]) == (A, C, ())
+
+
+def test_a_invertida_cede_antes_da_regra_do_mes() -> None:
+    # Charlie, a do topo, já tem parte no mês. Sem ela, só sobra Bravo com
+    # Alfa, a invertida de 07/10. A sugestão prefere a invertida a pôr
+    # Charlie duas vezes no mês.
+    rodizio = Rodizio(
+        [irma(A), irma(B), irma(C)],
+        [feita("2026-10-07", A, B)],
+        no_mes={C: (datetime.date(2026, 11, 4),)},
+    )
+
+    assert dupla(rodizio) == (B, A, ("dupla_invertida",))
 
 
 # ---------------------------------------------------------------------
@@ -333,7 +390,13 @@ def test_a_do_topo_troca_de_papel_antes_de_perder_a_vez() -> None:
         importados=[(B, A), (C, A)],
     )
 
-    assert dupla(rodizio) == (A, B, ("repetiu_principal", "repetiu_ajudante"))
+    # Sem parceira nova para Alfa, a invertida de (Bravo, Alfa) cede antes
+    # de Alfa perder a vez.
+    assert dupla(rodizio) == (
+        A,
+        B,
+        ("dupla_invertida", "repetiu_principal", "repetiu_ajudante"),
+    )
 
 
 def test_a_alternancia_nao_passa_na_frente_da_fila() -> None:

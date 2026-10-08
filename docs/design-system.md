@@ -4276,6 +4276,7 @@ backend (`par_repetido`, `fora_da_ordem`, `repetiu_principal`,
 | Código | Texto | Severidade |
 | ------ | ----- | ---------- |
 | `par_repetido` | "Este par já aconteceu antes" | Regra forte cedeu |
+| `dupla_invertida` | "As duas já fizeram juntas, com os papéis trocados" | Preferência cedeu |
 | `fora_da_ordem` | "Fora da ordem do rodízio" | Preferência cedeu |
 | `repetiu_principal` | "Repetiu o papel de principal" | Preferência cedeu |
 | `repetiu_ajudante` | "Repetiu o papel de ajudante" | Preferência cedeu |
@@ -4295,6 +4296,13 @@ backend (`par_repetido`, `fora_da_ordem`, `repetiu_principal`,
 > No cartão do irmão valem a ausência, o mês, "Fora da ordem do rodízio" e
 > "Trocado por você". Ver "A etiqueta: de onde vem, e quando muda", em "O
 > rodízio dos irmãos e a regra do mês".
+
+> **Atualizado em 08/10/2026, com a dupla invertida.** Logo depois do par
+> repetido entra `dupla_invertida`, "As duas já fizeram juntas, com os
+> papéis trocados", na severidade "Preferência cedeu". Ela só vem da
+> sugestão, quando a irmã do topo não tinha parceira nova e a sugestão
+> propôs a dupla de antes com os papéis trocados. Nunca aparece junto do
+> par repetido, que já é o aviso mais forte. A escolha manual não a recebe.
 
 Código desconhecido (o backend acrescentou um e a tela ainda não o conhece):
 não aparece etiqueta para ele, e o front registra o fato para quem mantém o
