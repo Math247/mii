@@ -18,6 +18,12 @@ describe("as etiquetas", () => {
     ).toEqual(["par_repetido", "repetiu_principal", "trocado"]);
   });
 
+  it("a dupla invertida vem logo depois do par repetido", () => {
+    expect(
+      etiquetasConhecidas(["repetiu_principal", "fora_da_ordem", "dupla_invertida"]),
+    ).toEqual(["dupla_invertida", "fora_da_ordem", "repetiu_principal"]);
+  });
+
   it("um código desconhecido não vira etiqueta, e fica registrado", () => {
     const aviso = vi.spyOn(console, "warn").mockImplementation(() => {});
     expect(etiquetasConhecidas(["fora_da_ordem", "regra_nova"])).toEqual([

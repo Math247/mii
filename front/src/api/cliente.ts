@@ -507,6 +507,7 @@ export async function buscarPares(sem: string | null = null): Promise<ParFeito[]
 
 export type Etiqueta =
   | "par_repetido"
+  | "dupla_invertida"
   | "fora_da_ordem"
   | "repetiu_principal"
   | "repetiu_ajudante";

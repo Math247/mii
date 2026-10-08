@@ -1527,6 +1527,120 @@ lista nova, quando a fila é atualizada, troca a antiga sem o esmaecimento
 que a spec pede — as linhas mudam de lugar de uma vez. Nenhum dos dois
 muda o que a tela informa.
 
+## Adendo de 08/10/2026: a dupla invertida
+
+### O problema que o dono viu
+
+Depois de a escala rodar uma semana, o dono notou que, na fila, Alfa e Bravo
+tinham feito parte juntas e que, quando a vez delas voltasse, elas fariam de
+novo, só que invertido. Duas vezes seguidas a mesma dupla seria complicado.
+
+O código confirmava. A regra 1 só proíbe o par **na mesma direção**: depois de
+(Alfa, Bravo), o par (Bravo, Alfa) continua inédito. As duas fizeram parte no
+mesmo dia e por isso ficam lado a lado na fila. Quando Alfa chega ao topo, a
+alternância a põe de ajudante e procura uma principal entre as empatadas, e a
+primeira empatada que alterna é justamente Bravo, que foi ajudante. As três
+regras, cada uma certa sozinha, combinavam-se para devolver a dupla de antes.
+
+Ainda não havia nenhum par invertido gravado, porque o histórico começou em
+07/10. A confirmação veio de uma simulação. O `Rodizio` real foi carregado do
+banco de dev, só para leitura, e montou 59 semanas à frente com 3 partes cada,
+gravando em memória cada sugestão como se o dono a tivesse aceitado. As irmãs
+aparecem por código, e não pelo nome:
+
+    pares invertidos sugeridos: 43
+      2026-12-02: P01 principal com P02; o par ao contrário foi em 2026-10-07 (8 semanas antes)
+      2026-12-09: P03 principal com P04; o par ao contrário foi em 2026-10-07 (9 semanas antes)
+      2026-12-09: P05 principal com P06; o par ao contrário foi em 2026-10-13 (8 semanas antes)
+    ...
+    intervalo em semanas: min 7 mediana 7
+
+Foram 43 de 177 sugestões, e sempre na volta seguinte, umas sete semanas
+depois.
+
+### A decisão: a invertida espera enquanto houver dupla nova
+
+O dono escolheu a forma mais larga: a sugestão prefere, para a irmã do topo, uma
+parceira com quem ela nunca fez **em nenhum sentido**, enquanto houver uma. A
+invertida não é proibida, porque a regra 1 diz que as duas direções precisam
+acontecer. Ela só espera, e com 44 irmãs isso costuma ser bastante tempo. As
+alternativas eram evitá-la só na volta seguinte, ou por um prazo fixo; as duas
+exigiriam um parâmetro a mais, e nenhuma resolvia melhor o que o dono pediu.
+Quando não há outro jeito, a sugestão propõe a invertida e a tela avisa com uma
+etiqueta nova, `dupla_invertida`: "As duas já fizeram juntas, com os papéis
+trocados", amarela, de preferência. É o princípio de sempre: o sistema propõe e
+sinaliza.
+
+### Onde a preferência entra, e por que ali
+
+O ponto delicado é a posição do laço novo em `sugerir`. Ele fica **dentro** da
+âncora e **fora** do papel:
+
+    for ancora in livres:
+        for evitar_invertida in (True, False):
+            for papel in self._papeis_por_preferencia(ancora):
+
+Se ficasse fora da âncora, a irmã do topo sem parceira nova seria pulada em
+favor da seguinte, e a preferência nova passaria na frente do rodízio. Se
+ficasse dentro do papel, a sugestão aceitaria a invertida no papel preferido
+antes de tentar uma dupla nova no outro papel. O teste
+`test_a_invertida_troca_a_parceira_e_nao_a_do_topo` fixa a primeira escolha. E,
+como o laço está dentro da passada do mês, a invertida cede **antes** da regra do
+mês (`test_a_invertida_cede_antes_da_regra_do_mes`): pôr uma irmã duas vezes no
+mês pesa mais que repetir uma companhia.
+
+A etiqueta não aparece junto de `par_repetido`. No beco sem saída o par repetido
+já é o aviso mais forte, e dizer também que ele é invertido seria ruído. A
+escolha manual do dono também não recebe a etiqueta, porque o pedido foi sobre a
+sugestão. Se quiser o aviso nela, é a conferência da tela que precisa aprender.
+
+### O custo, medido
+
+Evitar a invertida tem preço, e a simulação o mostra. A parceira invertida era
+justamente a que estava na mesma altura da fila e alternava o papel, então
+escolher outra às vezes traz alguém de mais adiante ou repete um papel. As mesmas
+59 semanas, com o código da `main` e com o novo:
+
+| | main | nova |
+|---|---|---|
+| dupla invertida | 43 | 0 |
+| `fora_da_ordem` | 26 | 35 |
+| `repetiu_principal` | 31 | 39 |
+| `repetiu_ajudante` | 1 | 10 |
+
+As duplas invertidas sumiram, e as outras etiquetas subiram um pouco. É uma
+troca honesta: são preferências mais fracas, cada uma sinalizada, e nenhuma
+repete a mesma companhia.
+
+### A prova por mutação
+
+Cinco mutações em `rodizio.py`, cada uma rodada contra a suíte do rodízio e
+desfeita em seguida. Todas foram pegas:
+
+    == sem evitar a invertida
+    FAILED test_a_dupla_nao_volta_invertida_na_volta_seguinte
+    FAILED test_a_invertida_de_uma_dupla_do_rascunho_tambem_e_evitada
+    == sem a etiqueta
+    FAILED test_o_par_importado_do_notion_conta_mas_nao_mexe_na_fila
+    FAILED test_sem_outra_parceira_a_invertida_sai_e_e_sinalizada
+    FAILED test_a_invertida_troca_a_parceira_e_nao_a_do_topo
+    FAILED test_a_invertida_cede_antes_da_regra_do_mes - A...
+    FAILED test_a_do_topo_troca_de_papel_antes_de_perder_a_vez
+    == laço fora da âncora
+    FAILED test_a_invertida_troca_a_parceira_e_nao_a_do_topo
+    FAILED test_a_do_topo_troca_de_papel_antes_de_perder_a_vez
+    == invertida cede depois do mês
+    FAILED test_a_invertida_troca_a_parceira_e_nao_a_do_topo
+    FAILED test_a_invertida_cede_antes_da_regra_do_mes - A...
+    FAILED test_a_do_topo_troca_de_papel_antes_de_perder_a_vez
+    == rascunho fora
+    FAILED test_a_invertida_de_uma_dupla_do_rascunho_tambem_e_evitada
+
+Dois testes antigos mudaram de expectativa, e é bom que tenham mudado. Neles, a
+única dupla possível era a invertida de um par feito, e agora ela vem com a
+etiqueta. O comportamento continuou o mesmo; o que mudou foi que o sistema
+passou a dizer o que afrouxou.
+
 ## Em resumo
 
 - **A fila é derivada**: o cadastro ordenado pela última parte, com quem

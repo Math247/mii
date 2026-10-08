@@ -17,6 +17,10 @@ export const ETIQUETAS: Record<
   { texto: string; severidade: Severidade }
 > = {
   par_repetido: { texto: "Este par já aconteceu antes", severidade: "forte" },
+  dupla_invertida: {
+    texto: "As duas já fizeram juntas, com os papéis trocados",
+    severidade: "preferencia",
+  },
   fora_da_ordem: { texto: "Fora da ordem do rodízio", severidade: "preferencia" },
   repetiu_principal: {
     texto: "Repetiu o papel de principal",
@@ -28,6 +32,7 @@ export const ETIQUETAS: Record<
 
 const ORDEM: (Etiqueta | "trocado")[] = [
   "par_repetido",
+  "dupla_invertida",
   "fora_da_ordem",
   "repetiu_principal",
   "repetiu_ajudante",

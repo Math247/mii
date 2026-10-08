@@ -306,6 +306,15 @@ nunca armazenados.
    próxima deveria ser como ajudante. É **preferência, não proibição** —
    quando não dá, designa mesmo assim e sinaliza na tela.
 
+**A dupla invertida espera** (08/10/2026, decisão do dono). A regra 1
+sozinha deixava B principal com A logo na volta seguinte de A principal com
+B: as duas fizeram parte no mesmo dia, ficam lado a lado na fila, e a
+alternância pede justamente a troca. Agora a sugestão prefere, para a irmã
+do topo, uma parceira com quem ela nunca fez **em nenhum sentido**, enquanto
+houver uma. A invertida não é proibida, só espera, e quando sai leva a
+etiqueta `dupla_invertida`. Ela troca a parceira, nunca a do topo (o rodízio
+fica acima), e é a primeira preferência a ceder, antes da regra do mês.
+
 Restrições adicionais: algumas irmãs **só fazem ajudante**; ninguém faz
 duas partes na mesma noite; no beco sem saída, o sistema tenta outra
 principal antes de desistir e, só então, repete o par mais antigo —
