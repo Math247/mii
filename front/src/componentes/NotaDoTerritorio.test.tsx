@@ -111,6 +111,25 @@ describe("até onde o território em mãos foi feito", () => {
     expect(pedidos[0]?.corpo).toEqual({ nota: "Metade feita" });
   });
 
+  it("avisa a tela depois de gravar, para o fechamento ler o estado novo", async () => {
+    const aoSalvar = vi.fn();
+    render(
+      <NotaDoTerritorio
+        atribuicaoId={40}
+        inicial={{ quadras: 2, quadras_feitas: [0, 1], quadras_em_parte: [] }}
+        podeEditar
+        aoSalvar={aoSalvar}
+      />,
+    );
+    const usuario = userEvent.setup();
+    await usuario.click(
+      screen.getByRole("button", { name: "Editar até onde foi feito" }),
+    );
+    await usuario.selectOptions(screen.getByLabelText("Quadra A"), "pendente");
+    await usuario.click(screen.getByRole("button", { name: "Salvar nota" }));
+    expect(aoSalvar).toHaveBeenCalledTimes(1);
+  });
+
   it("cancelar volta sem gravar", async () => {
     render(<NotaDoTerritorio atribuicaoId={40} inicial={ANOTADA} podeEditar />);
     const usuario = userEvent.setup();

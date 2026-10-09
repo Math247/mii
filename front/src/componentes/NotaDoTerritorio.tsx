@@ -42,10 +42,13 @@ export function NotaDoTerritorio({
   atribuicaoId,
   inicial,
   podeEditar,
+  aoSalvar,
 }: {
   atribuicaoId: number;
   inicial: Nota;
   podeEditar: boolean;
+  /** Depois de gravar: a tela recarrega o campo, para o resto dela (o fechamento) ler o novo estado. */
+  aoSalvar?: () => void;
 }) {
   const [salva, setSalva] = useState({
     nota: inicial.nota ?? "",
@@ -97,6 +100,7 @@ export function NotaDoTerritorio({
       });
       setEstado("salvo");
       setEditando(false);
+      aoSalvar?.();
     } catch {
       setEstado("erro");
     }
