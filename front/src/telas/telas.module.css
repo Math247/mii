@@ -148,6 +148,17 @@
   border-radius: var(--raio-1, 0.25rem);
 }
 
+/* A foto do território no Meu campo: a largura toda, para o mapa ser legível. */
+.fotoDoTerritorio {
+  display: block;
+  width: 100%;
+  max-width: 32rem;
+  height: auto;
+  margin-top: var(--esp-2);
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio-2);
+}
+
 /* A miniatura da foto de um território; abre a imagem inteira. */
 .miniatura {
   display: block;
