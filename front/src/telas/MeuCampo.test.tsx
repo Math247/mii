@@ -53,6 +53,11 @@ describe("Meu campo", () => {
     expect(esta.getByLabelText("Até onde foi feito")).toHaveValue(
       "Até a rua das Flores",
     );
+    // A foto aparece na própria tela, e o link a abre em tamanho cheio.
+    expect(esta.getByRole("img", { name: "Mapa do território 21" })).toHaveAttribute(
+      "src",
+      "/api/territorios/5/foto?v=0",
+    );
     expect(esta.getByRole("link", { name: "Ver a foto" })).toHaveAttribute(
       "href",
       "/api/territorios/5/foto?v=0",

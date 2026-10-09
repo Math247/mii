@@ -117,7 +117,12 @@ function Saida({ saida }: { saida: MinhaSaida }) {
               Território {t.numero}
               {t.tem_foto && (
                 <>
-                  {" · "}
+                  <img
+                    className={estilo.fotoDoTerritorio}
+                    src={urlDaFoto(t.id)}
+                    alt={`Mapa do território ${t.numero}`}
+                    loading="lazy"
+                  />
                   <a href={urlDaFoto(t.id)} target="_blank" rel="noopener noreferrer">
                     Ver a foto
                   </a>
