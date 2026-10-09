@@ -1,10 +1,11 @@
 import { useRef, useState } from "react";
 import { Link } from "react-router";
-import { type Territorio, urlDaFoto } from "../api/cliente";
+import type { Territorio } from "../api/cliente";
 import { hojeLocal } from "../ausencias";
 import { AbasDoTerritorio } from "../componentes/AbasDoTerritorio";
 import { Aviso } from "../componentes/Aviso";
 import { Cabecalho } from "../componentes/Cabecalho";
+import { LinkDaFoto } from "../componentes/LinkDaFoto";
 import { SeletorDeSemana } from "../componentes/SeletorDeSemana";
 import { dataCurta } from "../datas";
 import botoes from "../estilos/botoes.module.css";
@@ -231,9 +232,9 @@ export function Campo({ podeAlterar }: { podeAlterar: boolean }) {
         )}
         {fotos.geral && (
           <p className={telas.apoio}>
-            <a href={urlDaFoto("geral")} target="_blank" rel="noopener noreferrer">
+            <LinkDaFoto destino="geral" titulo="Mapa dos territórios">
               Ver o mapa dos territórios
-            </a>
+            </LinkDaFoto>
           </p>
         )}
       </section>
@@ -429,16 +430,15 @@ function LinhaDeTerritorio({
           {temFoto && (
             <>
               {" · "}
-              <a
-                href={urlDaFoto(territorio.id)}
-                target="_blank"
-                rel="noopener noreferrer"
+              <LinkDaFoto
+                destino={territorio.id}
+                titulo={`Território ${territorio.numero}`}
               >
                 Ver a foto{" "}
                 <span className={telas.soLeitor}>
                   do território {territorio.numero}
                 </span>
-              </a>
+              </LinkDaFoto>
             </>
           )}
         </span>

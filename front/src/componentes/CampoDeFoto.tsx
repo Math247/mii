@@ -11,6 +11,7 @@ import {
 import botoes from "../estilos/botoes.module.css";
 import campos from "../estilos/formulario.module.css";
 import telas from "../telas/telas.module.css";
+import { LinkDaFoto } from "./LinkDaFoto";
 
 /**
  * A foto de um território (ou o mapa geral): mostra a miniatura, que abre a
@@ -78,13 +79,13 @@ export function CampoDeFoto({
     <div className={campos.grupo}>
       <span className={campos.rotulo}>{rotulo}</span>
       {existe ? (
-        <a href={urlDaFoto(destino, versao)} target="_blank" rel="noopener noreferrer">
+        <LinkDaFoto destino={destino} titulo={rotulo}>
           <img
             className={telas.miniatura}
             src={urlDaFoto(destino, versao)}
-            alt={`${rotulo} (abre em outra aba)`}
+            alt={`${rotulo} (abre em tela cheia)`}
           />
-        </a>
+        </LinkDaFoto>
       ) : (
         <p className={campos.apoio}>Sem foto.</p>
       )}

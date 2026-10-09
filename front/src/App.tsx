@@ -31,6 +31,7 @@ import { RegistrarSemana } from "./telas/RegistrarSemana";
 import { RelatorioDoCampo } from "./telas/RelatorioDoCampo";
 import { Territorio } from "./telas/Territorio";
 import { Usuarios } from "./telas/Usuarios";
+import { VerFoto } from "./telas/VerFoto";
 
 /**
  * A raiz da aplicação.
@@ -125,6 +126,7 @@ export function App() {
       <Routes>
         <Route element={<Estrutura aoSair={encerrar} soMeuCampo />}>
           <Route path="meu-campo" element={<MeuCampo />} />
+          <Route path="foto/:destino" element={<VerFoto />} />
           <Route path="*" element={<Navigate to="/meu-campo" replace />} />
         </Route>
       </Routes>
@@ -181,6 +183,7 @@ export function App() {
         <Route path="partes/:id/editar" element={<FormularioParte />} />
         <Route path="eventos" element={<Eventos podeAlterar={podeAlterar} />} />
         <Route path="mes" element={<Mes />} />
+        <Route path="foto/:destino" element={<VerFoto />} />
         <Route path="territorio" element={<Campo podeAlterar={podeAlterarOCampo} />} />
         <Route
           path="territorio/relatorio"

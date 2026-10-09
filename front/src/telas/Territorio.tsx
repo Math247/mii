@@ -7,11 +7,11 @@ import {
   listarFotos,
   listarTerritorios,
   type Territorio as TerritorioDaApi,
-  urlDaFoto,
 } from "../api/cliente";
 import { AbasDoCampo } from "../componentes/AbasDoCampo";
 import { Cabecalho } from "../componentes/Cabecalho";
 import { CampoDeFoto } from "../componentes/CampoDeFoto";
+import { LinkDaFoto } from "../componentes/LinkDaFoto";
 import botoes from "../estilos/botoes.module.css";
 import campos from "../estilos/formulario.module.css";
 import { letraDaQuadra } from "../quadras";
@@ -333,15 +333,17 @@ function LinhaDoTerritorio({
             </span>
           )}
           {temFoto && (
-            <a
-              className={lista.papel}
-              href={urlDaFoto(territorio.id)}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Ver a foto{" "}
-              <span className={telas.soLeitor}>do território {territorio.numero}</span>
-            </a>
+            <span className={lista.papel}>
+              <LinkDaFoto
+                destino={territorio.id}
+                titulo={`Território ${territorio.numero}`}
+              >
+                Ver a foto{" "}
+                <span className={telas.soLeitor}>
+                  do território {territorio.numero}
+                </span>
+              </LinkDaFoto>
+            </span>
           )}
         </span>
         {podeAlterar && (

@@ -1,5 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { MeuCampo as Dados } from "../api/cliente";
 import { MeuCampo } from "./MeuCampo";
@@ -46,7 +47,11 @@ describe("Meu campo", () => {
         },
       ],
     });
-    render(<MeuCampo />);
+    render(
+      <MemoryRouter>
+        <MeuCampo />
+      </MemoryRouter>,
+    );
 
     const esta = within(await screen.findByRole("region", { name: "Esta semana" }));
     expect(esta.getByText("sábado, 10/10/2026")).toBeInTheDocument();
@@ -61,9 +66,11 @@ describe("Meu campo", () => {
       "src",
       "/api/territorios/5/foto?v=0",
     );
+    // O link abre a foto dentro do Mii: a outra aba, no aplicativo instalado, não
+    // tem a sessão e respondia "não autenticado".
     expect(esta.getByRole("link", { name: "Ver a foto" })).toHaveAttribute(
       "href",
-      "/api/territorios/5/foto?v=0",
+      "/foto/5",
     );
 
     const proxima = within(screen.getByRole("region", { name: "Próxima semana" }));
@@ -75,7 +82,11 @@ describe("Meu campo", () => {
 
   it("diz quando não há saída na semana", async () => {
     servidor({ segunda: "2026-10-05", hoje: "2026-10-08", saidas: [] });
-    render(<MeuCampo />);
+    render(
+      <MemoryRouter>
+        <MeuCampo />
+      </MemoryRouter>,
+    );
 
     expect(await screen.findAllByText("Você não dirige nesta semana.")).toHaveLength(2);
   });
@@ -139,7 +150,11 @@ describe("a enquete do dia", () => {
       },
     });
     const posts = servidorDaEnquete(comTerritorio(territorio), depois);
-    render(<MeuCampo />);
+    render(
+      <MemoryRouter>
+        <MeuCampo />
+      </MemoryRouter>,
+    );
     const usuario = userEvent.setup();
 
     const enviar = await screen.findByRole("button", { name: "Enviar resposta" });
@@ -176,7 +191,11 @@ describe("a enquete do dia", () => {
         },
       }),
     );
-    render(<MeuCampo />);
+    render(
+      <MemoryRouter>
+        <MeuCampo />
+      </MemoryRouter>,
+    );
     const usuario = userEvent.setup();
 
     await usuario.click(await screen.findByLabelText("Vou continuar"));
@@ -211,7 +230,11 @@ describe("a enquete do dia", () => {
       comTerritorio({ ...territorio, quadras_feitas: [], quadras_em_parte: [0] }),
       comTerritorio(territorio),
     );
-    render(<MeuCampo />);
+    render(
+      <MemoryRouter>
+        <MeuCampo />
+      </MemoryRouter>,
+    );
     await userEvent.setup().click(await screen.findByLabelText("Vou continuar"));
     expect(
       within(screen.getByLabelText("Quadra A"))
@@ -222,7 +245,11 @@ describe("a enquete do dia", () => {
 
   it("não há enquete antes do dia, e quem já respondeu só vê a resposta", async () => {
     servidor(comTerritorio(territorio, "2026-10-10"));
-    const { unmount } = render(<MeuCampo />);
+    const { unmount } = render(
+      <MemoryRouter>
+        <MeuCampo />
+      </MemoryRouter>,
+    );
     await screen.findByText(/Território 21/);
     expect(screen.queryByLabelText("Vou continuar")).toBeNull();
     unmount();
@@ -238,7 +265,11 @@ describe("a enquete do dia", () => {
         },
       }),
     );
-    render(<MeuCampo />);
+    render(
+      <MemoryRouter>
+        <MeuCampo />
+      </MemoryRouter>,
+    );
     expect(
       await screen.findByText(
         /Resposta registrada por Irmão Fictício: não houve campo\. Errou\? Avise o administrador\./,
@@ -258,7 +289,11 @@ describe("a enquete do dia", () => {
       },
     });
     servidorDaEnquete(comTerritorio(territorio), depois, 409);
-    render(<MeuCampo />);
+    render(
+      <MemoryRouter>
+        <MeuCampo />
+      </MemoryRouter>,
+    );
     const usuario = userEvent.setup();
     await usuario.click(await screen.findByLabelText("Não houve campo"));
     await usuario.click(screen.getByRole("button", { name: "Enviar resposta" }));
