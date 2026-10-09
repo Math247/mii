@@ -1481,6 +1481,96 @@ acordar ninguém quando o notebook liga de madrugada.
 - `inscrição(ões) removida(s)`: o celular desinstalou o Mii ou tirou a
   permissão. Não é erro; aquele dirigente só precisa ativar o aviso de novo.
 
+## A enquete do campo
+
+No dia do campo, o Mii pergunta ao dirigente, por notificação, como foi: se o
+território terminou, se continua ou se não houve campo (ADR 0020). A hora da
+pergunta é cadastro: em **Cadastro do campo > Dias de campo**, cada dia tem o
+campo **Enquete às** (padrão 12h; o sábado e o domingo, que saem à tarde,
+costumam ser 20h). Os passos abaixo repetem os do aviso da véspera, e usam o mesmo
+Web Push: quem já ativou o aviso no celular não precisa fazer nada de novo.
+Faça-os **depois** do deploy da versão que traz a enquete, porque é a migração que
+cria a tabela das respostas.
+
+**1. No navegador (healthchecks.io):** crie o check `mii-enquete`, com **Period**
+de 1 hora e **Grace Time** de 30 minutos, porque o timer roda de hora em hora.
+Copie a *ping URL*.
+
+**2. No servidor Mii**, guarde a URL e teste. Com data e hora explícitas, o comando
+manda a qualquer momento: use uma data em que você dirige e tem território em
+mãos, e a hora que o dia tem em "Enquete às" (troque `AAAA-MM-DD` e `12`):
+
+```
+cd ~/mii
+umask 077
+read -r -p "Cole a ping URL do mii-enquete e dê Enter: " URL
+printf '%s\n' "$URL" > ~/mii-dados/enquete.ping-url; unset URL
+COMPOSE_FILE=docker-compose.producao.yml scripts/avisar-enquete.sh --data AAAA-MM-DD --hora 12
+```
+
+Tem de imprimir `enquete: 1 avisado(s), 0 sem entrega, 0 inscrição(ões)
+removida(s).`, e a notificação "Como foi o campo de hoje?" chega no celular. Rodar
+de novo responde `0 avisado(s)`: o Mii guarda quem já foi avisado da enquete
+daquela data. `0 avisado(s)` logo na primeira vez quer dizer que não há o que
+perguntar: a hora não é a do dia, o território não está em mãos nessa data, você
+não dirige nela ou já respondeu. Depois do teste, apague o "já avisado" para o dia
+de verdade (e a resposta, se você a deu):
+
+```
+docker compose -f docker-compose.producao.yml exec db \
+  psql -U mii -d mii -c "DELETE FROM aviso_enviado WHERE data = 'AAAA-MM-DD' AND tipo = 'enquete';"
+```
+
+**3. Agendar, no servidor Mii.** Como no aviso da véspera, o `FIM` vai **sem
+aspas** (para o shell trocar `$USER` e `$HOME`), o `umask 022` desfaz o `077` do
+passo anterior, e o fuso vai escrito no próprio timer, porque o servidor está em
+UTC:
+
+```
+umask 022
+systemd-analyze calendar "*-*-* *:00:00 America/Sao_Paulo"
+sudo tee /etc/systemd/system/mii-enquete.service <<FIM
+[Unit]
+Description=Enquete do campo do Mii
+After=docker.service
+
+[Service]
+Type=oneshot
+User=$USER
+WorkingDirectory=$HOME/mii
+Environment=COMPOSE_FILE=docker-compose.producao.yml
+ExecStart=$HOME/mii/scripts/avisar-enquete.sh
+FIM
+sudo tee /etc/systemd/system/mii-enquete.timer <<FIM
+[Unit]
+Description=Enquete do campo do Mii, de hora em hora
+
+[Timer]
+OnCalendar=*-*-* *:00:00 America/Sao_Paulo
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+FIM
+sudo systemctl daemon-reload
+sudo systemctl enable --now mii-enquete.timer
+systemctl list-timers mii-enquete.timer --no-pager --full
+```
+
+Sem argumentos, o comando manda a enquete cuja hora cadastrada é a de agora ou
+das duas horas anteriores: se o notebook estava desligado ao meio-dia e ligou às
+13h, a enquete das 12h ainda sai; ligado de madrugada, não acorda ninguém. Para
+ver o que ele imprimiu a cada hora (use `sudo`; sem ele, o journal do sistema
+responde um enganoso `-- No entries --`):
+
+```
+sudo journalctl -u mii-enquete.service -n 10 --no-pager
+```
+
+A maioria das horas imprime `enquete: 0 avisado(s)...`, e é o certo: só há
+enquete na hora do dia de campo. Quando o check ficar vermelho, o e-mail traz a
+saída do comando, e valem as mesmas causas do aviso da véspera.
+
 ## Subir uma versão nova
 
 A cada versão do Mii que chega à `main`, o servidor se atualiza com **um

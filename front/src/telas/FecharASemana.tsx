@@ -14,6 +14,7 @@ import {
   retomarPausadas,
   type Territorio,
 } from "../api/cliente";
+import { fraseDoRelato } from "../componentes/EnqueteDoDia";
 import { dataCurta } from "../datas";
 import botoes from "../estilos/botoes.module.css";
 import campos from "../estilos/formulario.module.css";
@@ -142,12 +143,29 @@ export function FecharASemana({
     const fixos = fixosDe(a);
     return a.dirigente_id ?? daData ?? (fixos.length === 1 ? fixos[0] : undefined);
   };
-  const decisaoDe = (a: Atribuicao): Decisao =>
-    decisoes[a.id] ?? {
-      destino: modoVisita ? "fila" : "continua",
-      data: dataInicial(a),
-      quem: "",
-    };
+  /** O que o dirigente respondeu na enquete nesta semana, do mais antigo ao mais novo. */
+  const relatosDe = (a: Atribuicao) =>
+    (campo.relatos ?? []).filter(
+      (r) => r.atribuicao_id === a.id && r.data >= segunda && r.data <= domingo,
+    );
+  /**
+   * O que o dirigente disse, como ponto de partida: quem informou que terminou já
+   * vem como "Terminou", no dia dele. O administrador muda o que quiser e confirma.
+   */
+  const decisaoDe = (a: Atribuicao): Decisao => {
+    const terminou = relatosDe(a).find((r) => r.resposta === "terminou");
+    const data =
+      terminou && diasParaTerminar(segunda, a.inicio).includes(terminou.data)
+        ? terminou.data
+        : dataInicial(a);
+    return (
+      decisoes[a.id] ?? {
+        destino: terminou ? "terminou" : modoVisita ? "fila" : "continua",
+        data,
+        quem: "",
+      }
+    );
+  };
   const mudar = (a: Atribuicao, parte: Partial<Decisao>) =>
     setDecisoes((x) => ({ ...x, [a.id]: { ...decisaoDe(a), ...parte } }));
 
@@ -277,6 +295,11 @@ export function FecharASemana({
                   <legend className={campos.rotulo}>
                     {titulo.charAt(0).toUpperCase() + titulo.slice(1)}
                   </legend>
+                  {relatosDe(a).map((r) => (
+                    <p key={r.data} className={telas.apoio}>
+                      {fraseDoRelato(r)}
+                    </p>
+                  ))}
                   {!modoVisita && (
                     <label>
                       <input

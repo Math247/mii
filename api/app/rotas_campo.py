@@ -35,12 +35,10 @@ from fastapi import APIRouter, Depends, HTTPException, Path, Query, Response, st
 from pydantic import BaseModel, Field, model_validator
 from pydantic_core import PydanticCustomError
 
-from . import campanha, campo, escala, meu_campo, visita
+from . import campanha, campo, escala, relatos, visita
 from .dependencias import (
-    PAPEIS_QUE_ALTERAM_O_TERRITORIO,
     ExigeCsrf,
     ExigeEscritaDoTerritorio,
-    QualquerSessao,
     UsuarioAtual,
 )
 from .respostas import recusa
@@ -74,6 +72,10 @@ class AtribuicaoResposta(BaseModel):
     nota: str | None = None
     nota_em: datetime.datetime | None = None
     nota_por_nome: str | None = None
+    # As quadras do território e o que já foi feito delas (índice 0 = A).
+    quadras: int = 1
+    quadras_feitas: list[int] = Field(default_factory=list)
+    quadras_em_parte: list[int] = Field(default_factory=list)
 
 
 class NaFilaResposta(BaseModel):
@@ -107,6 +109,17 @@ class SuperintendenteResposta(BaseModel):
     nome: str
 
 
+class RelatoDoCampoResposta(BaseModel):
+    """O que o dirigente respondeu na enquete de uma atribuição, numa data."""
+
+    atribuicao_id: int
+    data: datetime.date
+    resposta: relatos.Resposta
+    quadras_feitas: list[int]
+    quadras_em_parte: list[int]
+    pessoa_nome: str | None
+
+
 class EstadoResposta(BaseModel):
     campanha: CampanhaResposta | None
     # A semana da visita do superintendente, se está ligada.
@@ -123,6 +136,8 @@ class EstadoResposta(BaseModel):
     pausadas: list[AtribuicaoResposta]
     # As segundas das semanas que o dono fechou (as últimas oito).
     semanas_fechadas: list[datetime.date]
+    # As respostas das enquetes do que está em mãos: o Fechar a semana parte delas.
+    relatos: list[RelatoDoCampoResposta]
 
 
 def _atribuicao(a: campo.Atribuicao) -> AtribuicaoResposta:
@@ -137,6 +152,9 @@ def _atribuicao(a: campo.Atribuicao) -> AtribuicaoResposta:
         nota=None if a.nota is None else a.nota.texto,
         nota_em=None if a.nota is None else a.nota.em,
         nota_por_nome=None if a.nota is None else a.nota.por_nome,
+        quadras=a.quadras,
+        quadras_feitas=list(a.quadras_feitas),
+        quadras_em_parte=list(a.quadras_em_parte),
     )
 
 
@@ -177,6 +195,19 @@ def ver(_: UsuarioAtual) -> EstadoResposta:
         sem_saida=[SemSaidaResposta(data=d, posicao=p) for d, p in e.sem_saida],
         pausadas=[_atribuicao(a) for a in e.pausadas],
         semanas_fechadas=e.semanas_fechadas,
+        relatos=[
+            RelatoDoCampoResposta(
+                atribuicao_id=r.atribuicao_id,
+                data=r.data,
+                resposta=r.resposta,
+                quadras_feitas=list(r.quadras_feitas),
+                quadras_em_parte=list(r.quadras_em_parte),
+                pessoa_nome=r.pessoa_nome,
+            )
+            for r in relatos.das_atribuicoes(
+                [a.id for a in [*e.atribuicoes, *e.pausadas]]
+            )
+        ],
     )
 
 
@@ -447,10 +478,16 @@ class DadosDaLiberacao(BaseModel):
     data: Data
 
 
+Quadra = Annotated[int, Field(ge=0, le=25)]
+
+
 class NotaNova(BaseModel):
     # Vazia apaga a nota. Sem o caractere nulo, que o PostgreSQL recusa em
     # `text`: a recusa tem de ser 422 aqui, e não um 500 lá no banco.
     nota: str = Field(max_length=campo.TAMANHO_DA_NOTA, pattern=r"^[^\x00]*$")
+    # O estado das quadras (índice 0 = A). Sem as duas listas, ficam como estão.
+    quadras_feitas: list[Quadra] | None = Field(default=None, max_length=26)
+    quadras_em_parte: list[Quadra] | None = Field(default=None, max_length=26)
 
 
 @roteador.put(
@@ -459,32 +496,24 @@ class NotaNova(BaseModel):
 def anotar(
     atribuicao_id: Annotated[int, Path(gt=0)],
     dados: NotaNova,
-    quem: QualquerSessao,
+    quem: ExigeEscritaDoTerritorio,
     _: ExigeCsrf,
 ) -> None:
-    """Até onde o território em mãos foi feito.
+    """Até onde o território em mãos foi feito: o texto e as quadras.
 
-    Quem altera o campo anota em qualquer um. Quem dirige (qualquer outro papel,
-    inclusive o `dirigente`) só no território de uma saída sua, desta semana ou
-    da seguinte: os outros respondem como o que não existe (404), como a foto.
+    Só quem altera o campo. O dirigente não escreve aqui: ele responde a enquete
+    do dia (`POST /api/meu-campo/relatos`), que não se edita depois, e se errou
+    pede a correção a quem altera o campo (ADR 0020).
     """
-    # A mesma condição do `GET /api/meu-campo`: sem a marca de dirigente, a
-    # pessoa não vê as saídas, e também não escreve nelas.
-    if quem.papel not in PAPEIS_QUE_ALTERAM_O_TERRITORIO and (
-        quem.pessoa_id is None
-        or not quem.dirigente
-        or atribuicao_id
-        not in {
-            t.atribuicao_id
-            for s in meu_campo.da_pessoa(quem.pessoa_id)
-            for t in s.territorios
-        }
-    ):
-        raise recusa("sem_atribuicao", status.HTTP_404_NOT_FOUND)
+    quadras = None
+    if dados.quadras_feitas is not None or dados.quadras_em_parte is not None:
+        quadras = (dados.quadras_feitas or [], dados.quadras_em_parte or [])
     try:
-        campo.anotar(atribuicao_id, dados.nota, quem.pessoa_id)
+        campo.anotar(atribuicao_id, dados.nota, quem.pessoa_id, quadras)
     except campo.SemAtribuicao as erro:
         raise recusa("sem_atribuicao", status.HTTP_404_NOT_FOUND) from erro
+    except campo.QuadraInvalida as erro:
+        raise recusa("quadra_invalida") from erro
 
 
 @roteador.post(

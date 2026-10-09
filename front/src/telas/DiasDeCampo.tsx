@@ -127,6 +127,9 @@ export function DiasDeCampo({ podeAlterar }: { podeAlterar: boolean }) {
   );
 }
 
+/** As horas do dia, de 0 a 23, para escolher a da enquete. */
+const HORAS = Array.from({ length: 24 }, (_, h) => h);
+
 function FormularioDoDia({
   dia,
   dirigentes,
@@ -136,10 +139,15 @@ function FormularioDoDia({
   dia: DiaDoCampo;
   dirigentes: Dirigente[];
   podeAlterar: boolean;
-  aoSalvar: (dados: { ativo: boolean; dirigentes: number[] }) => Promise<boolean>;
+  aoSalvar: (dados: {
+    ativo: boolean;
+    dirigentes: number[];
+    hora_da_enquete: number;
+  }) => Promise<boolean>;
 }) {
   const [ativo, setAtivo] = useState(dia.ativo);
   const [escolhidos, setEscolhidos] = useState<number[]>(dia.dirigentes);
+  const [hora, setHora] = useState(dia.hora_da_enquete ?? 12);
   // O aviso mora ao lado do botão que o pediu: lá no alto da página, quem
   // salva o domingo não veria. Some quando o dia é editado de novo.
   const [salvo, setSalvo] = useState(false);
@@ -149,7 +157,7 @@ function FormularioDoDia({
   async function salvar(evento: FormEvent) {
     evento.preventDefault();
     setSalvo(false);
-    setSalvo(await aoSalvar({ ativo, dirigentes: escolhidos }));
+    setSalvo(await aoSalvar({ ativo, dirigentes: escolhidos, hora_da_enquete: hora }));
   }
 
   return (
@@ -186,6 +194,35 @@ function FormularioDoDia({
           }
           apoio="Marcando mais de um, eles se alternam semana a semana."
         />
+      )}
+
+      {ativo && (
+        <>
+          <label className={campos.rotulo} htmlFor={`enquete-${dia.dia_da_semana}`}>
+            Enquete às ({nomeDoDia.toLowerCase()})
+          </label>
+          <select
+            id={`enquete-${dia.dia_da_semana}`}
+            className={campos.campo}
+            value={hora}
+            disabled={!podeAlterar}
+            onChange={(e) => {
+              setSalvo(false);
+              setHora(Number(e.target.value));
+            }}
+            aria-describedby={`enquete-${dia.dia_da_semana}-ajuda`}
+          >
+            {HORAS.map((h) => (
+              <option key={h} value={h}>
+                {h}h
+              </option>
+            ))}
+          </select>
+          <p id={`enquete-${dia.dia_da_semana}-ajuda`} className={campos.apoio}>
+            O Mii avisa o dirigente do dia, por notificação, para dizer como foi o
+            campo. Para uma saída à tarde ou à noite, escolha uma hora depois dela.
+          </p>
+        </>
       )}
 
       {podeAlterar && (

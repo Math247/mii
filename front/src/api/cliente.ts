@@ -708,11 +708,14 @@ export type Territorio = {
   numero: number;
   cor: string | null;
   ativo: boolean;
+  /** Quantas quadras tem: 1 é a A, 2 é a A e a B, e assim por diante. */
+  quadras?: number;
 };
 
 export type DadosDoTerritorio = {
   numero: number;
   cor: string | null;
+  quadras?: number;
 };
 
 export type Dirigente = {
@@ -728,6 +731,8 @@ export type DiaDoCampo = {
   ativo: boolean;
   /** Mais de um quando os dirigentes se alternam a cada semana. */
   dirigentes: number[];
+  /** A hora (0 a 23) em que o Mii pergunta ao dirigente como foi o campo. */
+  hora_da_enquete?: number;
 };
 
 export async function listarTerritorios(): Promise<Territorio[]> {
@@ -763,7 +768,7 @@ export async function listarDiasDoCampo(): Promise<DiaDoCampo[]> {
 
 export async function gravarDiaDoCampo(
   dia: number,
-  dados: { ativo: boolean; dirigentes: number[] },
+  dados: { ativo: boolean; dirigentes: number[]; hora_da_enquete?: number },
 ): Promise<DiaDoCampo> {
   const resposta = await pedir(`/api/dias-do-campo/${dia}`, {
     method: "PUT",
@@ -844,23 +849,56 @@ export type Atribuicao = {
   inicio: string;
 } & NotaDoTerritorio;
 
-/** Até onde o território em mãos foi feito, e quem anotou por último. */
+/**
+ * Até onde o território em mãos foi feito: o texto, quem anotou por último e o
+ * estado das quadras (índice 0 = A). Pendente é a quadra que não está em nenhuma
+ * das duas listas.
+ */
 export type NotaDoTerritorio = {
   nota?: string | null;
   nota_em?: string | null;
   nota_por_nome?: string | null;
+  quadras?: number;
+  quadras_feitas?: number[];
+  quadras_em_parte?: number[];
 };
 
-/** Grava a nota do território em mãos. Texto vazio apaga. */
+/**
+ * Grava o texto e (se vierem) as quadras do território em mãos. Texto vazio apaga
+ * o texto. Só quem altera o campo: o dirigente responde a enquete.
+ */
 export async function anotarTerritorio(
   atribuicaoId: number,
   nota: string,
+  quadras?: { feitas: number[]; emParte: number[] },
 ): Promise<void> {
   await pedir(`/api/campo/atribuicoes/${atribuicaoId}/nota`, {
     method: "PUT",
-    body: JSON.stringify({ nota }),
+    body: JSON.stringify({
+      nota,
+      ...(quadras
+        ? { quadras_feitas: quadras.feitas, quadras_em_parte: quadras.emParte }
+        : {}),
+    }),
   });
 }
+
+/** O que o dirigente respondeu na enquete do dia (ADR 0020). */
+export type RespostaDaEnquete = "terminou" | "continua" | "sem_campo";
+
+export type RelatoDoDia = {
+  resposta: RespostaDaEnquete;
+  /** O que ele marcou nesse dia (índice 0 = A). */
+  quadras_feitas: number[];
+  quadras_em_parte: number[];
+  pessoa_nome: string | null;
+};
+
+/** O relato de uma atribuição numa data, como o Fechar a semana o lê. */
+export type RelatoDoCampo = RelatoDoDia & {
+  atribuicao_id: number;
+  data: string;
+};
 
 /** Um território na fila: do feito há mais tempo ao feito há menos. */
 export type NaFila = {
@@ -900,6 +938,8 @@ export type EstadoDoCampo = {
   pausadas: Atribuicao[];
   /** As segundas das semanas que o dono fechou (as últimas oito). */
   semanas_fechadas: string[];
+  /** As respostas das enquetes do que está em mãos, da mais antiga à mais nova. */
+  relatos?: RelatoDoCampo[];
 };
 
 export type Proposta = {
@@ -1161,6 +1201,8 @@ export type TerritorioDaSaida = {
   tem_foto: boolean;
   /** A atribuição deste território na saída: é nela que a nota se grava. */
   atribuicao_id: number | null;
+  /** O que ele respondeu na enquete desta data; vazio até responder. */
+  relato?: RelatoDoDia | null;
 } & NotaDoTerritorio;
 
 /** Uma saída que a pessoa da sessão dirige, com o que estava em mãos nela. */
@@ -1174,7 +1216,7 @@ export type MinhaSaida = {
   territorios: TerritorioDaSaida[];
 };
 
-export type MeuCampo = { segunda: string; saidas: MinhaSaida[] };
+export type MeuCampo = { segunda: string; hoje: string; saidas: MinhaSaida[] };
 
 /** A chave pública do Mii para o Web Push, ou `null` se o aviso está desligado. */
 export async function buscarChaveDoAviso(): Promise<string | null> {
@@ -1195,6 +1237,20 @@ export async function cancelarAviso(endpoint: string): Promise<void> {
   await pedir("/api/avisos/inscricao", {
     method: "DELETE",
     body: JSON.stringify({ endpoint }),
+  });
+}
+
+/** Responde a enquete do dia. Uma vez só: a segunda resposta recebe 409. */
+export async function responderEnquete(dados: {
+  atribuicao_id: number;
+  data: string;
+  resposta: RespostaDaEnquete;
+  quadras_feitas: number[];
+  quadras_em_parte: number[];
+}): Promise<void> {
+  await pedir("/api/meu-campo/relatos", {
+    method: "POST",
+    body: JSON.stringify(dados),
   });
 }
 

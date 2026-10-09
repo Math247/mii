@@ -14,12 +14,59 @@ import { Cabecalho } from "../componentes/Cabecalho";
 import { CampoDeFoto } from "../componentes/CampoDeFoto";
 import botoes from "../estilos/botoes.module.css";
 import campos from "../estilos/formulario.module.css";
+import { letraDaQuadra } from "../quadras";
 import lista from "./Irmas.module.css";
 import telas from "./telas.module.css";
 
-type Dados = { numero: number; cor: string | null };
+type Dados = { numero: number; cor: string | null; quadras: number };
 
 const COR_INICIAL = "#7c3aed";
+
+/** "A", "A e B", "A, B e C": as quadras que um território com `n` tem. */
+function nomesDasQuadras(n: number): string {
+  const letras = Array.from({ length: n }, (_, i) => letraDaQuadra(i));
+  return letras.length <= 1
+    ? letras.join("")
+    : `${letras.slice(0, -1).join(", ")} e ${letras[letras.length - 1]}`;
+}
+
+/** Quantas quadras o território tem: de 1 (só a A) a 26. */
+function lerQuadras(texto: string): number | null {
+  const n = Number(texto);
+  return Number.isInteger(n) && n >= 1 && n <= 26 ? n : null;
+}
+
+function CampoDeQuadras({
+  id,
+  valor,
+  aoMudar,
+}: {
+  id: string;
+  valor: string;
+  aoMudar: (v: string) => void;
+}) {
+  const n = lerQuadras(valor);
+  return (
+    <>
+      <label className={campos.rotulo} htmlFor={id}>
+        Quadras
+      </label>
+      <input
+        id={id}
+        className={campos.campo}
+        inputMode="numeric"
+        value={valor}
+        onChange={(e) => aoMudar(e.target.value)}
+        aria-describedby={`${id}-ajuda`}
+      />
+      <p id={`${id}-ajuda`} className={campos.apoio}>
+        {n === null
+          ? "Informe de 1 a 26."
+          : `${n} ${n === 1 ? "quadra" : "quadras"}: ${nomesDasQuadras(n)}.`}
+      </p>
+    </>
+  );
+}
 
 /**
  * Os territórios: número e cor (escolhida num seletor). Não se
@@ -188,6 +235,7 @@ function CampoDeCor({
 function NovoTerritorio({ aoCriar }: { aoCriar: (dados: Dados) => Promise<void> }) {
   const [numero, setNumero] = useState("");
   const [cor, setCor] = useState<string | null>(null);
+  const [quadras, setQuadras] = useState("1");
   const [erro, setErro] = useState<string | null>(null);
 
   async function enviar(evento: FormEvent) {
@@ -197,10 +245,16 @@ function NovoTerritorio({ aoCriar }: { aoCriar: (dados: Dados) => Promise<void> 
       setErro("Informe o número do território.");
       return;
     }
+    const q = lerQuadras(quadras);
+    if (q === null) {
+      setErro("Informe de 1 a 26 quadras.");
+      return;
+    }
     setErro(null);
-    await aoCriar({ numero: n, cor });
+    await aoCriar({ numero: n, cor, quadras: q });
     setNumero("");
     setCor(null);
+    setQuadras("1");
   }
 
   return (
@@ -221,6 +275,7 @@ function NovoTerritorio({ aoCriar }: { aoCriar: (dados: Dados) => Promise<void> 
           {erro}
         </p>
       )}
+      <CampoDeQuadras id="novas-quadras" valor={quadras} aoMudar={setQuadras} />
       <CampoDeCor id="nova-cor" valor={cor} aoMudar={setCor} />
       <div className={botoes.acoes}>
         <button type="submit" className={`${botoes.botao} ${botoes.primario}`}>
@@ -247,11 +302,13 @@ function LinhaDoTerritorio({
   const [editando, setEditando] = useState(false);
   const [numero, setNumero] = useState(String(territorio.numero));
   const [cor, setCor] = useState<string | null>(territorio.cor);
+  const [quadras, setQuadras] = useState(String(territorio.quadras ?? 1));
 
   async function salvar(ativo: boolean) {
     const n = Number(numero);
-    if (!Number.isInteger(n) || n <= 0) return;
-    await aoSalvar({ numero: n, cor, ativo });
+    const q = lerQuadras(quadras);
+    if (!Number.isInteger(n) || n <= 0 || q === null) return;
+    await aoSalvar({ numero: n, cor, ativo, quadras: q });
     setEditando(false);
   }
 
@@ -270,6 +327,11 @@ function LinhaDoTerritorio({
             Território {territorio.numero}
             {!territorio.ativo && " (fora de uso)"}
           </span>
+          {(territorio.quadras ?? 1) > 1 && (
+            <span className={lista.papel}>
+              Quadras: {nomesDasQuadras(territorio.quadras ?? 1)}
+            </span>
+          )}
           {temFoto && (
             <a
               className={lista.papel}
@@ -310,6 +372,7 @@ function LinhaDoTerritorio({
           value={numero}
           onChange={(e) => setNumero(e.target.value)}
         />
+        <CampoDeQuadras id={`quadras${sufixo}`} valor={quadras} aoMudar={setQuadras} />
         <CampoDeCor id={`cor${sufixo}`} valor={cor} aoMudar={setCor} />
         <CampoDeFoto
           destino={territorio.id}

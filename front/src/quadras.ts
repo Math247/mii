@@ -1,0 +1,70 @@
+/**
+ * As quadras de um território: a A, a B, a C... (o índice 0 é a A).
+ *
+ * Cada quadra está em um de três estados: **pendente** (não está em nenhuma
+ * lista), **em parte** (o dirigente fez metade, por exemplo) ou **feita**. É o
+ * que "Até onde foi feito" mostra, e o que a enquete do dirigente pergunta.
+ */
+
+export type EstadoDaQuadra = "pendente" | "em_parte" | "feita";
+
+export function letraDaQuadra(indice: number): string {
+  return String.fromCharCode(65 + indice);
+}
+
+/** O estado de cada quadra, na ordem. */
+export function estadosDasQuadras(
+  quadras: number,
+  feitas: readonly number[],
+  emParte: readonly number[],
+): EstadoDaQuadra[] {
+  return Array.from({ length: quadras }, (_, i) =>
+    feitas.includes(i) ? "feita" : emParte.includes(i) ? "em_parte" : "pendente",
+  );
+}
+
+/** As quadras de cada estado, como as duas listas que o servidor guarda. */
+export function listasDeEstados(estados: readonly EstadoDaQuadra[]): {
+  feitas: number[];
+  emParte: number[];
+} {
+  const indices = (alvo: EstadoDaQuadra) =>
+    estados.flatMap((e, i) => (e === alvo ? [i] : []));
+  return { feitas: indices("feita"), emParte: indices("em_parte") };
+}
+
+/** "B", "B e C", "A, B e C". */
+function juntar(letras: string[]): string {
+  if (letras.length <= 1) return letras.join("");
+  return `${letras.slice(0, -1).join(", ")} e ${letras[letras.length - 1]}`;
+}
+
+/**
+ * O resumo de "Até onde foi feito": "Em parte: A · Pendentes: B e C", ou
+ * "Todas as quadras feitas". Vazio quando não há o que dizer: não se sabe
+ * quantas quadras o território tem, ou ele tem uma só e nada foi feito dela.
+ */
+export function resumoDasQuadras(
+  quadras: number | undefined,
+  feitas: readonly number[] = [],
+  emParte: readonly number[] = [],
+): string | null {
+  if (quadras === undefined) return null;
+  const estados = estadosDasQuadras(quadras, feitas, emParte);
+  const letras = (alvo: EstadoDaQuadra) =>
+    estados.flatMap((e, i) => (e === alvo ? [letraDaQuadra(i)] : []));
+  const parte = letras("em_parte");
+  const pendentes = letras("pendente");
+  if (parte.length === 0 && pendentes.length === 0) return "Todas as quadras feitas";
+  if (parte.length === 0 && pendentes.length === quadras) {
+    return quadras === 1 ? null : "Nenhuma quadra feita";
+  }
+  return [
+    parte.length > 0 ? `Em parte: ${juntar(parte)}` : null,
+    pendentes.length > 0
+      ? `${pendentes.length === 1 ? "Pendente" : "Pendentes"}: ${juntar(pendentes)}`
+      : null,
+  ]
+    .filter((x): x is string => x !== null)
+    .join(" · ");
+}

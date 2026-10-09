@@ -12,6 +12,7 @@ import {
   type Saida,
   type Territorio,
 } from "../api/cliente";
+import { fraseDoRelato } from "../componentes/EnqueteDoDia";
 import { IconeDeAtencao, IconeDeLapis } from "../componentes/IconesDaEtiqueta";
 import { NotaDoTerritorio } from "../componentes/NotaDoTerritorio";
 import { dataCurta } from "../datas";
@@ -619,9 +620,23 @@ export function SemanaDoCampo({
 
                         {/* Até onde o território em mãos foi feito: quem dirige anota
                             no Meu campo, e quem cuida do campo vê (e corrige) aqui. */}
+                        {salvo &&
+                          !rascunho &&
+                          (campo?.relatos ?? [])
+                            .filter(
+                              (r) =>
+                                r.atribuicao_id === salvo.id &&
+                                r.data >= segunda &&
+                                r.data <= somarDias(segunda, 6),
+                            )
+                            .map((r) => (
+                              <p key={r.data} className={telas.apoio}>
+                                {fraseDoRelato(r)}
+                              </p>
+                            ))}
                         {salvo && !rascunho && (
                           <NotaDoTerritorio
-                            key={`${salvo.id}-${salvo.nota_em ?? ""}`}
+                            key={`${salvo.id}-${salvo.nota_em ?? ""}-${(salvo.quadras_feitas ?? []).join()}-${(salvo.quadras_em_parte ?? []).join()}`}
                             atribuicaoId={salvo.id}
                             inicial={salvo}
                             podeEditar={podeAlterar}

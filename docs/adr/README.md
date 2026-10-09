@@ -71,6 +71,7 @@ arquitetura de rede, de linguagem. O nome de uma variável, não.
 | [0017](0017-a-conta-e-de-uma-pessoa.md) | A conta é de uma pessoa do cadastro | Aceita |
 | [0018](0018-o-papel-dirigente-e-meu-campo.md) | O papel dirigente e o Meu campo | Aceita |
 | [0019](0019-o-aviso-da-vespera.md) | O aviso da véspera, por Web Push | Aceita |
+| [0020](0020-a-enquete-do-campo-e-as-quadras.md) | A enquete do campo e as quadras do território | Aceita |
 
 O ADR 0007 registrou uma decisão **tomada e ainda não implementada**, e
 isso foi deliberado. A pesquisa que a sustenta — preços, limites de planos

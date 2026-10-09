@@ -8038,6 +8038,25 @@ no [ADR 0016](adr/0016-fechar-a-semana.md).
 
 ---
 
+### 24. A enquete do campo e as quadras (09/10/2026)
+
+A decisão e o porquê estão no [ADR 0020](adr/0020-a-enquete-do-campo-e-as-quadras.md).
+
+| Decisão | Escolha | Alternativa |
+| ------- | ------- | ----------- |
+| **A foto aparece em Meu campo** | A imagem do território na largura da tela (até 32 rem), com o link "Ver a foto" para abrir em tamanho cheio | Só o link — o dirigente saía da tela para ver o mapa |
+| **O território diz quantas quadras tem** | Um campo "Quadras" no cadastro, com a ajuda ao vivo: "3 quadras: A, B e C." De 1 a 26 | Cadastrar as quadras uma a uma — ninguém precisa de nome além da letra |
+| **"Até onde foi feito" é um resumo** | "Em parte: A · Pendentes: B e C", depois o texto livre. "Todas as quadras feitas" quando acabou; nada quando o território tem uma quadra só e nada foi feito | Só o texto livre — não dava para o Mii somar nada |
+| **Só quem altera o campo edita** | Um lápis (botão só de ícone, com nome acessível "Editar até onde foi feito") abre, por quadra, Pendente / Em parte / Feita, e a observação. O dirigente só lê | Deixar o dirigente editar — a resposta da enquete deixaria de ser um registro |
+| **A enquete é uma pergunta só** | Um conjunto "Como foi o campo de quarta-feira, 07/10/2026? (Território 21)": **Terminei o território**, **Vou continuar**, **Não houve campo**. Em "Vou continuar", uma linha por quadra; o que já estava feito vem travado e o que estava em parte só sobe para feita. Deixar tudo como está quer dizer que nada foi feito | Um texto livre — voltava ao problema de antes |
+| **Enviar avisa que é definitivo** | "Depois de enviar, não dá para mudar. Se errar, avise o administrador." O botão só habilita depois de escolher uma resposta | Confirmar numa janela — uma frase antes do botão basta |
+| **Respondida, vira texto** | "Resposta registrada por Fulano: vai continuar (B feita, C em parte). Errou? Avise o administrador." | Esconder a enquete — o dirigente ficaria sem saber se enviou |
+| **A enquete só vale para o que já aconteceu** | Aparece nas saídas de hoje e de antes (a tela recebe `hoje` do servidor, em São Paulo); a de amanhã ainda não | Mostrar sempre — respondida antes da hora |
+| **A hora é cadastro** | Em cada dia de Dias de campo, "Enquete às": de 0h a 23h, padrão 12h, com a ajuda "para uma saída à tarde ou à noite, escolha uma hora depois dela" | Fixar 12h no código — o sábado e o domingo saem à tarde |
+| **O Fechar a semana parte da resposta** | Cada território em mãos mostra "Fulano informou em quarta-feira, 07/10/2026: terminou o território." Quem informou que terminou vem como "Terminou", no dia dele; "vai continuar" e "não houve campo" ficam em "Continua". O mesmo aparece no cartão da semana | Aplicar a resposta sozinho — fechar é decisão do administrador |
+
+---
+
 ## Lacunas
 
 Coisas que esta spec **depende** e que ainda não foram decididas no projeto.

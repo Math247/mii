@@ -37,6 +37,8 @@ class DadosDoTerritorio(BaseModel):
     numero: int = Field(gt=0, le=9999)
     # `#rrggbb`, escolhido num seletor de cor; guardado em minúsculas.
     cor: str | None = Field(default=None, max_length=7)
+    # 1 é a quadra A; 2, a A e a B; e assim até a Z.
+    quadras: int = Field(default=1, ge=1, le=26)
 
     @field_validator("cor")
     @classmethod
@@ -57,10 +59,13 @@ class TerritorioResposta(BaseModel):
     numero: int
     cor: str | None
     ativo: bool
+    quadras: int
 
 
 def _territorio(t: territorios.Territorio) -> TerritorioResposta:
-    return TerritorioResposta(id=t.id, numero=t.numero, cor=t.cor, ativo=t.ativo)
+    return TerritorioResposta(
+        id=t.id, numero=t.numero, cor=t.cor, ativo=t.ativo, quadras=t.quadras
+    )
 
 
 @roteador.get("/territorios")
@@ -73,7 +78,9 @@ def criar(
     dados: DadosDoTerritorio, _: ExigeEscritaDoTerritorio, __: ExigeCsrf
 ) -> TerritorioResposta:
     try:
-        return _territorio(territorios.criar_territorio(dados.numero, dados.cor))
+        return _territorio(
+            territorios.criar_territorio(dados.numero, dados.cor, dados.quadras)
+        )
     except territorios.NumeroRepetido as erro:
         raise recusa("numero_repetido", status.HTTP_409_CONFLICT) from erro
 
@@ -88,7 +95,7 @@ def editar(
     try:
         return _territorio(
             territorios.atualizar_territorio(
-                territorio_id, dados.numero, dados.cor, dados.ativo
+                territorio_id, dados.numero, dados.cor, dados.ativo, dados.quadras
             )
         )
     except territorios.NumeroRepetido as erro:
@@ -122,10 +129,15 @@ class DiaResposta(BaseModel):
     ativo: bool
     dirigentes: list[int]
     preferencias: list[int]
+    hora_da_enquete: int
 
 
 class DadosDoDia(BaseModel):
     ativo: bool = True
+    # A hora, em São Paulo, em que o Mii pergunta ao dirigente como foi o campo.
+    hora_da_enquete: int = Field(
+        default=territorios.HORA_PADRAO_DA_ENQUETE, ge=0, le=23
+    )
     dirigentes: list[int] = Field(default_factory=list, max_length=10)
     preferencias: list[int] = Field(default_factory=list, max_length=100)
 
@@ -138,6 +150,7 @@ def listar_dias(_: UsuarioAtual) -> list[DiaResposta]:
             ativo=d.ativo,
             dirigentes=d.dirigentes,
             preferencias=d.preferencias,
+            hora_da_enquete=d.hora_da_enquete,
         )
         for d in territorios.listar_dias()
     ]
@@ -151,7 +164,11 @@ def gravar_dia(
         raise recusa("dia_invalido")
     try:
         d = territorios.gravar_dia(
-            dia, dados.ativo, dados.dirigentes, dados.preferencias
+            dia,
+            dados.ativo,
+            dados.dirigentes,
+            dados.preferencias,
+            dados.hora_da_enquete,
         )
     except territorios.NaoEDirigente as erro:
         raise recusa("nao_e_dirigente") from erro
@@ -162,6 +179,7 @@ def gravar_dia(
         ativo=d.ativo,
         dirigentes=d.dirigentes,
         preferencias=d.preferencias,
+        hora_da_enquete=d.hora_da_enquete,
     )
 
 

@@ -208,9 +208,9 @@ def test_toda_rota_que_grava_exige_papel_e_csrf() -> None:
         "/api/logout",
         "/api/convites/aceitar",
         "/api/avisos/inscricao",
-        # A nota do território em mãos: quem dirige anota nas saídas dele, e a
-        # rota confere isso por dentro (test_nota_do_territorio.py).
-        "/api/campo/atribuicoes/{atribuicao_id}/nota",
+        # A enquete do dia (ADR 0020): o dirigente responde as saídas dele, e a
+        # rota confere isso por dentro (test_enquete_do_campo.py).
+        "/api/meu-campo/relatos",
     }
 
     def dependencias(chamadas: list[Callable[..., Any]], dependente: Any) -> None:
@@ -266,6 +266,7 @@ def test_toda_rota_que_grava_exige_papel_e_csrf() -> None:
         ("PUT", "/api/campo/feitos/{feito_id}"),
         ("DELETE", "/api/campo/feitos/{feito_id}"),
         ("POST", "/api/campo/atribuicoes"),
+        ("PUT", "/api/campo/atribuicoes/{atribuicao_id}/nota"),
         ("POST", "/api/campo/atribuicoes/{atribuicao_id}/liberar"),
         ("POST", "/api/campo/atribuicoes/{atribuicao_id}/pausar"),
         ("POST", "/api/campo/pausadas/retomar"),
