@@ -79,11 +79,15 @@ export function Campo({ podeAlterar }: { podeAlterar: boolean }) {
   // e por isso se olha o fechamento, e não só o que está em mãos.
   const anterior = somarDias(segunda, -7);
   const hoje = hojeLocal();
+  // Só conta o que já estava em mãos no fim dela: o pego depois não era da semana.
+  const emMaosNaAnterior = (campo?.atribuicoes ?? []).filter(
+    (a) => a.inicio <= somarDias(anterior, 6),
+  ).length;
   const semanaAnteriorEmAberto =
     podeAlterar &&
     visita === null &&
     campo !== null &&
-    campo.atribuicoes.length > 0 &&
+    emMaosNaAnterior > 0 &&
     !(campo.semanas_fechadas ?? []).includes(anterior) &&
     somarDias(anterior, 6) < hoje &&
     somarDias(anterior, 6) >= somarDias(hoje, -28);
@@ -268,8 +272,8 @@ export function Campo({ podeAlterar }: { podeAlterar: boolean }) {
         <section className={telas.cartao} aria-label="Semana anterior em aberto">
           <p className={telas.apoio}>
             A semana do dia {dataCurta(anterior)} ainda não foi fechada, e há{" "}
-            {campo?.atribuicoes.length}{" "}
-            {campo?.atribuicoes.length === 1 ? "território" : "territórios"} em mãos.
+            {emMaosNaAnterior}{" "}
+            {emMaosNaAnterior === 1 ? "território" : "territórios"} em mãos.
             Feche-a para dizer o que continua, o que terminou e o que volta para a fila.
           </p>
           <button
