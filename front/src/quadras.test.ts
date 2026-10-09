@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { estadosDasQuadras, listasDeEstados, resumoDasQuadras } from "./quadras";
+import {
+  estadosDasQuadras,
+  faltamQuadras,
+  listasDeEstados,
+  resumoDasQuadras,
+} from "./quadras";
 
 describe("o resumo das quadras", () => {
   it("diz as pendentes, no plural e no singular", () => {
@@ -34,5 +39,17 @@ describe("os estados das quadras", () => {
     const estados = estadosDasQuadras(4, [0], [2]);
     expect(estados).toEqual(["feita", "pendente", "em_parte", "pendente"]);
     expect(listasDeEstados(estados)).toEqual({ feitas: [0], emParte: [2] });
+  });
+});
+
+describe("quando faltam quadras", () => {
+  it("só quando já começou e ainda não acabou", () => {
+    expect(faltamQuadras(3, [0], [])).toBe(true);
+    expect(faltamQuadras(3, [], [1])).toBe(true);
+    expect(faltamQuadras(1, [], [0])).toBe(true);
+    // Nada feito ainda, tudo feito, ou não se sabe as quadras.
+    expect(faltamQuadras(3, [], [])).toBe(false);
+    expect(faltamQuadras(2, [0, 1], [])).toBe(false);
+    expect(faltamQuadras(undefined, [0], [])).toBe(false);
   });
 });

@@ -40,11 +40,11 @@ describe("até onde o território em mãos foi feito", () => {
       />,
     );
     expect(
-      screen.getByText(
-        /Até onde foi feito: Quadras B e C pendentes · Até a rua das Flores/,
-      ),
+      screen.getByText("Quadras que faltam: Quadras B e C pendentes"),
     ).toBeVisible();
-    expect(screen.getByText(/Anotado por Irmão Fictício em 12\/10/)).toBeVisible();
+    expect(
+      screen.getByText(/Observação: Até a rua das Flores Anotado por Irmão Fictício/),
+    ).toBeVisible();
     // Para quem só lê não há lápis nem campo.
     expect(screen.queryByRole("button")).toBeNull();
     expect(screen.queryByRole("textbox")).toBeNull();
@@ -92,9 +92,10 @@ describe("até onde o território em mãos foi feito", () => {
     // Voltou ao resumo, já com o que foi salvo.
     expect(
       await screen.findByText(
-        /Quadra B em parte · Quadras A e C pendentes · Parou na rua 3/,
+        "Quadras que faltam: Quadra B em parte · Quadras A e C pendentes",
       ),
     ).toBeVisible();
+    expect(screen.getByText(/Observação: Parou na rua 3/)).toBeVisible();
   });
 
   it("sem saber as quadras (dado antigo) só edita o texto e não manda quadras", async () => {

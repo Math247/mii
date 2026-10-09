@@ -15,6 +15,7 @@ import {
   type Territorio,
 } from "../api/cliente";
 import { fraseDoRelato } from "../componentes/EnqueteDoDia";
+import { NotaDoTerritorio } from "../componentes/NotaDoTerritorio";
 import { dataCurta } from "../datas";
 import botoes from "../estilos/botoes.module.css";
 import campos from "../estilos/formulario.module.css";
@@ -300,6 +301,15 @@ export function FecharASemana({
                       {fraseDoRelato(r)}
                     </p>
                   ))}
+                  {/* O estado de agora das quadras, já com o que o administrador corrigiu. */}
+                  {relatosDe(a).length > 0 && (
+                    <NotaDoTerritorio
+                      key={`${a.id}-${(a.quadras_feitas ?? []).join()}-${(a.quadras_em_parte ?? []).join()}`}
+                      atribuicaoId={a.id}
+                      inicial={a}
+                      podeEditar={false}
+                    />
+                  )}
                   {!modoVisita && (
                     <label>
                       <input

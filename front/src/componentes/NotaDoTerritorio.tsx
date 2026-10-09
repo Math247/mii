@@ -5,6 +5,7 @@ import campos from "../estilos/formulario.module.css";
 import {
   type EstadoDaQuadra,
   estadosDasQuadras,
+  faltamQuadras,
   letraDaQuadra,
   listasDeEstados,
   resumoDasQuadras,
@@ -67,9 +68,12 @@ export function NotaDoTerritorio({
     salva.nota && salva.em
       ? `Anotado${salva.por ? ` por ${salva.por}` : ""} em ${quando(salva.em)}.`
       : null;
-  const dito = [resumo, salva.nota].filter(Boolean).join(" · ");
+  // Com quadras faltando, o resumo diz quais; senão, é o "até onde foi feito".
+  const rotulo = faltamQuadras(quadras, salva.feitas, salva.emParte)
+    ? "Quadras que faltam"
+    : "Até onde foi feito";
 
-  if (!podeEditar && !dito) return null;
+  if (!podeEditar && !resumo && !salva.nota) return null;
 
   function abrir() {
     setTexto(salva.nota);
@@ -179,10 +183,18 @@ export function NotaDoTerritorio({
 
   return (
     <div>
-      <p className={estilo.apoio}>
-        Até onde foi feito: {dito || "nada registrado"}
-        {quem && ` ${quem}`}
-      </p>
+      {resumo && (
+        <p className={estilo.apoio}>
+          {rotulo}: {resumo}
+        </p>
+      )}
+      {(salva.nota || !resumo) && (
+        <p className={estilo.apoio}>
+          {resumo ? "Observação" : "Até onde foi feito"}:{" "}
+          {salva.nota || "nada registrado"}
+          {quem && ` ${quem}`}
+        </p>
+      )}
       {podeEditar && (
         <button
           type="button"
