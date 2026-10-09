@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import {
   FalhaNaApi,
   gerarConvite,
+  gerarRedefinicao,
   listarUsuarios,
   type Pessoa,
   type UsuarioDaLista,
@@ -29,9 +30,8 @@ export function AcessoAoMii({ pessoa }: { pessoa: Pessoa }) {
   const [erro, setErro] = useState<string | null>(null);
   const [papel, setPapel] = useState("consulta");
   const [link, setLink] = useState<string | null>(null);
-  const [copiado, setCopiado] = useState(false);
+  const [linkDeSenha, setLinkDeSenha] = useState<string | null>(null);
   const idPapel = useId();
-  const idLink = useId();
 
   useEffect(() => {
     let vale = true;
@@ -49,7 +49,6 @@ export function AcessoAoMii({ pessoa }: { pessoa: Pessoa }) {
 
   async function convidar() {
     setErro(null);
-    setCopiado(false);
     try {
       const convite = await gerarConvite(papel, pessoa.id);
       setLink(`${window.location.origin}/convite/${convite.token}`);
@@ -62,13 +61,14 @@ export function AcessoAoMii({ pessoa }: { pessoa: Pessoa }) {
     }
   }
 
-  async function copiar() {
-    if (link === null) return;
+  async function redefinirSenha(usuarioId: number) {
+    setErro(null);
+    setLinkDeSenha(null);
     try {
-      await navigator.clipboard.writeText(link);
-      setCopiado(true);
+      const redefinicao = await gerarRedefinicao(usuarioId);
+      setLinkDeSenha(`${window.location.origin}/nova-senha/${redefinicao.token}`);
     } catch {
-      setErro("Não foi possível copiar. Selecione o link e copie à mão.");
+      setErro("Não foi possível gerar o link de nova senha.");
     }
   }
 
@@ -97,6 +97,27 @@ export function AcessoAoMii({ pessoa }: { pessoa: Pessoa }) {
           <p className={telas.apoio}>
             O acesso se troca ou se desativa em <Link to="/usuarios">Usuários</Link>.
           </p>
+          {conta.ativo && (
+            <>
+              <p className={telas.apoio}>
+                Esqueceu a senha? O link de nova senha vale por 24 horas e só serve uma
+                vez; mande pelo WhatsApp. A senha atual continua valendo até o link ser
+                usado, e gerar outro link invalida o anterior.
+              </p>
+              <div className={botoes.acoes}>
+                <button
+                  type="button"
+                  className={`${botoes.botao} ${botoes.secundario}`}
+                  onClick={() => void redefinirSenha(conta.id)}
+                >
+                  Gerar link de nova senha
+                </button>
+              </div>
+              {linkDeSenha !== null && (
+                <LinkParaCopiar rotulo="Link de nova senha" link={linkDeSenha} />
+              )}
+            </>
+          )}
         </>
       )}
 
@@ -134,34 +155,57 @@ export function AcessoAoMii({ pessoa }: { pessoa: Pessoa }) {
               Gerar convite
             </button>
           </div>
-          {link !== null && (
-            <>
-              <label className={campos.rotulo} htmlFor={idLink}>
-                Link do convite
-              </label>
-              <input
-                id={idLink}
-                className={campos.campo}
-                readOnly
-                value={link}
-                onFocus={(e) => e.currentTarget.select()}
-              />
-              <div className={botoes.acoes}>
-                <button
-                  type="button"
-                  className={`${botoes.botao} ${botoes.secundario}`}
-                  onClick={() => void copiar()}
-                >
-                  Copiar link
-                </button>
-              </div>
-              <p role="status" className={telas.apoio}>
-                {copiado ? "Link copiado." : ""}
-              </p>
-            </>
-          )}
+          {link !== null && <LinkParaCopiar rotulo="Link do convite" link={link} />}
         </>
       )}
     </section>
+  );
+}
+
+/** Um link que aparece uma vez só, selecionável, com o botão de copiar. */
+function LinkParaCopiar({ rotulo, link }: { rotulo: string; link: string }) {
+  const [copiado, setCopiado] = useState(false);
+  const [falhou, setFalhou] = useState(false);
+  const idLink = useId();
+
+  async function copiar() {
+    try {
+      await navigator.clipboard.writeText(link);
+      setCopiado(true);
+      setFalhou(false);
+    } catch {
+      setFalhou(true);
+    }
+  }
+
+  return (
+    <>
+      <label className={campos.rotulo} htmlFor={idLink}>
+        {rotulo}
+      </label>
+      <input
+        id={idLink}
+        className={campos.campo}
+        readOnly
+        value={link}
+        onFocus={(e) => e.currentTarget.select()}
+      />
+      <div className={botoes.acoes}>
+        <button
+          type="button"
+          className={`${botoes.botao} ${botoes.secundario}`}
+          onClick={() => void copiar()}
+        >
+          Copiar link
+        </button>
+      </div>
+      <p role="status" className={telas.apoio}>
+        {falhou
+          ? "Não foi possível copiar. Selecione o link e copie à mão."
+          : copiado
+            ? "Link copiado."
+            : ""}
+      </p>
+    </>
   );
 }

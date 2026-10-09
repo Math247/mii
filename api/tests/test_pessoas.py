@@ -207,6 +207,7 @@ def test_toda_rota_que_grava_exige_papel_e_csrf() -> None:
         "/api/login",
         "/api/logout",
         "/api/convites/aceitar",
+        "/api/redefinicoes/usar",
         "/api/avisos/inscricao",
         # A enquete do dia (ADR 0020): o dirigente responde as saídas dele, e a
         # rota confere isso por dentro (test_enquete_do_campo.py).

@@ -13,6 +13,7 @@ import { esquecerEsteAparelho } from "./avisos";
 import { Estrutura } from "./componentes/Estrutura";
 import { TelaDeConvite } from "./componentes/TelaDeConvite";
 import { TelaDeLogin } from "./componentes/TelaDeLogin";
+import { TelaDeNovaSenha } from "./componentes/TelaDeNovaSenha";
 import { CadastroDePartes } from "./telas/CadastroDePartes";
 import { CalendarioDoCampo } from "./telas/CalendarioDoCampo";
 import { Campanha } from "./telas/Campanha";
@@ -98,10 +99,12 @@ export function App() {
   }
 
   if (estado.nome === "deslogado") {
-    // O convite é a única rota sem sessão: é por ela que a conta nasce.
+    // O convite e a nova senha são as únicas rotas sem sessão: é por elas que
+    // a conta nasce e que quem esqueceu a senha volta a entrar.
     return (
       <Routes>
         <Route path="convite/:token" element={<TelaDeConvite />} />
+        <Route path="nova-senha/:token" element={<TelaDeNovaSenha />} />
         <Route path="*" element={<TelaDeLogin aoEntrar={conferir} />} />
       </Routes>
     );

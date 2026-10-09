@@ -73,6 +73,7 @@ arquitetura de rede, de linguagem. O nome de uma variável, não.
 | [0019](0019-o-aviso-da-vespera.md) | O aviso da véspera, por Web Push | Aceita |
 | [0020](0020-a-enquete-do-campo-e-as-quadras.md) | A enquete do campo e as quadras do território | Aceita |
 | [0021](0021-semana-fechada-casa-unica-e-o-papel-do-territorio.md) | A semana fechada, a casa única, o fixo do relatório e o papel do território | Aceita |
+| [0022](0022-redefinir-senha-por-link-do-administrador.md) | Redefinir a senha por um link que o administrador gera | Aceita |
 
 O ADR 0007 registrou uma decisão **tomada e ainda não implementada**, e
 isso foi deliberado. A pesquisa que a sustenta — preços, limites de planos

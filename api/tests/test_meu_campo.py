@@ -345,6 +345,8 @@ def test_a_lista_exata_do_que_o_dirigente_alcanca() -> None:
         ("POST", "/api/logout"),
         ("GET", "/api/convites/{token}"),
         ("POST", "/api/convites/aceitar"),
+        ("GET", "/api/redefinicoes/{token}"),
+        ("POST", "/api/redefinicoes/usar"),
     }
     # Sem isto, uma lista de rotas vazia passaria em silêncio.
     assert com_sessao > 50
