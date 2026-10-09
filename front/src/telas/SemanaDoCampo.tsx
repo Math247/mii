@@ -625,6 +625,7 @@ export function SemanaDoCampo({
                             atribuicaoId={salvo.id}
                             inicial={salvo}
                             podeEditar={podeAlterar}
+                            aoSalvar={() => void recarregar()}
                           />
                         )}
                       </div>
