@@ -5,7 +5,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Campo } from "./Campo";
 
 type Pedido = { metodo: string; caminho: string; corpo?: Record<string, unknown> };
-type Dia = { dia_da_semana: number; ativo: boolean; dirigentes: number[] };
+type Dia = {
+  dia_da_semana: number;
+  ativo: boolean;
+  dirigentes: number[];
+  relatorio?: number | null;
+};
 type Saida = {
   id: number;
   dia_da_semana: number;
@@ -694,6 +699,34 @@ describe("fechar a semana", () => {
       await screen.findByText("Escolha quem dirigiu o território 3, quarta."),
     ).toBeInTheDocument();
     expect(pedidosDe("/api/campo/feitos")).toHaveLength(0);
+  });
+
+  it("com dois fixos e um marcado para o relatório, não pergunta e grava o marcado", async () => {
+    diasDoCampo = [
+      { dia_da_semana: 3, ativo: true, dirigentes: [10, 11], relatorio: 11 },
+    ];
+    campo = COM_ATRIBUICAO;
+    const usuario = await abrirOFechamento();
+    await usuario.click(screen.getByLabelText(/^Terminou/));
+    expect(screen.queryByLabelText(/Quem dirigiu/)).toBeNull();
+    await confirmar(usuario);
+    expect(pedidosDe("/api/campo/feitos")[0]?.corpo).toMatchObject({
+      dirigente_id: 11,
+    });
+  });
+
+  it("a escala de um dirigente vale mais que o marcado para o relatório", async () => {
+    diasDoCampo = [
+      { dia_da_semana: 3, ativo: true, dirigentes: [10, 11], relatorio: 11 },
+    ];
+    escala = [{ data: "2026-10-07", posicao: 1, dirigente_id: 10, saida_id: null }];
+    campo = COM_ATRIBUICAO;
+    const usuario = await abrirOFechamento();
+    await usuario.click(screen.getByLabelText(/^Terminou/));
+    await confirmar(usuario);
+    expect(pedidosDe("/api/campo/feitos")[0]?.corpo).toMatchObject({
+      dirigente_id: 10,
+    });
   });
 
   it("com dois fixos e a escala dizendo quem dirige, não pergunta", async () => {

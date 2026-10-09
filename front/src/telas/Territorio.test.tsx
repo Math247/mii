@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -45,6 +45,7 @@ beforeEach(() => {
         return json([
           { id: 10, nome: "Irmão Dirigente", dirigente: true },
           { id: 11, nome: "Irmão Comum", dirigente: false },
+          { id: 12, nome: "Irmão Segundo", dirigente: true },
         ]);
       if (caminho === "/api/saidas-do-campo") return json([]);
       if (caminho === "/api/dias-do-campo" && metodo === "GET")
@@ -187,6 +188,7 @@ describe("os dias de campo", () => {
       ativo: true,
       dirigentes: [10],
       hora_da_enquete: 12,
+      relatorio: null,
     });
   });
 
@@ -198,9 +200,39 @@ describe("os dias de campo", () => {
     await usuario.click(screen.getByRole("button", { name: "Salvar sábado" }));
     expect(
       pedidos.find((p) => p.metodo === "PUT" && p.caminho.endsWith("/6"))?.corpo,
-    ).toEqual({ ativo: true, dirigentes: [], hora_da_enquete: 20 });
+    ).toEqual({
+      ativo: true,
+      dirigentes: [],
+      hora_da_enquete: 20,
+      relatorio: null,
+    });
     // Os outros dias seguem no padrão.
     expect(screen.getByLabelText("Enquete às (terça)")).toHaveValue("12");
+  });
+
+  it("com dois fixos, escolhe qual vai ao relatório; com um só, a escolha não existe", async () => {
+    abrir("dias");
+    await screen.findByRole("heading", { name: "Terça" });
+    const usuario = userEvent.setup();
+    await usuario.click(screen.getAllByLabelText("Irmão Dirigente")[0] as HTMLElement);
+    expect(screen.queryByLabelText(/Vai ao relatório/)).toBeNull();
+
+    await usuario.click(screen.getAllByLabelText("Irmão Segundo")[0] as HTMLElement);
+    const escolha = screen.getByLabelText("Vai ao relatório (terça)");
+    expect(
+      within(escolha)
+        .getAllByRole("option")
+        .map((o) => o.textContent),
+    ).toEqual(["Perguntar ao fechar a semana", "Irmão Dirigente", "Irmão Segundo"]);
+
+    await usuario.selectOptions(escolha, "Irmão Segundo");
+    await usuario.click(screen.getByRole("button", { name: "Salvar terça" }));
+    expect(pedidos.find((p) => p.metodo === "PUT")?.corpo).toEqual({
+      ativo: true,
+      dirigentes: [10, 12],
+      hora_da_enquete: 12,
+      relatorio: 12,
+    });
   });
 
   it("diz ao lado do botão que salvou", async () => {

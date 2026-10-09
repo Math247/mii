@@ -143,11 +143,13 @@ function FormularioDoDia({
     ativo: boolean;
     dirigentes: number[];
     hora_da_enquete: number;
+    relatorio: number | null;
   }) => Promise<boolean>;
 }) {
   const [ativo, setAtivo] = useState(dia.ativo);
   const [escolhidos, setEscolhidos] = useState<number[]>(dia.dirigentes);
   const [hora, setHora] = useState(dia.hora_da_enquete ?? 12);
+  const [relatorio, setRelatorio] = useState<number | null>(dia.relatorio ?? null);
   // O aviso mora ao lado do botão que o pediu: lá no alto da página, quem
   // salva o domingo não veria. Some quando o dia é editado de novo.
   const [salvo, setSalvo] = useState(false);
@@ -157,7 +159,18 @@ function FormularioDoDia({
   async function salvar(evento: FormEvent) {
     evento.preventDefault();
     setSalvo(false);
-    setSalvo(await aoSalvar({ ativo, dirigentes: escolhidos, hora_da_enquete: hora }));
+    setSalvo(
+      await aoSalvar({
+        ativo,
+        dirigentes: escolhidos,
+        hora_da_enquete: hora,
+        // A marca só vale com dois ou mais fixos, e só para um deles.
+        relatorio:
+          escolhidos.length > 1 && relatorio !== null && escolhidos.includes(relatorio)
+            ? relatorio
+            : null,
+      }),
+    );
   }
 
   return (
@@ -194,6 +207,38 @@ function FormularioDoDia({
           }
           apoio="Marcando mais de um, eles se alternam semana a semana."
         />
+      )}
+
+      {ativo && escolhidos.length > 1 && (
+        <>
+          <label className={campos.rotulo} htmlFor={`relatorio-${dia.dia_da_semana}`}>
+            Vai ao relatório ({nomeDoDia.toLowerCase()})
+          </label>
+          <select
+            id={`relatorio-${dia.dia_da_semana}`}
+            className={campos.campo}
+            value={relatorio !== null && escolhidos.includes(relatorio) ? relatorio : ""}
+            disabled={!podeAlterar}
+            onChange={(e) => {
+              setSalvo(false);
+              setRelatorio(e.target.value === "" ? null : Number(e.target.value));
+            }}
+            aria-describedby={`relatorio-${dia.dia_da_semana}-ajuda`}
+          >
+            <option value="">Perguntar ao fechar a semana</option>
+            {dirigentes
+              .filter((d) => escolhidos.includes(d.id))
+              .map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.nome}
+                </option>
+              ))}
+          </select>
+          <p id={`relatorio-${dia.dia_da_semana}-ajuda`} className={campos.apoio}>
+            No calendário e na mensagem de segunda vão os dois. No relatório do
+            território vai só este, e o Fechar a semana não pergunta quem dirigiu.
+          </p>
+        </>
       )}
 
       {ativo && (

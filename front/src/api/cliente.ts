@@ -733,6 +733,8 @@ export type DiaDoCampo = {
   dirigentes: number[];
   /** A hora (0 a 23) em que o Mii pergunta ao dirigente como foi o campo. */
   hora_da_enquete?: number;
+  /** Dos fixos, o que vai ao relatório quando há mais de um (nulo: ninguém). */
+  relatorio?: number | null;
 };
 
 export async function listarTerritorios(): Promise<Territorio[]> {
@@ -768,7 +770,12 @@ export async function listarDiasDoCampo(): Promise<DiaDoCampo[]> {
 
 export async function gravarDiaDoCampo(
   dia: number,
-  dados: { ativo: boolean; dirigentes: number[]; hora_da_enquete?: number },
+  dados: {
+    ativo: boolean;
+    dirigentes: number[];
+    hora_da_enquete?: number;
+    relatorio?: number | null;
+  },
 ): Promise<DiaDoCampo> {
   const resposta = await pedir(`/api/dias-do-campo/${dia}`, {
     method: "PUT",
