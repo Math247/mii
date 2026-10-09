@@ -136,8 +136,10 @@ export function App() {
   const ehAdministrador = estado.usuario.papel === PAPEL_ADMINISTRADOR;
   const dirige = estado.usuario.dirigente === true;
   const podeAlterar = ehAdministrador;
-  const podeAlterarOCampo =
-    ehAdministrador || estado.usuario.papel === PAPEL_TERRITORIO;
+  // O `territorio` vê e altera só o campo: a reunião e o cadastro das pessoas
+  // não existem para ele (o servidor os recusa, e aqui as rotas nem nascem).
+  const soCampo = estado.usuario.papel === PAPEL_TERRITORIO;
+  const podeAlterarOCampo = ehAdministrador || soCampo;
 
   return (
     <Routes>
@@ -147,6 +149,7 @@ export function App() {
             aoSair={encerrar}
             administrador={ehAdministrador}
             dirigente={dirige}
+            soCampo={soCampo}
           />
         }
       >
@@ -157,6 +160,7 @@ export function App() {
               nome={estado.usuario.nome}
               administrador={ehAdministrador}
               dirigente={dirige}
+              soCampo={soCampo}
             />
           }
         />
@@ -164,27 +168,34 @@ export function App() {
         {ehAdministrador && (
           <Route path="usuarios" element={<Usuarios podeAlterar />} />
         )}
-        <Route path="irmas" element={<Irmas podeAlterar={podeAlterar} />} />
-        <Route path="irmas/nova" element={<FormularioIrma />} />
-        <Route path="irmas/:id" element={<PaginaIrma podeAlterar={podeAlterar} />} />
-        <Route path="irmas/:id/editar" element={<FormularioIrma />} />
-        <Route
-          path="irmaos"
-          element={<Irmas podeAlterar={podeAlterar} grupo="irmao" />}
-        />
-        <Route path="irmaos/novo" element={<FormularioIrma grupo="irmao" />} />
-        <Route
-          path="irmaos/:id"
-          element={<PaginaIrma podeAlterar={podeAlterar} grupo="irmao" />}
-        />
-        <Route path="irmaos/:id/editar" element={<FormularioIrma grupo="irmao" />} />
-        <Route path="partes" element={<CadastroDePartes podeAlterar={podeAlterar} />} />
-        <Route path="partes/nova" element={<FormularioParte />} />
-        <Route path="partes/:id/editar" element={<FormularioParte />} />
-        <Route path="eventos" element={<Eventos podeAlterar={podeAlterar} />} />
-        <Route path="mes" element={<Mes />} />
+        {!soCampo && (
+          <>
+            <Route path="irmas" element={<Irmas podeAlterar={podeAlterar} />} />
+            <Route path="irmas/nova" element={<FormularioIrma />} />
+            <Route path="irmas/:id" element={<PaginaIrma podeAlterar={podeAlterar} />} />
+            <Route path="irmas/:id/editar" element={<FormularioIrma />} />
+            <Route
+              path="irmaos"
+              element={<Irmas podeAlterar={podeAlterar} grupo="irmao" />}
+            />
+            <Route path="irmaos/novo" element={<FormularioIrma grupo="irmao" />} />
+            <Route
+              path="irmaos/:id"
+              element={<PaginaIrma podeAlterar={podeAlterar} grupo="irmao" />}
+            />
+            <Route path="irmaos/:id/editar" element={<FormularioIrma grupo="irmao" />} />
+            <Route path="partes" element={<CadastroDePartes podeAlterar={podeAlterar} />} />
+            <Route path="partes/nova" element={<FormularioParte />} />
+            <Route path="partes/:id/editar" element={<FormularioParte />} />
+            <Route path="eventos" element={<Eventos podeAlterar={podeAlterar} />} />
+            <Route path="mes" element={<Mes />} />
+          </>
+        )}
         <Route path="foto/:destino" element={<VerFoto />} />
-        <Route path="territorio" element={<Campo podeAlterar={podeAlterarOCampo} />} />
+        <Route
+          path="territorio"
+          element={<Campo podeAlterar={podeAlterarOCampo} soCampo={soCampo} />}
+        />
         <Route
           path="territorio/relatorio"
           element={<RelatorioDoCampo podeAlterar={podeAlterarOCampo} />}
@@ -225,8 +236,13 @@ export function App() {
           path="territorio/mensagem"
           element={<Navigate to="/territorio" replace />}
         />
-        <Route path="semana" element={<RegistrarSemana podeAlterar={podeAlterar} />} />
-        <Route path="*" element={<NaoEncontrada />} />
+        {!soCampo && (
+          <Route path="semana" element={<RegistrarSemana podeAlterar={podeAlterar} />} />
+        )}
+        <Route
+          path="*"
+          element={soCampo ? <Navigate to="/territorio" replace /> : <NaoEncontrada />}
+        />
       </Route>
     </Routes>
   );

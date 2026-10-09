@@ -14,6 +14,8 @@ type Props = {
   campo: EstadoDoCampo | null;
   /** A semana foi marcada como visita em Eventos. */
   semanaDeVisita: boolean;
+  /** O papel `territorio`: não vê Irmãos, então o aviso não leva até lá. */
+  soCampo?: boolean;
 };
 
 /**
@@ -26,7 +28,13 @@ type Props = {
  * fechar depois do domingo e o motivo de ela não ter ligado (sem superintendente
  * marcado no cadastro, ou já encerrada).
  */
-export function SemanaDaVisita({ segunda, territorios, campo, semanaDeVisita }: Props) {
+export function SemanaDaVisita({
+  segunda,
+  territorios,
+  campo,
+  semanaDeVisita,
+  soCampo = false,
+}: Props) {
   if (campo === null) return null;
   const visita = campo.visita ?? null;
   const numeroDe = (id: number) => territorios.find((t) => t.id === id)?.numero ?? "?";
@@ -40,9 +48,15 @@ export function SemanaDaVisita({ segunda, territorios, campo, semanaDeVisita }: 
         {campo.superintendente === null ? (
           <p role="alert" className={telas.apoio}>
             Esta semana tem a visita do superintendente (cadastrada em Eventos), mas
-            nenhum irmão está marcado como superintendente de circuito. Marque no
-            cadastro, editando o irmão em <Link to="/irmaos">Irmãos</Link>: a visita
-            liga sozinha depois.
+            nenhum irmão está marcado como superintendente de circuito.{" "}
+            {soCampo ? (
+              "Peça ao administrador para marcar no cadastro do irmão: a visita liga sozinha depois."
+            ) : (
+              <>
+                Marque no cadastro, editando o irmão em <Link to="/irmaos">Irmãos</Link>
+                : a visita liga sozinha depois.
+              </>
+            )}
           </p>
         ) : hojeLocal() < segunda ? (
           <p className={telas.apoio}>

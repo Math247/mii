@@ -10,6 +10,7 @@ type Secao = {
   atalhos: Atalho[];
   soAdministrador?: boolean;
   soDirigente?: boolean;
+  daReuniao?: boolean;
 };
 
 /**
@@ -33,6 +34,7 @@ const SECOES: Secao[] = [
   {
     id: "reuniao",
     titulo: "Reunião",
+    daReuniao: true,
     atalhos: [
       {
         para: "/semana",
@@ -92,18 +94,24 @@ export function Inicio({
   nome,
   administrador = false,
   dirigente = false,
+  soCampo = false,
 }: {
   nome: string;
   administrador?: boolean;
   /** A pessoa da conta dirige o campo: "Meu campo" vem primeiro. */
   dirigente?: boolean;
+  /** O papel `territorio`: sem a reunião. */
+  soCampo?: boolean;
 }) {
   return (
     <>
       <Cabecalho titulo={`Olá, ${nome}.`} aba="Início" />
 
       {SECOES.filter(
-        (s) => (administrador || !s.soAdministrador) && (dirigente || !s.soDirigente),
+        (s) =>
+          (administrador || !s.soAdministrador) &&
+          (dirigente || !s.soDirigente) &&
+          !(soCampo && s.daReuniao),
       ).map((secao) => (
         <section key={secao.id} className={estilo.secao} aria-labelledby={secao.id}>
           <h2 id={secao.id} className={estilo.tituloDaSecao}>

@@ -21,6 +21,7 @@ from app.banco import conexao
 from app.dependencias import (
     exigir_administrador,
     exigir_escrita_do_territorio,
+    leitura_do_campo,
     qualquer_sessao,
     usuario_atual,
 )
@@ -290,7 +291,7 @@ def _rotas(rotas: list[Any]) -> Iterator[APIRoute]:
 
 def test_a_lista_exata_do_que_o_dirigente_alcanca() -> None:
     """O dirigente passa só pelas rotas que pedem `qualquer_sessao` sem pedir
-    também `usuario_atual` (ou um papel que grava).
+    também `leitura_do_campo`, `usuario_atual` (ou um papel que grava).
 
     Abrir uma rota para ele é trocar a dependência, e esta lista muda junto, de
     propósito. As rotas públicas (login, aceitar convite) não pedem sessão
@@ -304,7 +305,12 @@ def test_a_lista_exata_do_que_o_dirigente_alcanca() -> None:
             todas.extend(chamadas(sub))
         return todas
 
-    fechadas = {usuario_atual, exigir_administrador, exigir_escrita_do_territorio}
+    fechadas = {
+        leitura_do_campo,
+        usuario_atual,
+        exigir_administrador,
+        exigir_escrita_do_territorio,
+    }
     do_dirigente = set()
     sem_sessao = set()
     com_sessao = 0

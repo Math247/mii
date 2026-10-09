@@ -24,8 +24,8 @@ from .dependencias import (
     PAPEL_DIRIGENTE,
     ExigeCsrf,
     ExigeEscritaDoTerritorio,
+    LeituraDoCampo,
     QualquerSessao,
-    UsuarioAtual,
 )
 from .respostas import recusa
 
@@ -47,7 +47,7 @@ class FotosExistentes(BaseModel):
 
 
 @roteador.get("/fotos-dos-territorios", dependencies=_json)
-def existentes(_: UsuarioAtual) -> FotosExistentes:
+def existentes(_: LeituraDoCampo) -> FotosExistentes:
     geral, ids = fotos.quais_existem()
     return FotosExistentes(geral=geral, territorios=ids)
 
@@ -143,7 +143,7 @@ def tirar(territorio_id: Id, _: ExigeEscritaDoTerritorio, __: ExigeCsrf) -> None
 
 
 @roteador.get("/mapa-dos-territorios")
-def ver_mapa(_: UsuarioAtual) -> Response:
+def ver_mapa(_: LeituraDoCampo) -> Response:
     return _entregar(None)
 
 
