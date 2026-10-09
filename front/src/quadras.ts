@@ -40,7 +40,7 @@ function juntar(letras: string[]): string {
 }
 
 /**
- * O resumo de "Até onde foi feito": "Em parte: A · Pendentes: B e C", ou
+ * O resumo de "Até onde foi feito": "Quadra A em parte · Quadras B e C pendentes", ou
  * "Todas as quadras feitas". Vazio quando não há o que dizer: não se sabe
  * quantas quadras o território tem, ou ele tem uma só e nada foi feito dela.
  */
@@ -59,10 +59,12 @@ export function resumoDasQuadras(
   if (parte.length === 0 && pendentes.length === quadras) {
     return quadras === 1 ? null : "Nenhuma quadra feita";
   }
+  const quadra = (alvo: string[], estado: string) =>
+    `${alvo.length === 1 ? "Quadra" : "Quadras"} ${juntar(alvo)} ${estado}`;
   return [
-    parte.length > 0 ? `Em parte: ${juntar(parte)}` : null,
+    parte.length > 0 ? quadra(parte, "em parte") : null,
     pendentes.length > 0
-      ? `${pendentes.length === 1 ? "Pendente" : "Pendentes"}: ${juntar(pendentes)}`
+      ? quadra(pendentes, pendentes.length === 1 ? "pendente" : "pendentes")
       : null,
   ]
     .filter((x): x is string => x !== null)

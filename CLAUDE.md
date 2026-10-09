@@ -552,7 +552,7 @@ sequência)*
 
 27. [x] A enquete do campo e as quadras (ADR 0020, 09/10/2026): o território tem
         quadras (`territorio.quadras`, 1 = A, 2 = A e B…), e "Até onde foi feito" mostra
-        `Em parte: A · Pendentes: B e C`. Na hora cadastrada em cada dia de campo
+        `Quadra A em parte · Quadras B e C pendentes`. Na hora cadastrada em cada dia de campo
         (`dia_do_campo.hora_da_enquete`, padrão 12h), o dirigente do dia recebe um Web
         Push (`python -m app.avisos enquete`, `scripts/avisar-enquete.sh`, timer de hora em
         hora) e responde em Meu campo: terminou, continua (quadras feitas, em parte ou

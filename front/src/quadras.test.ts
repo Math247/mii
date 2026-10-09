@@ -3,14 +3,16 @@ import { estadosDasQuadras, listasDeEstados, resumoDasQuadras } from "./quadras"
 
 describe("o resumo das quadras", () => {
   it("diz as pendentes, no plural e no singular", () => {
-    expect(resumoDasQuadras(3, [0], [])).toBe("Pendentes: B e C");
-    expect(resumoDasQuadras(3, [0, 1], [])).toBe("Pendente: C");
-    expect(resumoDasQuadras(4, [0], [])).toBe("Pendentes: B, C e D");
+    expect(resumoDasQuadras(3, [0], [])).toBe("Quadras B e C pendentes");
+    expect(resumoDasQuadras(3, [0, 1], [])).toBe("Quadra C pendente");
+    expect(resumoDasQuadras(4, [0], [])).toBe("Quadras B, C e D pendentes");
   });
 
   it("separa o que foi feito em parte", () => {
-    expect(resumoDasQuadras(3, [], [0])).toBe("Em parte: A · Pendentes: B e C");
-    expect(resumoDasQuadras(3, [1], [0, 2])).toBe("Em parte: A e C");
+    expect(resumoDasQuadras(3, [], [0])).toBe(
+      "Quadra A em parte · Quadras B e C pendentes",
+    );
+    expect(resumoDasQuadras(3, [1], [0, 2])).toBe("Quadras A e C em parte");
   });
 
   it("diz quando tudo foi feito e quando nada foi", () => {
@@ -22,7 +24,7 @@ describe("o resumo das quadras", () => {
     // Não se sabe as quadras (dado antigo), ou tem uma só e nada foi feito.
     expect(resumoDasQuadras(undefined, [0], [])).toBeNull();
     expect(resumoDasQuadras(1, [], [])).toBeNull();
-    expect(resumoDasQuadras(1, [], [0])).toBe("Em parte: A");
+    expect(resumoDasQuadras(1, [], [0])).toBe("Quadra A em parte");
     expect(resumoDasQuadras(1, [0], [])).toBe("Todas as quadras feitas");
   });
 });
