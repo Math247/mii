@@ -133,7 +133,10 @@ export function FecharASemana({
     [somarDias(segunda, a.dia_da_semana - 1), a.inicio].sort()[1] ?? a.inicio;
   const fixosDe = (a: Atribuicao) =>
     dias.find((d) => d.dia_da_semana === a.dia_da_semana)?.dirigentes ?? [];
-  /** Quem dirigiu, sem perguntar: a visita, a atribuição, a escala, um único fixo. */
+  /** Dos fixos do dia, o que o cadastro manda para o relatório (se houver). */
+  const relatorioDe = (a: Atribuicao) =>
+    dias.find((d) => d.dia_da_semana === a.dia_da_semana)?.relatorio ?? undefined;
+  /** Quem dirigiu, sem perguntar: a visita, a atribuição, a escala, o do relatório, um único fixo. */
   const quemDirigiu = (a: Atribuicao): number | undefined => {
     if (modoVisita && superintendente !== undefined) return superintendente;
     const daData = daEscala(
@@ -142,7 +145,12 @@ export function FecharASemana({
       a.posicao,
     )?.dirigente_id;
     const fixos = fixosDe(a);
-    return a.dirigente_id ?? daData ?? (fixos.length === 1 ? fixos[0] : undefined);
+    return (
+      a.dirigente_id ??
+      daData ??
+      relatorioDe(a) ??
+      (fixos.length === 1 ? fixos[0] : undefined)
+    );
   };
   /** O que o dirigente respondeu na enquete nesta semana, do mais antigo ao mais novo. */
   const relatosDe = (a: Atribuicao) =>

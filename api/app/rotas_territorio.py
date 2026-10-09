@@ -130,6 +130,8 @@ class DiaResposta(BaseModel):
     dirigentes: list[int]
     preferencias: list[int]
     hora_da_enquete: int
+    # O fixo que vai ao relatório quando há mais de um.
+    relatorio: int | None
 
 
 class DadosDoDia(BaseModel):
@@ -139,6 +141,7 @@ class DadosDoDia(BaseModel):
         default=territorios.HORA_PADRAO_DA_ENQUETE, ge=0, le=23
     )
     dirigentes: list[int] = Field(default_factory=list, max_length=10)
+    relatorio: int | None = None
     preferencias: list[int] = Field(default_factory=list, max_length=100)
 
 
@@ -151,6 +154,7 @@ def listar_dias(_: LeituraDoCampo) -> list[DiaResposta]:
             dirigentes=d.dirigentes,
             preferencias=d.preferencias,
             hora_da_enquete=d.hora_da_enquete,
+            relatorio=d.relatorio,
         )
         for d in territorios.listar_dias()
     ]
@@ -169,6 +173,7 @@ def gravar_dia(
             dados.dirigentes,
             dados.preferencias,
             dados.hora_da_enquete,
+            dados.relatorio,
         )
     except territorios.NaoEDirigente as erro:
         raise recusa("nao_e_dirigente") from erro
@@ -180,6 +185,7 @@ def gravar_dia(
         dirigentes=d.dirigentes,
         preferencias=d.preferencias,
         hora_da_enquete=d.hora_da_enquete,
+        relatorio=d.relatorio,
     )
 
 

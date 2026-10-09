@@ -81,6 +81,9 @@ class Dia:
     # A hora (0 a 23, em São Paulo) em que o Mii pergunta ao dirigente do dia
     # como foi o campo.
     hora_da_enquete: int = 12
+    # Dos fixos, o que vai ao relatório quando há mais de um (o Fechar a semana
+    # não precisa perguntar). `None` quando ninguém foi marcado.
+    relatorio: int | None = None
 
 
 def _territorio(linha: tuple[object, ...]) -> Territorio:
@@ -155,12 +158,15 @@ def listar_dias() -> list[Dia]:
         ativos = {int(f[0]): bool(f[1]) for f in linhas_dos_dias}
         horas = {int(f[0]): int(f[2]) for f in linhas_dos_dias}
         cursor.execute(
-            "SELECT dia_da_semana, pessoa_id FROM dirigente_do_dia"
-            " ORDER BY dia_da_semana, pessoa_id"
+            "SELECT dia_da_semana, pessoa_id, vai_ao_relatorio"
+            " FROM dirigente_do_dia ORDER BY dia_da_semana, pessoa_id"
         )
         dirigentes: dict[int, list[int]] = {}
-        for dia, pessoa_id in cursor.fetchall():
+        relatorios: dict[int, int] = {}
+        for dia, pessoa_id, no_relatorio in cursor.fetchall():
             dirigentes.setdefault(int(dia), []).append(int(pessoa_id))
+            if no_relatorio:
+                relatorios[int(dia)] = int(pessoa_id)
         cursor.execute(
             "SELECT dia_da_semana, territorio_id FROM preferencia_do_dia"
             " ORDER BY dia_da_semana, posicao"
@@ -176,6 +182,7 @@ def listar_dias() -> list[Dia]:
             dirigentes.get(dia, []),
             preferencias.get(dia, []),
             horas.get(dia, HORA_PADRAO_DA_ENQUETE),
+            relatorios.get(dia),
         )
         for dia in DIAS_DO_CAMPO
     ]
@@ -187,13 +194,19 @@ def gravar_dia(
     dirigentes: Sequence[int],
     preferencias: Sequence[int],
     hora_da_enquete: int = HORA_PADRAO_DA_ENQUETE,
+    relatorio: int | None = None,
 ) -> Dia:
     """Liga ou desliga o dia e troca os dirigentes e a preferência, de uma vez.
 
     Mais de um dirigente num dia é normal (dois que se alternam a cada
     semana). Quem dirige em cada semana é decisão de quem monta o campo; aqui só
-    se diz quem dirige.
+    se diz quem dirige, e qual deles vai ao relatório. Essa marca só faz sentido
+    com dois ou mais fixos: com um só, o relatório já sabe quem é.
     """
+    if relatorio is not None and relatorio not in dirigentes:
+        raise NaoEDirigente
+    if len(dirigentes) < 2:
+        relatorio = None
     if len(set(preferencias)) != len(preferencias):
         raise TerritorioInvalido
     if len(set(dirigentes)) != len(dirigentes):
@@ -228,9 +241,9 @@ def gravar_dia(
         cursor.execute("DELETE FROM dirigente_do_dia WHERE dia_da_semana = %s", (dia,))
         for pessoa_id in dirigentes:
             cursor.execute(
-                "INSERT INTO dirigente_do_dia (dia_da_semana, pessoa_id)"
-                " VALUES (%s, %s)",
-                (dia, pessoa_id),
+                "INSERT INTO dirigente_do_dia"
+                " (dia_da_semana, pessoa_id, vai_ao_relatorio) VALUES (%s, %s, %s)",
+                (dia, pessoa_id, pessoa_id == relatorio),
             )
         cursor.execute(
             "DELETE FROM preferencia_do_dia WHERE dia_da_semana = %s", (dia,)
@@ -241,7 +254,9 @@ def gravar_dia(
                 " VALUES (%s, %s, %s)",
                 (dia, posicao, territorio_id),
             )
-    return Dia(dia, ativo, list(dirigentes), list(preferencias), hora_da_enquete)
+    return Dia(
+        dia, ativo, list(dirigentes), list(preferencias), hora_da_enquete, relatorio
+    )
 
 
 def _saidas(

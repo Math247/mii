@@ -278,3 +278,44 @@ def test_dois_dirigentes_no_mesmo_dia_e_sem_repetir(
     assert repetido.status_code == 422
     with conexao() as conn, conn.cursor() as cursor:
         cursor.execute("DELETE FROM dirigente_do_dia WHERE pessoa_id = %s", (outro,))
+
+
+def test_o_dirigente_do_relatorio_e_um_dos_fixos_e_so_um(
+    cliente: TestClient, irmao: int, criadas: list[int]
+) -> None:
+    outro = _irmao(cliente, criadas, nome="Irmão Dirigente Tres", dirigente=True)
+    fora = _irmao(cliente, criadas, nome="Irmão Dirigente Quatro", dirigente=True)
+
+    def dia2() -> dict[str, Any]:
+        lista = cliente.get("/api/dias-do-campo").json()
+        return next(d for d in lista if d["dia_da_semana"] == 2)
+
+    def gravar(**corpo: Any) -> Any:
+        return cliente.put(
+            "/api/dias-do-campo/2",
+            json={"preferencias": []} | corpo,
+            headers=_csrf(cliente),
+        )
+
+    try:
+        r = gravar(dirigentes=[irmao, outro], relatorio=outro)
+        assert r.status_code == 200
+        assert r.json()["relatorio"] == outro
+        assert dia2()["relatorio"] == outro
+        # Trocar a marca move: não ficam dois no relatório.
+        assert gravar(dirigentes=[irmao, outro], relatorio=irmao).status_code == 200
+        assert dia2()["relatorio"] == irmao
+        # Quem não é fixo do dia não pode ir ao relatório.
+        assert gravar(dirigentes=[irmao, outro], relatorio=fora).status_code == 422
+        assert dia2()["relatorio"] == irmao
+        # Com um fixo só a marca não faz sentido, e some.
+        assert gravar(dirigentes=[irmao], relatorio=irmao).json()["relatorio"] is None
+        # Sem a marca no pedido, ninguém vai ao relatório.
+        gravar(dirigentes=[irmao, outro], relatorio=outro)
+        assert gravar(dirigentes=[irmao, outro]).json()["relatorio"] is None
+    finally:
+        with conexao() as conn, conn.cursor() as cursor:
+            cursor.execute(
+                "DELETE FROM dirigente_do_dia WHERE pessoa_id = ANY(%s)",
+                ([outro, fora],),
+            )
