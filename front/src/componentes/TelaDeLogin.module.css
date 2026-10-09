@@ -144,6 +144,18 @@
 }
 
 /*
+ * O mesmo botão, quando é um link ("Ir para o login"): o <a> é inline e herda
+ * o sublinhado, então precisa virar flex para centrar o texto na altura do
+ * controle, como o <button> faz sozinho.
+ */
+a.primario {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+}
+
+/*
  * Durante o envio o botão muda de aparência mas **continua clicável e
  * focável**.
  *
