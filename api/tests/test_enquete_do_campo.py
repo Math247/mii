@@ -370,11 +370,12 @@ def test_a_enquete_sai_na_hora_ou_nas_duas_seguintes(
     monkeypatch.setattr(avisos, "ligado", lambda: True)
     monkeypatch.setattr(avisos, "abrir_pool", lambda: None)
     monkeypatch.setattr(avisos, "fechar_pool", lambda: None)
-    monkeypatch.setattr(
-        avisos,
-        "enquete",
-        lambda dia, hora: (chamadas.append(hora), avisos.Resultado(0, 0, 0))[1],
-    )
+
+    def enquete(dia: datetime.date, hora: int) -> avisos.Resultado:
+        chamadas.append(hora)
+        return avisos.Resultado(0, 0, 0)
+
+    monkeypatch.setattr(avisos, "enquete", enquete)
     agora = datetime.datetime(2097, 3, 6, 13, 5, tzinfo=meu_campo.FUSO)
     monkeypatch.setattr(avisos, "_agora", lambda: agora)
     assert avisos.main(["enquete"]) == 0
