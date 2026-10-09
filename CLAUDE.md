@@ -149,11 +149,13 @@ cookie, CSRF e rate limit, não configurar uma dependência que faça isso
 escondido. Não substitua por uma biblioteca sem combinar antes.
 
 Papéis dos usuários, desde 07/10/2026: `administrador` (altera tudo),
-`territorio` (altera só o campo e apenas vê a reunião: os irmãos que cuidam
-do território) e `consulta` (só vê). A trava é por papel, em duas
+`territorio` (vê e altera só o campo, sem acesso à reunião, desde 09/10/2026,
+ADR 0021: os irmãos que cuidam do território) e `consulta` (só vê). A trava é por papel, em duas
 dependências do servidor (`ExigeAdministrador` e `ExigeEscritaDoTerritorio`),
 e um teste estrutural lista exatamente as rotas que o `territorio` altera,
-então abrir uma permissão é um ato consciente. A marca de dirigente no
+então abrir uma permissão é um ato consciente. A leitura tem a mesma trava
+invertida do dirigente: `usuario_atual` recusa o `territorio`, e só as rotas do
+campo usam `leitura_do_campo`, que o aceita. A marca de dirigente no
 cadastro do irmão continua só do administrador (decisão do dono). Limitar
 por tela dentro de um papel seria a próxima camada.
 
@@ -561,6 +563,15 @@ sequência)*
         administrador, que corrige em "Até onde foi feito". O Fechar a semana abre com a
         resposta escolhida e quem decide é o administrador. A foto do território também
         aparece em Meu campo
+
+Ajuste de 09/10/2026, depois da enquete (ADR 0021): **a semana fechada não se
+altera** (toda escrita com data recusa `semana_fechada`; só o Relatório e a nota
+seguem livres, e não há "reabrir"); **o fixo que vai ao relatório** é escolhido em
+Dias de campo (`dirigente_do_dia.vai_ao_relatorio`) e o Fechar a semana deixa de
+perguntar quem dirigiu; **a casa que é a única saída do dia** é uma marca na saída
+(`saida_de_campo.unica_do_dia`) que derruba as outras posições na leitura, sem
+gravar `lugar_sem_saida`; e a lista de territórios diz "Quadra: A" também com uma
+quadra só.
 
 **No radar** *(pedidos do dono, sem fase definida)*
 
