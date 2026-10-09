@@ -45,6 +45,14 @@ class SaidaInvalida(Exception):
     """A saída não existe, ou está fora de uso."""
 
 
+class SemanaFechada(Exception):
+    """A data é de uma semana que o dono já fechou: ela não se altera mais.
+
+    Só o Relatório (corrigir e apagar um feito) ainda mexe nela. Um tratador
+    único em `main.py` a transforma em 422 `semana_fechada`.
+    """
+
+
 class TrocaPendente(Exception):
     """O território era de outro dirigente, e quem o fez deixou o seu pendente.
 
@@ -586,6 +594,14 @@ def _abrir_ja_terminada(
     return int(linha[0])
 
 
+def conferir_semana_aberta(cursor: psycopg.Cursor[Any], data: datetime.date) -> None:
+    """Recusa a escrita com data numa semana já fechada (`SemanaFechada`)."""
+    segunda = data - datetime.timedelta(days=data.isoweekday() - 1)
+    cursor.execute("SELECT 1 FROM semana_fechada WHERE segunda = %s", (segunda,))
+    if cursor.fetchone() is not None:
+        raise SemanaFechada
+
+
 def registrar_feito(
     territorio_id: int,
     data: datetime.date,
@@ -623,6 +639,7 @@ def registrar_feito(
     dia = data.isoweekday()
     resultado = ResultadoDoFeito()
     with conexao() as conn, conn.cursor() as cursor:
+        conferir_semana_aberta(cursor, data)
         _conferir_territorio(cursor, territorio_id)
         _conferir_dirigente(cursor, dirigente_id)
         posicao_da_saida: int | None = None
@@ -829,6 +846,7 @@ def atribuir(
         raise ValueError("no_lugar_de e acrescentar não valem juntos")
     resultado = ResultadoDaAtribuicao()
     with conexao() as conn, conn.cursor() as cursor:
+        conferir_semana_aberta(cursor, data)
         saida = _saida(cursor, saida_id)
         _conferir_territorio(cursor, territorio_id)
         lugar = (saida.dia_da_semana, saida.posicao)
@@ -881,6 +899,7 @@ def marcar_sem_saida(data: datetime.date, posicao: int) -> None:
     saída ativa no dia da semana da data, senão `SaidaInvalida`.
     """
     with conexao() as conn, conn.cursor() as cursor:
+        conferir_semana_aberta(cursor, data)
         cursor.execute(
             "SELECT 1 FROM saida_de_campo"
             " WHERE dia_da_semana = %s AND posicao = %s AND ativa",
@@ -898,6 +917,7 @@ def marcar_sem_saida(data: datetime.date, posicao: int) -> None:
 def desmarcar_sem_saida(data: datetime.date, posicao: int) -> None:
     """Tira a marca: a saída volta a acontecer naquela semana."""
     with conexao() as conn, conn.cursor() as cursor:
+        conferir_semana_aberta(cursor, data)
         cursor.execute(
             "DELETE FROM lugar_sem_saida WHERE data = %s AND posicao = %s",
             (data, posicao),
@@ -912,6 +932,7 @@ def liberar(atribuicao_id: int, data: datetime.date) -> None:
     que sobrou: a fila não muda, porque o território não foi feito.
     """
     with conexao() as conn, conn.cursor() as cursor:
+        conferir_semana_aberta(cursor, data)
         cursor.execute(
             "SELECT 1 FROM atribuicao WHERE id = %s AND fim IS NULL AND NOT pausada"
             " FOR UPDATE",

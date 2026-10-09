@@ -217,7 +217,9 @@ function FormularioDoDia({
           <select
             id={`relatorio-${dia.dia_da_semana}`}
             className={campos.campo}
-            value={relatorio !== null && escolhidos.includes(relatorio) ? relatorio : ""}
+            value={
+              relatorio !== null && escolhidos.includes(relatorio) ? relatorio : ""
+            }
             disabled={!podeAlterar}
             onChange={(e) => {
               setSalvo(false);

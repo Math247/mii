@@ -314,6 +314,7 @@ export function Campo({
         escalaPronta={pronta}
         semanaDeVisita={semanaDeVisita}
         podeAlterar={podeAlterar}
+        semanaFechada={semanaFechada}
         recarregar={carregar}
         anunciar={(m) => {
           setErro(null);
@@ -322,7 +323,7 @@ export function Campo({
         falhar={setErro}
       />
 
-      {podeAlterar && (
+      {podeAlterar && !semanaFechada && (
         <FecharASemana
           segunda={segunda}
           territorios={territorios}

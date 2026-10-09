@@ -273,7 +273,9 @@ describe("o papel de território", () => {
     await abrirEm("/semana");
 
     // O Campo é o que abre: a reunião não tem tela para ele.
-    expect(await screen.findByRole("heading", { level: 1, name: "Território" })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Território" }),
+    ).toBeInTheDocument();
   });
 
   it("o administrador altera os dois lados", async () => {

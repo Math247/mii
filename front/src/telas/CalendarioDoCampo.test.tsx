@@ -16,6 +16,7 @@ type Escala = {
 type Pedido = { metodo: string; caminho: string; corpo?: Record<string, unknown> };
 
 let escala: Escala[];
+let fechadas: string[];
 let semSaida: { data: string; posicao: number; pela_casa?: number }[];
 let visita: { inicio: string } | null;
 let semanasDeVisita: string[];
@@ -35,6 +36,7 @@ const saida = (id: number, dia: number, posicao: number, nome: string) => ({
 beforeEach(() => {
   escala = [];
   semSaida = [];
+  fechadas = [];
   visita = null;
   semanasDeVisita = [];
   superintendente = null;
@@ -87,6 +89,7 @@ beforeEach(() => {
           fila: [],
           sem_saida: semSaida,
           pausadas: [],
+          semanas_fechadas: fechadas,
         });
       if (caminho.startsWith("/api/campo/escala?"))
         return json({
@@ -305,7 +308,19 @@ describe("o calendário do campo", () => {
     expect(caixa).toBeDisabled();
     expect(screen.getByText(/\(com a casa Casa Sadi\)/)).toBeInTheDocument();
     // A saída da própria casa continua acontecendo.
-    expect(screen.getByLabelText("Sem saída em domingo 2 11/10/2026")).not.toBeChecked();
+    expect(
+      screen.getByLabelText("Sem saída em domingo 2 11/10/2026"),
+    ).not.toBeChecked();
+  });
+
+  it("a semana fechada não deixa mudar quem dirige, a casa nem o sem saída", async () => {
+    fechadas = ["2026-10-05"];
+    abrir();
+    // 06/10 é terça da semana fechada; 11/10 é o domingo dela.
+    const quem = await screen.findByLabelText("Quem dirige: terça 06/10/2026");
+    await waitFor(() => expect(quem).toBeDisabled());
+    expect(screen.getByLabelText("Casa: domingo 2 11/10/2026")).toBeDisabled();
+    expect(screen.getByLabelText("Sem saída em domingo 2 11/10/2026")).toBeDisabled();
   });
 
   it("mostra os territórios que a saída tem naquela data", async () => {

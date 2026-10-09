@@ -18,6 +18,7 @@ from .banco import conexao
 from .campo import (
     SaidaInvalida,
     _conferir_dirigente,
+    conferir_semana_aberta,
     junto_com_as_marcadas,
     sem_saida_pela_casa,
 )
@@ -147,6 +148,7 @@ def gravar(
     pela mesma conferência do "Terminou" (`NaoEDirigente`).
     """
     with conexao() as conn, conn.cursor() as cursor:
+        conferir_semana_aberta(cursor, data)
         _conferir_lugar(cursor, data, posicao)
         if saida_id is not None:
             cursor.execute(
@@ -175,6 +177,7 @@ def gravar(
 
 def apagar(data: datetime.date, posicao: int) -> None:
     with conexao() as conn, conn.cursor() as cursor:
+        conferir_semana_aberta(cursor, data)
         cursor.execute(
             "DELETE FROM escala_do_campo WHERE data = %s AND posicao = %s",
             (data, posicao),

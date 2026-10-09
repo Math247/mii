@@ -4,6 +4,7 @@ import {
   buscarEscala,
   type CalendarioDoCampo as Calendario,
   desmarcarSemSaida,
+  FalhaNaApi,
   gravarEscala,
   marcarSemSaida,
 } from "../api/cliente";
@@ -73,8 +74,12 @@ export function CalendarioDoCampo({ podeAlterar }: { podeAlterar: boolean }) {
     try {
       await acao();
       await carregar();
-    } catch {
-      setErro(falha);
+    } catch (erro) {
+      setErro(
+        erro instanceof FalhaNaApi && erro.detalhe === "semana_fechada"
+          ? "Esta semana já foi fechada e não se altera mais."
+          : falha,
+      );
     } finally {
       setOcupado(false);
     }
@@ -231,7 +236,11 @@ export function CalendarioDoCampo({ podeAlterar }: { podeAlterar: boolean }) {
                         const doLugar = calendario.territorios.filter(
                           (t) => t.data === data && t.posicao === l.posicao,
                         );
-                        const travado = !podeAlterar || ocupado || naVisita;
+                        // A semana fechada não se altera: nada do que tem data nela.
+                        const fechada = (campo?.semanas_fechadas ?? []).includes(
+                          segundaDaSemana(data),
+                        );
+                        const travado = !podeAlterar || ocupado || naVisita || fechada;
                         return (
                           <fieldset key={l.posicao} className={estilo.lugar}>
                             {lugares.length > 1 && (
@@ -289,7 +298,7 @@ export function CalendarioDoCampo({ podeAlterar }: { podeAlterar: boolean }) {
                                   id={`casa-${data}-${l.posicao}`}
                                   className={campos.campo}
                                   value={escalado?.saida_id ?? ""}
-                                  disabled={!podeAlterar || ocupado || semSaida}
+                                  disabled={travado || semSaida}
                                   onChange={(e) => aoMudarCasa(data, l, e.target.value)}
                                 >
                                   <option value="">Sem casa escolhida</option>
@@ -305,7 +314,12 @@ export function CalendarioDoCampo({ podeAlterar }: { podeAlterar: boolean }) {
                               <input
                                 type="checkbox"
                                 checked={semSaida}
-                                disabled={!podeAlterar || ocupado || pelaCasa !== null}
+                                disabled={
+                                  !podeAlterar ||
+                                  ocupado ||
+                                  fechada ||
+                                  pelaCasa !== null
+                                }
                                 onChange={() => aoMudarSemSaida(data, l, semSaida)}
                               />
                               Sem saída

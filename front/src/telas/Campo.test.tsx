@@ -1814,6 +1814,25 @@ describe("o aviso de semana já fechada", () => {
     );
   });
 
+  it("na semana fechada não há como salvar, preencher nem fechar de novo", async () => {
+    fechadas = ["2026-10-05"];
+    abrir();
+    await screen.findByText("Esta semana já foi fechada.");
+
+    expect(screen.queryByRole("button", { name: "Salvar semana" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Preencher" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Fechar a semana" })).toBeNull();
+  });
+
+  it("a semana aberta continua com os três (o controle do teste de cima)", async () => {
+    abrir();
+    await screen.findByText("Semana do campo");
+
+    expect(
+      await screen.findByRole("heading", { name: "Fechar a semana" }),
+    ).toBeVisible();
+  });
+
   it("uma semana ainda aberta não traz o aviso", async () => {
     abrir();
     await screen.findByText("Semana do campo");

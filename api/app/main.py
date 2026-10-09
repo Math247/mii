@@ -19,8 +19,9 @@ from psycopg_pool import PoolTimeout
 
 from .banco import abrir_pool, fechar_pool, versao_do_banco
 from .cabecalhos import instalar_cabecalhos
+from .campo import SemanaFechada
 from .config import config
-from .respostas import sobrecarregado
+from .respostas import recusa, sobrecarregado
 from .rotas_ausencias import roteador as roteador_ausencias
 from .rotas_avisos import roteador as roteador_avisos
 from .rotas_campo import roteador as roteador_campo
@@ -224,6 +225,22 @@ async def pool_esgotado(pedido: Request, _: PoolTimeout) -> JSONResponse:
     """
     registro.warning("pool de conexões esgotado: %s %s", pedido.method, pedido.url.path)
     resposta = sobrecarregado()
+    return JSONResponse(
+        status_code=resposta.status_code,
+        content={"detail": resposta.detail},
+        headers=resposta.headers,
+    )
+
+
+@app.exception_handler(SemanaFechada)
+async def semana_fechada(_: Request, __: SemanaFechada) -> JSONResponse:
+    """A escrita com data numa semana que o dono já fechou.
+
+    Um tratador só, e não um `try` em cada rota do campo: a rota nova que
+    esquecesse dele devolveria `500`. Fechar a semana é decisão do dono, e o
+    Mii a respeita em todo lugar que grava com data (só o Relatório corrige).
+    """
+    resposta = recusa("semana_fechada")
     return JSONResponse(
         status_code=resposta.status_code,
         content={"detail": resposta.detail},

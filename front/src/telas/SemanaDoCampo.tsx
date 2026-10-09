@@ -51,6 +51,8 @@ type Props = {
   /** A escala da semana: quem dirige e a casa de cada lugar (Calendário). */
   escala: DaEscala[];
   podeAlterar: boolean;
+  /** A semana já foi fechada: nada com data nela se altera (só a nota, que não tem data). */
+  semanaFechada?: boolean;
   /** Recarrega o campo depois de gravar. */
   recarregar: () => Promise<void>;
   anunciar: (mensagem: string) => void;
@@ -108,6 +110,7 @@ export function SemanaDoCampo({
   campo,
   escala,
   podeAlterar,
+  semanaFechada = false,
   recarregar,
   anunciar,
   falhar,
@@ -115,6 +118,8 @@ export function SemanaDoCampo({
   escalaPronta = true,
   semanaDeVisita = false,
 }: Props) {
+  // Na semana fechada só a nota se edita: o resto tem data, e ela não se altera mais.
+  const edita = podeAlterar && !semanaFechada;
   const [rascunhos, setRascunhos] = useState<Record<string, Rascunho>>({});
   // Quantos territórios cada lugar leva, quando o dono mexeu (por chave do lugar).
   const [quantos, setQuantos] = useState<Record<string, number>>({});
@@ -437,10 +442,10 @@ export function SemanaDoCampo({
         O território é da saída: quem dirigir nela fica com o território até terminar.
         Quem dirige, a casa do domingo e a saída que não acontece se dizem no{" "}
         <Link to="/territorio/calendario">Calendário</Link>.
-        {podeAlterar &&
+        {edita &&
           !modoVisita &&
           " Preencher propõe território só para as vagas vazias; nada é gravado até Salvar semana."}
-        {podeAlterar &&
+        {edita &&
           modoVisita &&
           " Na semana da visita você escolhe os territórios à mão, em quantos quiser, e o dirigente é o superintendente; nada é gravado até Salvar semana."}
       </p>
@@ -504,7 +509,7 @@ export function SemanaDoCampo({
                     <p className={telas.apoio}>Saída: {saida.nome}</p>
                   )}
 
-                  {podeAlterar && !marcado && perguntaQuantos(l) && (
+                  {edita && !marcado && perguntaQuantos(l) && (
                     <div>
                       <label
                         className={campos.rotulo}
@@ -539,7 +544,7 @@ export function SemanaDoCampo({
                         : `Território de ${nome}`;
                     return (
                       <div key={v.chave}>
-                        {podeAlterar && !marcado ? (
+                        {edita && !marcado ? (
                           <div>
                             <label className={campos.rotulo} htmlFor={idDoSelect}>
                               {rotuloDaVaga}
@@ -638,7 +643,7 @@ export function SemanaDoCampo({
         </ul>
       )}
 
-      {podeAlterar && lugares.length > 0 && (
+      {edita && lugares.length > 0 && (
         <div className={estilo.botoes}>
           {!modoVisita && (
             <button

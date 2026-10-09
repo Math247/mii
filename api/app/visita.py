@@ -23,6 +23,7 @@ from dataclasses import dataclass
 import psycopg
 
 from .banco import conexao
+from .campo import conferir_semana_aberta
 
 
 class VisitaEmAndamento(Exception):
@@ -134,6 +135,7 @@ def ligar_a_da_semana() -> bool:
 def encerrar(fim: datetime.date) -> None:
     """Desliga a visita: o que ficou em mãos volta para a fila, e o pausado volta."""
     with conexao() as conn, conn.cursor() as cursor:
+        conferir_semana_aberta(cursor, fim)
         cursor.execute("SELECT 1 FROM visita WHERE estado = 'ativa' FOR UPDATE")
         if cursor.fetchone() is None:
             raise SemVisita
