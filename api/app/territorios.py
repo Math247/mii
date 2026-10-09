@@ -70,6 +70,9 @@ class Saida:
     modo: str
     ativa: bool
     territorios: list[int]
+    # Escolhida no Calendário, esta saída é a única do dia: as outras posições
+    # ficam sem saída (a casa do domingo que não tem o Domingo 1).
+    unica_do_dia: bool = False
 
 
 @dataclass(frozen=True)
@@ -264,7 +267,8 @@ def _saidas(
 ) -> list[Saida]:
     """As saídas do campo, na ordem da semana, com a lista de cada uma."""
     cursor.execute(
-        "SELECT id, dia_da_semana, posicao, nome, modo, ativa FROM saida_de_campo"
+        "SELECT id, dia_da_semana, posicao, nome, modo, ativa, unica_do_dia"
+        " FROM saida_de_campo"
         " WHERE %s::bigint[] IS NULL OR id = ANY(%s)"
         " ORDER BY dia_da_semana, posicao, nome, id",
         (None if ids is None else list(ids),) * 2,
@@ -285,6 +289,7 @@ def _saidas(
             str(f[4]),
             bool(f[5]),
             listas.get(int(f[0]), []),
+            bool(f[6]),
         )
         for f in linhas
     ]
@@ -320,15 +325,21 @@ def _gravar_lista(
 
 
 def criar_saida(
-    dia: int, posicao: int, nome: str, modo: str, lista: Sequence[int]
+    dia: int,
+    posicao: int,
+    nome: str,
+    modo: str,
+    lista: Sequence[int],
+    unica_do_dia: bool = False,
 ) -> Saida:
     try:
         with conexao() as conn, conn.cursor() as cursor:
             _conferir_lista(cursor, lista)
             cursor.execute(
-                "INSERT INTO saida_de_campo (dia_da_semana, posicao, nome, modo)"
-                " VALUES (%s, %s, %s, %s) RETURNING id",
-                (dia, posicao, nome, modo),
+                "INSERT INTO saida_de_campo"
+                " (dia_da_semana, posicao, nome, modo, unica_do_dia)"
+                " VALUES (%s, %s, %s, %s, %s) RETURNING id",
+                (dia, posicao, nome, modo, unica_do_dia),
             )
             linha = cursor.fetchone()
             if linha is None:  # não acontece com RETURNING, mas o tipo permite
@@ -347,14 +358,16 @@ def atualizar_saida(
     modo: str,
     ativa: bool,
     lista: Sequence[int],
+    unica_do_dia: bool = False,
 ) -> Saida:
     try:
         with conexao() as conn, conn.cursor() as cursor:
             _conferir_lista(cursor, lista)
             cursor.execute(
                 "UPDATE saida_de_campo SET dia_da_semana = %s, posicao = %s,"
-                " nome = %s, modo = %s, ativa = %s WHERE id = %s RETURNING id",
-                (dia, posicao, nome, modo, ativa, saida_id),
+                " nome = %s, modo = %s, ativa = %s, unica_do_dia = %s"
+                " WHERE id = %s RETURNING id",
+                (dia, posicao, nome, modo, ativa, unica_do_dia, saida_id),
             )
             if cursor.fetchone() is None:
                 raise NaoEncontrado

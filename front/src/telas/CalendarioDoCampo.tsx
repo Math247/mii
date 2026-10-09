@@ -220,9 +220,14 @@ export function CalendarioDoCampo({ podeAlterar }: { podeAlterar: boolean }) {
                         const escalado = calendario.escala.find(
                           (e) => e.data === data && e.posicao === l.posicao,
                         );
-                        const semSaida = calendario.sem_saida.some(
+                        const marca = calendario.sem_saida.find(
                           (m) => m.data === data && m.posicao === l.posicao,
                         );
+                        const semSaida = marca !== undefined;
+                        // Sem saída porque a casa escolhida é a única do dia: só se
+                        // desfaz trocando a casa, e não pela caixa daqui.
+                        const pelaCasa =
+                          saidas.find((x) => x.id === marca?.pela_casa)?.nome ?? null;
                         const doLugar = calendario.territorios.filter(
                           (t) => t.data === data && t.posicao === l.posicao,
                         );
@@ -300,11 +305,12 @@ export function CalendarioDoCampo({ podeAlterar }: { podeAlterar: boolean }) {
                               <input
                                 type="checkbox"
                                 checked={semSaida}
-                                disabled={!podeAlterar || ocupado}
+                                disabled={!podeAlterar || ocupado || pelaCasa !== null}
                                 onChange={() => aoMudarSemSaida(data, l, semSaida)}
                               />
                               Sem saída
                               <span className={telas.soLeitor}> em {rotulo}</span>
+                              {pelaCasa !== null && ` (com a casa ${pelaCasa})`}
                             </label>
                             {doLugar.length > 0 && (
                               <p className={estilo.territorios}>

@@ -197,6 +197,9 @@ class DadosDaSaida(BaseModel):
     # `todos_menos`: todos, menos os da lista. `somente`: só os da lista.
     modo: Literal["todos_menos", "somente"]
     territorios: list[int] = Field(default_factory=list, max_length=500)
+    # Escolhida no Calendário, é a única saída do dia: as outras posições ficam
+    # sem saída.
+    unica_do_dia: bool = False
 
     @field_validator("nome")
     @classmethod
@@ -219,6 +222,7 @@ class SaidaResposta(BaseModel):
     modo: str
     ativa: bool
     territorios: list[int]
+    unica_do_dia: bool
 
 
 def _saida(s: territorios.Saida) -> SaidaResposta:
@@ -230,6 +234,7 @@ def _saida(s: territorios.Saida) -> SaidaResposta:
         modo=s.modo,
         ativa=s.ativa,
         territorios=s.territorios,
+        unica_do_dia=s.unica_do_dia,
     )
 
 
@@ -250,6 +255,7 @@ def criar_saida(
                 dados.nome,
                 dados.modo,
                 dados.territorios,
+                dados.unica_do_dia,
             )
         )
     except territorios.SaidaRepetida as erro:
@@ -272,6 +278,7 @@ def editar_saida(
                 dados.modo,
                 dados.ativa,
                 dados.territorios,
+                dados.unica_do_dia,
             )
         )
     except territorios.SaidaRepetida as erro:

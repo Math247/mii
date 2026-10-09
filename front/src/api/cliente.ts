@@ -807,6 +807,8 @@ export type Saida = {
   modo: ModoDaSaida;
   ativa: boolean;
   territorios: number[];
+  /** Escolhida no Calendário, é a única saída do dia: as outras ficam sem saída. */
+  unica_do_dia?: boolean;
 };
 
 export type DadosDaSaida = {
@@ -815,6 +817,7 @@ export type DadosDaSaida = {
   nome: string;
   modo: ModoDaSaida;
   territorios: number[];
+  unica_do_dia?: boolean;
 };
 
 export async function listarSaidas(): Promise<Saida[]> {
@@ -923,7 +926,12 @@ export type Campanha = {
 };
 
 /** Um lugar (a data e a posição nela) em que a saída não acontece na semana. */
-export type SemSaida = { data: string; posicao: number };
+export type SemSaida = {
+  data: string;
+  posicao: number;
+  /** A casa que, escolhida no Calendário, derrubou o lugar (nulo: marcado à mão). */
+  pela_casa?: number | null;
+};
 
 /** A semana da visita do superintendente, quando está ligada. */
 export type Visita = {

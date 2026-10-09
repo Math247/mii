@@ -9,13 +9,18 @@ fixos do dia, ou ninguém): o sistema propõe e não trava.
 """
 
 import datetime
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 import psycopg
 
 from .banco import conexao
-from .campo import SaidaInvalida, _conferir_dirigente
+from .campo import (
+    SaidaInvalida,
+    _conferir_dirigente,
+    junto_com_as_marcadas,
+    sem_saida_pela_casa,
+)
 
 LIMITE_DE_DIAS = 62
 
@@ -51,6 +56,10 @@ class Calendario:
     territorios: list[DoLugar]
     # As segundas-feiras das semanas com visita do superintendente (Eventos).
     semanas_de_visita: list[datetime.date]
+    # Dos lugares em `sem_saida`, os que a casa única do dia derrubou (lugar -> casa).
+    sem_saida_pela_casa: dict[tuple[datetime.date, int], int] = field(
+        default_factory=dict
+    )
 
 
 def listar(de: datetime.date, ate: datetime.date) -> Calendario:
@@ -83,7 +92,9 @@ def listar(de: datetime.date, ate: datetime.date) -> Calendario:
             " WHERE data BETWEEN %s AND %s ORDER BY data, posicao",
             (de, ate),
         )
-        sem_saida = [(f[0], int(f[1])) for f in cursor.fetchall()]
+        marcadas = [(f[0], int(f[1])) for f in cursor.fetchall()]
+        pela_casa = sem_saida_pela_casa(cursor, de, ate)
+        sem_saida = junto_com_as_marcadas(marcadas, pela_casa)
         cursor.execute(
             "SELECT id, territorio_id, inicio, posicao, saida_id, fim IS NULL"
             " FROM atribuicao WHERE NOT pausada AND inicio BETWEEN %s AND %s"
@@ -108,7 +119,7 @@ def listar(de: datetime.date, ate: datetime.date) -> Calendario:
             (de - datetime.timedelta(days=6), ate),
         )
         semanas_de_visita = [f[0] for f in cursor.fetchall()]
-    return Calendario(escala, sem_saida, territorios, semanas_de_visita)
+    return Calendario(escala, sem_saida, territorios, semanas_de_visita, pela_casa)
 
 
 def _conferir_lugar(

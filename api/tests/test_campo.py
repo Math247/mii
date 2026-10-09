@@ -1112,7 +1112,9 @@ def test_marcar_sem_saida_aparece_no_estado_e_se_desmarca(cenario: Cenario) -> N
     assert r.status_code == 204, r.text
     # Repetir não faz nada, e não dá erro.
     assert c.put(f"/api/campo/sem-saida/{QUARTA}/1", headers=csrf(c)).status_code == 204
-    assert _sem_saida_de_teste(cenario) == [{"data": QUARTA, "posicao": 1}]
+    assert _sem_saida_de_teste(cenario) == [
+        {"data": QUARTA, "posicao": 1, "pela_casa": None}
+    ]
     assert (
         c.delete(f"/api/campo/sem-saida/{QUARTA}/1", headers=csrf(c)).status_code == 204
     )

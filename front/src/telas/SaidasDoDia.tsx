@@ -16,9 +16,15 @@ type Dados = {
   nome: string;
   modo: ModoDaSaida;
   territorios: number[];
+  unica_do_dia: boolean;
 };
 
-const NOVA: Dados = { nome: "", modo: "todos_menos", territorios: [] };
+const NOVA: Dados = {
+  nome: "",
+  modo: "todos_menos",
+  territorios: [],
+  unica_do_dia: false,
+};
 
 /** Um formulário em branco aberto no dia: uma saída nova, ou outra opção de uma saída. */
 type Rascunho = { chave: number; posicao: number };
@@ -104,7 +110,7 @@ export function SaidasDoDia({
             )}
             {opcoes.map((s) => (
               <FormularioDaSaida
-                key={`${s.id}-${s.nome}-${s.modo}-${s.ativa}-${s.territorios.join(",")}`}
+                key={`${s.id}-${s.nome}-${s.modo}-${s.ativa}-${s.unica_do_dia}-${s.territorios.join(",")}`}
                 inicial={s}
                 idBase={`saida-${s.id}`}
                 territorios={territorios}
@@ -188,11 +194,14 @@ function FormularioDaSaida({
   aoSalvar: (dados: Dados, ativa: boolean) => Promise<boolean>;
   aoCancelar?: () => void;
 }) {
-  const base: Dados = inicial ?? NOVA;
+  const base: Dados = inicial
+    ? { ...inicial, unica_do_dia: inicial.unica_do_dia ?? false }
+    : NOVA;
   const [dados, setDados] = useState<Dados>({
     nome: base.nome,
     modo: base.modo,
     territorios: base.territorios,
+    unica_do_dia: base.unica_do_dia,
   });
   const [ativa, setAtiva] = useState(inicial?.ativa ?? true);
   // O aviso mora ao lado do botão que o pediu. Some quando o cartão é editado.
@@ -272,6 +281,20 @@ function FormularioDaSaida({
             : "O Mii só propõe estes para esta saída. Você ainda pode escolher outro na semana do campo, e o Mii só avisa."
         }
       />
+
+      <label>
+        <input
+          type="checkbox"
+          checked={dados.unica_do_dia}
+          disabled={!podeAlterar}
+          onChange={(e) => mudar({ unica_do_dia: e.target.checked })}
+        />{" "}
+        Com esta opção, é a única saída do dia
+      </label>
+      <p className={campos.apoio}>
+        Escolhida no Calendário, as outras saídas do dia ficam sem saída naquela
+        semana, sem você marcar à mão.
+      </p>
 
       {inicial && (
         <label>
