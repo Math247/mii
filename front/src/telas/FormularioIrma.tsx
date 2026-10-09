@@ -186,6 +186,8 @@ function Preenchimento({
   const [superintendente, setSuperintendente] = useState(
     pessoa?.superintendente ?? false,
   );
+  // Ancião (só irmão, e pode haver vários): só a marca, sem parte nem fila.
+  const [anciao, setAnciao] = useState(pessoa?.anciao ?? false);
   // As partes marcadas ficam guardadas mesmo quando "Só ajudante" as
   // esconde: se a pessoa desmarcar, as caixas voltam como estavam.
   const [partes, setPartes] = useState<Set<number>>(new Set(pessoa?.partes ?? []));
@@ -213,6 +215,7 @@ function Preenchimento({
   const idApoioDesativada = useId();
   const idApoioDirigente = useId();
   const idApoioSuperintendente = useId();
+  const idApoioAnciao = useId();
 
   // O bloco de erro recebe o foco quando aparece, pelo mesmo caminho da
   // lista: um efeito que roda depois de o bloco existir no DOM. A
@@ -273,13 +276,14 @@ function Preenchimento({
       !soAjudante &&
       !dirigente &&
       !superintendente &&
+      !anciao &&
       partes.size === 0;
 
     setErroNome(faltaNome ? "Informe o nome." : null);
     setErroPartes(
       faltaParte
         ? irmao
-          ? "Marque pelo menos uma parte, ou marque Dirigente do campo ou Superintendente de circuito."
+          ? "Marque pelo menos uma parte, ou marque Dirigente do campo, Superintendente de circuito ou Ancião."
           : "Marque pelo menos uma parte, ou marque Só ajudante."
         : null,
     );
@@ -299,7 +303,7 @@ function Preenchimento({
       nome: nomeLimpo,
       so_ajudante: !editando && desativadaAoCadastrar ? false : soAjudante,
       partes: (!editando && desativadaAoCadastrar) || soAjudante ? [] : [...partes],
-      ...(irmao ? { dirigente, superintendente } : {}),
+      ...(irmao ? { dirigente, superintendente, anciao } : {}),
     };
 
     setEnviando(true);
@@ -344,7 +348,14 @@ function Preenchimento({
 
     const nomeLimpo = nome.trim() || pessoa.nome;
 
-    if (ativa && !soAjudante && !dirigente && !superintendente && partes.size === 0) {
+    if (
+      ativa &&
+      !soAjudante &&
+      !dirigente &&
+      !superintendente &&
+      !anciao &&
+      partes.size === 0
+    ) {
       setErroPartes(
         irmao
           ? "Marque pelo menos uma parte para reativar."
@@ -360,7 +371,7 @@ function Preenchimento({
         nome: nomeLimpo,
         so_ajudante: soAjudante,
         partes: soAjudante ? [] : [...partes],
-        ...(irmao ? { dirigente, superintendente } : {}),
+        ...(irmao ? { dirigente, superintendente, anciao } : {}),
         ativa,
       });
       const recado: RecadoParaALista = ativa
@@ -498,6 +509,18 @@ function Preenchimento({
             <p className={campos.apoioDaOpcao} id={idApoioSuperintendente}>
               Só um irmão é o superintendente: marcar este tira a marca do atual. Ele
               dirige tudo na semana da visita, e não precisa fazer parte da Escola.
+            </p>
+          </div>
+        )}
+
+        {irmao && (
+          <div className={campos.grupo}>
+            <Caixa marcada={anciao} aoMudar={setAnciao} descritaPor={idApoioAnciao}>
+              Ancião
+            </Caixa>
+            <p className={campos.apoioDaOpcao} id={idApoioAnciao}>
+              É só o cargo: pode haver vários, e o irmão não faz parte da Escola nem
+              entra em escala. Salve com esta marca e as partes em branco.
             </p>
           </div>
         )}

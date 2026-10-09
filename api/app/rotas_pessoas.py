@@ -73,6 +73,9 @@ class DadosDaPessoa(BaseModel):
     # Superintendente de circuito (só irmão, e só um): quem dirige tudo na semana da
     # visita. Também pode não ter parte da Escola.
     superintendente: bool | None = None
+    # Ancião (só irmão): uma marca, sem parte nem fila. Pode haver vários, e o irmão
+    # pode ser salvo só com ela.
+    anciao: bool | None = None
 
     # `validate_default`: sem ele, um corpo sem `partes` usaria a lista
     # vazia sem passar pelo validador -- e "não é só ajudante e não tem
@@ -106,7 +109,8 @@ class DadosDaPessoa(BaseModel):
     ) -> list[int]:
         """As regras entre `so_ajudante`, `ativa` e `partes`.
 
-        - quem **não** é só ajudante nem dirigente do campo precisa de ao
+        - quem **não** é só ajudante, dirigente do campo, superintendente nem
+          ancião precisa de ao
           menos uma parte quando está **ativa** -- senão seria uma principal
           que não pode conduzir parte nenhuma; quando desativada, pode
           nascer ou ficar sem partes até ser reativada. O dirigente pode
@@ -125,11 +129,12 @@ class DadosDaPessoa(BaseModel):
         ativa = info.data.get("ativa", True)
         dirigente = info.data.get("dirigente", False)
         superintendente = info.data.get("superintendente", False)
+        anciao = info.data.get("anciao", False)
         if so_ajudante and partes:
             raise PydanticCustomError(
                 "so_ajudante_sem_partes", "quem é só ajudante não tem partes"
             )
-        sem_funcao = not (dirigente or superintendente)
+        sem_funcao = not (dirigente or superintendente or anciao)
         if ativa and not so_ajudante and sem_funcao and not partes:
             raise PydanticCustomError(
                 "partes_obrigatorias", "escolha ao menos uma parte"
@@ -166,6 +171,8 @@ class NovaPessoa(DadosDaPessoa):
                 "superintendente_e_de_irmao",
                 "superintendente de circuito é só de irmão",
             )
+        if self.grupo == "irma" and self.anciao:
+            raise PydanticCustomError("anciao_e_de_irmao", "ancião é só de irmão")
         return self
 
 
@@ -195,6 +202,7 @@ class PessoaResposta(BaseModel):
     grupo: Literal["irma", "irmao"]
     dirigente: bool = False
     superintendente: bool = False
+    anciao: bool = False
 
 
 def _resposta(pessoa: pessoas.Pessoa) -> PessoaResposta:
@@ -207,6 +215,7 @@ def _resposta(pessoa: pessoas.Pessoa) -> PessoaResposta:
         grupo="irmao" if pessoa.grupo == "irmao" else "irma",
         dirigente=pessoa.dirigente,
         superintendente=pessoa.superintendente,
+        anciao=pessoa.anciao,
     )
 
 
@@ -251,6 +260,7 @@ def criar(dados: NovaPessoa, _: ExigeAdministrador, __: ExigeCsrf) -> PessoaResp
             dados.ativa,
             bool(dados.dirigente),
             bool(dados.superintendente),
+            bool(dados.anciao),
         )
     except pessoas.TipoDeParteInvalido as erro:
         raise _tipo_invalido() from erro
@@ -277,6 +287,7 @@ def atualizar(
             dados.partes,
             dados.dirigente,
             dados.superintendente,
+            dados.anciao,
         )
     except pessoas.TipoDeParteInvalido as erro:
         raise _tipo_invalido() from erro
@@ -288,6 +299,8 @@ def atualizar(
         raise recusa("dirigente_e_de_irmao") from erro
     except pessoas.SuperintendenteDeIrma as erro:
         raise recusa("superintendente_e_de_irmao") from erro
+    except pessoas.AnciaoDeIrma as erro:
+        raise recusa("anciao_e_de_irmao") from erro
     except pessoas.DirigenteFixo as erro:
         raise recusa("dirigente_fixo", status.HTTP_409_CONFLICT) from erro
     if pessoa is None:

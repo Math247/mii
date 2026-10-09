@@ -268,6 +268,8 @@ export type Pessoa = {
   dirigente?: boolean;
   /** O superintendente de circuito: um irmão só, e quem dirige a semana da visita. */
   superintendente?: boolean;
+  /** Ancião: só uma marca no cadastro do irmão, que pode ser salvo só com ela. */
+  anciao?: boolean;
 };
 
 export type DadosDaPessoa = {
@@ -278,6 +280,8 @@ export type DadosDaPessoa = {
   dirigente?: boolean;
   /** Só para irmão. Marcar um tira a marca do atual. */
   superintendente?: boolean;
+  /** Só para irmão. Pode haver vários; o irmão pode ser salvo só com esta marca. */
+  anciao?: boolean;
 };
 
 /** As partes ativas, na ordem da lista. Com `todas`, também as desativadas. */

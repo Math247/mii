@@ -581,6 +581,11 @@ perguntar quem dirigiu; **a casa que é a única saída do dia** é uma marca na
 gravar `lugar_sem_saida`; e a lista de territórios diz "Quadra: A" também com uma
 quadra só.
 
+Ajuste de 14/10/2026: **Ancião**, uma marca no cadastro do irmão (`pessoa.anciao`, só
+irmão por CHECK), como a de dirigente e a de superintendente: o irmão se salva só com ela,
+sem parte nenhuma, e a marca não leva a fila nem a escala. Diferente do superintendente,
+**pode haver vários**, então não há índice único nem passa a marca de um para outro.
+
 **No radar** *(pedidos do dono, sem fase definida)*
 
 - **Esqueci minha senha, sem o administrador.** O caminho pelo administrador já
