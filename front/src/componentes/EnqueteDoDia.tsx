@@ -30,20 +30,13 @@ const ROTULO_DO_ESTADO: Record<EstadoDaQuadra, string> = {
   feita: "Feita",
 };
 
-/** "A em parte, B feita", ou "nada feito". */
-function quadrasDito(relato: RelatoDoDia): string {
-  const partes = [
-    ...relato.quadras_em_parte.map((i) => `${letraDaQuadra(i)} em parte`),
-    ...relato.quadras_feitas.map((i) => `${letraDaQuadra(i)} feita`),
-  ].sort();
-  return partes.length > 0 ? partes.join(", ") : "nada feito";
-}
-
 /** O que ficou registrado, em uma frase. */
 export function dizerRelato(relato: RelatoDoDia): string {
   if (relato.resposta === "terminou") return "terminou o território";
   if (relato.resposta === "sem_campo") return "não houve campo";
-  return `vai continuar (${quadrasDito(relato)})`;
+  // As quadras não entram na frase: o estado atual está em "Quadras que faltam", e
+  // o administrador pode ter corrigido o que o dirigente marcou.
+  return "vai continuar";
 }
 
 /** O relato como o administrador o lê: "Fulano informou em quarta-feira, 07/10/2026: …". */

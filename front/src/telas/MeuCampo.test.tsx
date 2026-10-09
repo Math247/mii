@@ -203,9 +203,7 @@ describe("a enquete do dia", () => {
         quadras_em_parte: [2],
       },
     ]);
-    expect(
-      await screen.findByText(/vai continuar \(B feita, C em parte\)/),
-    ).toBeVisible();
+    expect(await screen.findByText(/vai continuar\. Errou/)).toBeVisible();
   });
 
   it("a quadra que estava em parte só pode subir para feita", async () => {

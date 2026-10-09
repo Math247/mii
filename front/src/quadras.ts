@@ -40,6 +40,22 @@ function juntar(letras: string[]): string {
 }
 
 /**
+ * Faltam quadras de verdade: alguma está em parte, ou algumas estão pendentes e
+ * outras não. "Nenhuma feita" e "todas feitas" não contam: o primeiro ainda não
+ * começou, e o segundo não tem o que faltar.
+ */
+export function faltamQuadras(
+  quadras: number | undefined,
+  feitas: readonly number[] = [],
+  emParte: readonly number[] = [],
+): boolean {
+  if (quadras === undefined) return false;
+  const estados = estadosDasQuadras(quadras, feitas, emParte);
+  const pendentes = estados.filter((e) => e === "pendente").length;
+  return estados.includes("em_parte") || (pendentes > 0 && pendentes < quadras);
+}
+
+/**
  * O resumo de "Até onde foi feito": "Quadra A em parte · Quadras B e C pendentes", ou
  * "Todas as quadras feitas". Vazio quando não há o que dizer: não se sabe
  * quantas quadras o território tem, ou ele tem uma só e nada foi feito dela.

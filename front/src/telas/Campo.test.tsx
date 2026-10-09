@@ -532,7 +532,7 @@ describe("fechar a semana", () => {
     await abrirOFechamento();
     expect(
       screen.getAllByText(
-        "O dirigente informou em quarta-feira, 07/10/2026: vai continuar (B feita, C em parte).",
+        "O dirigente informou em quarta-feira, 07/10/2026: vai continuar.",
       ),
     ).toHaveLength(1);
     expect(screen.getByLabelText(/^Continua/)).toBeChecked();
