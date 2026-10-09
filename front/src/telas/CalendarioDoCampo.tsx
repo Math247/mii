@@ -240,7 +240,10 @@ export function CalendarioDoCampo({ podeAlterar }: { podeAlterar: boolean }) {
                         const fechada = (campo?.semanas_fechadas ?? []).includes(
                           segundaDaSemana(data),
                         );
-                        const travado = !podeAlterar || ocupado || naVisita || fechada;
+                        const semPermissao = !podeAlterar || ocupado || fechada;
+                        // Quem dirige não se escolhe na visita (é o superintendente),
+                        // mas a casa do domingo continua sendo escolha do dono.
+                        const travado = semPermissao || naVisita;
                         return (
                           <fieldset key={l.posicao} className={estilo.lugar}>
                             {lugares.length > 1 && (
@@ -298,7 +301,7 @@ export function CalendarioDoCampo({ podeAlterar }: { podeAlterar: boolean }) {
                                   id={`casa-${data}-${l.posicao}`}
                                   className={campos.campo}
                                   value={escalado?.saida_id ?? ""}
-                                  disabled={travado || semSaida}
+                                  disabled={semPermissao || semSaida}
                                   onChange={(e) => aoMudarCasa(data, l, e.target.value)}
                                 >
                                   <option value="">Sem casa escolhida</option>

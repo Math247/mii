@@ -367,6 +367,23 @@ describe("o calendário do campo", () => {
     expect(screen.getByLabelText("Quem dirige: terça 06/10/2026")).toBeEnabled();
   });
 
+  it("na semana da visita a casa do domingo ainda se escolhe, e quem dirige não", async () => {
+    semanasDeVisita = ["2026-10-12"];
+    superintendente = { id: 12, nome: "Irmão Gama" };
+    abrir();
+    const usuario = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    await screen.findByText("Semana do dia 12/10/2026 (a da visita)");
+    expect(screen.queryByLabelText("Quem dirige: domingo 2 18/10/2026")).toBeNull();
+    const casa = screen.getByLabelText("Casa: domingo 2 18/10/2026");
+    expect(casa).toBeEnabled();
+    await usuario.selectOptions(casa, "Casa Sadi");
+    expect(gravacoes()).toContainEqual({
+      metodo: "PUT",
+      caminho: "/api/campo/escala/2026-10-18/2",
+      corpo: { dirigente_id: null, saida_id: 34 },
+    });
+  });
+
   it("sem superintendente marcado no cadastro, a semana da visita avisa", async () => {
     semanasDeVisita = ["2026-10-12"];
     abrir();
