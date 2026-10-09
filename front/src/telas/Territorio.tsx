@@ -327,11 +327,10 @@ function LinhaDoTerritorio({
             Território {territorio.numero}
             {!territorio.ativo && " (fora de uso)"}
           </span>
-          {(territorio.quadras ?? 1) > 1 && (
-            <span className={lista.papel}>
-              Quadras: {nomesDasQuadras(territorio.quadras ?? 1)}
-            </span>
-          )}
+          <span className={lista.papel}>
+            {(territorio.quadras ?? 1) === 1 ? "Quadra" : "Quadras"}:{" "}
+            {nomesDasQuadras(territorio.quadras ?? 1)}
+          </span>
           {temFoto && (
             <span className={lista.papel}>
               <LinkDaFoto

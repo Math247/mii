@@ -36,8 +36,8 @@ beforeEach(() => {
         return new Response(null, { status: 204 });
       if (caminho === "/api/territorios" && metodo === "GET")
         return json([
-          { id: 1, numero: 3, cor: "#ff0000", ativo: true },
-          { id: 2, numero: 7, cor: null, ativo: true },
+          { id: 1, numero: 3, cor: "#ff0000", ativo: true, quadras: 1 },
+          { id: 2, numero: 7, cor: null, ativo: true, quadras: 3 },
         ]);
       if (caminho === "/api/territorios")
         return json({ id: 9, ...corpo, ativo: true }, 201);
@@ -98,6 +98,14 @@ describe("os territórios", () => {
 });
 
 describe("as quadras", () => {
+  it("a lista diz as quadras de cada território, no singular quando é uma só", async () => {
+    abrir("territorios");
+    await screen.findByText("Território 3");
+
+    expect(screen.getByText("Quadra: A")).toBeVisible();
+    expect(screen.getByText("Quadras: A, B e C")).toBeVisible();
+  });
+
   it("o cadastro diz quantas quadras tem, e explica: 3 é A, B e C", async () => {
     abrir("territorios");
     await screen.findByText("Território 3");
