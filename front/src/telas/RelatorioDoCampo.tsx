@@ -172,12 +172,13 @@ export function RelatorioDoCampo({ podeAlterar }: { podeAlterar: boolean }) {
                         : `Feito ${r.feitos.length} vezes`}
                   </p>
                 </div>
-                {r.em_maos_desde && (
+                {/* Em mãos é o estado de agora: só o período que termina hoje o mostra. */}
+                {r.em_maos_desde && anoMes === mesAtual && (
                   <span className={telas.etiquetaDaSemana}>
                     Em mãos desde {dataCurta(r.em_maos_desde)}
                   </span>
                 )}
-                {r.em_espera_desde && (
+                {r.em_espera_desde && anoMes === mesAtual && (
                   <span className={telas.etiquetaDaSemana}>
                     Em espera para a visita desde {dataCurta(r.em_espera_desde)}
                   </span>

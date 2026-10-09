@@ -33,6 +33,14 @@
   font-size: var(--fs-200);
 }
 
+/* O campo de várias linhas precisa de respiro em cima e embaixo: sem ele o texto
+   encosta na borda e parece torto. */
+textarea.campo {
+  padding: var(--esp-2) var(--esp-3);
+  line-height: 1.4;
+  resize: vertical;
+}
+
 /* O campo com erro ganha borda de 2px -- a espessura muda junto com a
    cor, para o erro não depender só de cor. */
 .campo[aria-invalid="true"] {

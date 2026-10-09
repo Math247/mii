@@ -98,9 +98,17 @@ export function Campo({ podeAlterar }: { podeAlterar: boolean }) {
 
   // Na semana da visita (marcada em Eventos, ligada ou não) só aparece o que começou nela:
   // o que já estava em mãos espera, e volta na semana depois dela.
+  // E nunca aparece o que só foi pego depois da semana: ela ainda não o tinha em mãos.
+  const domingo = somarDias(segunda, 6);
+  const daVisita = visita !== null || semanaDeVisita;
   const campoDaSemana =
-    campo !== null && (visita !== null || semanaDeVisita)
-      ? { ...campo, atribuicoes: campo.atribuicoes.filter((a) => a.inicio >= segunda) }
+    campo !== null
+      ? {
+          ...campo,
+          atribuicoes: campo.atribuicoes.filter(
+            (a) => a.inicio <= domingo && (!daVisita || a.inicio >= segunda),
+          ),
+        }
       : campo;
 
   // A semana mostrada já foi fechada: o que estava em mãos já foi decidido.
