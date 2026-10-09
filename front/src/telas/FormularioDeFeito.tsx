@@ -71,9 +71,12 @@ export function FormularioFeito({
       aoFalhar(
         falha instanceof FalhaNaApi && falha.detalhe === "ja_feito"
           ? "Este território já foi registrado nesta data."
-          : falha instanceof FalhaNaApi && falha.detalhe === "pegou_depois_de_entregar"
-            ? "O dia em que pegou não pode vir depois do dia em que entregou."
-            : "Não foi possível registrar.",
+          : falha instanceof FalhaNaApi && falha.detalhe === "semana_fechada"
+            ? "Essa semana já foi fechada e não se altera mais. Corrija pelo Relatório."
+            : falha instanceof FalhaNaApi &&
+                falha.detalhe === "pegou_depois_de_entregar"
+              ? "O dia em que pegou não pode vir depois do dia em que entregou."
+              : "Não foi possível registrar.",
       );
     }
   }

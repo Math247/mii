@@ -1297,3 +1297,76 @@ def test_quem_so_consulta_nao_pausa_nem_retoma(
         cliente.post("/api/campo/pausadas/retomar", headers=csrf(cliente)).status_code
         == 403
     )
+
+
+# ---------------------------------------------------------------------
+# A semana fechada não se altera
+# ---------------------------------------------------------------------
+
+
+def _fechar(cenario: Cenario) -> None:
+    c = cenario.cliente
+    r = c.put(f"/api/campo/semanas-fechadas/{SEGUNDA_DA_QUARTA}", headers=csrf(c))
+    assert r.status_code == 204
+
+
+def _recusada(r: Any) -> None:
+    assert (r.status_code, r.json()["detail"]) == (422, "semana_fechada")
+
+
+@pytest.mark.banco
+def test_na_semana_fechada_nenhuma_escrita_com_data_passa(cenario: Cenario) -> None:
+    c = cenario
+    cl = c.cliente
+    # Antes de fechar, em mãos: o que o fechamento deixaria passar.
+    emmaos = c.atribuir(c.quarta, c.t[0], QUARTA)
+    assert emmaos.status_code == 201, emmaos.text
+    atribuicao = c.estado()["atribuicoes"][0]["id"]
+    _fechar(c)
+
+    _recusada(c.atribuir(c.quarta, c.t[1], QUARTA))
+    _recusada(c.feito(c.t[0], c.a, QUARTA, atribuicao_id=atribuicao))
+    _recusada(
+        cl.post(
+            f"/api/campo/atribuicoes/{atribuicao}/liberar",
+            json={"data": QUARTA},
+            headers=csrf(cl),
+        )
+    )
+    _recusada(cl.put(f"/api/campo/sem-saida/{QUARTA}/1", headers=csrf(cl)))
+    _recusada(cl.delete(f"/api/campo/sem-saida/{QUARTA}/1", headers=csrf(cl)))
+    _recusada(
+        cl.put(
+            f"/api/campo/escala/{QUARTA}/1",
+            json={"dirigente_id": c.a},
+            headers=csrf(cl),
+        )
+    )
+    _recusada(cl.delete(f"/api/campo/escala/{QUARTA}/1", headers=csrf(cl)))
+    _recusada(
+        cl.post("/api/campo/visita/encerrar", json={"data": QUARTA}, headers=csrf(cl))
+    )
+    # Nada mudou: o território segue em mãos, e nada virou feito.
+    assert c.maos() == {c.t[0]: (3, 1)}
+
+
+@pytest.mark.banco
+def test_a_semana_seguinte_a_fechada_continua_livre(cenario: Cenario) -> None:
+    c = cenario
+    _fechar(c)
+    # A quarta da semana de depois (2097-03-13) não foi fechada.
+    assert c.atribuir(c.quarta, c.t[0], "2097-03-13").status_code == 201
+
+
+@pytest.mark.banco
+def test_o_relatorio_ainda_corrige_e_apaga_na_semana_fechada(cenario: Cenario) -> None:
+    c = cenario
+    r = c.feito(c.t[0], c.a, QUARTA)
+    assert r.status_code == 201, r.text
+    _fechar(c)
+
+    feito = _vezes(c, c.t[0])[0]["id"]
+    assert _corrigir(c, feito, dirigente_id=c.b, data=QUARTA).status_code == 204
+    assert _vezes(c, c.t[0])[0]["dirigente_id"] == c.b
+    assert _apagar(c, feito).status_code == 204
+    assert _vezes(c, c.t[0]) == []

@@ -72,6 +72,8 @@ function motivoDaFalha(falha: unknown): string {
       return "Um dos territórios já foi registrado nessa data.";
     if (falha.detalhe === "troca_pendente")
       return "A data cai em outro dia da semana e o Mii entendeu que foi feito o território de outra saída. Escolha o dia da própria saída.";
+    if (falha.detalhe === "semana_fechada")
+      return "Esta semana já foi fechada e não se altera mais.";
     if (falha.detalhe === "atribuicao_invalida")
       return "Um dos territórios já não está em mãos. A tela foi atualizada: confira e feche de novo.";
   }

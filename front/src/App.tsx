@@ -172,7 +172,10 @@ export function App() {
           <>
             <Route path="irmas" element={<Irmas podeAlterar={podeAlterar} />} />
             <Route path="irmas/nova" element={<FormularioIrma />} />
-            <Route path="irmas/:id" element={<PaginaIrma podeAlterar={podeAlterar} />} />
+            <Route
+              path="irmas/:id"
+              element={<PaginaIrma podeAlterar={podeAlterar} />}
+            />
             <Route path="irmas/:id/editar" element={<FormularioIrma />} />
             <Route
               path="irmaos"
@@ -183,8 +186,14 @@ export function App() {
               path="irmaos/:id"
               element={<PaginaIrma podeAlterar={podeAlterar} grupo="irmao" />}
             />
-            <Route path="irmaos/:id/editar" element={<FormularioIrma grupo="irmao" />} />
-            <Route path="partes" element={<CadastroDePartes podeAlterar={podeAlterar} />} />
+            <Route
+              path="irmaos/:id/editar"
+              element={<FormularioIrma grupo="irmao" />}
+            />
+            <Route
+              path="partes"
+              element={<CadastroDePartes podeAlterar={podeAlterar} />}
+            />
             <Route path="partes/nova" element={<FormularioParte />} />
             <Route path="partes/:id/editar" element={<FormularioParte />} />
             <Route path="eventos" element={<Eventos podeAlterar={podeAlterar} />} />
@@ -237,7 +246,10 @@ export function App() {
           element={<Navigate to="/territorio" replace />}
         />
         {!soCampo && (
-          <Route path="semana" element={<RegistrarSemana podeAlterar={podeAlterar} />} />
+          <Route
+            path="semana"
+            element={<RegistrarSemana podeAlterar={podeAlterar} />}
+          />
         )}
         <Route
           path="*"

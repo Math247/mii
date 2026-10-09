@@ -292,8 +292,8 @@ function FormularioDaSaida({
         Com esta opção, é a única saída do dia
       </label>
       <p className={campos.apoio}>
-        Escolhida no Calendário, as outras saídas do dia ficam sem saída naquela
-        semana, sem você marcar à mão.
+        Escolhida no Calendário, as outras saídas do dia ficam sem saída naquela semana,
+        sem você marcar à mão.
       </p>
 
       {inicial && (
