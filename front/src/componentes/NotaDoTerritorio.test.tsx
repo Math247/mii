@@ -40,7 +40,9 @@ describe("até onde o território em mãos foi feito", () => {
       />,
     );
     expect(
-      screen.getByText(/Até onde foi feito: Pendentes: B e C · Até a rua das Flores/),
+      screen.getByText(
+        /Até onde foi feito: Quadras B e C pendentes · Até a rua das Flores/,
+      ),
     ).toBeVisible();
     expect(screen.getByText(/Anotado por Irmão Fictício em 12\/10/)).toBeVisible();
     // Para quem só lê não há lápis nem campo.
@@ -89,7 +91,9 @@ describe("até onde o território em mãos foi feito", () => {
     ]);
     // Voltou ao resumo, já com o que foi salvo.
     expect(
-      await screen.findByText(/Em parte: B · Pendentes: A e C · Parou na rua 3/),
+      await screen.findByText(
+        /Quadra B em parte · Quadras A e C pendentes · Parou na rua 3/,
+      ),
     ).toBeVisible();
   });
 

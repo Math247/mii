@@ -501,12 +501,12 @@ describe("fechar a semana", () => {
       ],
     };
     const usuario = await abrirOFechamento();
-    // No cartão da semana e no fechamento.
+    // Só no fechamento: o cartão da semana já mostra o resultado em "Até onde foi feito".
     expect(
       screen.getAllByText(
         "Irmão Alfa informou em quarta-feira, 07/10/2026: terminou o território.",
       ),
-    ).toHaveLength(2);
+    ).toHaveLength(1);
     // Quem terminou já vem como "Terminou", no dia que ele respondeu.
     expect(screen.getByLabelText(/^Terminou/)).toBeChecked();
     expect(screen.getByLabelText(/Dia em que terminou/)).toHaveValue("2026-10-07");
@@ -534,7 +534,7 @@ describe("fechar a semana", () => {
       screen.getAllByText(
         "O dirigente informou em quarta-feira, 07/10/2026: vai continuar (B feita, C em parte).",
       ),
-    ).toHaveLength(2);
+    ).toHaveLength(1);
     expect(screen.getByLabelText(/^Continua/)).toBeChecked();
   });
 

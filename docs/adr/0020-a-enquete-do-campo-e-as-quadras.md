@@ -24,7 +24,7 @@ administrador, no Fechar a semana, mas ele passa a **partir** do que o dirigente
 (0 = A); **pendente** é o que não está em nenhuma das duas, e um CHECK impede a mesma
 quadra nas duas. Mora na atribuição, e não no território, pelo mesmo motivo da nota: o
 estado atravessa as semanas enquanto o território continua e recomeça vazio quando ele é
-dado de novo. "Até onde foi feito" passa a mostrar `Em parte: A · Pendentes: B e C`, junto
+dado de novo. "Até onde foi feito" passa a mostrar `Quadra A em parte · Quadras B e C pendentes`, junto
 com o texto livre.
 
 **A enquete é uma resposta que não se edita.** `relato_do_campo` guarda, por atribuição e
@@ -47,8 +47,8 @@ feito". A rota saiu da lista fixada de `qualquer_sessao`, que ganhou
 **O relato não fecha nada.** Terminar, continuar ou voltar para a fila continua sendo do
 Fechar a semana. A diferença é que ele abre com a resposta do dirigente escolhida (quem
 disse que terminou já vem como "Terminou", no dia dele), e cada linha mostra "Fulano
-informou em quarta-feira, 07/10/2026: terminou o território". O mesmo aparece no cartão
-da semana. O administrador muda o que quiser. O que o dirigente informou de quadras anda
+informou em quarta-feira, 07/10/2026: terminou o território". O cartão da semana não
+repete a frase: mostra só o resultado, em "Até onde foi feito". O administrador muda o que quiser. O que o dirigente informou de quadras anda
 na hora, porque é o que o próximo dirigente precisa ler.
 
 **A hora é cadastro.** `dia_do_campo.hora_da_enquete` (padrão 12h) diz quando o Mii
