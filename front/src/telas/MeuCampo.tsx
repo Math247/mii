@@ -8,6 +8,7 @@ import {
 import { AvisoNaVespera } from "../componentes/AvisoNaVespera";
 import { Cabecalho } from "../componentes/Cabecalho";
 import { EnqueteDoDia } from "../componentes/EnqueteDoDia";
+import { LinkDaFoto } from "../componentes/LinkDaFoto";
 import { NotaDoTerritorio } from "../componentes/NotaDoTerritorio";
 import { dataLonga } from "../datas";
 import { somarDias } from "../eventos";
@@ -161,9 +162,9 @@ function Saida({
                     alt={`Mapa do território ${t.numero}`}
                     loading="lazy"
                   />
-                  <a href={urlDaFoto(t.id)} target="_blank" rel="noopener noreferrer">
+                  <LinkDaFoto destino={t.id} titulo={`Território ${t.numero}`}>
                     Ver a foto
-                  </a>
+                  </LinkDaFoto>
                 </>
               )}
             </span>

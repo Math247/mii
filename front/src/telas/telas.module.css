@@ -339,3 +339,12 @@
   padding: 0;
   list-style: none;
 }
+
+/* A foto na tela própria: a largura toda, sem cortar, para ler o mapa. */
+.fotoInteira {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio-2);
+}

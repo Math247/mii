@@ -218,12 +218,12 @@ describe("as fotos", () => {
     // As fotos chegam depois dos territórios.
     expect(
       await screen.findByAltText(
-        "Foto geral, com os números e as cores (abre em outra aba)",
+        "Foto geral, com os números e as cores (abre em tela cheia)",
       ),
     ).toBeInTheDocument();
     expect(
       await screen.findByRole("link", { name: "Ver a foto do território 3" }),
-    ).toHaveAttribute("href", expect.stringContaining("/api/territorios/1/foto"));
+    ).toHaveAttribute("href", "/foto/1");
     expect(
       screen.queryByRole("link", { name: "Ver a foto do território 7" }),
     ).toBeNull();
