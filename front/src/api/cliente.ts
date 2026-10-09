@@ -658,6 +658,33 @@ export async function aceitarConvite(dados: {
   });
 }
 
+/** O link de nova senha de uma conta: aparece uma vez só (o servidor guarda o hash). */
+export async function gerarRedefinicao(
+  usuarioId: number,
+): Promise<{ token: string; expira_em: string }> {
+  const resposta = await pedir(`/api/usuarios/${usuarioId}/redefinicao`, {
+    method: "POST",
+  });
+  return (await resposta.json()) as { token: string; expira_em: string };
+}
+
+/** O primeiro nome de quem o link espera. Não exige sessão nem gasta o link. */
+export async function paraQuemERedefinicao(token: string): Promise<string> {
+  const resposta = await pedir(`/api/redefinicoes/${encodeURIComponent(token)}`);
+  return ((await resposta.json()) as { nome: string }).nome;
+}
+
+/** Define a senha nova com o link. Não exige sessão e não abre uma. */
+export async function usarRedefinicao(dados: {
+  token: string;
+  senha: string;
+}): Promise<void> {
+  await pedir("/api/redefinicoes/usar", {
+    method: "POST",
+    body: JSON.stringify(dados),
+  });
+}
+
 // ---------------------------------------------------------------------
 // Eventos da semana
 // ---------------------------------------------------------------------

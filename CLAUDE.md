@@ -167,6 +167,14 @@ independentes. As contas de antes ficam soltas até o dono ligá-las em
 Usuários; depois, uma migração torna a coluna `NOT NULL` e tira
 `usuario.nome`. Pessoa com conta não se apaga.
 
+**Quem esquece a senha** pede ao administrador um link de nova senha (ADR 0022,
+13/10/2026): ele o gera na página da pessoa ("Acesso ao Mii") e o manda pelo
+WhatsApp. É a tabela `redefinicao_senha`, com o desenho do convite (só o hash do
+token no banco, 24 horas, uso único, só o link mais novo da conta vale, só conta
+ativa). Gerar o link não toca na senha; usá-lo troca a senha, derruba as sessões
+e leva ao login, sem abrir sessão. As duas rotas do link são públicas
+(`/api/redefinicoes/...`) e constam nos testes estruturais.
+
 **O papel `dirigente`** (ADR 0018) só vê "Meu campo". A trava é invertida:
 `usuario_atual` (o `UsuarioAtual` de toda rota de leitura) **recusa** o
 dirigente, e só `qualquer_sessao` o aceita, nas rotas dele (`/api/eu`,
@@ -575,9 +583,10 @@ quadra só.
 
 **No radar** *(pedidos do dono, sem fase definida)*
 
-- **Esqueci minha senha.** Exige mandar e-mail, o que pede um serviço de
-  envio que caiba em plano gratuito. O link precisa de token de uso único
-  e com validade curta, e a resposta da tela não pode revelar se o e-mail
+- **Esqueci minha senha, sem o administrador.** O caminho pelo administrador já
+  existe (ADR 0022); o que falta é o self-service, que exige mandar e-mail, e
+  isso pede um serviço de envio que caiba em plano gratuito. Reaproveitaria a
+  tabela `redefinicao_senha`; a resposta da tela não pode revelar se o e-mail
   existe — a mesma defesa contra enumeração que o login já tem.
 - **Dependabot.** Sugerido, não pedido: abriria PRs sozinho quando uma
   dependência tiver versão nova ou corrigida.

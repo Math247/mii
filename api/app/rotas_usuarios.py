@@ -10,6 +10,10 @@ do irmão ou da irmã, e a conta herda o nome dela.
 - `POST /api/convites`: só administrador. Devolve o token uma única vez.
 - `GET /api/convites/{token}`: pública, diz para quem é o convite.
 - `POST /api/convites/aceitar`: pública, é por onde a conta nasce.
+- `POST /api/usuarios/{id}/redefinicao`: só administrador. Gera o link de nova
+  senha (ADR 0022) e o devolve uma única vez.
+- `GET /api/redefinicoes/{token}`: pública, diz para quem é o link.
+- `POST /api/redefinicoes/usar`: pública, é por onde a senha nova entra.
 """
 
 from datetime import datetime
@@ -18,7 +22,7 @@ from fastapi import APIRouter, Depends, Path, Response, status
 from psycopg import errors
 from pydantic import BaseModel, Field, SecretStr
 
-from . import convites, sessoes
+from . import convites, redefinicoes, sessoes
 from .banco import conexao
 from .dependencias import ExigeAdministrador, ExigeCsrf
 from .respostas import recusa, sobrecarregado
@@ -210,5 +214,55 @@ def aceitar(dados: Aceite) -> None:
         raise recusa("email_em_uso", status.HTTP_409_CONFLICT) from erro
     except convites.ConviteInvalido as erro:
         raise recusa("convite_invalido", status.HTTP_404_NOT_FOUND) from erro
+    finally:
+        _vagas.release()
+
+
+class RedefinicaoResposta(BaseModel):
+    token: str
+    expira_em: datetime
+
+
+@roteador.post(
+    "/usuarios/{usuario_id}/redefinicao", status_code=status.HTTP_201_CREATED
+)
+def gerar_redefinicao(
+    usuario_id: int, quem: ExigeAdministrador, _: ExigeCsrf
+) -> RedefinicaoResposta:
+    try:
+        criada = redefinicoes.criar(usuario_id, quem.usuario_id)
+    except redefinicoes.ContaInvalida as erro:
+        raise recusa("conta_invalida", status.HTTP_404_NOT_FOUND) from erro
+    return RedefinicaoResposta(token=criada.token, expira_em=criada.expira_em)
+
+
+@roteador.get("/redefinicoes/{token}")
+def para_quem_e_a_redefinicao(token: str = Path(max_length=100)) -> ParaQuem:
+    """Para quem é o link, ou 404 se ele não vale (sem dizer por quê)."""
+    nome = redefinicoes.para_quem(token)
+    if nome is None:
+        raise recusa("redefinicao_invalida", status.HTTP_404_NOT_FOUND)
+    return ParaQuem(nome=nome)
+
+
+class NovaSenha(BaseModel):
+    token: str = Field(max_length=100)
+    senha: SecretStr = Field(max_length=TAMANHO_MAXIMO)
+
+
+@roteador.post("/redefinicoes/usar", status_code=status.HTTP_204_NO_CONTENT)
+def usar_redefinicao(dados: NovaSenha) -> None:
+    # Token falso não paga Argon2: confere antes, e o hash roda sob o mesmo
+    # limite de vagas do login (19 MiB por verificação).
+    if redefinicoes.para_quem(dados.token) is None:
+        raise recusa("redefinicao_invalida", status.HTTP_404_NOT_FOUND)
+    if not _vagas.acquire(timeout=ESPERA_NA_FILA_S):
+        raise sobrecarregado()
+    try:
+        redefinicoes.usar(dados.token, dados.senha.get_secret_value())
+    except ValueError as erro:
+        raise recusa("senha_fora_da_politica") from erro
+    except redefinicoes.RedefinicaoInvalida as erro:
+        raise recusa("redefinicao_invalida", status.HTTP_404_NOT_FOUND) from erro
     finally:
         _vagas.release()
