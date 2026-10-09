@@ -16,7 +16,7 @@ type Escala = {
 type Pedido = { metodo: string; caminho: string; corpo?: Record<string, unknown> };
 
 let escala: Escala[];
-let semSaida: { data: string; posicao: number }[];
+let semSaida: { data: string; posicao: number; pela_casa?: number }[];
 let visita: { inicio: string } | null;
 let semanasDeVisita: string[];
 let superintendente: { id: number; nome: string } | null;
@@ -292,6 +292,20 @@ describe("o calendário do campo", () => {
       metodo: "DELETE",
       caminho: "/api/campo/sem-saida/2026-10-11/2",
     });
+  });
+
+  it("o domingo 1 vem sem saída, travado, quando a casa escolhida é a única do dia", async () => {
+    escala = [{ data: "2026-10-11", posicao: 2, dirigente_id: null, saida_id: 34 }];
+    semSaida = [{ data: "2026-10-11", posicao: 1, pela_casa: 34 }];
+    abrir();
+    const caixa = await screen.findByLabelText(/Sem saída em domingo 1 11\/10\/2026/);
+
+    expect(caixa).toBeChecked();
+    // Só se desfaz trocando a casa: a caixa não é o caminho.
+    expect(caixa).toBeDisabled();
+    expect(screen.getByText(/\(com a casa Casa Sadi\)/)).toBeInTheDocument();
+    // A saída da própria casa continua acontecendo.
+    expect(screen.getByLabelText("Sem saída em domingo 2 11/10/2026")).not.toBeChecked();
   });
 
   it("mostra os territórios que a saída tem naquela data", async () => {

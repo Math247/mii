@@ -209,6 +209,47 @@ class Estado:
     pausadas: list[Atribuicao]
     # As segundas-feiras das semanas fechadas pelo dono (as últimas oito).
     semanas_fechadas: list[datetime.date]
+    # Dos lugares em `sem_saida`, os que ficaram assim porque a casa escolhida no
+    # Calendário é a única saída do dia: lugar -> a casa. Os marcados à mão não
+    # aparecem aqui.
+    sem_saida_pela_casa: dict[tuple[datetime.date, int], int] = field(
+        default_factory=dict
+    )
+
+
+def sem_saida_pela_casa(
+    cursor: psycopg.Cursor[Any], de: datetime.date, ate: datetime.date | None = None
+) -> dict[tuple[datetime.date, int], int]:
+    """Os lugares sem saída porque a casa escolhida é a única do dia.
+
+    A regra é **derivada na leitura** (nada vai para `lugar_sem_saida`): trocar a
+    casa no Calendário desfaz o efeito sozinho, e o "sem saída" marcado à mão
+    nunca é apagado por engano. Para cada escala cuja casa tem `unica_do_dia`,
+    ficam sem saída as outras posições com saída ativa no mesmo dia da semana.
+    """
+    cursor.execute(
+        """
+        SELECT e.data, o.posicao, e.saida_id
+        FROM escala_do_campo e
+        JOIN saida_de_campo c ON c.id = e.saida_id AND c.unica_do_dia
+        JOIN (SELECT DISTINCT dia_da_semana, posicao
+              FROM saida_de_campo WHERE ativa) o
+          ON o.dia_da_semana = c.dia_da_semana AND o.posicao <> e.posicao
+        WHERE e.data >= %s AND (%s::date IS NULL OR e.data <= %s)
+          AND extract(isodow FROM e.data) = c.dia_da_semana
+        ORDER BY e.data, o.posicao
+        """,
+        (de, ate, ate),
+    )
+    return {(f[0], int(f[1])): int(f[2]) for f in cursor.fetchall()}
+
+
+def junto_com_as_marcadas(
+    marcadas: list[tuple[datetime.date, int]],
+    pela_casa: dict[tuple[datetime.date, int], int],
+) -> list[tuple[datetime.date, int]]:
+    """Os lugares sem saída: os marcados à mão e os que a casa única derruba."""
+    return sorted({*marcadas, *pela_casa})
 
 
 def _ultima_vez(cursor: psycopg.Cursor[Any]) -> dict[int, tuple[datetime.date, int]]:
@@ -283,7 +324,11 @@ def estado() -> Estado:
             "SELECT data, posicao FROM lugar_sem_saida"
             " WHERE data >= CURRENT_DATE - 7 ORDER BY data, posicao"
         )
-        sem_saida = [(f[0], int(f[1])) for f in cursor.fetchall()]
+        marcadas = [(f[0], int(f[1])) for f in cursor.fetchall()]
+        pela_casa = sem_saida_pela_casa(
+            cursor, datetime.date.today() - datetime.timedelta(days=7)
+        )
+        sem_saida = junto_com_as_marcadas(marcadas, pela_casa)
         cursor.execute(
             "SELECT segunda FROM semana_fechada"
             " WHERE segunda >= CURRENT_DATE - 56 ORDER BY segunda"
@@ -302,6 +347,7 @@ def estado() -> Estado:
             sem_saida,
             _pausadas(cursor),
             semanas_fechadas,
+            pela_casa,
         )
 
 

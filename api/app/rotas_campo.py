@@ -95,6 +95,18 @@ class CampanhaResposta(BaseModel):
 class SemSaidaResposta(BaseModel):
     data: datetime.date
     posicao: int
+    # A casa que, escolhida no Calendário, derrubou o lugar (nulo: marcado à mão).
+    pela_casa: int | None = None
+
+
+def _sem_saida(
+    lugares: list[tuple[datetime.date, int]],
+    pela_casa: dict[tuple[datetime.date, int], int],
+) -> list[SemSaidaResposta]:
+    return [
+        SemSaidaResposta(data=d, posicao=p, pela_casa=pela_casa.get((d, p)))
+        for d, p in lugares
+    ]
 
 
 class VisitaResposta(BaseModel):
@@ -192,7 +204,7 @@ def ver(_: LeituraDoCampo) -> EstadoResposta:
             )
             for n in e.fila
         ],
-        sem_saida=[SemSaidaResposta(data=d, posicao=p) for d, p in e.sem_saida],
+        sem_saida=_sem_saida(e.sem_saida, e.sem_saida_pela_casa),
         pausadas=[_atribuicao(a) for a in e.pausadas],
         semanas_fechadas=e.semanas_fechadas,
         relatos=[
@@ -637,7 +649,7 @@ def calendario(
         raise recusa("intervalo_invalido") from erro
     return CalendarioResposta(
         escala=[DaEscalaResposta(**vars(e)) for e in c.escala],
-        sem_saida=[SemSaidaResposta(data=d, posicao=p) for d, p in c.sem_saida],
+        sem_saida=_sem_saida(c.sem_saida, c.sem_saida_pela_casa),
         territorios=[DoLugarResposta(**vars(t)) for t in c.territorios],
         semanas_de_visita=c.semanas_de_visita,
     )

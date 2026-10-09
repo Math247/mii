@@ -185,6 +185,32 @@ describe("as saídas, dentro dos dias de campo", () => {
       nome: "Casa Sadi",
       modo: "somente",
       territorios: [2],
+      unica_do_dia: false,
+    });
+  });
+
+  it("a opção que é a única saída do dia leva a marca ao servidor", async () => {
+    abrir();
+    const usuario = userEvent.setup();
+    const domingo = await doDia("Domingo");
+    await usuario.click(
+      within(domingo).getByRole("button", {
+        name: "Outra opção para a saída 2 de domingo",
+      }),
+    );
+    await usuario.type(
+      within(domingo).getByLabelText("Nome", { selector: "#saida-nova-7-1-nome" }),
+      "Casa Sadi",
+    );
+    const marcas = within(domingo).getAllByLabelText(
+      "Com esta opção, é a única saída do dia",
+    );
+    // A opção nova é a última do dia.
+    await usuario.click(marcas[marcas.length - 1] as HTMLElement);
+    await usuario.click(within(domingo).getByRole("button", { name: "Cadastrar" }));
+    expect(gravacoes()[0]?.corpo).toMatchObject({
+      nome: "Casa Sadi",
+      unica_do_dia: true,
     });
   });
 
