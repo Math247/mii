@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   buscarMeuCampo,
   type MeuCampo as Dados,
@@ -7,6 +7,7 @@ import {
 } from "../api/cliente";
 import { AvisoNaVespera } from "../componentes/AvisoNaVespera";
 import { Cabecalho } from "../componentes/Cabecalho";
+import { EnqueteDoDia } from "../componentes/EnqueteDoDia";
 import { NotaDoTerritorio } from "../componentes/NotaDoTerritorio";
 import { dataLonga } from "../datas";
 import { somarDias } from "../eventos";
@@ -26,19 +27,24 @@ export function MeuCampo() {
   const [dados, setDados] = useState<Dados | null>(null);
   const [erro, setErro] = useState(false);
 
-  useEffect(() => {
-    let vale = true;
+  // Também depois de responder a enquete: a resposta volta no `relato`.
+  const carregar = useCallback((vale: () => boolean = () => true) => {
     buscarMeuCampo()
       .then((d) => {
-        if (vale) setDados(d);
+        if (vale()) setDados(d);
       })
       .catch(() => {
-        if (vale) setErro(true);
+        if (vale()) setErro(true);
       });
+  }, []);
+
+  useEffect(() => {
+    let vale = true;
+    carregar(() => vale);
     return () => {
       vale = false;
     };
-  }, []);
+  }, [carregar]);
 
   const seguinte = dados ? somarDias(dados.segunda, 7) : "";
   const semanas = dados
@@ -77,7 +83,12 @@ export function MeuCampo() {
           ) : (
             <ul className={lista.lista}>
               {semana.saidas.map((s) => (
-                <Saida key={`${s.data}-${s.posicao}`} saida={s} />
+                <Saida
+                  key={`${s.data}-${s.posicao}`}
+                  saida={s}
+                  hoje={dados?.hoje ?? ""}
+                  aoResponder={() => carregar()}
+                />
               ))}
             </ul>
           )}
@@ -89,7 +100,16 @@ export function MeuCampo() {
   );
 }
 
-function Saida({ saida }: { saida: MinhaSaida }) {
+function Saida({
+  saida,
+  hoje,
+  aoResponder,
+}: {
+  saida: MinhaSaida;
+  /** A enquete só vale para o que já aconteceu: hoje ou antes. */
+  hoje: string;
+  aoResponder: () => void;
+}) {
   // "sábado, 10/10/2026", com a saída quando o dia tem mais de uma.
   const quando = [
     dataLonga(saida.data),
@@ -115,6 +135,24 @@ function Saida({ saida }: { saida: MinhaSaida }) {
                 />
               )}
               Território {t.numero}
+              {/* A enquete do dia: terminou, continua ou não houve campo. Uma vez só. */}
+              {t.atribuicao_id !== null && saida.data <= hoje && (
+                <EnqueteDoDia
+                  data={saida.data}
+                  territorio={t}
+                  aoResponder={aoResponder}
+                />
+              )}
+              {/* Até onde foi feito: só leitura aqui. Quem errou na enquete avisa o
+                  administrador, que corrige. */}
+              {t.atribuicao_id !== null && (
+                <NotaDoTerritorio
+                  key={`${t.atribuicao_id}-${(t.quadras_feitas ?? []).join()}-${(t.quadras_em_parte ?? []).join()}-${t.nota ?? ""}`}
+                  atribuicaoId={t.atribuicao_id}
+                  inicial={t}
+                  podeEditar={false}
+                />
+              )}
               {t.tem_foto && (
                 <>
                   <img
@@ -127,15 +165,6 @@ function Saida({ saida }: { saida: MinhaSaida }) {
                     Ver a foto
                   </a>
                 </>
-              )}
-              {/* A nota é de quem dirige: escreve aqui até onde chegou. */}
-              {t.atribuicao_id !== null && (
-                <NotaDoTerritorio
-                  key={t.atribuicao_id}
-                  atribuicaoId={t.atribuicao_id}
-                  inicial={t}
-                  podeEditar
-                />
               )}
             </span>
           ))

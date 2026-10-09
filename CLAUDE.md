@@ -167,9 +167,10 @@ Usuários; depois, uma migração torna a coluna `NOT NULL` e tira
 
 **O papel `dirigente`** (ADR 0018) só vê "Meu campo". A trava é invertida:
 `usuario_atual` (o `UsuarioAtual` de toda rota de leitura) **recusa** o
-dirigente, e só `qualquer_sessao` o aceita, em três rotas (`/api/eu`,
-`/api/meu-campo`, a foto do território dele), fixadas por um teste
-estrutural. Rota nova de leitura usa `UsuarioAtual` e nasce fechada para
+dirigente, e só `qualquer_sessao` o aceita, nas rotas dele (`/api/eu`,
+`/api/meu-campo`, a foto do território dele, o aviso e a resposta da enquete,
+`POST /api/meu-campo/relatos`), fixadas por um teste estrutural. Rota nova de
+leitura usa `UsuarioAtual` e nasce fechada para
 ele. "Meu campo" é da **marca** da pessoa, e não do papel: quem administra e
 dirige vê tudo e tem as próprias saídas. A regra de quem dirige está em
 `api/app/meu_campo.py` (e ainda duplicada na Mensagem de segunda, no front).
@@ -523,9 +524,9 @@ requisitos em docs/requisitos-do-territorio.md)*
       é pausado no fechamento anterior e volta depois da visita)
     - **Nota do território em mãos** (07/10/2026): "Até onde foi feito", na atribuição
       (`atribuicao.nota`, `nota_em`, `nota_por`), e por isso atravessa as semanas enquanto o
-      território continua e recomeça vazia quando ele é dado de novo. Quem dirige escreve no
-      Meu campo; quem altera o campo vê e corrige no cartão da semana
-      (`PUT /api/campo/atribuicoes/{id}/nota`; o dirigente, só nas saídas dele)
+      território continua e recomeça vazia quando ele é dado de novo. **Desde a enquete
+      (item 27) só quem altera o campo a escreve**, pelo lápis do cartão da semana
+      (`PUT /api/campo/atribuicoes/{id}/nota`); o dirigente a lê em Meu campo
     - **Fotos da semana** (07/10/2026): abaixo da Mensagem de segunda, um link de baixar
       por território da mensagem que tem foto (o mapa geral não entra). O servidor dá o
       nome (`GET /api/territorios/{id}/foto?baixar=1` → `attachment;
@@ -548,6 +549,18 @@ sequência)*
         (sem `pywebpush`); o endereço da inscrição só de serviços de push
         conhecidos (contra SSRF). Passo a passo no servidor em "O aviso da
         véspera", em docs/guias/o-notebook-servidor.md
+
+27. [x] A enquete do campo e as quadras (ADR 0020, 09/10/2026): o território tem
+        quadras (`territorio.quadras`, 1 = A, 2 = A e B…), e "Até onde foi feito" mostra
+        `Em parte: A · Pendentes: B e C`. Na hora cadastrada em cada dia de campo
+        (`dia_do_campo.hora_da_enquete`, padrão 12h), o dirigente do dia recebe um Web
+        Push (`python -m app.avisos enquete`, `scripts/avisar-enquete.sh`, timer de hora em
+        hora) e responde em Meu campo: terminou, continua (quadras feitas, em parte ou
+        pendentes) ou não houve campo. A resposta (`relato_do_campo`, UNIQUE por atribuição
+        e data) **não se edita**; as quadras só avançam (`campo.avancar`); quem errou avisa o
+        administrador, que corrige em "Até onde foi feito". O Fechar a semana abre com a
+        resposta escolhida e quem decide é o administrador. A foto do território também
+        aparece em Meu campo
 
 **No radar** *(pedidos do dono, sem fase definida)*
 

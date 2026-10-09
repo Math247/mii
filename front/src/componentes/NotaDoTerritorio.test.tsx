@@ -30,47 +30,90 @@ const ANOTADA = {
   nota_por_nome: "Irmão Fictício",
 };
 
-describe("a nota do território em mãos", () => {
-  it("quem escreve salva a nota na atribuição", async () => {
-    render(<NotaDoTerritorio atribuicaoId={40} inicial={{}} podeEditar />);
+describe("até onde o território em mãos foi feito", () => {
+  it("mostra as quadras pendentes e o texto, com quem anotou", () => {
+    render(
+      <NotaDoTerritorio
+        atribuicaoId={40}
+        inicial={{ ...ANOTADA, quadras: 3, quadras_feitas: [0], quadras_em_parte: [] }}
+        podeEditar={false}
+      />,
+    );
+    expect(
+      screen.getByText(/Até onde foi feito: Pendentes: B e C · Até a rua das Flores/),
+    ).toBeVisible();
+    expect(screen.getByText(/Anotado por Irmão Fictício em 12\/10/)).toBeVisible();
+    // Para quem só lê não há lápis nem campo.
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.queryByRole("textbox")).toBeNull();
+  });
+
+  it("quem só lê não vê nada quando não há o que dizer", () => {
+    const { container } = render(
+      <NotaDoTerritorio
+        atribuicaoId={41}
+        inicial={{ quadras: 1, quadras_feitas: [], quadras_em_parte: [] }}
+        podeEditar={false}
+      />,
+    );
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it("o lápis abre a edição: quem altera o campo corrige as quadras e o texto", async () => {
+    render(
+      <NotaDoTerritorio
+        atribuicaoId={40}
+        inicial={{ quadras: 3, quadras_feitas: [0], quadras_em_parte: [] }}
+        podeEditar
+      />,
+    );
     const usuario = userEvent.setup();
-    const salvar = screen.getByRole("button", { name: "Salvar nota" });
-    // Sem mudança, não há o que salvar.
-    expect(salvar).toBeDisabled();
-    await usuario.type(screen.getByLabelText("Até onde foi feito"), "Metade feita ");
-    await usuario.click(salvar);
+    await usuario.click(
+      screen.getByRole("button", { name: "Editar até onde foi feito" }),
+    );
+    await usuario.selectOptions(screen.getByLabelText("Quadra B"), "em_parte");
+    await usuario.selectOptions(screen.getByLabelText("Quadra A"), "pendente");
+    await usuario.type(screen.getByLabelText("Observação"), "Parou na rua 3");
+    await usuario.click(screen.getByRole("button", { name: "Salvar nota" }));
 
     expect(pedidos).toEqual([
       {
         metodo: "PUT",
         caminho: "/api/campo/atribuicoes/40/nota",
-        corpo: { nota: "Metade feita " },
+        corpo: {
+          nota: "Parou na rua 3",
+          quadras_feitas: [],
+          quadras_em_parte: [1],
+        },
       },
     ]);
-    expect(await screen.findByText("Nota salva.")).toBeVisible();
-    expect(screen.getByLabelText("Até onde foi feito")).toHaveValue("Metade feita");
+    // Voltou ao resumo, já com o que foi salvo.
+    expect(
+      await screen.findByText(/Em parte: B · Pendentes: A e C · Parou na rua 3/),
+    ).toBeVisible();
   });
 
-  it("apagar o texto e salvar apaga a nota", async () => {
-    render(<NotaDoTerritorio atribuicaoId={40} inicial={ANOTADA} podeEditar />);
-    expect(screen.getByText(/Anotado por Irmão Fictício em 12\/10/)).toBeVisible();
+  it("sem saber as quadras (dado antigo) só edita o texto e não manda quadras", async () => {
+    render(<NotaDoTerritorio atribuicaoId={40} inicial={{}} podeEditar />);
+    expect(screen.getByText(/Até onde foi feito: nada registrado/)).toBeVisible();
     const usuario = userEvent.setup();
-    await usuario.clear(screen.getByLabelText("Até onde foi feito"));
+    await usuario.click(
+      screen.getByRole("button", { name: "Editar até onde foi feito" }),
+    );
+    expect(screen.queryByLabelText("Quadra A")).toBeNull();
+    await usuario.type(screen.getByLabelText("Observação"), "Metade feita");
     await usuario.click(screen.getByRole("button", { name: "Salvar nota" }));
-    expect(pedidos[0]?.corpo).toEqual({ nota: "" });
-    expect(await screen.findByText("Nota apagada.")).toBeVisible();
+    expect(pedidos[0]?.corpo).toEqual({ nota: "Metade feita" });
   });
 
-  it("quem só lê vê o texto, sem campo, e nada quando não há nota", () => {
-    const { rerender } = render(
-      <NotaDoTerritorio atribuicaoId={40} inicial={ANOTADA} podeEditar={false} />,
+  it("cancelar volta sem gravar", async () => {
+    render(<NotaDoTerritorio atribuicaoId={40} inicial={ANOTADA} podeEditar />);
+    const usuario = userEvent.setup();
+    await usuario.click(
+      screen.getByRole("button", { name: "Editar até onde foi feito" }),
     );
+    await usuario.click(screen.getByRole("button", { name: "Cancelar" }));
+    expect(pedidos).toEqual([]);
     expect(screen.getByText(/Até onde foi feito: Até a rua das Flores/)).toBeVisible();
-    expect(screen.queryByRole("textbox")).toBeNull();
-    // Outra atribuição é outro componente (as telas dão a `key` de cada uma).
-    rerender(
-      <NotaDoTerritorio key={41} atribuicaoId={41} inicial={{}} podeEditar={false} />,
-    );
-    expect(screen.queryByText(/Até onde foi feito/)).toBeNull();
   });
 });

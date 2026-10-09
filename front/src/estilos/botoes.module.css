@@ -114,3 +114,11 @@
   flex-direction: column;
   gap: var(--esp-2);
 }
+
+/* O botão que é só um ícone (o lápis de editar): quadrado, no tamanho do toque.
+   Vem depois de `.botao`, e por isso vale também onde ele volta a ser `auto`. */
+.soIcone {
+  flex: none;
+  width: var(--altura-controle);
+  padding: 0;
+}

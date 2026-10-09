@@ -22,12 +22,13 @@ aparece nas duas.
 
 import datetime
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from zoneinfo import ZoneInfo
 
-from . import escala, territorios, visita
+from . import escala, relatos, territorios, visita
 from .banco import conexao
 from .campo import Nota
+from .relatos import Relato
 
 FUSO = ZoneInfo("America/Sao_Paulo")
 
@@ -59,6 +60,10 @@ class Territorio:
     # foi feito. A mesma atribuição atravessa as semanas enquanto ele continua.
     atribuicao_id: int | None = None
     nota: Nota | None = None
+    # As quadras e o que já foi feito delas (índice 0 = A).
+    quadras: int = 1
+    quadras_feitas: tuple[int, ...] = ()
+    quadras_em_parte: tuple[int, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -89,6 +94,10 @@ class Dados:
     # As segundas-feiras das semanas de visita.
     semanas_de_visita: frozenset[datetime.date]
     superintendente_id: int | None
+    # A hora da enquete de cada dia ligado (0 a 23, em São Paulo).
+    horas: dict[int, int] = field(default_factory=dict)
+    # O que o dirigente respondeu na enquete, por atribuição e data.
+    relatos: dict[tuple[int, datetime.date], Relato] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -100,6 +109,8 @@ class MinhaSaida:
     # O nome da casa, só onde o lugar tem mais de uma.
     casa: str | None
     territorios: list[Territorio]
+    # A resposta à enquete desta data, por atribuição.
+    relatos: dict[int, Relato] = field(default_factory=dict)
 
 
 def posicoes_do_dia(dia: int, dados: Dados) -> list[int]:
@@ -163,9 +174,38 @@ def do_dia(data: datetime.date, dados: Dados) -> dict[int, list[MinhaSaida]]:
                 else None
             ),
             territorios=[a.territorio for a in do_lugar],
+            relatos={
+                a.id: dados.relatos[(a.id, data)]
+                for a in do_lugar
+                if (a.id, data) in dados.relatos
+            },
         )
         for pessoa_id in quem_dirige(data, posicao, dados):
             por_pessoa.setdefault(pessoa_id, []).append(saida)
+    return por_pessoa
+
+
+def para_a_enquete(
+    data: datetime.date, hora: int, dados: Dados
+) -> dict[int, list[MinhaSaida]]:
+    """Quem deve receber a enquete na data, se `hora` é a hora do dia dela.
+
+    A mesma regra de quem dirige (`do_dia`), com duas diferenças: só entra a
+    saída que tem território em mãos e ainda sem resposta nesta data (não há o
+    que perguntar de uma saída vazia, e quem já respondeu não é perguntado de
+    novo), e só no dia cuja hora cadastrada é a dada.
+    """
+    if dados.horas.get(data.isoweekday()) != hora:
+        return {}
+    por_pessoa: dict[int, list[MinhaSaida]] = {}
+    for pessoa_id, saidas in do_dia(data, dados).items():
+        abertas = [
+            s
+            for s in saidas
+            if any(t.atribuicao_id not in s.relatos for t in s.territorios)
+        ]
+        if abertas:
+            por_pessoa[pessoa_id] = abertas
     return por_pessoa
 
 
@@ -213,7 +253,8 @@ def carregar(de: datetime.date, ate: datetime.date) -> Dados:
                    EXISTS (SELECT 1 FROM territorio_foto f
                            WHERE f.territorio_id = t.id),
                    a.dia_da_semana, a.posicao, a.saida_id, a.inicio, a.fim,
-                   a.nota, a.nota_em, p.nome
+                   a.nota, a.nota_em, p.nome,
+                   t.quadras, a.quadras_feitas, a.quadras_em_parte
             FROM atribuicao a JOIN territorio t ON t.id = a.territorio_id
             LEFT JOIN pessoa p ON p.id = a.nota_por
             WHERE NOT a.pausada
@@ -232,6 +273,9 @@ def carregar(de: datetime.date, ate: datetime.date) -> Dados:
                     bool(f[4]),
                     atribuicao_id=int(f[0]),
                     nota=None if f[10] is None else Nota(str(f[10]), f[11], f[12]),
+                    quadras=int(f[13]),
+                    quadras_feitas=tuple(int(q) for q in f[14]),
+                    quadras_em_parte=tuple(int(q) for q in f[15]),
                 ),
                 dia_da_semana=int(f[5]),
                 posicao=int(f[6]),
@@ -251,6 +295,8 @@ def carregar(de: datetime.date, ate: datetime.date) -> Dados:
         atribuicoes=atribuicoes,
         semanas_de_visita=frozenset(semanas_de_visita),
         superintendente_id=superintendente_id,
+        horas={d.dia_da_semana: d.hora_da_enquete for d in dias if d.ativo},
+        relatos={(r.atribuicao_id, r.data): r for r in relatos.listar(de, ate)},
     )
 
 

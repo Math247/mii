@@ -2,10 +2,24 @@ import { useId, useState } from "react";
 import { anotarTerritorio, type NotaDoTerritorio as Nota } from "../api/cliente";
 import botoes from "../estilos/botoes.module.css";
 import campos from "../estilos/formulario.module.css";
+import {
+  type EstadoDaQuadra,
+  estadosDasQuadras,
+  letraDaQuadra,
+  listasDeEstados,
+  resumoDasQuadras,
+} from "../quadras";
 import estilo from "../telas/telas.module.css";
+import { IconeDeLapis } from "./IconesDaEtiqueta";
 
 /** O máximo que o servidor aceita. */
 const TAMANHO = 500;
+
+const ROTULO: Record<EstadoDaQuadra, string> = {
+  pendente: "Pendente",
+  em_parte: "Em parte",
+  feita: "Feita",
+};
 
 function quando(iso: string): string {
   return new Date(iso).toLocaleDateString("pt-BR", {
@@ -15,11 +29,13 @@ function quando(iso: string): string {
 }
 
 /**
- * Até onde o território em mãos foi feito (a nota da atribuição).
+ * Até onde o território em mãos foi feito: o estado das quadras ("Pendentes: B e
+ * C") e o texto livre.
  *
- * A nota é do território enquanto ele está em mãos: atravessa as semanas, e
- * quem dirige e quem cuida do campo veem e editam a mesma. Para quem só lê, é
- * uma linha de texto, e some quando não há nota.
+ * É da atribuição, então atravessa as semanas enquanto o território continua. O
+ * dirigente não a edita: ele responde a enquete do dia, que não se altera depois
+ * (ADR 0020), e quem altera o campo corrige aqui, pelo lápis. Para quem só lê, é
+ * uma linha de texto, e some quando não há o que dizer.
  */
 export function NotaDoTerritorio({
   atribuicaoId,
@@ -30,80 +46,156 @@ export function NotaDoTerritorio({
   inicial: Nota;
   podeEditar: boolean;
 }) {
-  const [salva, setSalva] = useState(inicial);
-  const [texto, setTexto] = useState(inicial.nota ?? "");
+  const [salva, setSalva] = useState({
+    nota: inicial.nota ?? "",
+    em: inicial.nota_em ?? null,
+    por: inicial.nota_por_nome ?? null,
+    feitas: inicial.quadras_feitas ?? [],
+    emParte: inicial.quadras_em_parte ?? [],
+  });
+  const quadras = inicial.quadras;
+  const [editando, setEditando] = useState(false);
+  const [texto, setTexto] = useState(salva.nota);
+  const [estados, setEstados] = useState<EstadoDaQuadra[]>([]);
   const [estado, setEstado] = useState<"parado" | "salvando" | "salvo" | "erro">(
     "parado",
   );
   const id = useId();
 
+  const resumo = resumoDasQuadras(quadras, salva.feitas, salva.emParte);
   const quem =
-    salva.nota && salva.nota_em
-      ? `Anotado${salva.nota_por_nome ? ` por ${salva.nota_por_nome}` : ""} em ${quando(salva.nota_em)}.`
+    salva.nota && salva.em
+      ? `Anotado${salva.por ? ` por ${salva.por}` : ""} em ${quando(salva.em)}.`
       : null;
+  const dito = [resumo, salva.nota].filter(Boolean).join(" · ");
 
-  if (!podeEditar) {
-    if (!salva.nota) return null;
-    return (
-      <p className={estilo.apoio}>
-        Até onde foi feito: {salva.nota}
-        {quem && ` ${quem}`}
-      </p>
-    );
+  if (!podeEditar && !dito) return null;
+
+  function abrir() {
+    setTexto(salva.nota);
+    setEstados(estadosDasQuadras(quadras ?? 0, salva.feitas, salva.emParte));
+    setEstado("parado");
+    setEditando(true);
   }
 
   async function salvar() {
     setEstado("salvando");
+    const listas = quadras === undefined ? undefined : listasDeEstados(estados);
     try {
-      await anotarTerritorio(atribuicaoId, texto);
+      await anotarTerritorio(atribuicaoId, texto, listas);
       const limpo = texto.trim();
-      setTexto(limpo);
-      setSalva(
-        limpo
-          ? { nota: limpo, nota_em: new Date().toISOString(), nota_por_nome: null }
-          : { nota: null, nota_em: null, nota_por_nome: null },
-      );
+      setSalva({
+        nota: limpo,
+        em: limpo ? new Date().toISOString() : null,
+        por: null,
+        feitas: listas?.feitas ?? salva.feitas,
+        emParte: listas?.emParte ?? salva.emParte,
+      });
       setEstado("salvo");
+      setEditando(false);
     } catch {
       setEstado("erro");
     }
   }
 
-  const mudou = texto.trim() !== (salva.nota ?? "");
+  if (editando) {
+    return (
+      <div>
+        <p className={campos.rotulo}>Até onde foi feito</p>
+        {estados.length > 0 && (
+          <fieldset className={campos.conjunto}>
+            <legend>Quadras</legend>
+            {estados.map((e, i) => {
+              const nome = `${id}-q${i}`;
+              return (
+                // biome-ignore lint/suspicious/noArrayIndexKey: a quadra é o índice
+                <div key={i}>
+                  <label className={campos.rotulo} htmlFor={nome}>
+                    Quadra {letraDaQuadra(i)}
+                  </label>
+                  <select
+                    id={nome}
+                    className={campos.campo}
+                    value={e}
+                    onChange={(ev) =>
+                      setEstados((todos) =>
+                        todos.map((x, j) =>
+                          j === i ? (ev.target.value as EstadoDaQuadra) : x,
+                        ),
+                      )
+                    }
+                  >
+                    {(Object.keys(ROTULO) as EstadoDaQuadra[]).map((valor) => (
+                      <option key={valor} value={valor}>
+                        {ROTULO[valor]}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              );
+            })}
+          </fieldset>
+        )}
+        <label className={campos.rotulo} htmlFor={`${id}-texto`}>
+          Observação
+        </label>
+        <textarea
+          id={`${id}-texto`}
+          className={campos.campo}
+          rows={2}
+          maxLength={TAMANHO}
+          value={texto}
+          onChange={(e) => {
+            setTexto(e.target.value);
+            setEstado("parado");
+          }}
+        />
+        <div className={botoes.acoes}>
+          <button
+            type="button"
+            className={`${botoes.botao} ${botoes.primario}`}
+            disabled={estado === "salvando"}
+            onClick={() => void salvar()}
+          >
+            Salvar nota
+          </button>
+          <button
+            type="button"
+            className={`${botoes.botao} ${botoes.secundario}`}
+            disabled={estado === "salvando"}
+            onClick={() => setEditando(false)}
+          >
+            Cancelar
+          </button>
+        </div>
+        {estado === "erro" && (
+          <p role="alert" className={estilo.apoio}>
+            Não foi possível salvar. Tente de novo.
+          </p>
+        )}
+      </div>
+    );
+  }
+
   return (
     <div>
-      <label className={campos.rotulo} htmlFor={id}>
-        Até onde foi feito
-      </label>
-      <textarea
-        id={id}
-        className={campos.campo}
-        rows={2}
-        maxLength={TAMANHO}
-        value={texto}
-        onChange={(e) => {
-          setTexto(e.target.value);
-          setEstado("parado");
-        }}
-      />
-      <div className={botoes.acoes}>
+      <p className={estilo.apoio}>
+        Até onde foi feito: {dito || "nada registrado"}
+        {quem && ` ${quem}`}
+      </p>
+      {podeEditar && (
         <button
           type="button"
-          className={`${botoes.botao} ${botoes.secundario}`}
-          disabled={!mudou || estado === "salvando"}
-          onClick={() => void salvar()}
+          className={`${botoes.botao} ${botoes.secundario} ${botoes.soIcone}`}
+          aria-label="Editar até onde foi feito"
+          title="Editar até onde foi feito"
+          onClick={abrir}
         >
-          Salvar nota
+          <IconeDeLapis />
         </button>
-      </div>
+      )}
       <p role="status" className={estilo.apoio}>
-        {estado === "salvo"
-          ? salva.nota
-            ? "Nota salva."
-            : "Nota apagada."
-          : estado === "erro"
-            ? "Não foi possível salvar a nota. Tente de novo."
-            : (quem ?? "")}
+        {estado === "salvo" ? "Nota salva." : ""}
       </p>
     </div>
   );

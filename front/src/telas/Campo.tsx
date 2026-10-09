@@ -272,9 +272,9 @@ export function Campo({ podeAlterar }: { podeAlterar: boolean }) {
         <section className={telas.cartao} aria-label="Semana anterior em aberto">
           <p className={telas.apoio}>
             A semana do dia {dataCurta(anterior)} ainda não foi fechada, e há{" "}
-            {emMaosNaAnterior}{" "}
-            {emMaosNaAnterior === 1 ? "território" : "territórios"} em mãos.
-            Feche-a para dizer o que continua, o que terminou e o que volta para a fila.
+            {emMaosNaAnterior} {emMaosNaAnterior === 1 ? "território" : "territórios"}{" "}
+            em mãos. Feche-a para dizer o que continua, o que terminou e o que volta
+            para a fila.
           </p>
           <button
             type="button"

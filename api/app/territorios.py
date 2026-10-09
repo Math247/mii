@@ -10,6 +10,7 @@ from psycopg import errors
 from .banco import conexao
 
 DIAS_DO_CAMPO = (1, 2, 3, 4, 5, 6, 7)  # ISO: 1 = segunda ... 7 = domingo
+HORA_PADRAO_DA_ENQUETE = 12
 
 
 class NumeroRepetido(Exception):
@@ -34,6 +35,8 @@ class Territorio:
     numero: int
     cor: str | None
     ativo: bool
+    # Quantas quadras tem: 1 é a A, 2 é a A e a B, e assim por diante.
+    quadras: int = 1
 
 
 @dataclass(frozen=True)
@@ -75,6 +78,9 @@ class Dia:
     ativo: bool
     dirigentes: list[int]
     preferencias: list[int]
+    # A hora (0 a 23, em São Paulo) em que o Mii pergunta ao dirigente do dia
+    # como foi o campo.
+    hora_da_enquete: int = 12
 
 
 def _territorio(linha: tuple[object, ...]) -> Territorio:
@@ -83,22 +89,25 @@ def _territorio(linha: tuple[object, ...]) -> Territorio:
         numero=int(linha[1]),  # type: ignore[call-overload]
         cor=None if linha[2] is None else str(linha[2]),
         ativo=bool(linha[3]),
+        quadras=int(linha[4]),  # type: ignore[call-overload]
     )
 
 
 def listar_territorios() -> list[Territorio]:
     with conexao() as conn, conn.cursor() as cursor:
-        cursor.execute("SELECT id, numero, cor, ativo FROM territorio ORDER BY numero")
+        cursor.execute(
+            "SELECT id, numero, cor, ativo, quadras FROM territorio ORDER BY numero"
+        )
         return [_territorio(linha) for linha in cursor.fetchall()]
 
 
-def criar_territorio(numero: int, cor: str | None) -> Territorio:
+def criar_territorio(numero: int, cor: str | None, quadras: int = 1) -> Territorio:
     try:
         with conexao() as conn, conn.cursor() as cursor:
             cursor.execute(
-                "INSERT INTO territorio (numero, cor) VALUES (%s, %s)"
-                " RETURNING id, numero, cor, ativo",
-                (numero, cor),
+                "INSERT INTO territorio (numero, cor, quadras) VALUES (%s, %s, %s)"
+                " RETURNING id, numero, cor, ativo, quadras",
+                (numero, cor, quadras),
             )
             linha = cursor.fetchone()
     except errors.UniqueViolation as erro:
@@ -109,14 +118,15 @@ def criar_territorio(numero: int, cor: str | None) -> Territorio:
 
 
 def atualizar_territorio(
-    territorio_id: int, numero: int, cor: str | None, ativo: bool
+    territorio_id: int, numero: int, cor: str | None, ativo: bool, quadras: int = 1
 ) -> Territorio:
     try:
         with conexao() as conn, conn.cursor() as cursor:
             cursor.execute(
-                "UPDATE territorio SET numero = %s, cor = %s, ativo = %s"
-                " WHERE id = %s RETURNING id, numero, cor, ativo",
-                (numero, cor, ativo, territorio_id),
+                "UPDATE territorio SET numero = %s, cor = %s, ativo = %s,"
+                " quadras = %s WHERE id = %s"
+                " RETURNING id, numero, cor, ativo, quadras",
+                (numero, cor, ativo, quadras, territorio_id),
             )
             linha = cursor.fetchone()
     except errors.UniqueViolation as erro:
@@ -140,8 +150,10 @@ def listar_irmaos() -> list[Dirigente]:
 
 def listar_dias() -> list[Dia]:
     with conexao() as conn, conn.cursor() as cursor:
-        cursor.execute("SELECT dia_da_semana, ativo FROM dia_do_campo")
-        ativos = {int(f[0]): bool(f[1]) for f in cursor.fetchall()}
+        cursor.execute("SELECT dia_da_semana, ativo, hora_da_enquete FROM dia_do_campo")
+        linhas_dos_dias = cursor.fetchall()
+        ativos = {int(f[0]): bool(f[1]) for f in linhas_dos_dias}
+        horas = {int(f[0]): int(f[2]) for f in linhas_dos_dias}
         cursor.execute(
             "SELECT dia_da_semana, pessoa_id FROM dirigente_do_dia"
             " ORDER BY dia_da_semana, pessoa_id"
@@ -163,6 +175,7 @@ def listar_dias() -> list[Dia]:
             ativos.get(dia, False),
             dirigentes.get(dia, []),
             preferencias.get(dia, []),
+            horas.get(dia, HORA_PADRAO_DA_ENQUETE),
         )
         for dia in DIAS_DO_CAMPO
     ]
@@ -173,6 +186,7 @@ def gravar_dia(
     ativo: bool,
     dirigentes: Sequence[int],
     preferencias: Sequence[int],
+    hora_da_enquete: int = HORA_PADRAO_DA_ENQUETE,
 ) -> Dia:
     """Liga ou desliga o dia e troca os dirigentes e a preferência, de uma vez.
 
@@ -204,10 +218,12 @@ def gravar_dia(
                 raise TerritorioInvalido
         cursor.execute(
             """
-            INSERT INTO dia_do_campo (dia_da_semana, ativo) VALUES (%s, %s)
-            ON CONFLICT (dia_da_semana) DO UPDATE SET ativo = EXCLUDED.ativo
+            INSERT INTO dia_do_campo (dia_da_semana, ativo, hora_da_enquete)
+            VALUES (%s, %s, %s)
+            ON CONFLICT (dia_da_semana) DO UPDATE
+            SET ativo = EXCLUDED.ativo, hora_da_enquete = EXCLUDED.hora_da_enquete
             """,
-            (dia, ativo),
+            (dia, ativo, hora_da_enquete),
         )
         cursor.execute("DELETE FROM dirigente_do_dia WHERE dia_da_semana = %s", (dia,))
         for pessoa_id in dirigentes:
@@ -225,7 +241,7 @@ def gravar_dia(
                 " VALUES (%s, %s, %s)",
                 (dia, posicao, territorio_id),
             )
-    return Dia(dia, ativo, list(dirigentes), list(preferencias))
+    return Dia(dia, ativo, list(dirigentes), list(preferencias), hora_da_enquete)
 
 
 def _saidas(

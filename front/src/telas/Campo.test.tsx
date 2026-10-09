@@ -43,6 +43,14 @@ type EstadoDeTeste = {
     em_maos_no_dia: number | null;
   }[];
   sem_saida: { data: string; posicao: number }[];
+  relatos?: {
+    atribuicao_id: number;
+    data: string;
+    resposta: string;
+    quadras_feitas: number[];
+    quadras_em_parte: number[];
+    pessoa_nome: string | null;
+  }[];
 };
 
 let pedidos: Pedido[];
@@ -478,6 +486,58 @@ describe("fechar a semana", () => {
     ).toBeInTheDocument();
   });
 
+  it("o que o dirigente respondeu na enquete vem como ponto de partida, e o administrador confirma", async () => {
+    campo = {
+      ...COM_ATRIBUICAO,
+      relatos: [
+        {
+          atribuicao_id: 1031,
+          data: "2026-10-07",
+          resposta: "terminou",
+          quadras_feitas: [],
+          quadras_em_parte: [],
+          pessoa_nome: "Irmão Alfa",
+        },
+      ],
+    };
+    const usuario = await abrirOFechamento();
+    // No cartão da semana e no fechamento.
+    expect(
+      screen.getAllByText(
+        "Irmão Alfa informou em quarta-feira, 07/10/2026: terminou o território.",
+      ),
+    ).toHaveLength(2);
+    // Quem terminou já vem como "Terminou", no dia que ele respondeu.
+    expect(screen.getByLabelText(/^Terminou/)).toBeChecked();
+    expect(screen.getByLabelText(/Dia em que terminou/)).toHaveValue("2026-10-07");
+    // E o administrador ainda pode discordar: é ele quem fecha.
+    await usuario.click(screen.getByLabelText(/^Continua/));
+    expect(screen.getByLabelText(/^Continua/)).toBeChecked();
+  });
+
+  it("quem disse que vai continuar, ou que não houve campo, deixa o padrão em Continua", async () => {
+    campo = {
+      ...COM_ATRIBUICAO,
+      relatos: [
+        {
+          atribuicao_id: 1031,
+          data: "2026-10-07",
+          resposta: "continua",
+          quadras_feitas: [1],
+          quadras_em_parte: [2],
+          pessoa_nome: null,
+        },
+      ],
+    };
+    await abrirOFechamento();
+    expect(
+      screen.getAllByText(
+        "O dirigente informou em quarta-feira, 07/10/2026: vai continuar (B feita, C em parte).",
+      ),
+    ).toHaveLength(2);
+    expect(screen.getByLabelText(/^Continua/)).toBeChecked();
+  });
+
   it("sem nada em mãos, é só fechar", async () => {
     const usuario = await abrirOFechamento();
     expect(screen.getByText(/Nada em mãos: é só fechar/)).toBeVisible();
@@ -828,7 +888,12 @@ describe("o território pego depois da semana", () => {
     vi.useRealTimers();
   });
 
-  const pegoNaSemana = (territorio: number, dia: number, saidaId: number, inicio: string) => ({
+  const pegoNaSemana = (
+    territorio: number,
+    dia: number,
+    saidaId: number,
+    inicio: string,
+  ) => ({
     ...atribuicao(territorio, dia, 1, saidaId),
     inicio,
   });

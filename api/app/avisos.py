@@ -38,7 +38,7 @@ import sys
 import time
 import urllib.error
 import urllib.request
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from urllib.parse import urlsplit
 
@@ -201,6 +201,27 @@ def texto(saidas: Sequence[MinhaSaida]) -> tuple[str, str]:
     return titulo, ". ".join(linhas) + "."
 
 
+def texto_da_enquete(saidas: Sequence[MinhaSaida]) -> tuple[str, str]:
+    """O título e o corpo da enquete de quem dirigiu as saídas (de um dia só).
+
+    Só os territórios que ainda não têm resposta entram: quem respondeu um dos
+    dois da saída não é perguntado do mesmo.
+    """
+    data = saidas[0].data
+    titulo = f"Como foi o campo de hoje? ({DIAS[data.weekday()]}, {data:%d/%m})"
+    numeros = [
+        t.numero
+        for s in saidas
+        for t in s.territorios
+        if t.atribuicao_id not in s.relatos
+    ]
+    return (
+        titulo,
+        f"{_numeros(numeros).capitalize()}: terminou ou vai continuar?"
+        " Responda no Mii.",
+    )
+
+
 @dataclass(frozen=True)
 class Inscricao:
     id: int
@@ -222,6 +243,7 @@ def montar(
     por_pessoa: dict[int, list[MinhaSaida]],
     inscricoes: Sequence[Inscricao],
     ja_avisados: set[int],
+    redigir: Callable[[Sequence[MinhaSaida]], tuple[str, str]] = texto,
 ) -> list[Aviso]:
     """Um aviso por pessoa que dirige, tem inscrição e ainda não foi avisada."""
     avisos = []
@@ -229,7 +251,7 @@ def montar(
         dela = [i for i in inscricoes if i.pessoa_id == pessoa_id]
         if not dela or pessoa_id in ja_avisados:
             continue
-        titulo, corpo = texto(saidas)
+        titulo, corpo = redigir(saidas)
         avisos.append(Aviso(pessoa_id, titulo, corpo, dela))
     return avisos
 
@@ -326,10 +348,18 @@ class Resultado:
     removidas: int
 
 
-def vespera(amanha: datetime.date) -> Resultado:
-    """Avisa quem dirige na data. Pode rodar de novo: quem já foi avisado não é."""
-    dados = meu_campo.carregar(amanha, amanha)
-    por_pessoa = meu_campo.do_dia(amanha, dados)
+def _avisar(
+    data: datetime.date,
+    por_pessoa: dict[int, list[MinhaSaida]],
+    tipo: str,
+    redigir: Callable[[Sequence[MinhaSaida]], tuple[str, str]],
+) -> Resultado:
+    """Manda o aviso a cada pessoa de `por_pessoa`, uma vez por tipo e data.
+
+    Pode rodar de novo: quem já foi avisado do mesmo tipo na data não é de novo.
+    `tipo` ("vespera" ou "enquete") também vai na notificação como `tag`: um
+    aviso substitui outro do mesmo tipo no aparelho, e nunca o de outro tipo.
+    """
     if not por_pessoa:
         return Resultado(0, 0, 0)
     with conexao() as conn, conn.cursor() as cursor:
@@ -345,14 +375,22 @@ def vespera(amanha: datetime.date) -> Resultado:
         inscricoes = [
             Inscricao(int(f[0]), int(f[1]), f[2], f[3], f[4]) for f in cursor.fetchall()
         ]
-        cursor.execute("SELECT pessoa_id FROM aviso_enviado WHERE data = %s", (amanha,))
+        cursor.execute(
+            "SELECT pessoa_id FROM aviso_enviado WHERE data = %s AND tipo = %s",
+            (data, tipo),
+        )
         ja_avisados = {int(f[0]) for f in cursor.fetchall()}
 
     chave = _chave_do_mii()
     avisados = falhas = removidas = 0
-    for aviso in montar(por_pessoa, inscricoes, ja_avisados):
+    for aviso in montar(por_pessoa, inscricoes, ja_avisados, redigir):
         conteudo = json.dumps(
-            {"titulo": aviso.titulo, "corpo": aviso.corpo, "url": "/meu-campo"},
+            {
+                "titulo": aviso.titulo,
+                "corpo": aviso.corpo,
+                "url": "/meu-campo",
+                "tag": f"aviso-{tipo}",
+            },
             ensure_ascii=False,
         ).encode()
         chegou = False
@@ -377,14 +415,32 @@ def vespera(amanha: datetime.date) -> Resultado:
         if chegou:
             with conexao() as conn, conn.cursor() as cursor:
                 cursor.execute(
-                    "INSERT INTO aviso_enviado (pessoa_id, data) VALUES (%s, %s)"
-                    " ON CONFLICT DO NOTHING",
-                    (aviso.pessoa_id, amanha),
+                    "INSERT INTO aviso_enviado (pessoa_id, data, tipo)"
+                    " VALUES (%s, %s, %s) ON CONFLICT DO NOTHING",
+                    (aviso.pessoa_id, data, tipo),
                 )
             avisados += 1
         else:
             falhas += 1
     return Resultado(avisados, falhas, removidas)
+
+
+def vespera(amanha: datetime.date) -> Resultado:
+    """Avisa quem dirige na data. Pode rodar de novo: quem já foi avisado não é."""
+    dados = meu_campo.carregar(amanha, amanha)
+    return _avisar(amanha, meu_campo.do_dia(amanha, dados), "vespera", texto)
+
+
+def enquete(dia: datetime.date, hora: int) -> Resultado:
+    """Pergunta como foi o campo a quem dirigiu na data, se `hora` é a do dia.
+
+    A hora vem do cadastro do dia (Dias de campo), e não do código. A enquete
+    só vai a quem tem território em mãos sem resposta na data.
+    """
+    dados = meu_campo.carregar(dia, dia)
+    return _avisar(
+        dia, meu_campo.para_a_enquete(dia, hora, dados), "enquete", texto_da_enquete
+    )
 
 
 def gerar_chaves() -> tuple[str, str]:
@@ -401,12 +457,44 @@ def _agora() -> datetime.datetime:
     return datetime.datetime.now(meu_campo.FUSO)
 
 
+def _rodar_enquete(data: datetime.date | None, hora: int | None) -> int:
+    """O comando `enquete`: sem argumentos, vale a data e a hora de agora."""
+    if not ligado():
+        print("Aviso desligado: faltam as chaves VAPID no .env.", file=sys.stderr)
+        return 1
+    agora = _agora()
+    abrir_pool()
+    try:
+        # O timer roda de hora em hora e, ao ligar o notebook, uma vez para o que
+        # perdeu: a enquete sai na hora do dia ou nas duas seguintes, mas não
+        # de madrugada para quem esperava o meio-dia.
+        horas = [hora] if hora is not None else [agora.hour - n for n in range(3)]
+        r = Resultado(0, 0, 0)
+        for h in (h for h in horas if 0 <= h <= 23):
+            feito = enquete(data or agora.date(), h)
+            r = Resultado(
+                r.avisados + feito.avisados,
+                r.falhas + feito.falhas,
+                r.removidas + feito.removidas,
+            )
+    finally:
+        fechar_pool()
+    print(
+        f"enquete: {r.avisados} avisado(s), {r.falhas} sem entrega,"
+        f" {r.removidas} inscrição(ões) removida(s)."
+    )
+    return 1 if r.falhas else 0
+
+
 def main(argumentos: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m app.avisos")
     comandos = parser.add_subparsers(dest="comando", required=True)
     comandos.add_parser("chaves", help="gera um par de chaves VAPID")
     vesp = comandos.add_parser("vespera", help="avisa quem dirige amanhã")
     vesp.add_argument("--data", type=datetime.date.fromisoformat, help="AAAA-MM-DD")
+    enq = comandos.add_parser("enquete", help="pergunta como foi o campo de hoje")
+    enq.add_argument("--data", type=datetime.date.fromisoformat, help="AAAA-MM-DD")
+    enq.add_argument("--hora", type=int, choices=range(24), help="0 a 23")
     args = parser.parse_args(argumentos)
 
     if args.comando == "chaves":
@@ -414,6 +502,9 @@ def main(argumentos: Sequence[str] | None = None) -> int:
         print(f"MII_VAPID_CHAVE_PRIVADA={privada}")
         print(f"MII_VAPID_CHAVE_PUBLICA={publica}")
         return 0
+
+    if args.comando == "enquete":
+        return _rodar_enquete(args.data, args.hora)
 
     if not ligado():
         print("Aviso desligado: faltam as chaves VAPID no .env.", file=sys.stderr)

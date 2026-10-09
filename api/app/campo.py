@@ -182,6 +182,10 @@ class Atribuicao:
     saida_id: int | None
     inicio: datetime.date
     nota: Nota | None = None
+    # As quadras do território e o que já foi feito delas (índice 0 = A).
+    quadras: int = 1
+    quadras_feitas: tuple[int, ...] = ()
+    quadras_em_parte: tuple[int, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -225,8 +229,10 @@ def _ultima_vez(cursor: psycopg.Cursor[Any]) -> dict[int, tuple[datetime.date, i
 # As atribuições abertas, com a nota e o nome de quem a escreveu.
 _ABERTAS = """
     SELECT a.id, a.territorio_id, a.dirigente_id, a.dia_da_semana, a.posicao,
-           a.saida_id, a.inicio, a.nota, a.nota_em, p.nome
+           a.saida_id, a.inicio, a.nota, a.nota_em, p.nome,
+           t.quadras, a.quadras_feitas, a.quadras_em_parte
     FROM atribuicao a LEFT JOIN pessoa p ON p.id = a.nota_por
+    JOIN territorio t ON t.id = a.territorio_id
     WHERE a.fim IS NULL AND a.pausada = %s ORDER BY a.id
 """
 
@@ -254,6 +260,9 @@ def _lidas(cursor: psycopg.Cursor[Any]) -> list[Atribuicao]:
             None if f[5] is None else int(f[5]),
             f[6],
             None if f[7] is None else Nota(str(f[7]), f[8], f[9]),
+            int(f[10]),
+            tuple(int(q) for q in f[11]),
+            tuple(int(q) for q in f[12]),
         )
         for f in cursor.fetchall()
     ]
@@ -907,25 +916,83 @@ class SemAtribuicao(Exception):
     """A atribuição não existe ou não está mais em mãos."""
 
 
-def anotar(atribuicao_id: int, texto: str, pessoa_id: int | None) -> None:
+class QuadraInvalida(ValueError):
+    """Uma quadra que o território não tem, ou a mesma em dois estados."""
+
+
+def avancar(
+    feitas: Collection[int],
+    em_parte: Collection[int],
+    novas_feitas: Collection[int],
+    novas_em_parte: Collection[int],
+) -> tuple[list[int], list[int]]:
+    """O estado das quadras depois de uma resposta do dirigente.
+
+    Uma quadra só avança (pendente, em parte, feita) e nunca volta: o que já
+    estava feito continua, mesmo que a resposta não o marque. Quem desfaz é o
+    administrador, na nota. Feita sai de "em parte".
+    """
+    todas_feitas = set(feitas) | set(novas_feitas)
+    parte = (set(em_parte) | set(novas_em_parte)) - todas_feitas
+    return sorted(todas_feitas), sorted(parte)
+
+
+def conferir_quadras(
+    quadras: int, feitas: Collection[int], em_parte: Collection[int]
+) -> None:
+    """Recusa o que não cabe no território: fora do número de quadras, ou a
+    mesma quadra feita e em parte ao mesmo tempo."""
+    usadas = [*feitas, *em_parte]
+    if len(set(usadas)) != len(usadas) or any(q < 0 or q >= quadras for q in usadas):
+        raise QuadraInvalida
+
+
+def anotar(
+    atribuicao_id: int,
+    texto: str,
+    pessoa_id: int | None,
+    quadras: tuple[Sequence[int], Sequence[int]] | None = None,
+) -> None:
     """Grava até onde o território em mãos foi feito. Texto vazio apaga a nota.
 
     Só na atribuição aberta: a nota é do território enquanto ele está em mãos.
     Depois que ele termina, a nota fica como estava, guardada na atribuição.
+    `quadras` (feitas, em parte) troca o estado das quadras de uma vez; sem ele,
+    as quadras ficam como estão. Quem chama é quem altera o campo: ele pode pôr
+    qualquer estado, inclusive desfazer.
     """
     nota = texto.strip()
     with conexao() as conn, conn.cursor() as cursor:
+        if quadras is not None:
+            cursor.execute(
+                "SELECT t.quadras FROM atribuicao a"
+                " JOIN territorio t ON t.id = a.territorio_id"
+                " WHERE a.id = %s AND a.fim IS NULL",
+                (atribuicao_id,),
+            )
+            linha = cursor.fetchone()
+            if linha is None:
+                raise SemAtribuicao
+            conferir_quadras(int(linha[0]), *quadras)
         cursor.execute(
             """
             UPDATE atribuicao
             SET nota = %(nota)s::text,
                 nota_em = CASE WHEN %(nota)s::text IS NULL THEN NULL ELSE now() END,
                 nota_por = CASE WHEN %(nota)s::text IS NULL THEN NULL
-                                ELSE %(por)s::bigint END
+                                ELSE %(por)s::bigint END,
+                quadras_feitas = coalesce(%(feitas)s::smallint[], quadras_feitas),
+                quadras_em_parte = coalesce(%(parte)s::smallint[], quadras_em_parte)
             WHERE id = %(id)s AND fim IS NULL
             RETURNING id
             """,
-            {"nota": nota or None, "por": pessoa_id, "id": atribuicao_id},
+            {
+                "nota": nota or None,
+                "por": pessoa_id,
+                "id": atribuicao_id,
+                "feitas": None if quadras is None else sorted(quadras[0]),
+                "parte": None if quadras is None else sorted(quadras[1]),
+            },
         )
         if cursor.fetchone() is None:
             raise SemAtribuicao

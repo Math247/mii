@@ -15,7 +15,7 @@ import psycopg
 import pytest
 from fastapi.testclient import TestClient
 
-from app import campanha, campo, escala, meu_campo, territorios, visita
+from app import campanha, campo, escala, meu_campo, relatos, territorios, visita
 from app.banco import conexao
 from app.config import config
 from app.csrf import CABECALHO
@@ -425,6 +425,7 @@ def campo_isolado(
         yield isolada
 
     monkeypatch.setattr(meu_campo, "conexao", conexao_isolada)
+    monkeypatch.setattr(relatos, "conexao", conexao_isolada)
     monkeypatch.setattr(territorios, "conexao", conexao_isolada)
     monkeypatch.setattr(meu_campo, "hoje", lambda: QUARTA_D)
     saidas = [cenario.quarta, cenario.domingo1, cenario.casa_a, cenario.casa_b]

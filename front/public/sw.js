@@ -24,8 +24,9 @@ self.addEventListener("push", (evento) => {
       body: dados.corpo || "",
       icon: "/icone-192.png",
       lang: "pt-BR",
-      // Um aviso por vez: um segundo, no mesmo aparelho, substitui o primeiro.
-      tag: "aviso-da-vespera",
+      // Um aviso de cada tipo por vez: o segundo da véspera substitui o primeiro,
+      // mas a enquete do dia não apaga o aviso da véspera.
+      tag: dados.tag || "aviso-da-vespera",
       data: { url: dados.url || "/meu-campo" },
     }),
   );

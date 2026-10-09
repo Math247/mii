@@ -93,7 +93,40 @@ describe("os territórios", () => {
     await usuario.click(screen.getByRole("button", { name: "Cadastrar território" }));
 
     const criacao = pedidos.find((p) => p.metodo === "POST");
-    expect(criacao?.corpo).toEqual({ numero: 12, cor: null });
+    expect(criacao?.corpo).toEqual({ numero: 12, cor: null, quadras: 1 });
+  });
+});
+
+describe("as quadras", () => {
+  it("o cadastro diz quantas quadras tem, e explica: 3 é A, B e C", async () => {
+    abrir("territorios");
+    await screen.findByText("Território 3");
+    const usuario = userEvent.setup();
+    await usuario.type(screen.getByLabelText("Número"), "12");
+    expect(screen.getByText("1 quadra: A.")).toBeVisible();
+    await usuario.clear(screen.getByLabelText("Quadras"));
+    await usuario.type(screen.getByLabelText("Quadras"), "3");
+    expect(screen.getByText("3 quadras: A, B e C.")).toBeVisible();
+    await usuario.click(screen.getByRole("button", { name: "Cadastrar território" }));
+    expect(pedidos.find((p) => p.metodo === "POST")?.corpo).toEqual({
+      numero: 12,
+      cor: null,
+      quadras: 3,
+    });
+  });
+
+  it("recusa quadras fora de 1 a 26 sem mandar ao servidor", async () => {
+    abrir("territorios");
+    await screen.findByText("Território 3");
+    const usuario = userEvent.setup();
+    await usuario.type(screen.getByLabelText("Número"), "12");
+    await usuario.clear(screen.getByLabelText("Quadras"));
+    await usuario.type(screen.getByLabelText("Quadras"), "27");
+    await usuario.click(screen.getByRole("button", { name: "Cadastrar território" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Informe de 1 a 26 quadras.",
+    );
+    expect(pedidos.some((p) => p.metodo === "POST")).toBe(false);
   });
 });
 
@@ -110,6 +143,7 @@ describe("a cor", () => {
     expect(pedidos.find((p) => p.metodo === "POST")?.corpo).toEqual({
       numero: 12,
       cor: "#7c3aed",
+      quadras: 1,
     });
   });
 
@@ -144,7 +178,21 @@ describe("os dias de campo", () => {
     expect(pedidos.find((p) => p.metodo === "PUT")?.corpo).toEqual({
       ativo: true,
       dirigentes: [10],
+      hora_da_enquete: 12,
     });
+  });
+
+  it("cada dia tem a hora da enquete do dirigente, padrão 12h", async () => {
+    abrir("dias");
+    await screen.findByRole("heading", { name: "Sábado" });
+    const usuario = userEvent.setup();
+    await usuario.selectOptions(screen.getByLabelText("Enquete às (sábado)"), "20");
+    await usuario.click(screen.getByRole("button", { name: "Salvar sábado" }));
+    expect(
+      pedidos.find((p) => p.metodo === "PUT" && p.caminho.endsWith("/6"))?.corpo,
+    ).toEqual({ ativo: true, dirigentes: [], hora_da_enquete: 20 });
+    // Os outros dias seguem no padrão.
+    expect(screen.getByLabelText("Enquete às (terça)")).toHaveValue("12");
   });
 
   it("diz ao lado do botão que salvou", async () => {

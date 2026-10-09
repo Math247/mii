@@ -415,6 +415,8 @@ def test_avisa_quem_dirige_amanha_uma_vez_so(
                 "titulo": "Amanhã você dirige o campo (quarta, 06/03)",
                 "corpo": "Território 9101.",
                 "url": "/meu-campo",
+                # Um aviso de cada tipo por vez no aparelho: a enquete tem o dela.
+                "tag": "aviso-vespera",
             },
         )
     ]
@@ -452,4 +454,59 @@ def test_conta_desativada_nao_recebe(
             "UPDATE usuario SET ativo = false WHERE email = %s", (usuario["email"],)
         )
     assert avisos.vespera(QUARTA_D).avisados == 0
+    assert enviados == []
+
+
+def _atribuir_na_quarta(c: Cenario) -> int:
+    r = c.atribuir(c.quarta, c.t[0])
+    assert r.status_code in (200, 201), r.text
+    return int(r.json()["id"])
+
+
+@pytest.mark.banco
+def test_a_enquete_vai_na_hora_do_dia_uma_vez_so_e_nao_a_quem_ja_respondeu(
+    ligada: Cenario,
+    usuario: dict[str, str],
+    chaves: tuple[str, str],
+    enviados: Enviados,
+) -> None:
+    c = ligada
+    _atribuir_na_quarta(c)
+    assert _inscrever(c.cliente).status_code == 204
+    # O padrão é meio-dia: às 11h não sai.
+    assert avisos.enquete(QUARTA_D, 11).avisados == 0
+    assert enviados == []
+    assert avisos.enquete(QUARTA_D, 12).avisados == 1
+    [(_, conteudo)] = enviados
+    assert conteudo["tag"] == "aviso-enquete"
+    assert conteudo["titulo"] == "Como foi o campo de hoje? (quarta, 06/03)"
+    # Rodar de novo na mesma hora não avisa duas vezes.
+    assert avisos.enquete(QUARTA_D, 12).avisados == 0
+    # E a enquete não gasta o aviso da véspera, que é de outro tipo.
+    assert avisos.vespera(QUARTA_D).avisados == 1
+
+
+@pytest.mark.banco
+def test_quem_ja_respondeu_nao_recebe_a_enquete(
+    ligada: Cenario,
+    usuario: dict[str, str],
+    chaves: tuple[str, str],
+    enviados: Enviados,
+) -> None:
+    c = ligada
+    atribuicao = _atribuir_na_quarta(c)
+    assert _inscrever(c.cliente).status_code == 204
+    assert (
+        c.cliente.post(
+            "/api/meu-campo/relatos",
+            json={
+                "atribuicao_id": atribuicao,
+                "data": "2097-03-06",
+                "resposta": "sem_campo",
+            },
+            headers=csrf(c.cliente),
+        ).status_code
+        == 204
+    )
+    assert avisos.enquete(QUARTA_D, 12).avisados == 0
     assert enviados == []
