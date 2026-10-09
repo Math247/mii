@@ -129,7 +129,7 @@ export function EnqueteDoDia({
 
   return (
     <fieldset className={campos.conjunto}>
-      <legend>
+      <legend className={campos.rotulo}>
         Como foi o campo de {dataLonga(data)}? (Território {territorio.numero})
       </legend>
       {OPCOES.map((o) => (
@@ -139,8 +139,10 @@ export function EnqueteDoDia({
             name={`${id}-resposta`}
             checked={resposta === o.valor}
             onChange={() => setResposta(o.valor)}
-          />{" "}
-          {o.rotulo}
+          />
+          {/* O rádio nativo é invisível: a bolinha desenhada mostra o que está marcado. */}
+          <span className={campos.bolinha} aria-hidden="true" />
+          <span>{o.rotulo}</span>
         </label>
       ))}
       {resposta === "continua" && (
