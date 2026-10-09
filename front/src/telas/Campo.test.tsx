@@ -819,6 +819,58 @@ describe("o aviso de semana anterior em aberto", () => {
   });
 });
 
+describe("o território pego depois da semana", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 9, 7, 12, 0, 0));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const pegoNaSemana = (territorio: number, dia: number, saidaId: number, inicio: string) => ({
+    ...atribuicao(territorio, dia, 1, saidaId),
+    inicio,
+  });
+
+  it("o aviso da semana anterior só conta o que já estava em mãos nela", async () => {
+    campo = {
+      ...COM_ATRIBUICAO,
+      atribuicoes: [
+        pegoNaSemana(1, 3, 20, "2026-10-01"),
+        pegoNaSemana(2, 6, 21, "2026-10-06"),
+      ],
+    };
+    abrir();
+    expect(
+      await screen.findByText(/ainda não foi fechada, e há 1 território em mãos/),
+    ).toBeInTheDocument();
+  });
+
+  it("o aviso some quando tudo em mãos foi pego depois da semana anterior", async () => {
+    campo = {
+      ...COM_ATRIBUICAO,
+      atribuicoes: [pegoNaSemana(1, 3, 20, "2026-10-06")],
+    };
+    abrir();
+    await screen.findByText("Semana do campo");
+    expect(screen.queryByText(/ainda não foi fechada/)).toBeNull();
+  });
+
+  it("a semana anterior não mostra o território que só foi pego depois dela", async () => {
+    campo = {
+      ...COM_ATRIBUICAO,
+      atribuicoes: [pegoNaSemana(1, 3, 20, "2026-10-06")],
+    };
+    abrir();
+    const usuario = userEvent.setup();
+    expect(await screen.findByLabelText("Território de quarta")).toHaveValue("1");
+    await usuario.click(screen.getByRole("button", { name: "Semana anterior" }));
+    expect(screen.getByText("Semana do dia 28/09/2026")).toBeInTheDocument();
+    expect(screen.getByLabelText("Território de quarta")).toHaveValue("");
+  });
+});
+
 describe("a semana do campo", () => {
   it("o cartão mostra até onde o território em mãos foi feito", async () => {
     diasDoCampo = [QUARTA_FIXA];
