@@ -39,7 +39,14 @@ const TEXTO_DO_ESTADO = {
  * propõe o território de cada saída vazia; o dono aceita ou escolhe outro. O
  * sistema propõe e sinaliza, e nunca bloqueia.
  */
-export function Campo({ podeAlterar }: { podeAlterar: boolean }) {
+export function Campo({
+  podeAlterar,
+  soCampo = false,
+}: {
+  podeAlterar: boolean;
+  /** O papel `territorio`: sem Irmãos para onde apontar. */
+  soCampo?: boolean;
+}) {
   const {
     territorios,
     dirigentes,
@@ -292,6 +299,7 @@ export function Campo({ podeAlterar }: { podeAlterar: boolean }) {
         territorios={territorios}
         campo={campo}
         semanaDeVisita={semanaDeVisita}
+        soCampo={soCampo}
       />
 
       <SemanaDoCampo

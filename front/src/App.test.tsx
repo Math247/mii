@@ -255,7 +255,7 @@ describe("sair", () => {
 });
 
 describe("o papel de território", () => {
-  it("altera o campo, e só vê a reunião e a administração de usuários some", async () => {
+  it("vê e altera só o campo: a reunião e os usuários não existem para ele", async () => {
     papel = "territorio";
 
     // O campo: o formulário de cadastro aparece.
@@ -263,12 +263,17 @@ describe("o papel de território", () => {
     expect(
       await screen.findByRole("button", { name: "Cadastrar território" }),
     ).toBeInTheDocument();
-    expect(menu.queryByRole("link", { name: "Usuários" })).not.toBeInTheDocument();
+    for (const nome of ["Usuários", "Irmãs", "Irmãos", "Registrar semana", "Eventos"]) {
+      expect(menu.queryByRole("link", { name: nome })).not.toBeInTheDocument();
+    }
+  });
 
-    // A reunião: a lista abre, mas sem o caminho para cadastrar.
-    await usuario.click(menu.getByRole("link", { name: "Irmãs" }));
-    await screen.findByRole("heading", { name: "Irmãs" });
-    expect(screen.queryByRole("link", { name: /Cadastrar/ })).not.toBeInTheDocument();
+  it("um endereço da reunião leva ao campo", async () => {
+    papel = "territorio";
+    await abrirEm("/semana");
+
+    // O Campo é o que abre: a reunião não tem tela para ele.
+    expect(await screen.findByRole("heading", { level: 1, name: "Território" })).toBeInTheDocument();
   });
 
   it("o administrador altera os dois lados", async () => {

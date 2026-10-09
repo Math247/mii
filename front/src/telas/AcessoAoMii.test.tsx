@@ -76,7 +76,7 @@ describe("o acesso ao Mii, na página da pessoa", () => {
     const usuario = userEvent.setup();
     await usuario.selectOptions(
       await screen.findByLabelText("Acesso"),
-      "Território: altera o campo, vê o resto",
+      "Território: vê e altera só o campo",
     );
     await usuario.click(screen.getByRole("button", { name: "Gerar convite" }));
     expect(pedidos.find((p) => p.caminho === "/api/convites")?.corpo).toEqual({
@@ -99,7 +99,7 @@ describe("o acesso ao Mii, na página da pessoa", () => {
     abrir();
     expect(
       await screen.findByText(
-        "ficticio@exemplo.com · Território: altera o campo, vê o resto",
+        "ficticio@exemplo.com · Território: vê e altera só o campo",
       ),
     ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Gerar convite" })).toBeNull();

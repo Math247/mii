@@ -8,7 +8,7 @@ import {
 /** O que cada papel quer dizer, nas palavras das telas. */
 export const ROTULO_DO_PAPEL: Record<string, string> = {
   administrador: "Acesso a tudo",
-  territorio: "Território: altera o campo, vê o resto",
+  territorio: "Território: vê e altera só o campo",
   consulta: "Só consulta",
   dirigente: "Dirigente: só vê o próprio campo",
 };

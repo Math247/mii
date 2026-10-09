@@ -25,7 +25,8 @@ def qualquer_sessao(request: Request) -> Autenticado:
     """Exige uma sessão válida, de **qualquer** papel, e devolve o dono dela.
 
     Quase nenhuma rota deve usar esta: ela deixa passar o `dirigente`, que só
-    vê o próprio campo. Use `usuario_atual`, que o recusa. Esta fica para as
+    vê o próprio campo. Use `usuario_atual` (ou, no campo, `leitura_do_campo`),
+    que o recusam. Esta fica para as
     poucas rotas que o dirigente precisa (quem sou eu, Meu campo, a foto do
     território dele), e o teste estrutural lista exatamente quais são.
 
@@ -63,28 +64,40 @@ def qualquer_sessao(request: Request) -> Autenticado:
 
 
 PAPEL_DIRIGENTE = "dirigente"
+PAPEL_ADMINISTRADOR = "administrador"
+PAPEL_TERRITORIO = "territorio"
+
+
+def leitura_do_campo(
+    usuario: Annotated[Autenticado, Depends(qualquer_sessao)],
+) -> Autenticado:
+    """Exige uma sessão válida de quem pode **ler o campo inteiro**.
+
+    É a exigência das rotas de leitura do território. O `dirigente` é recusado
+    (403): ele vê só as saídas que dirige (ADR 0018), por `qualquer_sessao`.
+    O `territorio` passa: o campo é o trabalho dele.
+    """
+    if usuario.papel == PAPEL_DIRIGENTE:
+        raise _sem_permissao()
+    return usuario
 
 
 def usuario_atual(
-    usuario: Annotated[Autenticado, Depends(qualquer_sessao)],
+    usuario: Annotated[Autenticado, Depends(leitura_do_campo)],
 ) -> Autenticado:
     """Exige uma sessão válida de quem pode **ler** a congregação.
 
-    É a exigência de toda rota de leitura. O `dirigente` é recusado (403): ele
-    entra só para ver as saídas que dirige (ADR 0018), e não a reunião, o
-    cadastro ou o campo inteiro.
+    É a exigência de toda rota de leitura que não é do campo. Além do
+    `dirigente` (recusado em `leitura_do_campo`), recusa o `territorio` (403):
+    ele vê e altera só o campo, e não a reunião nem o cadastro das pessoas.
 
     A recusa mora aqui, e não numa dependência nova pendurada em cada rota, de
-    propósito: uma rota de leitura escrita amanhã já nasce fechada para o
-    dirigente. Abri-la é escolher `qualquer_sessao`, e o teste estrutural
-    reprova a escolha que não estiver na lista.
+    propósito: uma rota de leitura escrita amanhã já nasce fechada para os
+    dois. Abri-la é escolher `leitura_do_campo` ou `qualquer_sessao`, e os
+    testes estruturais reprovam a escolha que não estiver na lista.
     """
-    if usuario.papel == PAPEL_DIRIGENTE:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="sem_permissao",
-            headers={"Cache-Control": "no-store"},
-        )
+    if usuario.papel == PAPEL_TERRITORIO:
+        raise _sem_permissao()
     return usuario
 
 
@@ -108,9 +121,6 @@ def exigir_csrf(request: Request) -> None:
             headers={"Cache-Control": "no-store"},
         )
 
-
-PAPEL_ADMINISTRADOR = "administrador"
-PAPEL_TERRITORIO = "territorio"
 
 # Quem pode ALTERAR o campo: o administrador e os irmãos do território.
 # Uma lista do que pode, e não do que não pode, pelo mesmo motivo do
@@ -145,13 +155,13 @@ def exigir_administrador(
 
 
 def exigir_escrita_do_territorio(
-    usuario: Annotated[Autenticado, Depends(usuario_atual)],
+    usuario: Annotated[Autenticado, Depends(leitura_do_campo)],
 ) -> Autenticado:
     """Exige que quem está logado possa alterar **o território**.
 
     O papel `territorio` existe para os irmãos que cuidam do campo: gravam
-    nas telas de território, e só leem as da reunião, que continuam atrás
-    de `exigir_administrador`. As duas exigências são separadas de
+    nas telas de território, e não alcançam as da reunião, que continuam
+    atrás de `exigir_administrador`. As duas exigências são separadas de
     propósito, e cada rota que grava declara qual delas vale -- uma rota
     esquecida não fica aberta, porque o teste estrutural reprova a que não
     declara nenhuma.
@@ -163,6 +173,15 @@ def exigir_escrita_do_territorio(
             headers={"Cache-Control": "no-store"},
         )
     return usuario
+
+
+def _sem_permissao() -> HTTPException:
+    """A recusa de quem tem sessão válida, mas não o papel que a rota pede."""
+    return HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail="sem_permissao",
+        headers={"Cache-Control": "no-store"},
+    )
 
 
 def _nao_autenticado() -> HTTPException:
@@ -182,6 +201,7 @@ def _nao_autenticado() -> HTTPException:
 # Atalhos para declarar a exigência na assinatura da rota, o que deixa a
 # dependência visível em vez de escondida num decorador.
 QualquerSessao = Annotated[Autenticado, Depends(qualquer_sessao)]
+LeituraDoCampo = Annotated[Autenticado, Depends(leitura_do_campo)]
 UsuarioAtual = Annotated[Autenticado, Depends(usuario_atual)]
 ExigeCsrf = Annotated[None, Depends(exigir_csrf)]
 ExigeAdministrador = Annotated[Autenticado, Depends(exigir_administrador)]

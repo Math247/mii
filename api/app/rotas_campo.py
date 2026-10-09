@@ -39,7 +39,7 @@ from . import campanha, campo, escala, relatos, visita
 from .dependencias import (
     ExigeCsrf,
     ExigeEscritaDoTerritorio,
-    UsuarioAtual,
+    LeituraDoCampo,
 )
 from .respostas import recusa
 from .territorios import NaoEDirigente, TerritorioInvalido
@@ -159,7 +159,7 @@ def _atribuicao(a: campo.Atribuicao) -> AtribuicaoResposta:
 
 
 @roteador.get("")
-def ver(_: UsuarioAtual) -> EstadoResposta:
+def ver(_: LeituraDoCampo) -> EstadoResposta:
     # Na semana de uma visita cadastrada em Eventos, ela liga sozinha (ADR 0015).
     visita.ligar_a_da_semana()
     e = campo.estado()
@@ -220,7 +220,7 @@ class PropostaResposta(BaseModel):
 
 
 @roteador.get("/proposta")
-def proposta(_: UsuarioAtual, saida: Annotated[int, Query(gt=0)]) -> PropostaResposta:
+def proposta(_: LeituraDoCampo, saida: Annotated[int, Query(gt=0)]) -> PropostaResposta:
     try:
         territorio_id, motivo = campo.propor(saida)
     except campo.SaidaInvalida as erro:
@@ -254,7 +254,7 @@ class RelatorioResposta(BaseModel):
 
 
 @roteador.get("/relatorio")
-def relatorio(_: UsuarioAtual, inicio: Data, fim: Data) -> RelatorioResposta:
+def relatorio(_: LeituraDoCampo, inicio: Data, fim: Data) -> RelatorioResposta:
     if fim < inicio or fim - inicio > MAXIMO_DO_RELATORIO:
         raise recusa("periodo_invalido")
     return RelatorioResposta(
@@ -291,7 +291,7 @@ class PropostasResposta(BaseModel):
 
 @roteador.get("/propostas")
 def propostas(
-    _: UsuarioAtual,
+    _: LeituraDoCampo,
     saidas: Annotated[
         list[Annotated[int, Field(gt=0)]], Query(min_length=1, max_length=20)
     ],
@@ -626,7 +626,7 @@ class DadosDaEscala(BaseModel):
 
 @roteador.get("/escala")
 def calendario(
-    _: UsuarioAtual,
+    _: LeituraDoCampo,
     de: Annotated[datetime.date, Query(ge=PRIMEIRA_DATA, le=ULTIMA_DATA)],
     ate: Annotated[datetime.date, Query(ge=PRIMEIRA_DATA, le=ULTIMA_DATA)],
 ) -> CalendarioResposta:

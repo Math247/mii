@@ -18,7 +18,7 @@ from pydantic import BaseModel, Field, field_validator
 from pydantic_core import PydanticCustomError
 
 from . import territorios
-from .dependencias import ExigeCsrf, ExigeEscritaDoTerritorio, UsuarioAtual
+from .dependencias import ExigeCsrf, ExigeEscritaDoTerritorio, LeituraDoCampo
 from .respostas import recusa
 
 
@@ -69,7 +69,7 @@ def _territorio(t: territorios.Territorio) -> TerritorioResposta:
 
 
 @roteador.get("/territorios")
-def listar(_: UsuarioAtual) -> list[TerritorioResposta]:
+def listar(_: LeituraDoCampo) -> list[TerritorioResposta]:
     return [_territorio(t) for t in territorios.listar_territorios()]
 
 
@@ -112,7 +112,7 @@ class DirigenteResposta(BaseModel):
 
 
 @roteador.get("/dirigentes")
-def listar_dirigentes(_: UsuarioAtual) -> list[DirigenteResposta]:
+def listar_dirigentes(_: LeituraDoCampo) -> list[DirigenteResposta]:
     return [
         DirigenteResposta(
             id=d.id,
@@ -143,7 +143,7 @@ class DadosDoDia(BaseModel):
 
 
 @roteador.get("/dias-do-campo")
-def listar_dias(_: UsuarioAtual) -> list[DiaResposta]:
+def listar_dias(_: LeituraDoCampo) -> list[DiaResposta]:
     return [
         DiaResposta(
             dia_da_semana=d.dia_da_semana,
@@ -228,7 +228,7 @@ def _saida(s: territorios.Saida) -> SaidaResposta:
 
 
 @roteador.get("/saidas-do-campo")
-def listar_saidas(_: UsuarioAtual) -> list[SaidaResposta]:
+def listar_saidas(_: LeituraDoCampo) -> list[SaidaResposta]:
     return [_saida(s) for s in territorios.listar_saidas()]
 
 

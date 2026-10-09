@@ -27,11 +27,13 @@ export function Estrutura({
   administrador = false,
   dirigente = false,
   soMeuCampo = false,
+  soCampo = false,
 }: {
   aoSair: () => void;
   administrador?: boolean;
   dirigente?: boolean;
   soMeuCampo?: boolean;
+  soCampo?: boolean;
 }) {
   const local = useLocation();
   const tipoDeNavegacao = useNavigationType();
@@ -92,6 +94,7 @@ export function Estrutura({
           administrador={administrador}
           dirigente={dirigente}
           soMeuCampo={soMeuCampo}
+          soCampo={soCampo}
         />
       </div>
 

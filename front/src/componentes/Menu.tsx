@@ -40,6 +40,8 @@ type Item = {
   soAdministrador?: boolean;
   /** Só para quem dirige o campo. */
   soDirigente?: boolean;
+  /** Da reunião: o papel `territorio` não a vê. */
+  daReuniao?: boolean;
 };
 
 /*
@@ -60,6 +62,7 @@ const ITENS: Item[] = [
   },
   {
     para: "/irmas",
+    daReuniao: true,
     rotulo: "Irmãs",
     icone: (
       <>
@@ -75,6 +78,7 @@ const ITENS: Item[] = [
   },
   {
     para: "/irmaos",
+    daReuniao: true,
     rotulo: "Irmãos",
     icone: (
       <>
@@ -88,6 +92,7 @@ const ITENS: Item[] = [
   },
   {
     para: "/semana",
+    daReuniao: true,
     rotulo: "Registrar semana",
     icone: (
       <>
@@ -127,6 +132,7 @@ const ITENS: Item[] = [
   },
   {
     para: "/partes",
+    daReuniao: true,
     rotulo: "Cadastro de partes",
     soNaLateral: true,
     icone: (
@@ -149,6 +155,7 @@ const ITENS: Item[] = [
   },
   {
     para: "/eventos",
+    daReuniao: true,
     rotulo: "Eventos",
     soNaLateral: true,
     icone: (
@@ -184,12 +191,15 @@ export function Menu({
   administrador = false,
   dirigente = false,
   soMeuCampo = false,
+  soCampo = false,
 }: {
   administrador?: boolean;
   /** A pessoa da conta dirige o campo. */
   dirigente?: boolean;
   /** O papel `dirigente`: o menu é só "Meu campo". */
   soMeuCampo?: boolean;
+  /** O papel `territorio`: o menu não leva à reunião. */
+  soCampo?: boolean;
 }) {
   const itens = soMeuCampo
     ? ITENS.filter((item) => item.para === "/meu-campo").map((item) => ({
@@ -198,7 +208,9 @@ export function Menu({
       }))
     : ITENS.filter(
         (item) =>
-          (administrador || !item.soAdministrador) && (dirigente || !item.soDirigente),
+          (administrador || !item.soAdministrador) &&
+          (dirigente || !item.soDirigente) &&
+          !(soCampo && item.daReuniao),
       );
   const { pathname } = useLocation();
   // A visão do mês é uma aba de Registrar semana: acende o mesmo item.

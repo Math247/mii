@@ -83,7 +83,7 @@ describe("os usuários", () => {
     const usuario = userEvent.setup();
     await usuario.selectOptions(
       await screen.findByLabelText("Acesso de Pessoa Um"),
-      "Território: altera o campo, vê o resto",
+      "Território: vê e altera só o campo",
     );
     const troca = pedidos.find((p) => p.metodo === "PUT");
     expect(troca?.corpo).toEqual({ papel: "territorio", ativo: true });
