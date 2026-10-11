@@ -18,6 +18,8 @@ type Pedido = { metodo: string; caminho: string; corpo?: Record<string, unknown>
 let escala: Escala[];
 let fechadas: string[];
 let semSaida: { data: string; posicao: number; pela_casa?: number }[];
+let territorios: { atribuicao_id: number; territorio_id: number; data: string; posicao: number; saida_id: number | null; em_maos: boolean }[];
+let territoriosCadastrados: { id: number; numero: number; cor: string | null; ativo: boolean }[];
 let visita: { inicio: string } | null;
 let semanasDeVisita: string[];
 let superintendente: { id: number; nome: string } | null;
@@ -36,6 +38,23 @@ const saida = (id: number, dia: number, posicao: number, nome: string) => ({
 beforeEach(() => {
   escala = [];
   semSaida = [];
+  territoriosCadastrados = [
+    { id: 1, numero: 24, cor: null, ativo: true },
+    { id: 2, numero: 21, cor: null, ativo: true },
+    { id: 8, numero: 8, cor: null, ativo: true },
+    { id: 9, numero: 9, cor: null, ativo: true },
+    { id: 10, numero: 10, cor: null, ativo: true },
+  ];
+  territorios = [
+    {
+      atribuicao_id: 1,
+      territorio_id: 1,
+      data: "2026-10-06",
+      posicao: 1,
+      saida_id: 30,
+      em_maos: true,
+    },
+  ];
   fechadas = [];
   visita = null;
   semanasDeVisita = [];
@@ -48,11 +67,7 @@ beforeEach(() => {
       const corpo =
         typeof opcoes.body === "string" ? JSON.parse(opcoes.body) : undefined;
       pedidos.push({ metodo, caminho, corpo });
-      if (caminho === "/api/territorios")
-        return json([
-          { id: 1, numero: 24, cor: null, ativo: true },
-          { id: 2, numero: 21, cor: null, ativo: true },
-        ]);
+      if (caminho === "/api/territorios") return json(territoriosCadastrados);
       if (caminho === "/api/dirigentes")
         return json([
           { id: 10, nome: "Irmão Alfa", dirigente: true },
@@ -96,16 +111,7 @@ beforeEach(() => {
           escala,
           sem_saida: semSaida,
           semanas_de_visita: semanasDeVisita,
-          territorios: [
-            {
-              atribuicao_id: 1,
-              territorio_id: 1,
-              data: "2026-10-06",
-              posicao: 1,
-              saida_id: 30,
-              em_maos: true,
-            },
-          ],
+          territorios,
         });
       if (caminho.startsWith("/api/campo/escala/")) {
         const [data, posicao] = caminho.split("/").slice(-2) as [string, string];
@@ -329,6 +335,48 @@ describe("o calendário do campo", () => {
       await screen.findByRole("heading", { name: "Terça, 06/10/2026" })
     ).closest("li") as HTMLElement;
     expect(within(terca).getByText("Território 24")).toBeInTheDocument();
+  });
+
+  it("não repete territórios do mesmo lugar quando o dado vem duplicado", async () => {
+    territorios = [
+      {
+        atribuicao_id: 1,
+        territorio_id: 8,
+        data: "2026-10-11",
+        posicao: 2,
+        saida_id: 33,
+        em_maos: true,
+      },
+      {
+        atribuicao_id: 2,
+        territorio_id: 9,
+        data: "2026-10-11",
+        posicao: 2,
+        saida_id: 33,
+        em_maos: true,
+      },
+      {
+        atribuicao_id: 3,
+        territorio_id: 8,
+        data: "2026-10-11",
+        posicao: 2,
+        saida_id: 33,
+        em_maos: true,
+      },
+      {
+        atribuicao_id: 4,
+        territorio_id: 10,
+        data: "2026-10-11",
+        posicao: 2,
+        saida_id: 33,
+        em_maos: true,
+      },
+    ];
+    abrir();
+    const domingo = (
+      await screen.findByRole("heading", { name: "Domingo, 11/10/2026" })
+    ).closest("li") as HTMLElement;
+    expect(within(domingo).getByText("Territórios 8, 9, 10")).toBeInTheDocument();
   });
 
   it("quem só consulta vê o calendário e nenhum controle ligado", async () => {

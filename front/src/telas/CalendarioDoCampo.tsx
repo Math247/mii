@@ -236,6 +236,11 @@ export function CalendarioDoCampo({ podeAlterar }: { podeAlterar: boolean }) {
                         const doLugar = calendario.territorios.filter(
                           (t) => t.data === data && t.posicao === l.posicao,
                         );
+                        const territoriosDoLugar = Array.from(
+                          new Map(
+                            doLugar.map((t) => [t.territorio_id, t]),
+                          ).values(),
+                        );
                         // A semana fechada não se altera: nada do que tem data nela.
                         const fechada = (campo?.semanas_fechadas ?? []).includes(
                           segundaDaSemana(data),
@@ -329,13 +334,17 @@ export function CalendarioDoCampo({ podeAlterar }: { podeAlterar: boolean }) {
                               <span className={telas.soLeitor}> em {rotulo}</span>
                               {pelaCasa !== null && ` (com a casa ${pelaCasa})`}
                             </label>
-                            {doLugar.length > 0 && (
+                            {territoriosDoLugar.length > 0 && (
                               <p className={estilo.territorios}>
-                                {doLugar.length > 1 ? "Territórios" : "Território"}{" "}
-                                {doLugar
+                                {territoriosDoLugar.length > 1
+                                  ? "Territórios"
+                                  : "Território"}{" "}
+                                {territoriosDoLugar
                                   .map((t) => numeroDe(t.territorio_id))
                                   .join(", ")}
-                                {doLugar.every((t) => !t.em_maos) ? " (feitos)" : ""}
+                                {territoriosDoLugar.every((t) => !t.em_maos)
+                                  ? " (feitos)"
+                                  : ""}
                               </p>
                             )}
                           </fieldset>
