@@ -123,6 +123,9 @@ export function SemanaDoCampo({
   const [rascunhos, setRascunhos] = useState<Record<string, Rascunho>>({});
   // Quantos territórios cada lugar leva, quando o dono mexeu (por chave do lugar).
   const [quantos, setQuantos] = useState<Record<string, number>>({});
+  const [quantidadesDigitadas, setQuantidadesDigitadas] = useState<
+    Record<string, string>
+  >({});
   // O que o servidor disse ao salvar cada vaga (com_outro, fora_do_grupo...).
   const [avisos, setAvisos] = useState<Record<string, string[]>>({});
   const [ocupado, setOcupado] = useState(false);
@@ -289,8 +292,36 @@ export function SemanaDoCampo({
   }
 
   function mudarQuantos(l: Lugar, valor: number) {
-    const total = Math.min(9, Math.max(1, Math.round(valor) || 1));
-    setQuantos((q) => ({ ...q, [chaveL(l)]: total }));
+    const minimo = Math.max(1, emMaosDoLugar(l).length);
+    const total = Math.max(minimo, Math.min(9, Math.round(valor) || minimo));
+    const chave = chaveL(l);
+    setQuantos((q) => ({ ...q, [chave]: total }));
+    setQuantidadesDigitadas((atuais) => {
+      const proximas = { ...atuais };
+      delete proximas[chave];
+      return proximas;
+    });
+  }
+
+  function digitarQuantos(l: Lugar, valor: string) {
+    if (!/^\d*$/.test(valor)) return;
+    const chave = chaveL(l);
+    setQuantidadesDigitadas((atuais) => ({ ...atuais, [chave]: valor }));
+    if (valor === "") return;
+    const total = Number(valor);
+    const minimo = Math.max(1, emMaosDoLugar(l).length);
+    if (total >= minimo && total <= 9) {
+      setQuantos((q) => ({ ...q, [chave]: total }));
+    }
+  }
+
+  function confirmarQuantos(l: Lugar) {
+    const chave = chaveL(l);
+    const digitado = quantidadesDigitadas[chave];
+    if (digitado === undefined) return;
+    const minimo = Math.max(1, emMaosDoLugar(l).length);
+    const total = digitado === "" ? (quantos[chave] ?? minimo) : Number(digitado);
+    mudarQuantos(l, total);
   }
 
   async function preencher(excluidos: number[] = [], resumo = "") {
@@ -517,16 +548,47 @@ export function SemanaDoCampo({
                       >
                         Quantos territórios ({nome})
                       </label>
-                      <input
-                        id={`semana-quantos-${chave}`}
-                        type="number"
-                        min={Math.max(1, emMaosDoLugar(l).length)}
-                        max={9}
-                        className={campos.campo}
-                        value={vagas.length}
-                        onChange={(e) => mudarQuantos(l, Number(e.target.value))}
-                        disabled={ocupado}
-                      />
+                      <div className={estilo.contadorQuantos}>
+                        <button
+                          type="button"
+                          className={`${botoes.botao} ${botoes.secundario} ${estilo.botaoQuantos}`}
+                          aria-label={`Diminuir quantidade de territórios de ${nome}`}
+                          onClick={() => mudarQuantos(l, vagas.length - 1)}
+                          disabled={
+                            ocupado ||
+                            vagas.length <= Math.max(1, emMaosDoLugar(l).length)
+                          }
+                        >
+                          <span aria-hidden="true">−</span>
+                        </button>
+                        <input
+                          id={`semana-quantos-${chave}`}
+                          type="text"
+                          inputMode="numeric"
+                          pattern="[0-9]*"
+                          maxLength={1}
+                          className={`${campos.campo} ${estilo.campoQuantos}`}
+                          value={quantidadesDigitadas[chave] ?? String(vagas.length)}
+                          onFocus={() =>
+                            setQuantidadesDigitadas((atuais) => ({
+                              ...atuais,
+                              [chave]: "",
+                            }))
+                          }
+                          onChange={(e) => digitarQuantos(l, e.target.value)}
+                          onBlur={() => confirmarQuantos(l)}
+                          disabled={ocupado}
+                        />
+                        <button
+                          type="button"
+                          className={`${botoes.botao} ${botoes.secundario} ${estilo.botaoQuantos}`}
+                          aria-label={`Aumentar quantidade de territórios de ${nome}`}
+                          onClick={() => mudarQuantos(l, vagas.length + 1)}
+                          disabled={ocupado || vagas.length >= 9}
+                        >
+                          <span aria-hidden="true">+</span>
+                        </button>
+                      </div>
                     </div>
                   )}
 

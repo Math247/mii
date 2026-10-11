@@ -1470,6 +1470,25 @@ describe("o fim de semana com mais de um território, e a saída que não aconte
     expect(screen.queryByLabelText(/Quantos territórios \(quarta\)/)).toBeNull();
   });
 
+  it("digitar a quantidade substitui o valor inicial e os botões ajustam o total", async () => {
+    diasDoCampo = [SABADO];
+    abrir();
+    const usuario = userEvent.setup();
+    const quantos = await screen.findByLabelText(/Quantos territórios \(sábado\)/);
+    await usuario.click(quantos);
+    await usuario.keyboard("2");
+    expect(quantos).toHaveValue("2");
+    expect(screen.getByLabelText("Território 2 de sábado")).toBeVisible();
+
+    await usuario.click(
+      screen.getByRole("button", {
+        name: "Aumentar quantidade de territórios de sábado",
+      }),
+    );
+    expect(quantos).toHaveValue("3");
+    expect(screen.getByLabelText("Território 3 de sábado")).toBeVisible();
+  });
+
   it("com quantos = 2, o sábado mostra duas vagas e o Preencher pede a saída duas vezes", async () => {
     diasDoCampo = [SABADO];
     abrir();
