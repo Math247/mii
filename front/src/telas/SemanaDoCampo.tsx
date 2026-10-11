@@ -150,12 +150,12 @@ export function SemanaDoCampo({
   const lugares = diasComCampo.flatMap((d) => lugaresDoDia(saidas, d.dia_da_semana));
   const atribuicoes = campo?.atribuicoes ?? [];
   const semSaida = campo?.sem_saida ?? [];
-  // Na semana da visita o dono põe os territórios à mão, em qualquer dia, e o
-  // dirigente de tudo é o superintendente.
   const visita = campo?.visita ?? null;
-  // A semana da visita vale desde que o evento a marca, mesmo antes de a visita ligar
-  // (na segunda): a semana inteira é à mão, sem a fila e sem proposta.
+  // A visita, marcada em Eventos, só muda as saídas de quarta a domingo.
   const modoVisita = visita !== null || semanaDeVisita;
+  const modoVisitaNoDia = (dia: number) => modoVisita && dia >= 3;
+  const nomeDoSuperintendente =
+    visita?.superintendente_nome ?? campo?.superintendente?.nome ?? "o superintendente";
   const nomeDe = (id: number) => dirigentes.find((d) => d.id === id)?.nome ?? "—";
   const numeroDe = (id: number) => territorios.find((t) => t.id === id)?.numero ?? "?";
 
@@ -173,7 +173,7 @@ export function SemanaDoCampo({
     )?.dia_da_semana;
   /** O lugar pergunta "quantos"? Nos dias em que quem dirigir pega o território, e em todos na visita. */
   const perguntaQuantos = (l: Lugar) =>
-    modoVisita ||
+    modoVisitaNoDia(l.dia) ||
     diasComCampo.find((d) => d.dia_da_semana === l.dia)?.dirigentes.length === 0;
   /**
    * A data em que o lugar acontece na semana mostrada: a segunda mais o dia (terça
@@ -327,7 +327,9 @@ export function SemanaDoCampo({
   async function preencher(excluidos: number[] = [], resumo = "") {
     // O resumo do fechamento vai na frente, para o aviso do Preencher não o apagar.
     const frente = resumo ? `${resumo} ` : "";
-    const pedidas = vazios.filter((v) => !semSaidaNoLugar(v.lugar));
+    const pedidas = vazios.filter(
+      (v) => !semSaidaNoLugar(v.lugar) && !modoVisitaNoDia(v.lugar.dia),
+    );
     if (pedidas.length === 0) {
       anunciar(
         resumo || "Nenhuma saída vazia: o território fica com a saída até terminar.",
@@ -379,10 +381,10 @@ export function SemanaDoCampo({
   // biome-ignore lint/correctness/useExhaustiveDependencies: roda quando o pedido chega e a escala está pronta; `preencher` lê o estado daquele momento
   useEffect(() => {
     if (!pedidoDePreencher || pedidoDePreencher.id === pedidoAtendido.current) return;
-    if (!escalaPronta || campo === null || modoVisita) return;
+    if (!escalaPronta || campo === null) return;
     pedidoAtendido.current = pedidoDePreencher.id;
     void preencher(pedidoDePreencher.excluidos, pedidoDePreencher.resumo);
-  }, [pedidoDePreencher, escalaPronta, campo, modoVisita]);
+  }, [pedidoDePreencher, escalaPronta, campo]);
 
   async function salvar() {
     if (vagasParaSalvar.length === 0) return;
@@ -478,7 +480,7 @@ export function SemanaDoCampo({
           " Preencher propõe território só para as vagas vazias; nada é gravado até Salvar semana."}
         {edita &&
           modoVisita &&
-          " Na semana da visita você escolhe os territórios à mão, em quantos quiser, e o dirigente é o superintendente; nada é gravado até Salvar semana."}
+          " Na visita, de quarta a domingo, você escolhe os territórios à mão e o superintendente dirige; terça segue com a sugestão normal. Nada é gravado até Salvar semana."}
       </p>
 
       {diasComCampo.length === 0 ? (
@@ -525,9 +527,11 @@ export function SemanaDoCampo({
                     {titulo}
                   </h3>
                   <p className={telas.apoio}>
-                    {d.dirigentes.length > 0
-                      ? `Dirigentes: ${d.dirigentes.map(nomeDe).join(" e ")}`
-                      : "Quem dirigir pega o território"}
+                    {modoVisitaNoDia(dia)
+                      ? `Dirigente: ${nomeDoSuperintendente}`
+                      : d.dirigentes.length > 0
+                        ? `Dirigentes: ${d.dirigentes.map(nomeDe).join(" e ")}`
+                        : "Quem dirigir pega o território"}
                   </p>
 
                   {marcado && (
@@ -622,7 +626,7 @@ export function SemanaDoCampo({
                               {territorios.map((t) => {
                                 const outro = emMaosEmOutroLugar(t.id, l);
                                 const sinais = [
-                                  modoVisita || aceita(saida, t.id)
+                                  modoVisitaNoDia(l.dia) || aceita(saida, t.id)
                                     ? ""
                                     : "fora do que esta saída usa",
                                   outro !== undefined ? `em mãos ${em(outro)}` : "",
@@ -707,16 +711,14 @@ export function SemanaDoCampo({
 
       {edita && lugares.length > 0 && (
         <div className={estilo.botoes}>
-          {!modoVisita && (
-            <button
-              type="button"
-              className={`${botoes.botao} ${botoes.secundario}`}
-              onClick={() => void preencher()}
-              disabled={ocupado}
-            >
-              Preencher
-            </button>
-          )}
+          <button
+            type="button"
+            className={`${botoes.botao} ${botoes.secundario}`}
+            onClick={() => void preencher()}
+            disabled={ocupado}
+          >
+            Preencher
+          </button>
           <button
             type="button"
             className={`${botoes.botao} ${botoes.primario} ${semEfeito ? estilo.semEfeito : ""}`}

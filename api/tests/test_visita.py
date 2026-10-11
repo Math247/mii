@@ -269,6 +269,9 @@ def test_a_visita_cadastrada_em_eventos_liga_sozinha_na_semana_dela(
     segunda = _evento_de_visita(cenario)
     _marcar(cenario, cenario.a)
     cenario.atribuir(cenario.quarta, cenario.t[0], "2020-01-01")
+    assert modulo_visita.ligar_a_da_semana(
+        datetime.date.fromisoformat(segunda) + datetime.timedelta(days=2)
+    )
 
     visita = cenario.estado()["visita"]
     assert visita is not None
@@ -277,6 +280,32 @@ def test_a_visita_cadastrada_em_eventos_liga_sozinha_na_semana_dela(
     # O que estava em mãos ficou pausado, como no padrão de quem liga à mão.
     assert cenario.maos() == {}
     assert _pausadas(cenario) == [cenario.t[0]]
+
+
+@pytest.mark.banco
+def test_a_visita_nao_liga_na_terca_mas_liga_no_domingo(cenario: Cenario) -> None:
+    segunda = datetime.date.fromisoformat(_evento_de_visita(cenario))
+    _marcar(cenario, cenario.a)
+    assert not modulo_visita.ligar_a_da_semana(segunda + datetime.timedelta(days=1))
+    assert modulo_visita.ligar_a_da_semana(segunda + datetime.timedelta(days=6))
+
+
+@pytest.mark.banco
+def test_a_visita_preserva_a_atribuicao_de_terca(cenario: Cenario) -> None:
+    segunda = datetime.date.fromisoformat(_evento_de_visita(cenario))
+    terca = next(
+        saida
+        for saida in cenario.cliente.get("/api/saidas-do-campo").json()
+        if saida["dia_da_semana"] == 2
+    )
+    data = str(segunda - datetime.timedelta(days=6))
+    cenario.atribuir(terca["id"], cenario.t[1], data)
+    _marcar(cenario, cenario.a)
+
+    assert modulo_visita.ligar_a_da_semana(segunda + datetime.timedelta(days=2))
+    assert cenario.maos()[cenario.t[1]] == (2, 1)
+    assert _desligar(cenario).status_code == 204
+    assert cenario.maos()[cenario.t[1]] == (2, 1)
 
 
 @pytest.mark.banco

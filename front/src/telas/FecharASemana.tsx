@@ -37,7 +37,7 @@ type Props = {
   dias: DiaDoCampo[];
   campo: EstadoDoCampo | null;
   escala: DaEscala[];
-  /** A semana seguinte é a da visita (Eventos): não há proposta, e o que continua espera. */
+  /** A semana seguinte é a da visita (Eventos): quarta a domingo esperam. */
   proximaDeVisita: boolean;
   /** Esta semana é a da visita (Eventos), mesmo que a visita ainda não tenha ligado. */
   semanaDeVisita: boolean;
@@ -46,10 +46,10 @@ type Props = {
   falhar: (mensagem: string) => void;
   /**
    * A semana foi fechada: a tela vai para a seguinte e propõe, menos o que voltou para
-   * a fila. O resumo é a frase do que aconteceu, que a tela mostra junto com a proposta.
-   * Com `semProposta` (a seguinte é a da visita), não se propõe nada.
+   * a fila. O resumo é a frase do que aconteceu, que a tela mostra junto com a
+   * proposta.
    */
-  aoFechar: (voltaramParaAFila: number[], resumo: string, semProposta: boolean) => void;
+  aoFechar: (voltaramParaAFila: number[], resumo: string) => void;
 };
 
 /** Os dias da semana em que um território pego em `inicio` pode ter terminado. */
@@ -90,9 +90,9 @@ function motivoDaFalha(falha: unknown): string {
  * quando nada resolve. Ao fechar, a semana é marcada como fechada e a tela vai para
  * a seguinte, já propondo o território de quem terminou.
  *
- * Na semana da visita não há "Continua": a visita acaba com a semana, o que ficou em
- * mãos volta para a fila (a menos que tenha sido feito) e o que estava pausado volta
- * para as saídas. O superintendente é quem dirigiu.
+ * De quarta a domingo na semana da visita não há "Continua": o que ficou em mãos volta
+ * para a fila (a menos que tenha sido feito) e o que estava pausado volta para as saídas.
+ * Terça segue normal, e o superintendente dirige os dias da visita.
  */
 export function FecharASemana({
   segunda,
@@ -113,10 +113,10 @@ export function FecharASemana({
   if (campo === null) return null;
 
   const visita = campo.visita;
-  // A semana da visita vale desde o evento, ligada ou não: não há "Continua", e quem
-  // dirigiu é o superintendente.
+  // A visita, marcada em Eventos, só altera as saídas de quarta a domingo.
   const modoVisita = visita !== null || semanaDeVisita;
   const superintendente = visita?.superintendente_id ?? campo.superintendente?.id;
+  const modoVisitaNoDia = (dia: number) => modoVisita && dia >= 3;
   const domingo = somarDias(segunda, 6);
   // O que começa depois desta semana (a visita preenchida com antecedência) não é dela.
   const emMaos = campo.atribuicoes
@@ -140,7 +140,8 @@ export function FecharASemana({
     dias.find((d) => d.dia_da_semana === a.dia_da_semana)?.relatorio ?? undefined;
   /** Quem dirigiu, sem perguntar: a visita, a atribuição, a escala, o do relatório, um único fixo. */
   const quemDirigiu = (a: Atribuicao): number | undefined => {
-    if (modoVisita && superintendente !== undefined) return superintendente;
+    if (modoVisitaNoDia(a.dia_da_semana) && superintendente !== undefined)
+      return superintendente;
     const daData = daEscala(
       escala,
       somarDias(segunda, a.dia_da_semana - 1),
@@ -171,7 +172,11 @@ export function FecharASemana({
         : dataInicial(a);
     return (
       decisoes[a.id] ?? {
-        destino: terminou ? "terminou" : modoVisita ? "fila" : "continua",
+        destino: terminou
+          ? "terminou"
+          : modoVisitaNoDia(a.dia_da_semana)
+            ? "fila"
+            : "continua",
         data,
         quem: "",
       }
@@ -216,7 +221,9 @@ export function FecharASemana({
       else if (modoVisita) await retomarPausadas();
       // Antes da visita, o que continua sai da semana dela já: espera e volta depois.
       if (proximaDeVisita && !modoVisita) {
-        for (const a of emMaos.filter((x) => decisaoDe(x).destino === "continua")) {
+        for (const a of emMaos.filter(
+          (x) => decisaoDe(x).destino === "continua" && x.dia_da_semana >= 3,
+        )) {
           await pausarTerritorio(a.id);
         }
       }
@@ -233,7 +240,6 @@ export function FecharASemana({
       aoFechar(
         devolvidos.map((a) => a.territorio_id),
         resumo,
-        proximaDeVisita && !modoVisita,
       );
     } catch (falha) {
       // Pode ter registrado alguns antes de falhar: a tela mostra o que sobrou.
@@ -251,9 +257,9 @@ export function FecharASemana({
       </h2>
       <p className={telas.apoio}>
         {modoVisita
-          ? "A visita acaba com a semana: diga o que foi feito, e o que não foi feito volta para a fila."
+          ? "De quarta a domingo, a visita acaba com a semana: diga o que foi feito, e o que não foi feito volta para a fila. Terça segue normal."
           : proximaDeVisita
-            ? "Diga, de cada território em mãos, se continua, se terminou ou se volta para a fila. A semana seguinte é a da visita: o Mii não propõe território novo, e o que continua fica pausado durante a visita."
+            ? "Diga, de cada território em mãos, se continua, se terminou ou se volta para a fila. Na semana seguinte, terça segue normal; o Mii não propõe território novo de quarta a domingo, e o que continua nesses dias fica pausado durante a visita."
             : "Diga, de cada território em mãos, se continua, se terminou ou se volta para a fila. A semana seguinte já vem com a próxima sugestão."}
       </p>
 
@@ -270,11 +276,11 @@ export function FecharASemana({
       ) : (
         <div className={estilo.formulario}>
           <ul className={estilo.explicacao}>
-            {!modoVisita && (
+            {emMaos.some((a) => !modoVisitaNoDia(a.dia_da_semana)) && (
               <li>
                 <strong>Continua:</strong>{" "}
                 {proximaDeVisita
-                  ? "fica pausado durante a visita e volta para a saída na semana depois dela."
+                  ? "terça segue em mãos normalmente; de quarta a domingo fica pausado durante a visita e volta depois dela."
                   : "segue em mãos na semana seguinte."}
               </li>
             )}
@@ -320,7 +326,7 @@ export function FecharASemana({
                       podeEditar={false}
                     />
                   )}
-                  {!modoVisita && (
+                  {!modoVisitaNoDia(a.dia_da_semana) && (
                     <label>
                       <input
                         type="radio"
@@ -328,7 +334,10 @@ export function FecharASemana({
                         checked={d.destino === "continua"}
                         onChange={() => mudar(a, { destino: "continua" })}
                       />{" "}
-                      Continua{proximaDeVisita ? " (depois da visita)" : ""}{" "}
+                      Continua
+                      {proximaDeVisita && a.dia_da_semana >= 3
+                        ? " (depois da visita)"
+                        : ""}{" "}
                       <span className={telas.soLeitor}>({titulo})</span>
                     </label>
                   )}

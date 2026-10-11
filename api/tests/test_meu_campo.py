@@ -94,7 +94,13 @@ def test_na_semana_da_visita_dirige_o_superintendente() -> None:
         semanas_de_visita=frozenset({SEGUNDA}), escala={(QUARTA_D, 1): (A, None)}
     )
     assert meu_campo.quem_dirige(QUARTA_D, 1, dados) == [SUP]
-    assert meu_campo.saidas_de(A, SEGUNDA, dados, 1) == []
+    terca = QUARTA_D - datetime.timedelta(days=1)
+    assert meu_campo.quem_dirige(terca, 1, dados) == [A, B]
+    domingo = QUARTA_D + datetime.timedelta(days=4)
+    assert meu_campo.quem_dirige(domingo, 1, dados) == [SUP]
+    assert [saida.data for saida in meu_campo.saidas_de(A, SEGUNDA, dados, 1)] == [
+        terca
+    ]
     # Só naquela semana: na seguinte, os fixos de volta.
     seguinte = QUARTA_D + datetime.timedelta(days=7)
     assert meu_campo.quem_dirige(seguinte, 1, dados) == [A]

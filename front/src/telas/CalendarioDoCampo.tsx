@@ -41,7 +41,7 @@ function diaDaData(data: string): number {
  * Fila e a mensagem de segunda só leem o que foi dito aqui. Cada mudança é gravada
  * na hora, e uma data sem escala continua valendo os dirigentes fixos do dia.
  *
- * Na semana da visita, o dirigente é o superintendente, e a escala não se mexe.
+ * De quarta a domingo na semana da visita, dirige o superintendente e a escala não se mexe.
  */
 export function CalendarioDoCampo({ podeAlterar }: { podeAlterar: boolean }) {
   const { dias, saidas, dirigentes, todosOsTerritorios, campo, nomeDe } = useCampo();
@@ -188,7 +188,7 @@ export function CalendarioDoCampo({ podeAlterar }: { podeAlterar: boolean }) {
         [...semanas.entries()].map(([segunda, datas]) => {
           // A semana da visita: a que está ligada, ou a marcada em Eventos (mesmo
           // meses antes de ligar).
-          const naVisita =
+          const semanaDaVisita =
             segunda === segundaDaVisita ||
             (calendario.semanas_de_visita ?? []).includes(segunda);
           const superintendente =
@@ -201,11 +201,12 @@ export function CalendarioDoCampo({ podeAlterar }: { podeAlterar: boolean }) {
             >
               <h2 className={estilo.tituloDaSemana}>
                 Semana do dia {dataCurta(segunda)}
-                {naVisita ? " (a da visita)" : ""}
+                {semanaDaVisita ? " (a da visita)" : ""}
               </h2>
               <ul className={estilo.datas}>
                 {datas.map((data) => {
                   const dia = diaDaData(data);
+                  const naVisita = semanaDaVisita && dia >= 3;
                   const fixos = (
                     diasComCampo.find((d) => d.dia_da_semana === dia)?.dirigentes ?? []
                   ).map(nomeDe);
@@ -237,9 +238,7 @@ export function CalendarioDoCampo({ podeAlterar }: { podeAlterar: boolean }) {
                           (t) => t.data === data && t.posicao === l.posicao,
                         );
                         const territoriosDoLugar = Array.from(
-                          new Map(
-                            doLugar.map((t) => [t.territorio_id, t]),
-                          ).values(),
+                          new Map(doLugar.map((t) => [t.territorio_id, t])).values(),
                         );
                         // A semana fechada não se altera: nada do que tem data nela.
                         const fechada = (campo?.semanas_fechadas ?? []).includes(

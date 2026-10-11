@@ -79,10 +79,10 @@ export function MensagemDeSegunda({
 
   /** Quem dirige o lugar na data: a visita, a escala, os fixos do dia, ninguém. */
   const quemDirige = (d: DiaDoCampo, data: string, posicao: number): string[] => {
-    if (visita) return [visita.superintendente_nome];
+    if (visita && d.dia_da_semana >= 3) return [visita.superintendente_nome];
     // A visita cadastrada em Eventos vale na mensagem mesmo antes de ligar.
     const sup = campo?.superintendente?.nome;
-    if (semanaDeVisita && sup) return [sup];
+    if (semanaDeVisita && d.dia_da_semana >= 3 && sup) return [sup];
     const escalado = daEscala(escala, data, posicao)?.dirigente_id ?? null;
     const ids = escalado !== null ? [escalado] : d.dirigentes;
     return ids.flatMap((id) => nomeDe(id) ?? []);

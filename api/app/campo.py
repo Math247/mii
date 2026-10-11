@@ -864,9 +864,14 @@ def atribuir(
         em_maos = {a.territorio_id for a in abertas if a.id not in ids_anteriores}
         aceitos = permitidos(saida, _ativos(cursor))
         proposto, _ = proxima(aceitos, em_maos, _ultima_vez(cursor))
-        # Na semana da visita a fila e os grupos não valem: o dono escolhe à mão, e
-        # o único sinal que sobra é o território que já está em mãos.
-        cursor.execute("SELECT 1 FROM visita WHERE estado = 'ativa'")
+        # De quarta a domingo na visita a fila e os grupos não valem: o dono escolhe
+        # à mão, e o único sinal que sobra é o território que já está em mãos.
+        cursor.execute(
+            "SELECT 1 FROM visita WHERE estado = 'ativa'"
+            " AND %s BETWEEN date_trunc('week', inicio)::date + 2"
+            " AND date_trunc('week', inicio)::date + 6",
+            (data,),
+        )
         em_visita = cursor.fetchone() is not None
         if territorio_id in em_maos:
             resultado.avisos.append("com_outro")

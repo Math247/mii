@@ -108,9 +108,9 @@ export function Campo({
     !proximaDeVisita &&
     !(campo?.semanas_fechadas ?? []).includes(segunda);
 
-  // Na semana da visita (marcada em Eventos, ligada ou não) só aparece o que começou nela:
-  // o que já estava em mãos espera, e volta na semana depois dela.
-  // E nunca aparece o que só foi pego depois da semana: ela ainda não o tinha em mãos.
+  // De quarta a domingo na semana da visita (marcada em Eventos, ligada ou não) só aparece
+  // o que começou nela: o que já estava em mãos espera, e volta na semana depois dela.
+  // Terça segue normal. Nunca aparece o que só foi pego depois da semana.
   const domingo = somarDias(segunda, 6);
   const daVisita = visita !== null || semanaDeVisita;
   const campoDaSemana =
@@ -118,7 +118,9 @@ export function Campo({
       ? {
           ...campo,
           atribuicoes: campo.atribuicoes.filter(
-            (a) => a.inicio <= domingo && (!daVisita || a.inicio >= segunda),
+            (a) =>
+              a.inicio <= domingo &&
+              (!daVisita || a.dia_da_semana < 3 || a.inicio >= segunda),
           ),
         }
       : campo;
@@ -335,17 +337,10 @@ export function Campo({
           semanaDeVisita={semanaDeVisita}
           recarregar={carregar}
           falhar={setErro}
-          aoFechar={(voltaram, resumo, semProposta) => {
+          aoFechar={(voltaram, resumo) => {
             // A tela vai para a semana seguinte, que se preenche sozinha, a menos que
-            // seja a da visita, que se preenche à mão.
+            // seja a da visita, em que só a terça usa a sugestão.
             setSegundaEscolhida(somarDias(segunda, 7));
-            if (semProposta) {
-              setErro(null);
-              setRecado(
-                `${resumo} A semana seguinte é a da visita: escolha os territórios à mão.`,
-              );
-              return;
-            }
             pedidos.current += 1;
             setPedidoDePreencher({
               id: pedidos.current,

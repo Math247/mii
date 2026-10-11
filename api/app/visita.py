@@ -1,9 +1,9 @@
-"""A semana da visita do superintendente: um modo do campo, de uma só ativa por vez.
+"""A visita do superintendente: um modo de quarta a domingo, de uma só ativa por vez.
 
-Durante a visita o dono põe à mão os territórios que quiser em cada dia, sem a
-fila, e o dirigente de tudo é o superintendente (ADR 0012). Ela **liga sozinha** na
-semana de um evento marcado como visita (ADR 0015) e acaba em "Fechar a semana"
-(ADR 0016): o dono não tem chave para ligar nem para desligar.
+Durante a visita o dono põe à mão os territórios que quiser de quarta a domingo, sem a
+fila, e o dirigente é o superintendente (ADR 0012). A terça segue normal. A visita
+**liga sozinha** na semana de um evento marcado como visita (ADR 0015) e acaba em
+"Fechar a semana" (ADR 0016): o dono não tem chave para ligar nem para desligar.
 
 Diferente da campanha, ela **mexe no que está em mãos**:
 
@@ -89,7 +89,8 @@ def iniciar(inicio: datetime.date) -> None:
         if marcado is None:
             raise SemSuperintendente
         cursor.execute(
-            "UPDATE atribuicao SET pausada = true WHERE fim IS NULL AND inicio < %s",
+            "UPDATE atribuicao SET pausada = true"
+            " WHERE fim IS NULL AND inicio < %s AND dia_da_semana BETWEEN 3 AND 7",
             (inicio,),
         )
         cursor.execute(
@@ -99,19 +100,20 @@ def iniciar(inicio: datetime.date) -> None:
         )
 
 
-def ligar_a_da_semana() -> bool:
+def ligar_a_da_semana(hoje: datetime.date | None = None) -> bool:
     """Liga a visita se hoje cai na semana de um evento marcado como visita (ADR 0015).
 
-    A semana do evento vai da segunda ao domingo em volta da quarta que o guarda. O que
-    estava em mãos fica **pausado**, o padrão de quem liga à mão. Não faz nada se já há
-    visita em andamento, se ninguém está marcado como superintendente, ou se a visita
-    daquela semana já foi ligada (e encerrada) antes: encerrar à mão vale, e a leitura
-    seguinte não a liga de novo. Devolve se ligou.
+    A visita vai da quarta ao domingo da semana do evento. O que estava em mãos nessas
+    saídas fica **pausado**, o padrão de quem liga à mão; os outros dias seguem normais.
+    Não faz nada se já há visita em andamento, se ninguém está marcado como
+    superintendente, ou se a visita daquela semana já foi ligada e encerrada antes.
+    Devolve se ligou.
     """
     with conexao() as conn, conn.cursor() as cursor:
         cursor.execute(
             "SELECT semana - 2 FROM evento WHERE visita"
-            " AND CURRENT_DATE BETWEEN semana - 2 AND semana + 4"
+            " AND COALESCE(%s::date, CURRENT_DATE) BETWEEN semana AND semana + 4",
+            (hoje,),
         )
         achada = cursor.fetchone()
     if achada is None:
@@ -136,13 +138,19 @@ def encerrar(fim: datetime.date) -> None:
     """Desliga a visita: o que ficou em mãos volta para a fila, e o pausado volta."""
     with conexao() as conn, conn.cursor() as cursor:
         conferir_semana_aberta(cursor, fim)
-        cursor.execute("SELECT 1 FROM visita WHERE estado = 'ativa' FOR UPDATE")
-        if cursor.fetchone() is None:
+        cursor.execute("SELECT inicio FROM visita WHERE estado = 'ativa' FOR UPDATE")
+        visita_ativa = cursor.fetchone()
+        if visita_ativa is None:
             raise SemVisita
+        segunda = visita_ativa[0] - datetime.timedelta(
+            days=visita_ativa[0].isoweekday() - 1
+        )
         cursor.execute(
             "UPDATE atribuicao SET fim = GREATEST(%s, inicio),"
-            " motivo_do_fim = 'interrompida' WHERE fim IS NULL AND NOT pausada",
-            (fim,),
+            " motivo_do_fim = 'interrompida'"
+            " WHERE fim IS NULL AND NOT pausada AND dia_da_semana BETWEEN 3 AND 7"
+            " AND inicio BETWEEN %s + 2 AND %s + 6",
+            (fim, segunda, segunda),
         )
         cursor.execute("UPDATE atribuicao SET pausada = false WHERE pausada")
         cursor.execute(

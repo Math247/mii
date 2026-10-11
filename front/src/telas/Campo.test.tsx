@@ -88,6 +88,7 @@ const json = (corpo: unknown, status = 200) =>
   new Response(JSON.stringify(corpo), { status });
 
 const QUARTA_FIXA: Dia = { dia_da_semana: 3, ativo: true, dirigentes: [10] };
+const TERCA_FIXA: Dia = { dia_da_semana: 2, ativo: true, dirigentes: [10, 11] };
 const SABADO: Dia = { dia_da_semana: 6, ativo: true, dirigentes: [] };
 const DOMINGO: Dia = { dia_da_semana: 7, ativo: true, dirigentes: [] };
 
@@ -1650,14 +1651,26 @@ describe("a semana da visita, desde o evento (antes de a visita ligar)", () => {
     return usuario;
   }
 
-  it("todos os dias perguntam quantos territórios, inclusive o de dirigente fixo, e não há Preencher", async () => {
-    diasDoCampo = [QUARTA_FIXA, SABADO];
+  it("terça segue normal e a visita deixa quarta a domingo para escolha manual", async () => {
+    diasDoCampo = [TERCA_FIXA, QUARTA_FIXA, SABADO, DOMINGO];
+    saidas = [saida(19, 2, 1, "Terça", "todos_menos", []), ...SAIDAS];
+    campo = {
+      ...SEM_NADA,
+      superintendente: { id: 99, nome: "Irmão Superintendente" },
+    };
     await paraAVisita();
     expect(
       await screen.findByLabelText(/Quantos territórios \(quarta\)/),
     ).toBeVisible();
     expect(screen.getByLabelText(/Quantos territórios \(sábado\)/)).toBeVisible();
-    expect(screen.queryByRole("button", { name: "Preencher" })).toBeNull();
+    expect(screen.getByText("Dirigentes: Irmão Alfa e Irmão Beta")).toBeVisible();
+    expect(
+      screen.getAllByText("Dirigente: Irmão Superintendente").length,
+    ).toBeGreaterThan(0);
+    const usuario = userEvent.setup();
+    await usuario.click(screen.getByRole("button", { name: "Preencher" }));
+    await vi.waitFor(() => expect(propostasPedidas()).toHaveLength(1));
+    expect(propostasPedidas()[0]?.getAll("saidas")).toEqual(["19"]);
   });
 
   it("fechar a semana antes dela não propõe território novo, e a semana seguinte é a da visita", async () => {
@@ -1669,7 +1682,7 @@ describe("a semana da visita, desde o evento (antes de a visita ligar)", () => {
     abrir();
     const usuario = userEvent.setup();
     await usuario.click(await screen.findByRole("button", { name: "Fechar a semana" }));
-    expect(screen.getByText(/A semana seguinte é a da visita/)).toBeVisible();
+    expect(screen.getByText(/Na semana seguinte, terça segue normal/)).toBeVisible();
     await usuario.click(screen.getByLabelText(/^Terminou/));
     await usuario.selectOptions(
       screen.getByLabelText(/Dia em que terminou/),
@@ -1679,9 +1692,7 @@ describe("a semana da visita, desde o evento (antes de a visita ligar)", () => {
 
     expect(await screen.findByText("Semana do dia 12/10/2026")).toBeInTheDocument();
     expect(
-      await screen.findByText(
-        "Semana de 05/10/2026 fechada: 1 terminou. A semana seguinte é a da visita: escolha os territórios à mão.",
-      ),
+      await screen.findByText("Semana de 05/10/2026 fechada: 1 terminou."),
     ).toBeInTheDocument();
     // Nada foi proposto, e nenhum rascunho apareceu.
     expect(propostasPedidas()).toHaveLength(0);
@@ -1702,7 +1713,7 @@ describe("a semana da visita, desde o evento (antes de a visita ligar)", () => {
     const usuario = await paraAVisita();
     await usuario.click(screen.getByRole("button", { name: "Fechar a semana" }));
     expect(screen.queryByLabelText(/^Continua/)).toBeNull();
-    expect(screen.getByText(/A visita acaba com a semana/)).toBeVisible();
+    expect(screen.getByText(/visita acaba com a semana/)).toBeVisible();
     for (const r of screen.getAllByLabelText(/^Volta para a fila/)) {
       expect(r).toBeChecked();
     }
@@ -1736,7 +1747,7 @@ describe("a semana da visita, desde o evento (antes de a visita ligar)", () => {
     expect(screen.getByLabelText(/^Continua \(depois da visita\)/)).toBeChecked();
     expect(
       screen.getByText(
-        /fica pausado durante a visita e volta para a saída na semana depois dela/,
+        /terça segue em mãos normalmente; de quarta a domingo fica pausado durante a visita/,
       ),
     ).toBeVisible();
     await usuario.click(screen.getByRole("button", { name: "Confirmar o fechamento" }));

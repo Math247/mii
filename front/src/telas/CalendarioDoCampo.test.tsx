@@ -18,8 +18,20 @@ type Pedido = { metodo: string; caminho: string; corpo?: Record<string, unknown>
 let escala: Escala[];
 let fechadas: string[];
 let semSaida: { data: string; posicao: number; pela_casa?: number }[];
-let territorios: { atribuicao_id: number; territorio_id: number; data: string; posicao: number; saida_id: number | null; em_maos: boolean }[];
-let territoriosCadastrados: { id: number; numero: number; cor: string | null; ativo: boolean }[];
+let territorios: {
+  atribuicao_id: number;
+  territorio_id: number;
+  data: string;
+  posicao: number;
+  saida_id: number | null;
+  em_maos: boolean;
+}[];
+let territoriosCadastrados: {
+  id: number;
+  numero: number;
+  cor: string | null;
+  ativo: boolean;
+}[];
 let visita: { inicio: string } | null;
 let semanasDeVisita: string[];
 let superintendente: { id: number; nome: string } | null;
@@ -389,11 +401,11 @@ describe("o calendário do campo", () => {
     expect(screen.getByLabelText("Sem saída em domingo 2 11/10/2026")).toBeDisabled();
   });
 
-  it("na semana da visita, dirige o superintendente e a escala não se mexe", async () => {
+  it("na semana da visita, terça segue normal e de quarta a domingo dirige o super", async () => {
     visita = { inicio: "2026-10-05" };
     abrir();
     await screen.findByText("Semana do dia 05/10/2026 (a da visita)");
-    expect(screen.queryByLabelText("Quem dirige: terça 06/10/2026")).toBeNull();
+    expect(screen.getByLabelText("Quem dirige: terça 06/10/2026")).toBeEnabled();
     expect(
       screen.getAllByText("Na semana da visita, dirige Irmão Gama.").length,
     ).toBeGreaterThan(0);
@@ -406,11 +418,11 @@ describe("o calendário do campo", () => {
     superintendente = { id: 12, nome: "Irmão Gama" };
     abrir();
     await screen.findByText("Semana do dia 12/10/2026 (a da visita)");
-    // A terça 13 e as duas saídas do domingo 18 são da mesma semana.
+    // A terça 13 segue com escala/fixos; as duas saídas do domingo são da visita.
     expect(screen.getAllByText("Na semana da visita, dirige Irmão Gama.")).toHaveLength(
-      3,
+      2,
     );
-    expect(screen.queryByLabelText("Quem dirige: terça 13/10/2026")).toBeNull();
+    expect(screen.getByLabelText("Quem dirige: terça 13/10/2026")).toBeEnabled();
     // As outras semanas seguem como sempre.
     expect(screen.getByLabelText("Quem dirige: terça 06/10/2026")).toBeEnabled();
   });

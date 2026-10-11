@@ -266,13 +266,13 @@ describe("durante a visita", () => {
     };
   });
 
-  it("mostra a faixa, os pausados, e tira o Preencher", async () => {
+  it("mostra a faixa, os pausados, e mantém o Preencher para terça", async () => {
     abrir();
     expect(
       await screen.findByText(/Semana da visita desde 05\/10\/2026/),
     ).toBeVisible();
     expect(screen.getByText(/Pausados para a visita: 7 \(sábado\)/)).toBeVisible();
-    expect(screen.queryByRole("button", { name: "Preencher" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Preencher" })).toBeVisible();
   });
 
   it("todos os dias perguntam quantos territórios, inclusive o de dirigente fixo", async () => {

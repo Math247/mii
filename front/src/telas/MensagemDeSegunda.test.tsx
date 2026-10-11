@@ -338,16 +338,14 @@ describe("a mensagem de segunda", () => {
     expect(await texto()).toContain("- Sábado (@Irmão Gama) - 21 e 24");
   });
 
-  it("na semana marcada como visita em Eventos, o superintendente dirige tudo, mesmo antes de ligar", async () => {
+  it("na semana marcada como visita em Eventos, terça segue normal e o super dirige de quarta a domingo", async () => {
     semanasDeVisita = ["2026-09-28"];
     escala = [{ data: "2026-10-03", posicao: 1, dirigente_id: 11, saida_id: null }];
     abrir();
     await paraASemanaDe28();
     const m = await texto();
-    expect(m).toContain("- Terça (@Irmão Gama) - 24");
+    expect(m).toContain("- Terça (@Irmão Alfa e @Irmão Beta) - 24");
     expect(m).toContain("- Sábado (@Irmão Gama) - 21");
-    expect(m).not.toContain("@Irmão Alfa");
-    expect(m).not.toContain("@Irmão Beta");
   });
 
   it("a saída marcada como sem saída nesta semana não entra na mensagem", async () => {

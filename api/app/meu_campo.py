@@ -4,7 +4,7 @@
 ler. A regra de **quem dirige** um lugar (uma data e a posição nela) é a mesma
 da Mensagem de segunda, nesta ordem:
 
-1. na semana da visita, o superintendente;
+1. de quarta a domingo na visita, o superintendente;
 2. quem a escala do Calendário diz (ADR 0014);
 3. os dirigentes fixos do dia (dois, na terça, que se alternam);
 4. ninguém.
@@ -121,7 +121,11 @@ def posicoes_do_dia(dia: int, dados: Dados) -> list[int]:
 
 def quem_dirige(data: datetime.date, posicao: int, dados: Dados) -> list[int]:
     """Quem dirige o lugar, na ordem da regra; a lista vazia é "ninguém"."""
-    if segunda_de(data) in dados.semanas_de_visita and dados.superintendente_id:
+    if (
+        segunda_de(data) in dados.semanas_de_visita
+        and data.isoweekday() >= 3
+        and dados.superintendente_id
+    ):
         return [dados.superintendente_id]
     escalado = dados.escala.get((data, posicao), (None, None))[0]
     if escalado is not None:
