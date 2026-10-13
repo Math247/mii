@@ -10,7 +10,7 @@ import datetime
 from typing import Any
 
 import pytest
-from conftest import DOMINGO, QUARTA, Cenario, csrf
+from conftest import DOMINGO, QUARTA, QUARTA_D, Cenario, csrf
 from fastapi.testclient import TestClient
 
 from app import visita as modulo_visita
@@ -242,40 +242,46 @@ def test_quem_so_consulta_nao_encerra(cliente: TestClient, consulta: None) -> No
 
 
 def _evento_de_visita(
-    cenario: Cenario, desvio_em_semanas: int = 0, visita: bool = True
-) -> str:
-    """Põe, na transação isolada, o evento da semana de hoje (ou de outra).
+    cenario: Cenario, quarta: datetime.date = QUARTA_D, visita: bool = True
+) -> datetime.date:
+    """Põe, na transação isolada, o evento da semana da `quarta`.
 
-    Devolve a segunda-feira dessa semana.
+    Devolve a segunda-feira dessa semana. As datas são as do cenário (2097), e não as
+    de hoje: a visita só liga de quarta a domingo, e um teste com a semana de hoje
+    passaria ou falharia conforme o dia em que a suíte roda.
     """
     with cenario.conn.cursor() as cursor:
         cursor.execute(
             "INSERT INTO evento (semana, tipo, descricao, visita)"
-            " VALUES (date_trunc('week', CURRENT_DATE)::date + 2 + %s,"
-            " 'sem_reuniao', NULL, %s)"
-            " ON CONFLICT (semana) DO UPDATE SET visita = EXCLUDED.visita"
-            " RETURNING semana - 2",
-            (7 * desvio_em_semanas, visita),
+            " VALUES (%s, 'sem_reuniao', NULL, %s)"
+            " ON CONFLICT (semana) DO UPDATE SET visita = EXCLUDED.visita",
+            (quarta, visita),
         )
-        linha = cursor.fetchone()
-    assert linha is not None
-    return str(linha[0])
+    return quarta - datetime.timedelta(days=2)
+
+
+def _hoje(monkeypatch: pytest.MonkeyPatch, dia: datetime.date) -> None:
+    """Fixa o "hoje" com que a leitura do campo liga a visita (`GET /api/campo`)."""
+    original = modulo_visita.ligar_a_da_semana
+
+    def no_dia(hoje: datetime.date | None = None) -> bool:
+        return original(hoje or dia)
+
+    monkeypatch.setattr(modulo_visita, "ligar_a_da_semana", no_dia)
 
 
 @pytest.mark.banco
 def test_a_visita_cadastrada_em_eventos_liga_sozinha_na_semana_dela(
-    cenario: Cenario,
+    cenario: Cenario, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     segunda = _evento_de_visita(cenario)
     _marcar(cenario, cenario.a)
     cenario.atribuir(cenario.quarta, cenario.t[0], "2020-01-01")
-    assert modulo_visita.ligar_a_da_semana(
-        datetime.date.fromisoformat(segunda) + datetime.timedelta(days=2)
-    )
+    _hoje(monkeypatch, QUARTA_D)
 
     visita = cenario.estado()["visita"]
     assert visita is not None
-    assert visita["inicio"] == segunda
+    assert visita["inicio"] == str(segunda)
     assert visita["superintendente_id"] == cenario.a
     # O que estava em mãos ficou pausado, como no padrão de quem liga à mão.
     assert cenario.maos() == {}
@@ -284,50 +290,88 @@ def test_a_visita_cadastrada_em_eventos_liga_sozinha_na_semana_dela(
 
 @pytest.mark.banco
 def test_a_visita_nao_liga_na_terca_mas_liga_no_domingo(cenario: Cenario) -> None:
-    segunda = datetime.date.fromisoformat(_evento_de_visita(cenario))
+    segunda = _evento_de_visita(cenario)
     _marcar(cenario, cenario.a)
     assert not modulo_visita.ligar_a_da_semana(segunda + datetime.timedelta(days=1))
     assert modulo_visita.ligar_a_da_semana(segunda + datetime.timedelta(days=6))
 
 
 @pytest.mark.banco
-def test_a_visita_preserva_a_atribuicao_de_terca(cenario: Cenario) -> None:
-    segunda = datetime.date.fromisoformat(_evento_de_visita(cenario))
-    terca = next(
-        saida
-        for saida in cenario.cliente.get("/api/saidas-do-campo").json()
-        if saida["dia_da_semana"] == 2
-    )
-    data = str(segunda - datetime.timedelta(days=6))
-    cenario.atribuir(terca["id"], cenario.t[1], data)
+def test_a_visita_preserva_a_atribuicao_de_terca(
+    cenario: Cenario, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    segunda = _evento_de_visita(cenario)
+    # A terça é criada na transação isolada: a esteira roda com o banco vazio.
+    with cenario.conn.cursor() as cursor:
+        cursor.execute(
+            "INSERT INTO saida_de_campo (dia_da_semana, posicao, nome, modo)"
+            " VALUES (2, 1, 'Terça da visita de teste', 'todos_menos') RETURNING id"
+        )
+        linha = cursor.fetchone()
+    assert linha is not None
+    terca_antes = segunda - datetime.timedelta(days=6)
+    r = cenario.atribuir(int(linha[0]), cenario.t[1], str(terca_antes))
+    assert r.status_code == 201, r.text
     _marcar(cenario, cenario.a)
+    _hoje(monkeypatch, QUARTA_D)
 
-    assert modulo_visita.ligar_a_da_semana(segunda + datetime.timedelta(days=2))
+    assert cenario.estado()["visita"] is not None
     assert cenario.maos()[cenario.t[1]] == (2, 1)
+    assert _pausadas(cenario) == []
     assert _desligar(cenario).status_code == 204
     assert cenario.maos()[cenario.t[1]] == (2, 1)
 
 
 @pytest.mark.banco
-def test_sem_superintendente_marcado_a_visita_nao_liga(cenario: Cenario) -> None:
+def test_antes_de_ligar_a_semana_da_visita_ja_nao_avisa_fila_nem_grupo(
+    cenario: Cenario,
+) -> None:
+    # Na segunda e na terça a visita ainda não ligou, mas o dono já prepara a quarta.
+    _evento_de_visita(cenario)
+    # t[4] está fora do grupo da quarta: fora da visita, o aviso viria.
+    r = cenario.atribuir(cenario.quarta, cenario.t[4], QUARTA)
+    assert r.status_code == 201, r.text
+    assert r.json()["avisos"] == []
+    assert cenario.estado()["visita"] is None
+
+
+@pytest.mark.banco
+def test_fora_da_semana_da_visita_o_aviso_de_grupo_continua(cenario: Cenario) -> None:
+    _evento_de_visita(cenario, QUARTA_D + datetime.timedelta(days=7))
+    r = cenario.atribuir(cenario.quarta, cenario.t[4], QUARTA)
+    assert r.status_code == 201, r.text
+    assert r.json()["avisos"] == ["fora_do_grupo"]
+
+
+@pytest.mark.banco
+def test_sem_superintendente_marcado_a_visita_nao_liga(
+    cenario: Cenario, monkeypatch: pytest.MonkeyPatch
+) -> None:
     _evento_de_visita(cenario)
     _marcar(cenario, None)
+    _hoje(monkeypatch, QUARTA_D)
     assert cenario.estado()["visita"] is None
 
 
 @pytest.mark.banco
-def test_evento_sem_a_marca_ou_de_outra_semana_nao_liga(cenario: Cenario) -> None:
+def test_evento_sem_a_marca_ou_de_outra_semana_nao_liga(
+    cenario: Cenario, monkeypatch: pytest.MonkeyPatch
+) -> None:
     _marcar(cenario, cenario.a)
+    _hoje(monkeypatch, QUARTA_D)
     _evento_de_visita(cenario, visita=False)
     assert cenario.estado()["visita"] is None
-    _evento_de_visita(cenario, desvio_em_semanas=1)
+    _evento_de_visita(cenario, QUARTA_D + datetime.timedelta(days=7))
     assert cenario.estado()["visita"] is None
 
 
 @pytest.mark.banco
-def test_encerrada_a_mao_a_visita_da_semana_nao_liga_de_novo(cenario: Cenario) -> None:
+def test_encerrada_a_mao_a_visita_da_semana_nao_liga_de_novo(
+    cenario: Cenario, monkeypatch: pytest.MonkeyPatch
+) -> None:
     _evento_de_visita(cenario)
     _marcar(cenario, cenario.a)
+    _hoje(monkeypatch, QUARTA_D)
     assert cenario.estado()["visita"] is not None
     assert _desligar(cenario).status_code == 204
     assert cenario.estado()["visita"] is None
@@ -336,11 +380,12 @@ def test_encerrada_a_mao_a_visita_da_semana_nao_liga_de_novo(cenario: Cenario) -
 
 @pytest.mark.banco
 def test_ler_o_estado_nao_liga_uma_segunda_visita_por_cima_da_ligada_a_mao(
-    cenario: Cenario,
+    cenario: Cenario, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     _evento_de_visita(cenario)
     _marcar(cenario, cenario.a)
     _ligar(cenario)
+    _hoje(monkeypatch, QUARTA_D)
     primeiro = cenario.estado()["visita"]
     assert cenario.estado()["visita"] == primeiro
 

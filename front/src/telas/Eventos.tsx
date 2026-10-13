@@ -206,9 +206,8 @@ export function Eventos({ podeAlterar }: { podeAlterar: boolean }) {
               É a visita do superintendente
             </label>
             <p className={campos.apoio}>
-              Na segunda dessa semana o Território liga a semana da visita sozinho, e o
-              De quarta a domingo o Território liga a visita sozinho e usa o
-              superintendente como dirigente. Terça segue normal.
+              De quarta a domingo dessa semana o Território liga a visita sozinho e usa
+              o superintendente como dirigente. A terça segue normal.
             </p>
           </div>
 

@@ -392,6 +392,9 @@ def cenario(
             " pausada = false WHERE fim IS NULL"
         )
         cursor.execute("UPDATE territorio SET ativo = false WHERE numero < 9000")
+        # A visita real cadastrada em Eventos ligaria sozinha na leitura do campo,
+        # conforme o dia em que a suíte roda.
+        cursor.execute("UPDATE evento SET visita = false WHERE visita")
 
     yield Cenario(cliente, ids, dirigentes[0], dirigentes[1], isolada, *saidas)
 

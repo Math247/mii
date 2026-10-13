@@ -865,14 +865,17 @@ def atribuir(
         aceitos = permitidos(saida, _ativos(cursor))
         proposto, _ = proxima(aceitos, em_maos, _ultima_vez(cursor))
         # De quarta a domingo na visita a fila e os grupos não valem: o dono escolhe
-        # à mão, e o único sinal que sobra é o território que já está em mãos.
+        # à mão, e o único sinal que sobra é o território que já está em mãos. Vale
+        # a visita ligada e também a semana marcada em Eventos, porque ela só liga na
+        # quarta e o dono prepara a semana antes (ADR 0023).
         cursor.execute(
             "SELECT 1 FROM visita WHERE estado = 'ativa'"
-            " AND %s BETWEEN date_trunc('week', inicio)::date + 2"
-            " AND date_trunc('week', inicio)::date + 6",
-            (data,),
+            " AND date_trunc('week', inicio) = date_trunc('week', %s::date)"
+            " UNION ALL SELECT 1 FROM evento WHERE visita"
+            " AND semana = date_trunc('week', %s::date)::date + 2",
+            (data, data),
         )
-        em_visita = cursor.fetchone() is not None
+        em_visita = data.isoweekday() >= 3 and cursor.fetchone() is not None
         if territorio_id in em_maos:
             resultado.avisos.append("com_outro")
         if em_visita:
