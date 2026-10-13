@@ -591,8 +591,8 @@ semana ainda está em mãos ou pausado: Continua (com o lápis das quadras), Ter
 dirigiu, `POST /api/campo/atribuicoes/{id}/terminar`) ou Volta para a fila (`.../devolver`).
 As duas rotas valem na semana fechada e no pausado, e fechar tira a pausa. A semana continua
 fechada e não há "reabrir"; o Relatório voltou a ser só o registro (Editar e Apagar do feito).
-Todas as quadras feitas é "terminou": a enquete grava "continua" com todas feitas como
-"terminou" (na tela e no servidor), e o Fechar a semana e a correção já o propõem como Terminou.
+Todas as quadras feitas é "terminou", nos dois sentidos: a enquete grava "continua" com todas
+feitas como "terminou" (na tela e no servidor), o "terminou" marca todas as quadras feitas, e o Fechar a semana e a correção já o propõem como Terminou.
 
 Ajuste de 14/10/2026: **Ancião**, uma marca no cadastro do irmão (`pessoa.anciao`, só
 irmão por CHECK), como a de dirigente e a de superintendente: o irmão se salva só com ela,

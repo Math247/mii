@@ -48,7 +48,11 @@ marcar todas as quadras como feitas, e o Fechar a semana, que só olhava a respo
 "terminou", abria o território em Continua. Agora a regra vale em três lugares. Na
 enquete, a tela avisa e manda "Terminei o território", e o servidor
 (`relatos.responder`) grava "continua" com todas as quadras feitas como "terminou", sem
-quadras, avançando as quadras do mesmo jeito. No Fechar a semana e no Corrigir o
+quadras, avançando as quadras do mesmo jeito. E vale nos dois sentidos: o "terminou" da
+enquete marca todas as quadras do território como feitas, para "Até onde foi feito" não
+dizer que falta alguma (antes, pela ADR 0020, ele não mexia nas quadras). O território
+continua em mãos até o fechamento, e se o administrador discordar, corrige as quadras
+pelo lápis. "Não houve campo" segue sem mexer nelas. No Fechar a semana e no Corrigir o
 fechamento, o território com todas as quadras feitas, ou com a resposta "terminou", já vem
 como Terminou, no dia dessa resposta ou, sem ela, no da última da semana. No Corrigir o
 fechamento, salvar pelo lápis todas as quadras feitas também passa a escolha para

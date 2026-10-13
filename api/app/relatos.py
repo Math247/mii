@@ -107,8 +107,9 @@ def responder(
     marcar. Tudo numa transação: ou grava a resposta e as quadras, ou nada.
 
     "Continua" com todas as quadras feitas é "terminou": o território acabou, e é
-    assim que o Fechar a semana precisa lê-lo. As quadras avançam do mesmo jeito,
-    mas o relato é gravado como "terminou", sem quadras.
+    assim que o Fechar a semana precisa lê-lo. E o contrário: "terminou" marca todas
+    as quadras como feitas, para "Até onde foi feito" não dizer que falta alguma. O
+    relato de "terminou" é gravado sem quadras. "Não houve campo" não mexe nelas.
     """
     if resposta != "continua" and (feitas or em_parte):
         raise campo.QuadraInvalida
@@ -147,6 +148,8 @@ def responder(
                 )
         except errors.UniqueViolation as erro:
             raise JaRespondido from erro
+        if resposta == "terminou":
+            avancadas = (list(range(int(linha[0]))), [])
         if avancadas is not None:
             novas_feitas, nova_parte = avancadas
             cursor.execute(
