@@ -288,17 +288,33 @@ def test_quadra_que_nao_cabe_e_recusada_sem_gravar(
 
 
 @pytest.mark.banco
-def test_terminou_e_sem_campo_ficam_registrados_sem_mexer_nas_quadras(
+def test_terminou_marca_todas_as_quadras_feitas_e_continua_em_maos(
     ligada: Cenario,
 ) -> None:
     c = ligada
     atribuicao = _atribuir(c)
+    # Uma em parte antes: terminar a fecha também.
+    with c.conn.cursor() as cursor:
+        cursor.execute(
+            "UPDATE atribuicao SET quadras_em_parte = '{1}' WHERE id = %s",
+            (atribuicao,),
+        )
     assert _responder(c, atribuicao, "terminou").status_code == 204
     t = _dele(c)
     assert t["relato"]["resposta"] == "terminou"
-    assert t["quadras_feitas"] == [] and t["quadras_em_parte"] == []
+    assert t["quadras_feitas"] == [0, 1, 2] and t["quadras_em_parte"] == []
     # Quem fecha a semana é que decide: o território continua em mãos.
     assert atribuicao in [a["id"] for a in c.estado()["atribuicoes"]]
+
+
+@pytest.mark.banco
+def test_sem_campo_fica_registrado_sem_mexer_nas_quadras(ligada: Cenario) -> None:
+    c = ligada
+    atribuicao = _atribuir(c)
+    assert _responder(c, atribuicao, "sem_campo").status_code == 204
+    t = _dele(c)
+    assert t["relato"]["resposta"] == "sem_campo"
+    assert t["quadras_feitas"] == [] and t["quadras_em_parte"] == []
 
 
 @pytest.mark.banco
