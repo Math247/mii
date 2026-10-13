@@ -18,6 +18,7 @@ import { CadastroDePartes } from "./telas/CadastroDePartes";
 import { CalendarioDoCampo } from "./telas/CalendarioDoCampo";
 import { Campanha } from "./telas/Campanha";
 import { Campo } from "./telas/Campo";
+import { DiaDoCalendario } from "./telas/DiaDoCalendario";
 import { DiasDeCampo } from "./telas/DiasDeCampo";
 import { Eventos } from "./telas/Eventos";
 import { FormularioIrma } from "./telas/FormularioIrma";
@@ -215,6 +216,10 @@ export function App() {
         <Route
           path="territorio/calendario"
           element={<CalendarioDoCampo podeAlterar={podeAlterarOCampo} />}
+        />
+        <Route
+          path="territorio/calendario/:data"
+          element={<DiaDoCalendario podeAlterar={podeAlterarOCampo} />}
         />
         <Route path="campo" element={<Navigate to="/campo/territorios" replace />} />
         <Route
