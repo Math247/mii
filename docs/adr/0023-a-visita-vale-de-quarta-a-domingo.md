@@ -46,9 +46,10 @@ fila, grupos, dirigentes fixos ou da escala, e o "Continua" no fechamento.
 - Na segunda e na terça da semana da visita, `GET /api/campo` não devolve visita ligada:
   quem lê o estado sabe da semana pelo evento (`semanas_de_visita` na escala), e não pela
   visita.
-- O "hoje" do ligar é o `CURRENT_DATE` do banco, em UTC. A partir das 21h de terça, no
-  horário de Brasília, o banco já está na quarta, e a visita liga. É o mesmo fuso do resto
-  do campo, e o efeito é só antecipar em três horas a pausa da quarta.
+- O "hoje" do ligar é o de São Paulo (`meu_campo.hoje`, o mesmo de Meu campo e dos
+  avisos), e não o `CURRENT_DATE` do banco. O banco e o container estão em UTC: com o
+  `CURRENT_DATE`, a partir das 21h de terça no horário de Brasília o banco já estava na
+  quarta, e a visita ligava, pausando a quarta ainda na véspera. Corrigido em 12/10/2026.
 - Os testes do ligar sozinho passaram a fixar o "hoje" e a usar datas de 2097. Com a regra
   de quarta a domingo, um teste que usasse a semana de hoje passaria ou falharia conforme o
   dia da semana em que a suíte roda. O cenário isolado também desliga, dentro da transação
