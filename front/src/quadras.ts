@@ -72,9 +72,8 @@ export function resumoDasQuadras(
   const parte = letras("em_parte");
   const pendentes = letras("pendente");
   if (parte.length === 0 && pendentes.length === 0) return "Todas as quadras feitas";
-  if (parte.length === 0 && pendentes.length === quadras) {
-    return quadras === 1 ? null : "Nenhuma quadra feita";
-  }
+  // Nada feito não informa nada: a tela não mostra linha nenhuma.
+  if (parte.length === 0 && pendentes.length === quadras) return null;
   const quadra = (alvo: string[], estado: string) =>
     `${alvo.length === 1 ? "Quadra" : "Quadras"} ${juntar(alvo)} ${estado}`;
   return [
