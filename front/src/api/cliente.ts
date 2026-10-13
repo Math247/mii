@@ -1043,6 +1043,8 @@ export type DoRelatorio = {
   ultima_vez: string | null;
   /** Desde quando espera pela visita (pausado), se espera. */
   em_espera_desde?: string | null;
+  /** O que está aberto agora (em mãos e pausado), para o Relatório corrigir. */
+  abertas?: (Atribuicao & { pausada: boolean })[];
 };
 
 export async function buscarRelatorio(
@@ -1111,6 +1113,31 @@ export async function liberarTerritorio(
   data: string,
 ): Promise<void> {
   await pedir(`/api/campo/atribuicoes/${atribuicaoId}/liberar`, {
+    method: "POST",
+    body: JSON.stringify({ data }),
+  });
+}
+
+/**
+ * A correção do Relatório para o que ficou em mãos ou pausado: terminou em tal dia.
+ * Vale na semana fechada e no pausado, ao contrário do "Terminou" do fechamento.
+ */
+export async function terminarPeloRelatorio(
+  atribuicaoId: number,
+  dados: { data: string; dirigente_id: number },
+): Promise<void> {
+  await pedir(`/api/campo/atribuicoes/${atribuicaoId}/terminar`, {
+    method: "POST",
+    body: JSON.stringify(dados),
+  });
+}
+
+/** A mesma correção, mas o território volta para a fila sem contar como feito. */
+export async function devolverPeloRelatorio(
+  atribuicaoId: number,
+  data: string,
+): Promise<void> {
+  await pedir(`/api/campo/atribuicoes/${atribuicaoId}/devolver`, {
     method: "POST",
     body: JSON.stringify({ data }),
   });

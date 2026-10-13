@@ -1370,3 +1370,170 @@ def test_o_relatorio_ainda_corrige_e_apaga_na_semana_fechada(cenario: Cenario) -
     assert _vezes(c, c.t[0])[0]["dirigente_id"] == c.b
     assert _apagar(c, feito).status_code == 204
     assert _vezes(c, c.t[0]) == []
+
+
+# ---------------------------------------------------------------------
+# O Relatório corrige o que está em mãos ou pausado (ADR 0024)
+# ---------------------------------------------------------------------
+
+
+def _terminar(cenario: Cenario, atribuicao_id: int, **corpo: Any) -> Any:
+    return cenario.cliente.post(
+        f"/api/campo/atribuicoes/{atribuicao_id}/terminar",
+        json=corpo,
+        headers=csrf(cenario.cliente),
+    )
+
+
+def _devolver(cenario: Cenario, atribuicao_id: int, data: str = QUINTA) -> Any:
+    return cenario.cliente.post(
+        f"/api/campo/atribuicoes/{atribuicao_id}/devolver",
+        json={"data": data},
+        headers=csrf(cenario.cliente),
+    )
+
+
+def _linha(cenario: Cenario, atribuicao_id: int) -> tuple[Any, ...]:
+    with cenario.conn.cursor() as cursor:
+        cursor.execute(
+            "SELECT fim, motivo_do_fim, pausada FROM atribuicao WHERE id = %s",
+            (atribuicao_id,),
+        )
+        linha = cursor.fetchone()
+    assert linha is not None
+    return tuple(linha)
+
+
+def _pausada_na_semana_fechada(cenario: Cenario, territorio: int) -> int:
+    """Em mãos desde a QUARTA, pausada para a visita, e a semana fechada."""
+    assert cenario.atribuir(cenario.quarta, territorio, QUARTA).status_code == 201
+    id_ = _id_em_maos(cenario, territorio)
+    assert _pausar(cenario, id_).status_code == 204
+    _fechar(cenario)
+    return id_
+
+
+@pytest.mark.banco
+def test_o_relatorio_traz_as_abertas_com_a_marca_de_pausada(cenario: Cenario) -> None:
+    c = cenario
+    c.atribuir(c.quarta, c.t[0], QUARTA)
+    c.atribuir(c.quarta, c.t[1], QUARTA, acrescentar=True)
+    pausada = _id_em_maos(c, c.t[1])
+    assert _pausar(c, pausada).status_code == 204
+    r = _relatorio(c)
+    [em_maos] = r[c.t[0]]["abertas"]
+    [espera] = r[c.t[1]]["abertas"]
+    assert (em_maos["id"], em_maos["pausada"]) == (_id_em_maos(c, c.t[0]), False)
+    assert (espera["id"], espera["pausada"], espera["inicio"]) == (
+        pausada,
+        True,
+        QUARTA,
+    )
+    assert r[c.t[2]]["abertas"] == []
+
+
+@pytest.mark.banco
+def test_terminar_pelo_relatorio_o_pausado_na_semana_fechada(cenario: Cenario) -> None:
+    c = cenario
+    id_ = _pausada_na_semana_fechada(c, c.t[0])
+
+    assert _terminar(c, id_, data=QUINTA, dirigente_id=c.b).status_code == 204
+
+    # Fechou como terminado e saiu da pausa, para a escala daquela semana o ver.
+    assert _linha(c, id_) == (datetime.date(2097, 3, 7), "terminou", False)
+    [vez] = _vezes(c, c.t[0])
+    assert vez | {"id": 0} == {
+        "id": 0,
+        "dirigente_id": c.b,
+        "pegou": QUARTA,
+        "entregou": QUINTA,
+    }
+    assert c.estado()["pausadas"] == []
+    # Foi para o fim da fila.
+    assert c.fila()[-1] == c.t[0]
+
+
+@pytest.mark.banco
+def test_terminar_pelo_relatorio_o_que_esta_em_maos(cenario: Cenario) -> None:
+    c = cenario
+    c.atribuir(c.quarta, c.t[0], QUARTA)
+    id_ = _id_em_maos(c, c.t[0])
+    assert _terminar(c, id_, data=QUARTA, dirigente_id=c.a).status_code == 204
+    assert c.maos() == {}
+    assert _linha(c, id_) == (datetime.date(2097, 3, 6), "terminou", False)
+
+
+@pytest.mark.banco
+def test_terminar_pelo_relatorio_recusa_o_que_nao_faz_sentido(
+    cenario: Cenario,
+) -> None:
+    c = cenario
+    id_ = _pausada_na_semana_fechada(c, c.t[0])
+
+    def detalhe(r: Any) -> tuple[int, str]:
+        return r.status_code, r.json()["detail"]
+
+    # Antes do dia em que pegou.
+    assert detalhe(_terminar(c, id_, data=SEMANA_ANTES, dirigente_id=c.a)) == (
+        422,
+        "pegou_depois_de_entregar",
+    )
+    # Quem não é dirigente.
+    assert detalhe(_terminar(c, id_, data=QUINTA, dirigente_id=999999999)) == (
+        422,
+        "nao_e_dirigente",
+    )
+    # Já registrado nesse dia.
+    with c.conn.cursor() as cursor:
+        cursor.execute(
+            "INSERT INTO territorio_feito (territorio_id, data, dirigente_id)"
+            " VALUES (%s, %s, %s)",
+            (c.t[0], QUINTA, c.a),
+        )
+    assert detalhe(_terminar(c, id_, data=QUINTA, dirigente_id=c.a)) == (
+        409,
+        "ja_feito",
+    )
+    # Nada mudou na atribuição.
+    assert _linha(c, id_) == (None, None, True)
+    # Já fechada, ou que não existe.
+    assert _terminar(c, id_, data=DOMINGO, dirigente_id=c.a).status_code == 204
+    for alvo in (id_, 999999999):
+        assert detalhe(_terminar(c, alvo, data=DOMINGO, dirigente_id=c.a)) == (
+            422,
+            "atribuicao_invalida",
+        )
+
+
+@pytest.mark.banco
+def test_devolver_pelo_relatorio_o_pausado_nao_mexe_na_fila(cenario: Cenario) -> None:
+    c = cenario
+    fila_antes = c.fila()
+    id_ = _pausada_na_semana_fechada(c, c.t[3])
+
+    assert _devolver(c, id_).status_code == 204
+
+    assert _linha(c, id_) == (datetime.date(2097, 3, 7), "interrompida", False)
+    assert c.fila() == fila_antes
+    assert _vezes(c, c.t[3]) == []
+    assert c.estado()["pausadas"] == []
+    # Já devolvido, e antes de pegar.
+    r = _devolver(c, id_)
+    assert (r.status_code, r.json()["detail"]) == (422, "atribuicao_invalida")
+    c.atribuir(c.quarta, c.t[3], "2097-03-13")
+    r = _devolver(c, _id_em_maos(c, c.t[3]), QUARTA)
+    assert (r.status_code, r.json()["detail"]) == (422, "pegou_depois_de_entregar")
+
+
+@pytest.mark.banco
+def test_quem_so_consulta_nao_termina_nem_devolve(
+    cliente: TestClient, consulta: None
+) -> None:
+    for acao, corpo in (
+        ("terminar", {"data": QUARTA, "dirigente_id": 1}),
+        ("devolver", {"data": QUARTA}),
+    ):
+        r = cliente.post(
+            f"/api/campo/atribuicoes/1/{acao}", json=corpo, headers=csrf(cliente)
+        )
+        assert r.status_code == 403

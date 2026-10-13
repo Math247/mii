@@ -585,6 +585,12 @@ perguntar quem dirigiu; **a casa que é a única saída do dia** é uma marca na
 gravar `lugar_sem_saida`; e a lista de territórios diz "Quadra: A" também com uma
 quadra só.
 
+Ajuste de 12/10/2026 (ADR 0024): **o Relatório corrige o que está em mãos ou pausado**.
+No cartão do território aberto, no mês atual: "Até onde foi feito", "Terminou" (dia e quem
+dirigiu, `POST /api/campo/atribuicoes/{id}/terminar`) e "Voltar para a fila" (`.../devolver`).
+Valem na semana fechada e no pausado, como o resto do Relatório; fechar tira a pausa. Não
+há "reabrir" a semana: o dono escolheu corrigir por aqui.
+
 Ajuste de 14/10/2026: **Ancião**, uma marca no cadastro do irmão (`pessoa.anciao`, só
 irmão por CHECK), como a de dirigente e a de superintendente: o irmão se salva só com ela,
 sem parte nenhuma, e a marca não leva a fila nem a escala. Diferente do superintendente,

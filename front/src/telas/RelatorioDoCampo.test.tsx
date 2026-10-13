@@ -16,6 +16,7 @@ type DoRelatorio = {
   em_maos_desde: string | null;
   em_espera_desde?: string | null;
   ultima_vez: string | null;
+  abertas?: Record<string, unknown>[];
 };
 
 let pedidos: Pedido[];
@@ -51,7 +52,11 @@ beforeEach(() => {
       const corpo =
         typeof opcoes.body === "string" ? JSON.parse(opcoes.body) : undefined;
       pedidos.push({ metodo, caminho, corpo });
-      if (caminho.startsWith("/api/campo/feitos/")) return respostaDaAlteracao();
+      if (
+        caminho.startsWith("/api/campo/feitos/") ||
+        caminho.startsWith("/api/campo/atribuicoes/")
+      )
+        return respostaDaAlteracao();
       if (caminho.startsWith("/api/campo/relatorio"))
         return falha ? json({ detail: "erro" }, 500) : json({ territorios: relatorio });
       if (caminho === "/api/territorios")
@@ -305,5 +310,120 @@ describe("o relatório do território", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "já foi registrado nesse dia",
     );
+  });
+});
+
+describe("o relatório corrige o que está em mãos ou pausado", () => {
+  const pausado = {
+    territorio_id: 2,
+    feitos: [],
+    em_maos_desde: null,
+    em_espera_desde: "2026-10-01",
+    ultima_vez: null,
+    abertas: [
+      {
+        id: 900,
+        territorio_id: 2,
+        dirigente_id: null,
+        dia_da_semana: 3,
+        posicao: 1,
+        saida_id: 5,
+        inicio: "2026-10-01",
+        quadras: 3,
+        quadras_feitas: [0],
+        quadras_em_parte: [],
+        pausada: true,
+      },
+    ],
+  };
+
+  beforeEach(() => {
+    relatorio = [pausado];
+  });
+
+  it("registra que terminou, com o dia e quem dirigiu, e lê o relatório de novo", async () => {
+    const usuario = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    abrir();
+    await usuario.click(
+      await screen.findByRole("button", {
+        name: /^Terminou território 7, pego em 01\/10\/2026/,
+      }),
+    );
+    // Sem quem dirigiu, nada é enviado.
+    await usuario.click(screen.getByRole("button", { name: /Registrar que terminou/ }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Escolha quem dirigiu");
+    expect(pedidos.some((p) => p.metodo === "POST")).toBe(false);
+
+    fireEvent.change(screen.getByLabelText(/Dia em que terminou/), {
+      target: { value: "2026-10-04" },
+    });
+    await usuario.selectOptions(screen.getByLabelText(/Quem dirigiu/), "11");
+    await usuario.click(screen.getByRole("button", { name: /Registrar que terminou/ }));
+
+    const pedido = pedidos.find((p) => p.metodo === "POST");
+    expect(pedido?.caminho).toBe("/api/campo/atribuicoes/900/terminar");
+    expect(pedido?.corpo).toEqual({ data: "2026-10-04", dirigente_id: 11 });
+    await screen.findByText("Não foi feito");
+    expect(
+      pedidos.filter((p) => p.caminho.startsWith("/api/campo/relatorio")).length,
+    ).toBeGreaterThan(1);
+  });
+
+  it("não deixa terminar antes do dia em que pegou", async () => {
+    const usuario = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    abrir();
+    await usuario.click(
+      await screen.findByRole("button", { name: /^Terminou território 7/ }),
+    );
+    fireEvent.change(screen.getByLabelText(/Dia em que terminou/), {
+      target: { value: "2026-09-30" },
+    });
+    await usuario.selectOptions(screen.getByLabelText(/Quem dirigiu/), "10");
+    await usuario.click(screen.getByRole("button", { name: /Registrar que terminou/ }));
+    expect(screen.getByRole("alert")).toHaveTextContent("não pode vir antes de 01/10");
+    expect(pedidos.some((p) => p.metodo === "POST")).toBe(false);
+  });
+
+  it("voltar para a fila pede confirmação, e só então devolve", async () => {
+    const usuario = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    abrir();
+    await usuario.click(
+      await screen.findByRole("button", { name: /^Voltar para a fila território 7/ }),
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent("sem contar como feito");
+    expect(pedidos.some((p) => p.metodo === "POST")).toBe(false);
+    await usuario.click(
+      screen.getByRole("button", { name: /Voltar para a fila de vez/ }),
+    );
+    const pedido = pedidos.find((p) => p.metodo === "POST");
+    expect(pedido?.caminho).toBe("/api/campo/atribuicoes/900/devolver");
+    expect(pedido?.corpo).toEqual({ data: "2026-10-07" });
+  });
+
+  it("mostra as quadras do pausado e deixa corrigir até onde foi feito", async () => {
+    abrir();
+    await screen.findByText("Não foi feito");
+    expect(screen.getByText(/Quadras B e C pendentes/)).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "Editar até onde foi feito" }),
+    ).toBeVisible();
+  });
+
+  it("quem só consulta vê as quadras, sem as correções", async () => {
+    abrir(false);
+    await screen.findByText("Não foi feito");
+    expect(screen.getByText(/Quadras B e C pendentes/)).toBeVisible();
+    expect(screen.queryByRole("button", { name: /Editar até onde/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Terminou/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Voltar para a fila/ })).toBeNull();
+  });
+
+  it("noutro mês, nada do que está em mãos aparece", async () => {
+    const usuario = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    abrir();
+    await screen.findByRole("button", { name: /^Terminou território 7/ });
+    await usuario.click(screen.getByRole("button", { name: "Anterior" }));
+    await screen.findByText("Não foi feito");
+    expect(screen.queryByRole("button", { name: /Terminou/ })).toBeNull();
   });
 });

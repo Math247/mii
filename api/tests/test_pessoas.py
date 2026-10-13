@@ -269,6 +269,8 @@ def test_toda_rota_que_grava_exige_papel_e_csrf() -> None:
         ("POST", "/api/campo/atribuicoes"),
         ("PUT", "/api/campo/atribuicoes/{atribuicao_id}/nota"),
         ("POST", "/api/campo/atribuicoes/{atribuicao_id}/liberar"),
+        ("POST", "/api/campo/atribuicoes/{atribuicao_id}/terminar"),
+        ("POST", "/api/campo/atribuicoes/{atribuicao_id}/devolver"),
         ("POST", "/api/campo/atribuicoes/{atribuicao_id}/pausar"),
         ("POST", "/api/campo/pausadas/retomar"),
         ("PUT", "/api/campo/semanas-fechadas/{segunda}"),
