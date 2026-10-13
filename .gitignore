@@ -25,3 +25,7 @@ desktop.ini
 # a segunda defesa, caso um caia aqui dentro por engano.
 *.dump
 *.dump.parcial
+
+# Worktrees que o Claude Code cria para sessões paralelas: cada uma é um
+# repositório inteiro, e o `git add -A` a levaria como um gitlink solto.
+.claude/worktrees/
