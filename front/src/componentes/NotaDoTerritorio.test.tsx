@@ -100,7 +100,8 @@ describe("até onde o território em mãos foi feito", () => {
 
   it("sem saber as quadras (dado antigo) só edita o texto e não manda quadras", async () => {
     render(<NotaDoTerritorio atribuicaoId={40} inicial={{}} podeEditar />);
-    expect(screen.getByText(/Até onde foi feito: nada registrado/)).toBeVisible();
+    // Nada anotado: nenhuma linha, só o lápis.
+    expect(screen.queryByText(/Até onde foi feito/)).toBeNull();
     const usuario = userEvent.setup();
     await usuario.click(
       screen.getByRole("button", { name: "Editar até onde foi feito" }),

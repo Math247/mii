@@ -192,10 +192,10 @@ export function NotaDoTerritorio({
           {rotulo}: {resumo}
         </p>
       )}
-      {(salva.nota || !resumo) && (
+      {/* Sem nada anotado, nenhuma linha: quem edita fica só com o lápis. */}
+      {salva.nota && (
         <p className={estilo.apoio}>
-          {resumo ? "Observação" : "Até onde foi feito"}:{" "}
-          {salva.nota || "nada registrado"}
+          {resumo ? "Observação" : "Até onde foi feito"}: {salva.nota}
           {quem && ` ${quem}`}
         </p>
       )}

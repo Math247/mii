@@ -22,7 +22,7 @@ describe("o resumo das quadras", () => {
 
   it("diz quando tudo foi feito e quando nada foi", () => {
     expect(resumoDasQuadras(2, [0, 1], [])).toBe("Todas as quadras feitas");
-    expect(resumoDasQuadras(3, [], [])).toBe("Nenhuma quadra feita");
+    expect(resumoDasQuadras(3, [], [])).toBeNull();
   });
 
   it("não diz nada do que não tem o que dizer", () => {
