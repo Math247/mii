@@ -1,5 +1,9 @@
 import { useId, useState } from "react";
-import { anotarTerritorio, type NotaDoTerritorio as Nota } from "../api/cliente";
+import {
+  anotarComoDirigente,
+  anotarTerritorio,
+  type NotaDoTerritorio as Nota,
+} from "../api/cliente";
 import botoes from "../estilos/botoes.module.css";
 import campos from "../estilos/formulario.module.css";
 import {
@@ -33,20 +37,24 @@ function quando(iso: string): string {
  * Até onde o território em mãos foi feito: o estado das quadras ("Pendentes: B e
  * C") e o texto livre.
  *
- * É da atribuição, então atravessa as semanas enquanto o território continua. O
- * dirigente não a edita: ele responde a enquete do dia, que não se altera depois
- * (ADR 0020), e quem altera o campo corrige aqui, pelo lápis. Para quem só lê, é
+ * É da atribuição, então atravessa as semanas enquanto o território continua.
+ * Quem altera o campo edita tudo, pelo lápis. O dirigente (`soObservacao`) edita
+ * só o texto: as quadras ele dá na enquete do dia, que não se altera depois (ADR
+ * 0020). O texto é um só, e cada um lê o que o outro escreveu. Para quem só lê, é
  * uma linha de texto, e some quando não há o que dizer.
  */
 export function NotaDoTerritorio({
   atribuicaoId,
   inicial,
   podeEditar,
+  soObservacao = false,
   aoSalvar,
 }: {
   atribuicaoId: number;
   inicial: Nota;
   podeEditar: boolean;
+  /** O dirigente: edita só a observação, pela rota do Meu campo. */
+  soObservacao?: boolean;
   /** Depois de gravar: a tela recarrega o campo, para o resto dela (o fechamento) ler o novo estado. */
   aoSalvar?: () => void;
 }) {
@@ -80,16 +88,20 @@ export function NotaDoTerritorio({
 
   function abrir() {
     setTexto(salva.nota);
-    setEstados(estadosDasQuadras(quadras ?? 0, salva.feitas, salva.emParte));
+    setEstados(
+      soObservacao ? [] : estadosDasQuadras(quadras ?? 0, salva.feitas, salva.emParte),
+    );
     setEstado("parado");
     setEditando(true);
   }
 
   async function salvar() {
     setEstado("salvando");
-    const listas = quadras === undefined ? undefined : listasDeEstados(estados);
+    const listas =
+      soObservacao || quadras === undefined ? undefined : listasDeEstados(estados);
     try {
-      await anotarTerritorio(atribuicaoId, texto, listas);
+      if (soObservacao) await anotarComoDirigente(atribuicaoId, texto);
+      else await anotarTerritorio(atribuicaoId, texto, listas);
       const limpo = texto.trim();
       setSalva({
         nota: limpo,
@@ -109,7 +121,7 @@ export function NotaDoTerritorio({
   if (editando) {
     return (
       <div>
-        <p className={campos.rotulo}>Até onde foi feito</p>
+        {!soObservacao && <p className={campos.rotulo}>Até onde foi feito</p>}
         {estados.length > 0 && (
           <fieldset className={campos.conjunto}>
             <legend>Quadras</legend>
@@ -165,7 +177,7 @@ export function NotaDoTerritorio({
             disabled={estado === "salvando"}
             onClick={() => void salvar()}
           >
-            Salvar nota
+            {soObservacao ? "Salvar observação" : "Salvar nota"}
           </button>
           <button
             type="button"
@@ -203,15 +215,17 @@ export function NotaDoTerritorio({
         <button
           type="button"
           className={`${botoes.botao} ${botoes.secundario} ${botoes.soIcone}`}
-          aria-label="Editar até onde foi feito"
-          title="Editar até onde foi feito"
+          aria-label={
+            soObservacao ? "Editar a observação" : "Editar até onde foi feito"
+          }
+          title={soObservacao ? "Editar a observação" : "Editar até onde foi feito"}
           onClick={abrir}
         >
           <IconeDeLapis />
         </button>
       )}
       <p role="status" className={estilo.apoio}>
-        {estado === "salvo" ? "Nota salva." : ""}
+        {estado === "salvo" ? (soObservacao ? "Observação salva." : "Nota salva.") : ""}
       </p>
     </div>
   );

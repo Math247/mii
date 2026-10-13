@@ -212,6 +212,8 @@ def test_toda_rota_que_grava_exige_papel_e_csrf() -> None:
         # A enquete do dia (ADR 0020): o dirigente responde as saídas dele, e a
         # rota confere isso por dentro (test_enquete_do_campo.py).
         "/api/meu-campo/relatos",
+        # A observação do território em mãos, pelo dirigente: idem.
+        "/api/meu-campo/atribuicoes/{atribuicao_id}/nota",
     }
 
     def dependencias(chamadas: list[Callable[..., Any]], dependente: Any) -> None:

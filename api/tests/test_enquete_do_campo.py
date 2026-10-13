@@ -385,6 +385,65 @@ def test_quem_altera_o_campo_corrige_as_quadras_e_pode_desfazer(
         assert r.status_code == 422 and r.json()["detail"] == "quadra_invalida"
 
 
+def _observar(c: Cenario, atribuicao: int, nota: str) -> Any:
+    return c.cliente.put(
+        f"/api/meu-campo/atribuicoes/{atribuicao}/nota",
+        json={"nota": nota},
+        headers=csrf(c.cliente),
+    )
+
+
+@pytest.mark.banco
+def test_a_observacao_e_uma_so_para_o_dirigente_e_quem_altera_o_campo(
+    ligada: Cenario,
+) -> None:
+    c = ligada
+    atribuicao = _atribuir(c)
+    assert _responder(c, atribuicao, feitas=[0]).status_code == 204
+    # O dirigente escreve: quem altera o campo lê, com o nome dele.
+    assert _observar(c, atribuicao, "  Fizemos um L na B  ").status_code == 204
+    [a] = [x for x in c.estado()["atribuicoes"] if x["id"] == atribuicao]
+    assert a["nota"] == "Fizemos um L na B" and a["nota_por_nome"]
+    # Só o texto: as quadras da enquete ficam como estavam.
+    assert (a["quadras_feitas"], a["quadras_em_parte"]) == ([0], [])
+    # Quem altera o campo escreve por cima: o dirigente lê o mesmo texto.
+    r = c.cliente.put(
+        f"/api/campo/atribuicoes/{atribuicao}/nota",
+        json={"nota": "Falta o L da C"},
+        headers=csrf(c.cliente),
+    )
+    assert r.status_code == 204
+    assert _dele(c)["nota"] == "Falta o L da C"
+    # Vazia apaga, como na nota de quem altera o campo.
+    assert _observar(c, atribuicao, "").status_code == 204
+    assert _dele(c)["nota"] is None
+
+
+@pytest.mark.banco
+def test_a_observacao_so_nas_saidas_dele_com_csrf_e_a_marca(ligada: Cenario) -> None:
+    c = ligada
+    # O domingo 1 não é do irmão A: responde como o que não existe.
+    do_domingo = c.atribuir(c.domingo1, c.t[3])
+    assert do_domingo.status_code in (200, 201)
+    assert _observar(c, int(do_domingo.json()["id"]), "x").status_code == 404
+    assert _observar(c, 2**62, "x").status_code == 404
+    atribuicao = _atribuir(c)
+    sem = c.cliente.put(
+        f"/api/meu-campo/atribuicoes/{atribuicao}/nota", json={"nota": "x"}
+    )
+    assert sem.status_code == 403
+    assert _observar(c, atribuicao, "\x00").status_code == 422
+    with conexao() as conn, conn.cursor() as cursor:
+        cursor.execute("UPDATE pessoa SET dirigente = false WHERE id = %s", (c.a,))
+    try:
+        assert _observar(c, atribuicao, "x").status_code == 404
+    finally:
+        with conexao() as conn, conn.cursor() as cursor:
+            cursor.execute("UPDATE pessoa SET dirigente = true WHERE id = %s", (c.a,))
+    [a] = [x for x in c.estado()["atribuicoes"] if x["id"] == atribuicao]
+    assert a["nota"] is None
+
+
 @pytest.mark.banco
 def test_a_hora_da_enquete_e_do_cadastro_do_dia(ligada: Cenario) -> None:
     c = ligada

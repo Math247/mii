@@ -56,9 +56,10 @@ describe("Meu campo", () => {
     const esta = within(await screen.findByRole("region", { name: "Esta semana" }));
     expect(esta.getByText("sábado, 10/10/2026")).toBeInTheDocument();
     expect(esta.getByText(/Território 21/)).toBeInTheDocument();
-    // Até onde foi feito: só leitura aqui. Quem errou avisa o administrador.
+    // Até onde foi feito: o dirigente lê, e o lápis abre só a observação.
     expect(esta.getByText(/Até onde foi feito: Até a rua das Flores/)).toBeVisible();
     expect(esta.queryByRole("textbox")).toBeNull();
+    expect(esta.getByRole("button", { name: "Editar a observação" })).toBeVisible();
     // E a saída é de sábado, que ainda não chegou: não há enquete.
     expect(esta.queryByRole("button", { name: "Enviar resposta" })).toBeNull();
     // A foto aparece na própria tela, e o link a abre em tamanho cheio.

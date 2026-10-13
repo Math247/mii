@@ -9,7 +9,7 @@
 import datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Response, status
+from fastapi import APIRouter, Depends, Path, Response, status
 from pydantic import BaseModel, Field
 
 from . import campo, meu_campo, relatos
@@ -121,6 +121,28 @@ def ver(quem: QualquerSessao) -> MeuCampoResposta:
 Quadra = Annotated[int, Field(ge=0, le=25)]
 
 
+def _conferir_que_e_dele(
+    quem: QualquerSessao, atribuicao_id: int, data: datetime.date | None = None
+) -> int:
+    """A pessoa da sessão, se ela dirige uma saída com essa atribuição nas
+    semanas que o Meu campo mostra (e nessa data, quando vem uma).
+
+    O que não é dele responde como o que não existe: 404, e não 403, para não
+    contar a quem não dirige que a atribuição existe.
+    """
+    segunda = meu_campo.segunda_de(meu_campo.hoje())
+    pessoa_id = quem.pessoa_id
+    if pessoa_id is None or not quem.dirigente:
+        raise recusa("sem_atribuicao", status.HTTP_404_NOT_FOUND)
+    if not any(
+        (data is None or s.data == data) and t.atribuicao_id == atribuicao_id
+        for s in meu_campo.da_pessoa(pessoa_id, segunda)
+        for t in s.territorios
+    ):
+        raise recusa("sem_atribuicao", status.HTTP_404_NOT_FOUND)
+    return pessoa_id
+
+
 class RelatoNovo(BaseModel):
     atribuicao_id: int = Field(gt=0)
     data: datetime.date
@@ -139,16 +161,9 @@ def responder(quem: QualquerSessao, dados: RelatoNovo, _: ExigeCsrf) -> None:
     resposta recebe 409, e quem errou pede a correção a quem altera o campo.
     O que não é dele responde como o que não existe, como a nota fazia.
     """
-    segunda = meu_campo.segunda_de(meu_campo.hoje())
-    pessoa_id = quem.pessoa_id
-    if pessoa_id is None or not quem.dirigente or dados.data > meu_campo.hoje():
+    if dados.data > meu_campo.hoje():
         raise recusa("sem_atribuicao", status.HTTP_404_NOT_FOUND)
-    if not any(
-        s.data == dados.data and t.atribuicao_id == dados.atribuicao_id
-        for s in meu_campo.da_pessoa(pessoa_id, segunda)
-        for t in s.territorios
-    ):
-        raise recusa("sem_atribuicao", status.HTTP_404_NOT_FOUND)
+    pessoa_id = _conferir_que_e_dele(quem, dados.atribuicao_id, dados.data)
     try:
         relatos.responder(
             dados.atribuicao_id,
@@ -164,3 +179,33 @@ def responder(quem: QualquerSessao, dados: RelatoNovo, _: ExigeCsrf) -> None:
         raise recusa("sem_atribuicao", status.HTTP_404_NOT_FOUND) from erro
     except campo.QuadraInvalida as erro:
         raise recusa("quadra_invalida") from erro
+
+
+class ObservacaoNova(BaseModel):
+    # Vazia apaga. Sem o caractere nulo, que o PostgreSQL recusa em `text`.
+    nota: str = Field(max_length=campo.TAMANHO_DA_NOTA, pattern=r"^[^\x00]*$")
+
+
+@roteador.put(
+    "/meu-campo/atribuicoes/{atribuicao_id}/nota",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+def anotar(
+    atribuicao_id: Annotated[int, Path(gt=0)],
+    dados: ObservacaoNova,
+    quem: QualquerSessao,
+    _: ExigeCsrf,
+) -> None:
+    """A observação do território em mãos, escrita pelo dirigente ("fizemos um
+    L na quadra B").
+
+    É o mesmo texto que quem altera o campo escreve em "Até onde foi feito":
+    um só, e vale o último que gravou, com o nome dele. Só o texto: as quadras o
+    dirigente informa pela enquete, que não se edita (ADR 0020), e só quem
+    altera o campo as corrige.
+    """
+    pessoa_id = _conferir_que_e_dele(quem, atribuicao_id)
+    try:
+        campo.anotar(atribuicao_id, dados.nota, pessoa_id)
+    except campo.SemAtribuicao as erro:
+        raise recusa("sem_atribuicao", status.HTTP_404_NOT_FOUND) from erro

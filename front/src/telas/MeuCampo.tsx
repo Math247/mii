@@ -144,14 +144,16 @@ function Saida({
                   aoResponder={aoResponder}
                 />
               )}
-              {/* Até onde foi feito: só leitura aqui. Quem errou na enquete avisa o
-                  administrador, que corrige. */}
+              {/* Até onde foi feito: as quadras só se leem aqui (quem errou na
+                  enquete avisa o administrador, que corrige); a observação o
+                  dirigente escreve, e quem altera o campo lê a mesma. */}
               {t.atribuicao_id !== null && (
                 <NotaDoTerritorio
                   key={`${t.atribuicao_id}-${(t.quadras_feitas ?? []).join()}-${(t.quadras_em_parte ?? []).join()}-${t.nota ?? ""}`}
                   atribuicaoId={t.atribuicao_id}
                   inicial={t}
-                  podeEditar={false}
+                  podeEditar
+                  soObservacao
                 />
               )}
               {t.tem_foto && (
