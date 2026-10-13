@@ -1373,7 +1373,7 @@ def test_o_relatorio_ainda_corrige_e_apaga_na_semana_fechada(cenario: Cenario) -
 
 
 # ---------------------------------------------------------------------
-# O Relatório corrige o que está em mãos ou pausado (ADR 0024)
+# Corrigir o fechamento: o que está em mãos ou pausado (ADR 0024)
 # ---------------------------------------------------------------------
 
 
@@ -1414,26 +1414,7 @@ def _pausada_na_semana_fechada(cenario: Cenario, territorio: int) -> int:
 
 
 @pytest.mark.banco
-def test_o_relatorio_traz_as_abertas_com_a_marca_de_pausada(cenario: Cenario) -> None:
-    c = cenario
-    c.atribuir(c.quarta, c.t[0], QUARTA)
-    c.atribuir(c.quarta, c.t[1], QUARTA, acrescentar=True)
-    pausada = _id_em_maos(c, c.t[1])
-    assert _pausar(c, pausada).status_code == 204
-    r = _relatorio(c)
-    [em_maos] = r[c.t[0]]["abertas"]
-    [espera] = r[c.t[1]]["abertas"]
-    assert (em_maos["id"], em_maos["pausada"]) == (_id_em_maos(c, c.t[0]), False)
-    assert (espera["id"], espera["pausada"], espera["inicio"]) == (
-        pausada,
-        True,
-        QUARTA,
-    )
-    assert r[c.t[2]]["abertas"] == []
-
-
-@pytest.mark.banco
-def test_terminar_pelo_relatorio_o_pausado_na_semana_fechada(cenario: Cenario) -> None:
+def test_terminar_na_correcao_o_pausado_na_semana_fechada(cenario: Cenario) -> None:
     c = cenario
     id_ = _pausada_na_semana_fechada(c, c.t[0])
 
@@ -1454,7 +1435,7 @@ def test_terminar_pelo_relatorio_o_pausado_na_semana_fechada(cenario: Cenario) -
 
 
 @pytest.mark.banco
-def test_terminar_pelo_relatorio_o_que_esta_em_maos(cenario: Cenario) -> None:
+def test_terminar_na_correcao_o_que_esta_em_maos(cenario: Cenario) -> None:
     c = cenario
     c.atribuir(c.quarta, c.t[0], QUARTA)
     id_ = _id_em_maos(c, c.t[0])
@@ -1464,7 +1445,7 @@ def test_terminar_pelo_relatorio_o_que_esta_em_maos(cenario: Cenario) -> None:
 
 
 @pytest.mark.banco
-def test_terminar_pelo_relatorio_recusa_o_que_nao_faz_sentido(
+def test_terminar_na_correcao_recusa_o_que_nao_faz_sentido(
     cenario: Cenario,
 ) -> None:
     c = cenario
@@ -1506,7 +1487,7 @@ def test_terminar_pelo_relatorio_recusa_o_que_nao_faz_sentido(
 
 
 @pytest.mark.banco
-def test_devolver_pelo_relatorio_o_pausado_nao_mexe_na_fila(cenario: Cenario) -> None:
+def test_devolver_na_correcao_o_pausado_nao_mexe_na_fila(cenario: Cenario) -> None:
     c = cenario
     fila_antes = c.fila()
     id_ = _pausada_na_semana_fechada(c, c.t[3])

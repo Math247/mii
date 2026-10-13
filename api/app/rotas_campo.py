@@ -16,9 +16,9 @@
   que ela tinha, trocando só um, ou acrescentando: `no_lugar_de`, `acrescentar`).
 - `POST /api/campo/atribuicoes/{id}/liberar`: o território volta para a fila sem
   contar como feito (Fechar a semana, ADR 0016).
-- `POST /api/campo/atribuicoes/{id}/terminar` e `.../devolver`: a correção do
-  Relatório para o que está em mãos ou pausado: terminou em tal dia, ou volta para
-  a fila. Valem na semana fechada, como o resto do Relatório (ADR 0024).
+- `POST /api/campo/atribuicoes/{id}/terminar` e `.../devolver`: o Corrigir o
+  fechamento, para o que está em mãos ou pausado: terminou em tal dia, ou volta
+  para a fila. Valem na semana fechada (ADR 0024).
 - `POST /api/campo/atribuicoes/{id}/pausar` e `POST /api/campo/pausadas/retomar`: põe um
   território em espera para a visita e devolve o que esperava (Fechar a semana).
 - `PUT /api/campo/semanas-fechadas/{segunda}`: marca a semana como fechada.
@@ -255,11 +255,6 @@ class VezFeitaResposta(BaseModel):
     entregou: datetime.date
 
 
-class AbertaResposta(AtribuicaoResposta):
-    # Pausada para a visita: aberta, mas fora das saídas até ela acabar.
-    pausada: bool
-
-
 class DoRelatorioResposta(BaseModel):
     territorio_id: int
     feitos: list[VezFeitaResposta]
@@ -267,8 +262,6 @@ class DoRelatorioResposta(BaseModel):
     ultima_vez: datetime.date | None
     # Desde quando espera pela visita (pausado), se espera.
     em_espera_desde: datetime.date | None
-    # O que está aberto agora (em mãos e pausado), para o Relatório corrigir.
-    abertas: list[AbertaResposta]
 
 
 class RelatorioResposta(BaseModel):
@@ -295,10 +288,6 @@ def relatorio(_: LeituraDoCampo, inicio: Data, fim: Data) -> RelatorioResposta:
                 em_maos_desde=r.em_maos_desde,
                 ultima_vez=r.ultima_vez,
                 em_espera_desde=r.em_espera_desde,
-                abertas=[
-                    AbertaResposta(**_atribuicao(a).model_dump(), pausada=p)
-                    for a, p in r.abertas
-                ],
             )
             for r in campo.relatorio(inicio, fim)
         ]
@@ -558,7 +547,7 @@ def liberar(
         raise recusa("atribuicao_invalida") from erro
 
 
-class TerminoPeloRelatorio(BaseModel):
+class TerminoNaCorrecao(BaseModel):
     # O dia em que entregou e quem dirigiu.
     data: Data
     dirigente_id: int = Field(gt=0)
@@ -567,15 +556,15 @@ class TerminoPeloRelatorio(BaseModel):
 @roteador.post(
     "/atribuicoes/{atribuicao_id}/terminar", status_code=status.HTTP_204_NO_CONTENT
 )
-def terminar_pelo_relatorio(
+def terminar_na_correcao(
     atribuicao_id: Annotated[int, Path(gt=0)],
-    dados: TerminoPeloRelatorio,
+    dados: TerminoNaCorrecao,
     _: ExigeEscritaDoTerritorio,
     __: ExigeCsrf,
 ) -> None:
-    """Terminou em tal dia: a correção, pelo Relatório, do que ficou em mãos."""
+    """Terminou em tal dia: o Corrigir o fechamento, para o que ficou em mãos."""
     try:
-        campo.terminar_pelo_relatorio(atribuicao_id, dados.data, dados.dirigente_id)
+        campo.terminar_na_correcao(atribuicao_id, dados.data, dados.dirigente_id)
     except campo.AtribuicaoInvalida as erro:
         raise recusa("atribuicao_invalida") from erro
     except campo.PegouDepoisDeEntregar as erro:
@@ -589,15 +578,15 @@ def terminar_pelo_relatorio(
 @roteador.post(
     "/atribuicoes/{atribuicao_id}/devolver", status_code=status.HTTP_204_NO_CONTENT
 )
-def devolver_pelo_relatorio(
+def devolver_na_correcao(
     atribuicao_id: Annotated[int, Path(gt=0)],
     dados: DadosDaLiberacao,
     _: ExigeEscritaDoTerritorio,
     __: ExigeCsrf,
 ) -> None:
-    """Volta para a fila, sem contar como feito: a mesma correção, pelo Relatório."""
+    """Volta para a fila, sem contar como feito: o mesmo Corrigir o fechamento."""
     try:
-        campo.devolver_pelo_relatorio(atribuicao_id, dados.data)
+        campo.devolver_na_correcao(atribuicao_id, dados.data)
     except campo.AtribuicaoInvalida as erro:
         raise recusa("atribuicao_invalida") from erro
     except campo.PegouDepoisDeEntregar as erro:

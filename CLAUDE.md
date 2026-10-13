@@ -585,11 +585,12 @@ perguntar quem dirigiu; **a casa que é a única saída do dia** é uma marca na
 gravar `lugar_sem_saida`; e a lista de territórios diz "Quadra: A" também com uma
 quadra só.
 
-Ajuste de 12/10/2026 (ADR 0024): **o Relatório corrige o que está em mãos ou pausado**.
-No cartão do território aberto, no mês atual: "Até onde foi feito", "Terminou" (dia e quem
-dirigiu, `POST /api/campo/atribuicoes/{id}/terminar`) e "Voltar para a fila" (`.../devolver`).
-Valem na semana fechada e no pausado, como o resto do Relatório; fechar tira a pausa. Não
-há "reabrir" a semana: o dono escolheu corrigir por aqui.
+Ajuste de 13/10/2026 (ADR 0025, que substitui a 0024): **Corrigir o fechamento**. Na semana
+já fechada, quem altera o campo tem o mesmo formulário do Fechar a semana para o que daquela
+semana ainda está em mãos ou pausado: Continua (com o lápis das quadras), Terminou (dia e quem
+dirigiu, `POST /api/campo/atribuicoes/{id}/terminar`) ou Volta para a fila (`.../devolver`).
+As duas rotas valem na semana fechada e no pausado, e fechar tira a pausa. A semana continua
+fechada e não há "reabrir"; o Relatório voltou a ser só o registro (Editar e Apagar do feito).
 
 Ajuste de 14/10/2026: **Ancião**, uma marca no cadastro do irmão (`pessoa.anciao`, só
 irmão por CHECK), como a de dirigente e a de superintendente: o irmão se salva só com ela,

@@ -1863,6 +1863,15 @@ describe("o aviso de semana já fechada", () => {
     expect(screen.queryByRole("heading", { name: "Fechar a semana" })).toBeNull();
   });
 
+  it("com território da semana ainda em mãos, a semana fechada traz o Corrigir o fechamento", async () => {
+    fechadas = ["2026-10-05"];
+    campo = COM_ATRIBUICAO;
+    abrir();
+    expect(
+      await screen.findByRole("heading", { name: "Corrigir o fechamento" }),
+    ).toBeVisible();
+  });
+
   it("a semana aberta continua com os três (o controle do teste de cima)", async () => {
     abrir();
     await screen.findByText("Semana do campo");
@@ -1892,7 +1901,9 @@ describe("o aviso de semana já fechada", () => {
 
   it("quem só consulta também vê o aviso", async () => {
     fechadas = ["2026-10-05"];
+    campo = COM_ATRIBUICAO;
     abrir(false);
     expect(await screen.findByText("Esta semana já foi fechada.")).toBeVisible();
+    expect(screen.queryByRole("heading", { name: "Corrigir o fechamento" })).toBeNull();
   });
 });

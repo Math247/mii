@@ -99,11 +99,3 @@
   border: 1px solid var(--cor-borda);
   border-radius: var(--raio-2);
 }
-
-/* O território em mãos ou pausado: até onde foi feito e as duas correções. */
-.aberta {
-  display: flex;
-  flex-direction: column;
-  gap: var(--esp-2);
-  font-size: var(--fs-200);
-}

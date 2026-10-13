@@ -75,7 +75,8 @@ arquitetura de rede, de linguagem. O nome de uma variável, não.
 | [0021](0021-semana-fechada-casa-unica-e-o-papel-do-territorio.md) | A semana fechada, a casa única, o fixo do relatório e o papel do território | Aceita |
 | [0022](0022-redefinir-senha-por-link-do-administrador.md) | Redefinir a senha por um link que o administrador gera | Aceita |
 | [0023](0023-a-visita-vale-de-quarta-a-domingo.md) | A visita vale de quarta a domingo | Aceita |
-| [0024](0024-o-relatorio-corrige-o-que-esta-em-maos.md) | O Relatório corrige o que está em mãos ou pausado | Aceita |
+| [0024](0024-o-relatorio-corrige-o-que-esta-em-maos.md) | O Relatório corrige o que está em mãos ou pausado | Substituída pela 0025 (as rotas ficam) |
+| [0025](0025-corrigir-o-fechamento.md) | Corrigir o fechamento, na própria semana fechada | Aceita |
 
 O ADR 0007 registrou uma decisão **tomada e ainda não implementada**, e
 isso foi deliberado. A pesquisa que a sustenta — preços, limites de planos
