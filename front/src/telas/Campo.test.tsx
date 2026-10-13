@@ -30,6 +30,8 @@ type Atribuicao = {
   inicio: string;
   nota?: string | null;
   nota_por_nome?: string | null;
+  quadras?: number;
+  quadras_feitas?: number[];
 };
 type EstadoDeTeste = {
   campanha: unknown;
@@ -519,6 +521,27 @@ describe("fechar a semana", () => {
     // E o administrador ainda pode discordar: é ele quem fecha.
     await usuario.click(screen.getByLabelText(/^Continua/));
     expect(screen.getByLabelText(/^Continua/)).toBeChecked();
+  });
+
+  it("com todas as quadras feitas, o território já vem como Terminou, no dia da última resposta", async () => {
+    const [emMaos] = COM_ATRIBUICAO.atribuicoes;
+    campo = {
+      ...COM_ATRIBUICAO,
+      atribuicoes: [{ ...(emMaos as Atribuicao), quadras: 2, quadras_feitas: [0, 1] }],
+      relatos: [
+        {
+          atribuicao_id: 1031,
+          data: "2026-10-08",
+          resposta: "continua",
+          quadras_feitas: [1],
+          quadras_em_parte: [],
+          pessoa_nome: null,
+        },
+      ],
+    };
+    await abrirOFechamento();
+    expect(screen.getByLabelText(/^Terminou/)).toBeChecked();
+    expect(screen.getByLabelText(/Dia em que terminou/)).toHaveValue("2026-10-08");
   });
 
   it("quem disse que vai continuar, ou que não houve campo, deixa o padrão em Continua", async () => {

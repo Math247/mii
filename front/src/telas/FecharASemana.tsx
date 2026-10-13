@@ -20,6 +20,7 @@ import { dataCurta } from "../datas";
 import botoes from "../estilos/botoes.module.css";
 import campos from "../estilos/formulario.module.css";
 import { diaDaSemana, somarDias } from "../eventos";
+import { todasAsQuadrasFeitas } from "../quadras";
 import estilo from "./FecharASemana.module.css";
 import telas from "./telas.module.css";
 import { DIAS } from "./useCampo";
@@ -161,14 +162,21 @@ export function FecharASemana({
       (r) => r.atribuicao_id === a.id && r.data >= segunda && r.data <= domingo,
     );
   /**
-   * O que o dirigente disse, como ponto de partida: quem informou que terminou já
-   * vem como "Terminou", no dia dele. O administrador muda o que quiser e confirma.
+   * O que o dirigente disse, como ponto de partida: quem informou que terminou, ou
+   * tem todas as quadras feitas, já vem como "Terminou", no dia da resposta (a que
+   * diz que terminou, senão a última da semana). O administrador muda o que quiser
+   * e confirma.
    */
   const decisaoDe = (a: Atribuicao): Decisao => {
-    const terminou = relatosDe(a).find((r) => r.resposta === "terminou");
+    const relatos = relatosDe(a);
+    const terminou =
+      relatos.some((r) => r.resposta === "terminou") ||
+      todasAsQuadrasFeitas(a.quadras, a.quadras_feitas);
+    const doRelato = (relatos.find((r) => r.resposta === "terminou") ?? relatos.at(-1))
+      ?.data;
     const data =
-      terminou && diasParaTerminar(segunda, a.inicio).includes(terminou.data)
-        ? terminou.data
+      terminou && doRelato && diasParaTerminar(segunda, a.inicio).includes(doRelato)
+        ? doRelato
         : dataInicial(a);
     return (
       decisoes[a.id] ?? {

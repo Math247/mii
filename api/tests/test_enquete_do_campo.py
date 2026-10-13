@@ -204,6 +204,39 @@ def test_continuar_com_quadras_avanca_o_estado_e_chega_ao_campo(
 
 
 @pytest.mark.banco
+def test_continuar_com_todas_as_quadras_feitas_vira_terminou(
+    ligada: Cenario, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    c = ligada
+    atribuicao = _atribuir(c)
+    # A e B em parte numa quarta; na seguinte, ele diz que continua e fecha as três.
+    assert _responder(c, atribuicao, feitas=[0], em_parte=[1]).status_code == 204
+    monkeypatch.setattr(meu_campo, "hoje", lambda: D(2097, 3, 13))
+    r = _responder(c, atribuicao, feitas=[1, 2], data="2097-03-13")
+    assert r.status_code == 204, r.text
+
+    estado = c.estado()
+    [aberta] = [a for a in estado["atribuicoes"] if a["id"] == atribuicao]
+    # As quadras avançam, e o relato do dia é "terminou", sem quadras.
+    assert aberta["quadras_feitas"] == [0, 1, 2] and aberta["quadras_em_parte"] == []
+    [relato] = [
+        x
+        for x in estado["relatos"]
+        if x["atribuicao_id"] == atribuicao and x["data"] == "2097-03-13"
+    ]
+    assert relato["resposta"] == "terminou"
+    assert relato["quadras_feitas"] == [] and relato["quadras_em_parte"] == []
+
+
+@pytest.mark.banco
+def test_continuar_com_quadra_faltando_continua(ligada: Cenario) -> None:
+    c = ligada
+    atribuicao = _atribuir(c)
+    assert _responder(c, atribuicao, feitas=[0, 1], em_parte=[2]).status_code == 204
+    assert _dele(c)["relato"]["resposta"] == "continua"
+
+
+@pytest.mark.banco
 def test_a_resposta_so_se_da_uma_vez(ligada: Cenario) -> None:
     c = ligada
     atribuicao = _atribuir(c)

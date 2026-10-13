@@ -225,6 +225,49 @@ describe("a enquete do dia", () => {
     expect(await screen.findByText(/vai continuar\. Errou/)).toBeVisible();
   });
 
+  it("continuar com todas as quadras feitas vai como Terminei, e a tela avisa antes", async () => {
+    const posts = servidorDaEnquete(
+      comTerritorio(territorio),
+      comTerritorio({
+        ...territorio,
+        relato: {
+          resposta: "terminou",
+          quadras_feitas: [],
+          quadras_em_parte: [],
+          pessoa_nome: null,
+        },
+      }),
+    );
+    render(
+      <MemoryRouter>
+        <MeuCampo />
+      </MemoryRouter>,
+    );
+    const usuario = userEvent.setup();
+
+    await usuario.click(await screen.findByLabelText("Vou continuar"));
+    await usuario.selectOptions(screen.getByLabelText("Quadra B"), "feita");
+    // Ainda falta a C: nada de aviso.
+    expect(screen.queryByText(/a resposta vai como/)).toBeNull();
+    await usuario.selectOptions(screen.getByLabelText("Quadra C"), "feita");
+    expect(
+      screen.getByText(
+        /Todas as quadras feitas: a resposta vai como “Terminei o território”/,
+      ),
+    ).toBeVisible();
+    await usuario.click(screen.getByRole("button", { name: "Enviar resposta" }));
+
+    expect(posts).toEqual([
+      {
+        atribuicao_id: 40,
+        data: "2026-10-07",
+        resposta: "terminou",
+        quadras_feitas: [],
+        quadras_em_parte: [],
+      },
+    ]);
+  });
+
   it("a quadra que estava em parte só pode subir para feita", async () => {
     servidorDaEnquete(
       comTerritorio({ ...territorio, quadras_feitas: [], quadras_em_parte: [0] }),

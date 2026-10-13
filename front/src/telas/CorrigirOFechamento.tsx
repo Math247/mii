@@ -16,7 +16,7 @@ import { dataCurta } from "../datas";
 import botoes from "../estilos/botoes.module.css";
 import campos from "../estilos/formulario.module.css";
 import { somarDias } from "../eventos";
-import { estadosDasQuadras } from "../quadras";
+import { todasAsQuadrasFeitas } from "../quadras";
 import { diasParaTerminar, rotuloDoDia } from "./FecharASemana";
 import estilo from "./FecharASemana.module.css";
 import telas from "./telas.module.css";
@@ -42,18 +42,6 @@ type Props = {
   falhar: (mensagem: string) => void;
   anunciar: (mensagem: string) => void;
 };
-
-/** Todas as quadras do território feitas: ele terminou, e não continua. */
-function todasAsQuadrasFeitas(
-  quadras: number | undefined,
-  feitas: readonly number[] = [],
-): boolean {
-  return (
-    quadras !== undefined &&
-    quadras > 0 &&
-    estadosDasQuadras(quadras, feitas, []).every((e) => e === "feita")
-  );
-}
 
 function motivoDaFalha(falha: unknown): string {
   if (falha instanceof FalhaNaApi) {
@@ -128,7 +116,7 @@ export function CorrigirOFechamento({
   /**
    * O ponto de partida, a partir do que já se sabe: quem informou na enquete que
    * terminou, ou tem todas as quadras feitas, vem como "Terminou", no dia da resposta
-   * (a última da semana). O resto vem como "Continua". O dono muda o que quiser.
+   * (a que diz que terminou, senão a última da semana). O resto vem como "Continua". O dono muda o que quiser.
    */
   const decisaoDe = (a: Atribuicao): Decisao => {
     const salva = decisoes[a.id];
@@ -138,7 +126,8 @@ export function CorrigirOFechamento({
       relatos.some((r) => r.resposta === "terminou") ||
       todasAsQuadrasFeitas(a.quadras, a.quadras_feitas);
     const possiveis = diasParaTerminar(segunda, a.inicio);
-    const doRelato = relatos.at(-1)?.data;
+    const doRelato = (relatos.find((r) => r.resposta === "terminou") ?? relatos.at(-1))
+      ?.data;
     return {
       destino: terminou ? "terminou" : "continua",
       data:
