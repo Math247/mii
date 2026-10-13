@@ -58,10 +58,13 @@ export function SemanaDaVisita({
               </>
             )}
           </p>
-        ) : hojeLocal() < segunda ? (
+        ) : hojeLocal() < somarDias(segunda, 2) ? (
+          // A visita só liga na quarta (ADR 0023): até lá, segunda e terça incluídas, ela
+          // ainda vem, e não "já foi encerrada".
           <p className={telas.apoio}>
             A visita do superintendente é nesta semana (cadastrada em Eventos). Ela liga
-            sozinha na segunda, dia {dataCurta(segunda)}.
+            sozinha na quarta, dia {dataCurta(somarDias(segunda, 2))}; a terça segue
+            normal.
           </p>
         ) : (
           <p className={telas.apoio}>A visita desta semana já foi encerrada.</p>

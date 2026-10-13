@@ -232,7 +232,7 @@ describe("a faixa da semana da visita", () => {
     );
   });
 
-  it("semana de visita futura diz que liga sozinha na segunda", async () => {
+  it("semana de visita futura diz que liga sozinha na quarta", async () => {
     // Hoje é sexta (02/10): a tela abre na semana do dia 28/09, e a visita marcada é a
     // seguinte, que a seta alcança mesmo sem fechar a de hoje.
     semanasDeVisita = ["2026-10-05"];
@@ -243,8 +243,22 @@ describe("a faixa da semana da visita", () => {
     await vi.waitFor(() => expect(proxima).toBeEnabled());
     await usuario.click(proxima);
     expect(
-      await screen.findByText(/Ela liga sozinha na segunda, dia 05\/10\/2026/),
+      await screen.findByText(/Ela liga sozinha na quarta, dia 07\/10\/2026/),
     ).toBeVisible();
+  });
+
+  it("na terça da semana da visita ela ainda vem, e não foi encerrada", async () => {
+    // A visita só liga na quarta (ADR 0023): na segunda e na terça a tela não pode dizer
+    // que ela já acabou.
+    semanasDeVisita = ["2026-10-05"];
+    vi.setSystemTime(new Date(2026, 9, 6, 12, 0, 0));
+    abrir();
+    expect(
+      await screen.findByText(/Ela liga sozinha na quarta, dia 07\/10\/2026/),
+    ).toBeVisible();
+    expect(
+      screen.queryByText("A visita desta semana já foi encerrada."),
+    ).not.toBeInTheDocument();
   });
 
   it("semana marcada em Eventos e já encerrada diz que foi encerrada", async () => {
