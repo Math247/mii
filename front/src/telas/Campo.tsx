@@ -111,14 +111,19 @@ export function Campo({
 
   // De quarta a domingo na semana da visita (marcada em Eventos, ligada ou não) só aparece
   // o que começou nela: o que já estava em mãos espera, e volta na semana depois dela.
-  // Terça segue normal. Nunca aparece o que só foi pego depois da semana.
+  // Terça segue normal. Nunca aparece o que só foi pego depois da semana. Fora da
+  // semana da visita, o que está pausado para ela também aparece (a semana antes da
+  // visita, já fechada, mostra o que ficou em espera, e não um cartão vazio).
   const domingo = somarDias(segunda, 6);
   const daVisita = visita !== null || semanaDeVisita;
   const campoDaSemana =
     campo !== null
       ? {
           ...campo,
-          atribuicoes: campo.atribuicoes.filter(
+          atribuicoes: [
+            ...campo.atribuicoes,
+            ...(daVisita ? [] : (campo.pausadas ?? [])),
+          ].filter(
             (a) =>
               a.inicio <= domingo &&
               (!daVisita || a.dia_da_semana < 3 || a.inicio >= segunda),

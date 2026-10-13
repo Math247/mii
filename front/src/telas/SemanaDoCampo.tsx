@@ -150,6 +150,8 @@ export function SemanaDoCampo({
     .sort((a, b) => a.dia_da_semana - b.dia_da_semana);
   const lugares = diasComCampo.flatMap((d) => lugaresDoDia(saidas, d.dia_da_semana));
   const atribuicoes = campo?.atribuicoes ?? [];
+  // O que está em espera para a visita (a semana antes dela mostra o que ficou pausado).
+  const pausadas = new Set((campo?.pausadas ?? []).map((a) => a.id));
   const semSaida = campo?.sem_saida ?? [];
   const visita = campo?.visita ?? null;
   // A visita, marcada em Eventos, só muda as saídas de quarta a domingo.
@@ -669,7 +671,9 @@ export function SemanaDoCampo({
                           )}
                           {!rascunho && salvo && (
                             <li className={`${estilo.etiqueta} ${estilo.emMaos}`}>
-                              Em mãos
+                              {pausadas.has(salvo.id)
+                                ? "Em espera para a visita"
+                                : "Em mãos"}
                             </li>
                           )}
                           {!rascunho && !salvo && !marcado && (
