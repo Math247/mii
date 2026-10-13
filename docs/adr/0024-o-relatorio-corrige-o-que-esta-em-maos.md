@@ -1,6 +1,6 @@
 # ADR 0024 — O Relatório corrige o que está em mãos ou pausado
 
-**Estado:** aceita · **Data:** 12/10/2026 · **Amplia** o
+**Estado:** **substituída** pelo [ADR 0025](0025-corrigir-o-fechamento.md) em 13/10/2026, na parte da tela (as rotas ficam) · **Data:** 12/10/2026 · **Amplia** o
 [ADR 0021](0021-semana-fechada-casa-unica-e-o-papel-do-territorio.md) (o Relatório é o
 lugar de corrigir a semana fechada) e **usa** o [ADR 0016](0016-fechar-a-semana.md) e o
 [ADR 0023](0023-a-visita-vale-de-quarta-a-domingo.md)

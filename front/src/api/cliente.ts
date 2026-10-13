@@ -1043,8 +1043,6 @@ export type DoRelatorio = {
   ultima_vez: string | null;
   /** Desde quando espera pela visita (pausado), se espera. */
   em_espera_desde?: string | null;
-  /** O que está aberto agora (em mãos e pausado), para o Relatório corrigir. */
-  abertas?: (Atribuicao & { pausada: boolean })[];
 };
 
 export async function buscarRelatorio(
@@ -1119,10 +1117,10 @@ export async function liberarTerritorio(
 }
 
 /**
- * A correção do Relatório para o que ficou em mãos ou pausado: terminou em tal dia.
+ * Corrigir o fechamento, para o que ficou em mãos ou pausado: terminou em tal dia.
  * Vale na semana fechada e no pausado, ao contrário do "Terminou" do fechamento.
  */
-export async function terminarPeloRelatorio(
+export async function terminarNaCorrecao(
   atribuicaoId: number,
   dados: { data: string; dirigente_id: number },
 ): Promise<void> {
@@ -1133,7 +1131,7 @@ export async function terminarPeloRelatorio(
 }
 
 /** A mesma correção, mas o território volta para a fila sem contar como feito. */
-export async function devolverPeloRelatorio(
+export async function devolverNaCorrecao(
   atribuicaoId: number,
   data: string,
 ): Promise<void> {

@@ -53,7 +53,7 @@ type Props = {
 };
 
 /** Os dias da semana em que um território pego em `inicio` pode ter terminado. */
-function diasParaTerminar(segunda: string, inicio: string): string[] {
+export function diasParaTerminar(segunda: string, inicio: string): string[] {
   const dias = Array.from({ length: 7 }, (_, i) => somarDias(segunda, i)).filter(
     (d) => d >= inicio,
   );
@@ -61,7 +61,7 @@ function diasParaTerminar(segunda: string, inicio: string): string[] {
 }
 
 /** "Terça (13/10/2026)": o dia da semana e a data. */
-function rotuloDoDia(data: string): string {
+export function rotuloDoDia(data: string): string {
   const nome = diaDaSemana(data);
   return `${nome.charAt(0).toUpperCase()}${nome.slice(1)} (${dataCurta(data)})`;
 }

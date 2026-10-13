@@ -12,6 +12,7 @@ import botoes from "../estilos/botoes.module.css";
 import campos from "../estilos/formulario.module.css";
 import { somarDias } from "../eventos";
 import { segundaDaSemana } from "../mensagem";
+import { CorrigirOFechamento } from "./CorrigirOFechamento";
 import { FecharASemana } from "./FecharASemana";
 import { FormularioFeito } from "./FormularioDeFeito";
 import lista from "./Irmas.module.css";
@@ -276,6 +277,24 @@ export function Campo({
             <Link to="/territorio/relatorio">Relatório</Link>.
           </p>
         </section>
+      )}
+
+      {podeAlterar && semanaFechada && (
+        <CorrigirOFechamento
+          segunda={segunda}
+          territorios={territorios}
+          dirigentes={dirigentes}
+          dias={dias}
+          campo={campo}
+          escala={escala}
+          semanaDeVisita={semanaDeVisita}
+          recarregar={carregar}
+          falhar={setErro}
+          anunciar={(m) => {
+            setErro(null);
+            setRecado(m);
+          }}
+        />
       )}
 
       {semanaAnteriorEmAberto && (
