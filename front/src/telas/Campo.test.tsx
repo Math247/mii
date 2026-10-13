@@ -971,6 +971,15 @@ describe("o território pego depois da semana", () => {
 });
 
 describe("a semana do campo", () => {
+  // Hoje é quarta (2026-10-07): a semana mostrada é a do dia 5, a das datas da escala.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 9, 7, 12, 0, 0));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it("o cartão mostra até onde o território em mãos foi feito", async () => {
     diasDoCampo = [QUARTA_FIXA];
     campo = {
