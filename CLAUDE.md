@@ -520,7 +520,10 @@ requisitos em docs/requisitos-do-territorio.md)*
       estava em mãos (a primeira leitura de `GET /api/campo` a liga; encerrada, não liga
       de novo). **Não há chave** de ligar nem de desligar (o dono não quer): ela acaba em
       Fechar a semana. O Calendário e a mensagem de segunda usam o superintendente nessas
-      semanas, mesmo antes de ligar
+      semanas, mesmo antes de ligar. **Desde o ADR 0023 (12/10/2026), a visita vale só de
+      quarta a domingo**: liga na primeira leitura a partir da quarta, pausa e dá ao
+      superintendente só as saídas desses dias, e a terça segue normal (fila, dirigentes
+      e "Continua")
     - **Fechar a semana** (09/10/2026, ADR 0016): um passo no fim da semana do campo, em que
       o dono diz de cada território em mãos se **continua** (o padrão), **terminou** (e em
       que dia) ou **volta para a fila** (`POST /api/campo/atribuicoes/{id}/liberar`, sem
@@ -529,9 +532,10 @@ requisitos em docs/requisitos-do-territorio.md)*
       sozinho; um aviso lembra a semana anterior em aberto. **A semana seguinte só se
       mostra com a atual fechada** (a de visita passa livre; as que já passaram andam
       livres). "Volta para a fila" não é feito: sem registro, fila intacta. Antes da visita,
-      o fechamento não propõe e "Continua" fica pausado até depois dela; a semana marcada
-      como visita é à mão desde o evento e só mostra o que começou nela (o que continuava
-      é pausado no fechamento anterior e volta depois da visita)
+      o fechamento só propõe a terça e o "Continua" de quarta a domingo fica pausado até
+      depois dela; de quarta a domingo, a semana marcada como visita é à mão desde o evento
+      e só mostra o que começou nela (o que continuava é pausado no fechamento anterior e
+      volta depois da visita)
     - **Nota do território em mãos** (07/10/2026): "Até onde foi feito", na atribuição
       (`atribuicao.nota`, `nota_em`, `nota_por`), e por isso atravessa as semanas enquanto o
       território continua e recomeça vazia quando ele é dado de novo. **Desde a enquete

@@ -66,7 +66,7 @@ arquitetura de rede, de linguagem. O nome de uma variável, não.
 | [0012](0012-semana-da-visita-do-superintendente.md) | A semana da visita do superintendente | Aceita |
 | [0013](0013-o-territorio-tem-semana.md) | O território tem semana | Aceita |
 | [0014](0014-escala-do-campo.md) | A escala do campo: quem dirige, por data | Aceita |
-| [0015](0015-a-visita-vem-dos-eventos.md) | A visita do superintendente vem dos Eventos | Aceita |
+| [0015](0015-a-visita-vem-dos-eventos.md) | A visita do superintendente vem dos Eventos | Aceita, alterada pela 0023 |
 | [0016](0016-fechar-a-semana.md) | Fechar a semana | Aceita |
 | [0017](0017-a-conta-e-de-uma-pessoa.md) | A conta é de uma pessoa do cadastro | Aceita |
 | [0018](0018-o-papel-dirigente-e-meu-campo.md) | O papel dirigente e o Meu campo | Aceita |
@@ -74,6 +74,7 @@ arquitetura de rede, de linguagem. O nome de uma variável, não.
 | [0020](0020-a-enquete-do-campo-e-as-quadras.md) | A enquete do campo e as quadras do território | Aceita |
 | [0021](0021-semana-fechada-casa-unica-e-o-papel-do-territorio.md) | A semana fechada, a casa única, o fixo do relatório e o papel do território | Aceita |
 | [0022](0022-redefinir-senha-por-link-do-administrador.md) | Redefinir a senha por um link que o administrador gera | Aceita |
+| [0023](0023-a-visita-vale-de-quarta-a-domingo.md) | A visita vale de quarta a domingo | Aceita |
 
 O ADR 0007 registrou uma decisão **tomada e ainda não implementada**, e
 isso foi deliberado. A pesquisa que a sustenta — preços, limites de planos
