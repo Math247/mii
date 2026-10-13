@@ -86,3 +86,15 @@ export function resumoDasQuadras(
     .filter((x): x is string => x !== null)
     .join(" · ");
 }
+
+/** Todas as quadras do território feitas: ele terminou, e não continua. */
+export function todasAsQuadrasFeitas(
+  quadras: number | undefined,
+  feitas: readonly number[] = [],
+): boolean {
+  return (
+    quadras !== undefined &&
+    quadras > 0 &&
+    estadosDasQuadras(quadras, feitas, []).every((e) => e === "feita")
+  );
+}

@@ -87,8 +87,14 @@ export function EnqueteDoDia({
   if (territorio.atribuicao_id === null) return null;
   const atribuicaoId = territorio.atribuicao_id;
 
+  // "Vou continuar" com todas as quadras feitas é "Terminei": vai assim (o servidor
+  // faz o mesmo), para o Fechar a semana já o ler como terminado.
+  const todasFeitas = estados.every((e) => e === "feita");
+  const enviada =
+    resposta === "continua" && todasFeitas ? ("terminou" as const) : resposta;
+
   async function enviar() {
-    if (!resposta) return;
+    if (!resposta || !enviada) return;
     setOcupado(true);
     setErro(null);
     const agora = listasDeEstados(estados);
@@ -97,14 +103,14 @@ export function EnqueteDoDia({
       await responderEnquete({
         atribuicao_id: atribuicaoId,
         data,
-        resposta,
+        resposta: enviada,
         // Só o que ele mudou hoje: o que já estava feito continua, sem repetir.
         quadras_feitas:
-          resposta === "continua"
+          enviada === "continua"
             ? agora.feitas.filter((i) => !antesListas.feitas.includes(i))
             : [],
         quadras_em_parte:
-          resposta === "continua"
+          enviada === "continua"
             ? agora.emParte.filter((i) => !antesListas.emParte.includes(i))
             : [],
       });
@@ -181,6 +187,11 @@ export function EnqueteDoDia({
               </div>
             );
           })}
+          {todasFeitas && (
+            <p role="status" className={estilo.apoio}>
+              Todas as quadras feitas: a resposta vai como “Terminei o território”.
+            </p>
+          )}
         </fieldset>
       )}
       <p className={estilo.apoio}>

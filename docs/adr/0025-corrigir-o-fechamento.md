@@ -41,6 +41,19 @@ Os dois compartilham só os auxiliares puros (`diasParaTerminar`, `rotuloDoDia`)
 Elas aceitam o pausado, não conferem a semana fechada e tiram a pausa ao fechar a
 atribuição. O "Volta para a fila" grava o fim no domingo da semana corrigida.
 
+**Todas as quadras feitas é "terminou", em toda parte.** O dono viu, ao testar a
+correção, um território com todas as quadras feitas vindo em Continua. O mesmo buraco
+existia na enquete do Meu campo (ADR 0020): o dirigente podia responder "Vou continuar" e
+marcar todas as quadras como feitas, e o Fechar a semana, que só olhava a resposta
+"terminou", abria o território em Continua. Agora a regra vale em três lugares. Na
+enquete, a tela avisa e manda "Terminei o território", e o servidor
+(`relatos.responder`) grava "continua" com todas as quadras feitas como "terminou", sem
+quadras, avançando as quadras do mesmo jeito. No Fechar a semana e no Corrigir o
+fechamento, o território com todas as quadras feitas, ou com a resposta "terminou", já vem
+como Terminou, no dia dessa resposta ou, sem ela, no da última da semana. No Corrigir o
+fechamento, salvar pelo lápis todas as quadras feitas também passa a escolha para
+Terminou. O dono continua podendo mudar tudo antes de confirmar.
+
 **O Relatório voltou ao que era antes do ADR 0024.** Mostra "Em mãos desde" e "Em espera
 para a visita desde", e corrige só o feito (Editar, Apagar). A lista de abertas que o
 relatório passou a devolver saiu da resposta, porque ninguém mais a lê.

@@ -105,6 +105,10 @@ def responder(
 
     Só "continua" leva quadras: quem terminou ou não foi ao campo não tem o que
     marcar. Tudo numa transação: ou grava a resposta e as quadras, ou nada.
+
+    "Continua" com todas as quadras feitas é "terminou": o território acabou, e é
+    assim que o Fechar a semana precisa lê-lo. As quadras avançam do mesmo jeito,
+    mas o relato é gravado como "terminou", sem quadras.
     """
     if resposta != "continua" and (feitas or em_parte):
         raise campo.QuadraInvalida
@@ -119,6 +123,11 @@ def responder(
         if linha is None:
             raise SemAtribuicao
         campo.conferir_quadras(int(linha[0]), feitas, em_parte)
+        avancadas: tuple[list[int], list[int]] | None = None
+        if resposta == "continua":
+            avancadas = campo.avancar(linha[1], linha[2], feitas, em_parte)
+            if len(avancadas[0]) == int(linha[0]):
+                resposta, feitas, em_parte = "terminou", (), ()
         try:
             # O savepoint: a violação do UNIQUE não pode derrubar a transação
             # inteira antes de a rota responder 409.
@@ -138,10 +147,8 @@ def responder(
                 )
         except errors.UniqueViolation as erro:
             raise JaRespondido from erro
-        if resposta == "continua":
-            novas_feitas, nova_parte = campo.avancar(
-                linha[1], linha[2], feitas, em_parte
-            )
+        if avancadas is not None:
+            novas_feitas, nova_parte = avancadas
             cursor.execute(
                 "UPDATE atribuicao SET quadras_feitas = %s, quadras_em_parte = %s"
                 " WHERE id = %s",
