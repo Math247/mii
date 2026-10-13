@@ -1053,6 +1053,20 @@ describe("a semana do campo", () => {
     ).toBeInTheDocument();
   });
 
+  it("a semana fechada antes da visita mostra o que ficou em espera, e não um cartão vazio", async () => {
+    diasDoCampo = [QUARTA_FIXA];
+    campo = {
+      ...COM_ATRIBUICAO,
+      atribuicoes: [],
+      pausadas: [atribuicao(1, 3, 1, 20)],
+    };
+    fechadas = ["2026-10-05"];
+    abrir();
+    const situacao = await screen.findByRole("list", { name: "Situação de quarta" });
+    expect(within(situacao).getByText("Em espera para a visita")).toBeInTheDocument();
+    expect(within(situacao).queryByText("Sem território em mãos")).toBeNull();
+  });
+
   it("tem um cartão por saída do dia, e só dos dias ligados", async () => {
     diasDoCampo = [
       QUARTA_FIXA,
