@@ -15,3 +15,19 @@ import { vi } from "vitest";
 // vazia (cada um digita a sua); o teste da abertura a liga com
 // `vi.mocked(dataInicialDaReuniao).mockReturnValue(...)`.
 vi.mock("../reuniao", () => ({ dataInicialDaReuniao: vi.fn(() => "") }));
+
+// O jsdom não tem `showModal()` nem `close()` no <dialog>. O mínimo para os testes:
+// abrir marca `open`; fechar tira a marca e dispara o evento `close`, como o navegador.
+if (
+  typeof HTMLDialogElement !== "undefined" &&
+  !HTMLDialogElement.prototype.showModal
+) {
+  HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
+    this.open = true;
+  };
+  HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) {
+    if (!this.open) return;
+    this.open = false;
+    this.dispatchEvent(new Event("close"));
+  };
+}

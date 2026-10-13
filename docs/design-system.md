@@ -7989,13 +7989,19 @@ decisão e o porquê estão no [ADR 0014](adr/0014-escala-do-campo.md). Ela **su
 decisão 15 ("Quem dirige é só da mensagem"): a mensagem passa a ler a escala, e não tem
 mais seletor.
 
+**Revisto em 13/10/2026:** a lista de cartões por semana virou uma **grade do mês**, a pedido
+do dono, que queria "um calendário de fato". O que se diz de cada data é o mesmo; mudou onde
+se diz. As duas primeiras linhas da tabela abaixo substituem a "lista por semana" de antes.
+
 | Decisão | Escolha | Alternativa |
 | ------- | ------- | ----------- |
-| **Uma lista por semana, e não uma grade** | Seletor de mês com setas (**Mês anterior**, **Próximo mês**); abaixo, um bloco por semana ("Semana do dia 05/10/2026") com um cartão por data de dia com campo. Uma coluna no celular; a partir de ~40rem, cartões lado a lado | Uma grade de sete colunas — não cabe no celular |
-| **A data aparece uma vez, no topo do cartão** | "Terça, 06/10/2026" é o título; os controles dizem só "Quem dirige", "Casa" e "Sem saída", e o dia e a data seguem no nome acessível, escondidos à vista | Repetir a data em cada rótulo — o cartão ficava poluído |
+| **Uma grade do mês, de segunda a domingo** *(13/10/2026)* | Seletor de mês com setas (**Mês anterior**, **Próximo mês**), e o mês no endereço (`?mes=2026-10`). Abaixo, sete colunas a partir da segunda, porque é assim que o campo conta a semana. Dia sem campo é só o número, apagado; dia com campo é um botão. Hoje tem a borda roxa | A lista por semana de antes — funcionava, mas não parecia um calendário e mostrava todos os seletores de uma vez |
+| **A casa do dia é um resumo** *(13/10/2026)* | Na tela larga (≥40rem): o número, "Visita", "Fechada" e, por saída, quem dirige (o nome, ou "Fixos" em cinza) e o território ("T 21") ou o selo "Sem saída". No celular, 1/7 da tela não cabe nome: só o número e um ponto por saída (cheio: escala dita; vazado: fixos; cinza: sem saída). Em qualquer largura, o nome do botão diz tudo ("Terça, 06/10/2026; dirige Irmão Beta, território 24") | Só pontos em todas as larguras — na tela larga sobra espaço e o dono teria que abrir dia por dia |
+| **Tocar no dia: popup na tela larga, tela própria no celular** *(13/10/2026)* | A partir de 64rem (o mesmo ponto em que o menu vira lateral, `useTelaLarga`), um `<dialog>` aberto com `showModal()`: o navegador prende o foco, fecha com Esc e com clique no fundo, e devolve o foco ao dia. Abaixo disso, a rota `/territorio/calendario/2026-10-06`, com "‹ Voltar a outubro", que leva ao mês certo | Popup também no celular — os seletores e o teclado não cabem numa janela sobre a grade; um popup feito à mão — teria que reinventar o foco preso e o Esc |
+| **A data aparece uma vez, no título** | "Terça, 06/10/2026" é o título do popup ou da tela do dia; os controles dizem só "Quem dirige", "Casa" e "Sem saída", e o dia e a data seguem no nome acessível, escondidos à vista | Repetir a data em cada rótulo — poluía |
 | **Um bloco por saída dentro do cartão** | Só quando o dia tem mais de uma saída (o domingo): "Saída 1" e "Saída 2", cada uma com o seu **Quem dirige**, a sua **Casa** (só quando há variantes) e o seu **Sem saída**. Com uma saída só, não há legenda | Um dirigente por dia — o domingo tem duas saídas |
 | **O vazio diz o que vale** | A primeira opção do seletor é "Fixos: A e B" (dia com fixos) ou "Ninguém"; escolhê-la apaga a escala | Obrigar a escolher — o sistema propõe e não trava |
-| **Grava na hora** | Cada mudança chama o servidor e relê o mês; nada de "Salvar" | Um botão Salvar para o mês — a marca "Sem saída" já gravava na hora |
+| **Grava na hora** | Cada mudança chama o servidor e relê o mês (no popup, a grade atrás já mostra o novo resumo; a tela do dia relê só a data); nada de "Salvar" | Um botão Salvar para o mês — a marca "Sem saída" já gravava na hora |
 | **Sem saída desliga o resto** | Marcada, quem dirige e a casa ficam desativados | Deixar escolher uma saída que não acontece |
 | **A visita manda** | Na semana da visita o cartão diz "Na semana da visita, dirige Irmão X." e não há seletor | Deixar escalar — a mensagem e o Terminou usariam o superintendente de qualquer jeito |
 | **Mostra o que a saída tem** | "Território 24" (ou "Territórios 21, 24"; "(feitos)" quando já foram entregues) | Só a escala — o dono monta o mês de olho no que está em mãos |

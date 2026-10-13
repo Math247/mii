@@ -1,54 +1,283 @@
 /* O calendário do campo (docs/design-system.md, "Território: o calendário").
-   Uma lista por semana, e não uma grade de sete colunas: no celular uma coluna
-   de cartões cabe, e a grade de sete não. Um cartão por data. */
+   Uma grade do mês, de segunda a domingo. Cada dia com campo é um botão com um
+   resumo; tocar nele abre o que se diz da data (popup na tela larga, tela própria
+   no celular). No celular a casa tem 1/7 da largura: só o número e um ponto por
+   saída; o resumo em texto aparece a partir de 40rem, e o leitor de tela ouve
+   tudo pelo nome do botão em qualquer largura. */
 
-.semana {
+.mes {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--esp-3);
+  margin: var(--esp-3) 0;
+  font-weight: var(--peso-forte);
+}
+
+.mes p {
+  margin: 0;
+}
+
+.nomeDoMes {
+  font-size: var(--fs-300);
+  text-transform: capitalize;
+}
+
+/* ---------- A grade ---------- */
+
+.grade {
   display: flex;
   flex-direction: column;
-  gap: var(--esp-3);
-  margin: 0 0 var(--esp-5);
+  gap: var(--esp-1);
 }
 
-.tituloDaSemana {
-  margin: 0;
-  font-size: var(--fs-200);
-  font-weight: var(--peso-forte);
-  color: var(--cor-texto-suave);
-}
-
-.datas {
+.cabecaDaGrade,
+.casas {
   display: grid;
-  grid-template-columns: 1fr;
-  gap: var(--esp-4);
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--esp-1);
+}
+
+.cabecaDaGrade {
+  font-size: var(--fs-100);
+  font-weight: var(--peso-medio);
+  color: var(--cor-texto-fraco);
+  text-align: center;
+}
+
+.casas {
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-@media (min-width: 40rem) {
-  .datas {
-    grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+.casas > li {
+  display: flex;
+  min-width: 0;
+}
+
+.vazia,
+.semCampo {
+  min-height: var(--toque-min);
+}
+
+.semCampo {
+  padding: var(--esp-1) var(--esp-2);
+  color: var(--cor-texto-fraco);
+  opacity: 0.6;
+}
+
+.casa {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--esp-1);
+  min-width: 0;
+  min-height: var(--toque-min);
+  padding: var(--esp-1) var(--esp-2);
+  font: inherit;
+  text-align: left;
+  color: var(--cor-texto);
+  background: var(--cor-superficie);
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio-1);
+  cursor: pointer;
+}
+
+.casa:focus-visible {
+  outline: 3px solid var(--cor-foco);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) {
+  .casa:hover {
+    border-color: var(--cor-primaria);
+    background: var(--cor-primaria-suave);
   }
 }
 
-.data {
-  display: flex;
-  flex-direction: column;
-  gap: var(--esp-3);
-  padding: var(--esp-4);
-  background: var(--cor-superficie);
-  border: 1px solid var(--cor-borda);
-  border-radius: var(--raio-2);
-}
-
-.tituloDaData {
-  margin: 0;
-  font-size: var(--fs-300);
+.numero {
   font-weight: var(--peso-forte);
   line-height: var(--lh-apertada);
 }
 
-/* Cada saída do dia (domingo 1, domingo 2) é um bloco dentro do cartão. */
+/* Hoje: a borda e o número na cor do Mii. */
+.casa[aria-current="date"] {
+  border: 2px solid var(--cor-primaria);
+}
+
+.casa[aria-current="date"] .numero {
+  color: var(--cor-primaria-texto);
+}
+
+.topoDaCasa {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--esp-1);
+}
+
+.linha {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-1);
+  min-width: 0;
+}
+
+/* Um ponto por saída: cheio quando a escala diz quem dirige, vazado quando valem
+   os fixos, cinza quando não há saída. A cor nunca é o único sinal: no celular o
+   nome do botão diz tudo, e na tela larga o texto vem ao lado. */
+.ponto,
+.pontoDito,
+.pontoSemSaida {
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: var(--raio-cheio);
+}
+
+.ponto {
+  border: 2px solid var(--cor-primaria);
+}
+
+.pontoDito {
+  background: var(--cor-primaria);
+}
+
+.pontoSemSaida {
+  background: var(--cor-borda-campo);
+}
+
+.detalhe,
+.selo,
+.cadeado {
+  display: none;
+}
+
+@media (min-width: 40rem) {
+  .casas > li,
+  .vazia,
+  .semCampo {
+    min-height: 5.5rem;
+  }
+
+  .casa {
+    padding: var(--esp-2);
+  }
+
+  .detalhe {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 var(--esp-1);
+    min-width: 0;
+    font-size: var(--fs-100);
+    line-height: var(--lh-apertada);
+  }
+
+  .selo,
+  .cadeado {
+    display: inline-block;
+  }
+}
+
+.quem,
+.quemFixo {
+  overflow: hidden;
+  max-width: 100%;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.quemFixo {
+  color: var(--cor-texto-fraco);
+}
+
+.territorio {
+  font-weight: var(--peso-medio);
+  color: var(--cor-primaria-texto);
+}
+
+.selo,
+.seloApagado {
+  align-self: flex-start;
+  padding: 0 var(--esp-1);
+  font-size: var(--fs-100);
+  border-radius: var(--raio-1);
+}
+
+.selo {
+  color: var(--cor-manual);
+  background: var(--cor-manual-fundo);
+}
+
+.seloApagado {
+  color: var(--cor-texto-suave);
+  background: var(--cor-desabilitado-fundo);
+}
+
+.cadeado {
+  font-size: var(--fs-100);
+  color: var(--cor-texto-fraco);
+}
+
+/* ---------- O popup (tela larga) ---------- */
+
+.popup {
+  width: min(32rem, calc(100vw - 2 * var(--esp-4)));
+  max-height: calc(100vh - 2 * var(--esp-6));
+  padding: 0;
+  color: var(--cor-texto);
+  background: var(--cor-superficie);
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio-3);
+  box-shadow: var(--sombra-3);
+}
+
+.popup::backdrop {
+  background: rgba(31, 20, 45, 0.45);
+}
+
+.miolo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-4);
+  padding: var(--esp-5);
+}
+
+.cabecaDoPopup {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--esp-3);
+}
+
+.tituloDoPopup {
+  margin: 0;
+  font-size: var(--fs-400);
+  line-height: var(--lh-apertada);
+}
+
+/* ---------- A tela do dia (celular) ---------- */
+
+.voltar {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--toque-min);
+  font-weight: var(--peso-medio);
+  color: var(--cor-primaria-texto);
+}
+
+/* ---------- O que se diz de uma data (popup e tela do dia) ---------- */
+
+.edicao {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-3);
+}
+
+/* Cada saída do dia (domingo 1, domingo 2) é um bloco. */
 .lugar {
   display: flex;
   flex-direction: column;
@@ -86,17 +315,4 @@
   margin: 0;
   font-size: var(--fs-200);
   color: var(--cor-texto-suave);
-}
-
-.mes {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--esp-3);
-  margin: var(--esp-3) 0;
-  font-weight: var(--peso-forte);
-}
-
-.mes p {
-  margin: 0;
 }
