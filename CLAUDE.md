@@ -179,7 +179,8 @@ e leva ao login, sem abrir sessão. As duas rotas do link são públicas
 `usuario_atual` (o `UsuarioAtual` de toda rota de leitura) **recusa** o
 dirigente, e só `qualquer_sessao` o aceita, nas rotas dele (`/api/eu`,
 `/api/meu-campo`, a foto do território dele, o aviso e a resposta da enquete,
-`POST /api/meu-campo/relatos`), fixadas por um teste estrutural. Rota nova de
+`POST /api/meu-campo/relatos`, e a observação do território,
+`PUT /api/meu-campo/atribuicoes/{id}/nota`), fixadas por um teste estrutural. Rota nova de
 leitura usa `UsuarioAtual` e nasce fechada para
 ele. "Meu campo" é da **marca** da pessoa, e não do papel: quem administra e
 dirige vê tudo e tem as próprias saídas. A regra de quem dirige está em
@@ -539,8 +540,10 @@ requisitos em docs/requisitos-do-territorio.md)*
     - **Nota do território em mãos** (07/10/2026): "Até onde foi feito", na atribuição
       (`atribuicao.nota`, `nota_em`, `nota_por`), e por isso atravessa as semanas enquanto o
       território continua e recomeça vazia quando ele é dado de novo. **Desde a enquete
-      (item 27) só quem altera o campo a escreve**, pelo lápis do cartão da semana
-      (`PUT /api/campo/atribuicoes/{id}/nota`); o dirigente a lê em Meu campo
+      (item 27) só quem altera o campo mexe nas quadras**, pelo lápis do cartão da semana
+      (`PUT /api/campo/atribuicoes/{id}/nota`). **A observação (o texto) é uma só e o
+      dirigente também a escreve** em Meu campo (ADR 0026, 13/10/2026,
+      `PUT /api/meu-campo/atribuicoes/{id}/nota`, só o texto): vale o último que gravou
     - **Fotos da semana** (07/10/2026): abaixo da Mensagem de segunda, um link de baixar
       por território da mensagem que tem foto (o mapa geral não entra). O servidor dá o
       nome (`GET /api/territorios/{id}/foto?baixar=1` → `attachment;

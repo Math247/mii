@@ -112,6 +112,36 @@ describe("até onde o território em mãos foi feito", () => {
     expect(pedidos[0]?.corpo).toEqual({ nota: "Metade feita" });
   });
 
+  it("o dirigente edita só a observação, pela rota do Meu campo", async () => {
+    render(
+      <NotaDoTerritorio
+        atribuicaoId={40}
+        inicial={{ ...ANOTADA, quadras: 3, quadras_feitas: [0], quadras_em_parte: [] }}
+        podeEditar
+        soObservacao
+      />,
+    );
+    const usuario = userEvent.setup();
+    await usuario.click(screen.getByRole("button", { name: "Editar a observação" }));
+    // As quadras ele dá na enquete: aqui não há como mexer nelas.
+    expect(screen.queryByLabelText("Quadra A")).toBeNull();
+    const campo = screen.getByLabelText("Observação");
+    expect(campo).toHaveValue("Até a rua das Flores");
+    await usuario.clear(campo);
+    await usuario.type(campo, "Fizemos um L na B");
+    await usuario.click(screen.getByRole("button", { name: "Salvar observação" }));
+
+    expect(pedidos).toEqual([
+      {
+        metodo: "PUT",
+        caminho: "/api/meu-campo/atribuicoes/40/nota",
+        corpo: { nota: "Fizemos um L na B" },
+      },
+    ]);
+    expect(await screen.findByText(/Observação: Fizemos um L na B/)).toBeVisible();
+    expect(screen.getByText("Observação salva.")).toBeInTheDocument();
+  });
+
   it("avisa a tela depois de gravar, para o fechamento ler o estado novo", async () => {
     const aoSalvar = vi.fn();
     render(

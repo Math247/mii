@@ -906,7 +906,8 @@ export type NotaDoTerritorio = {
 
 /**
  * Grava o texto e (se vierem) as quadras do território em mãos. Texto vazio apaga
- * o texto. Só quem altera o campo: o dirigente responde a enquete.
+ * o texto. Só quem altera o campo; o dirigente escreve só o texto, por
+ * `anotarComoDirigente`, e as quadras ele dá na enquete.
  */
 export async function anotarTerritorio(
   atribuicaoId: number,
@@ -921,6 +922,20 @@ export async function anotarTerritorio(
         ? { quadras_feitas: quadras.feitas, quadras_em_parte: quadras.emParte }
         : {}),
     }),
+  });
+}
+
+/**
+ * A observação do território em mãos, escrita pelo dirigente em Meu campo. É o
+ * mesmo texto da nota de quem altera o campo; as quadras não vão por aqui.
+ */
+export async function anotarComoDirigente(
+  atribuicaoId: number,
+  nota: string,
+): Promise<void> {
+  await pedir(`/api/meu-campo/atribuicoes/${atribuicaoId}/nota`, {
+    method: "PUT",
+    body: JSON.stringify({ nota }),
   });
 }
 

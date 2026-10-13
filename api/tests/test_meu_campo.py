@@ -339,9 +339,11 @@ def test_a_lista_exata_do_que_o_dirigente_alcanca() -> None:
         ("GET", "/api/avisos/chave"),
         ("POST", "/api/avisos/inscricao"),
         ("DELETE", "/api/avisos/inscricao"),
-        # A enquete do dia (ADR 0020): só nas saídas dele, e uma vez só. A nota
-        # "Até onde foi feito" saiu daqui: só quem altera o campo a escreve.
+        # A enquete do dia (ADR 0020): só nas saídas dele, e uma vez só.
         ("POST", "/api/meu-campo/relatos"),
+        # A observação do território em mãos, só nas saídas dele. As quadras
+        # continuam só de quem altera o campo.
+        ("PUT", "/api/meu-campo/atribuicoes/{atribuicao_id}/nota"),
     }
     # E as que não pedem sessão nenhuma: abertas a todos, inclusive ao
     # dirigente e a quem nem entrou. Uma rota nova esquecida sem dependência
