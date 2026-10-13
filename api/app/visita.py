@@ -108,12 +108,18 @@ def ligar_a_da_semana(hoje: datetime.date | None = None) -> bool:
     Não faz nada se já há visita em andamento, se ninguém está marcado como
     superintendente, ou se a visita daquela semana já foi ligada e encerrada antes.
     Devolve se ligou.
+
+    O "hoje" é o de São Paulo (`meu_campo.hoje`), e não o `CURRENT_DATE` do banco, que
+    está em UTC: com ele, a visita ligava às 21h da terça (ADR 0023).
     """
+    # Dentro da função: `meu_campo` importa este módulo, e no topo seria um ciclo.
+    from . import meu_campo
+
     with conexao() as conn, conn.cursor() as cursor:
         cursor.execute(
             "SELECT semana - 2 FROM evento WHERE visita"
-            " AND COALESCE(%s::date, CURRENT_DATE) BETWEEN semana AND semana + 4",
-            (hoje,),
+            " AND %s BETWEEN semana AND semana + 4",
+            (hoje or meu_campo.hoje(),),
         )
         achada = cursor.fetchone()
     if achada is None:

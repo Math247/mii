@@ -13,6 +13,7 @@ import pytest
 from conftest import DOMINGO, QUARTA, QUARTA_D, Cenario, csrf
 from fastapi.testclient import TestClient
 
+from app import meu_campo
 from app import visita as modulo_visita
 
 SEMANA_ANTES = "2097-02-27"  # uma quarta, a anterior à QUARTA
@@ -261,13 +262,21 @@ def _evento_de_visita(
 
 
 def _hoje(monkeypatch: pytest.MonkeyPatch, dia: datetime.date) -> None:
-    """Fixa o "hoje" com que a leitura do campo liga a visita (`GET /api/campo`)."""
-    original = modulo_visita.ligar_a_da_semana
+    """Fixa o "hoje" de São Paulo, com que a leitura do campo liga a visita."""
+    monkeypatch.setattr(meu_campo, "hoje", lambda: dia)
 
-    def no_dia(hoje: datetime.date | None = None) -> bool:
-        return original(hoje or dia)
 
-    monkeypatch.setattr(modulo_visita, "ligar_a_da_semana", no_dia)
+@pytest.mark.banco
+def test_o_hoje_do_ligar_e_o_de_sao_paulo_e_nao_o_do_banco(
+    cenario: Cenario, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Terça, 21h em São Paulo: no banco, em UTC, já é quarta. A visita espera.
+    segunda = _evento_de_visita(cenario)
+    _marcar(cenario, cenario.a)
+    _hoje(monkeypatch, segunda + datetime.timedelta(days=1))
+    assert not modulo_visita.ligar_a_da_semana()
+    _hoje(monkeypatch, segunda + datetime.timedelta(days=2))
+    assert modulo_visita.ligar_a_da_semana()
 
 
 @pytest.mark.banco
