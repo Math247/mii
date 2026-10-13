@@ -1,19 +1,23 @@
 import { type FormEvent, useEffect, useState } from "react";
 import {
+  type Atribuicao,
   apagarFeito,
   buscarRelatorio,
   corrigirFeito,
   type Dirigente,
   type DoRelatorio,
+  devolverPeloRelatorio,
   FalhaNaApi,
   listarDirigentes,
   listarTerritorios,
   type Territorio,
+  terminarPeloRelatorio,
   type VezFeita,
 } from "../api/cliente";
 import { hojeLocal } from "../ausencias";
 import { AbasDoTerritorio } from "../componentes/AbasDoTerritorio";
 import { Cabecalho } from "../componentes/Cabecalho";
+import { NotaDoTerritorio } from "../componentes/NotaDoTerritorio";
 import { dataCurta, mesPorExtenso } from "../datas";
 import botoes from "../estilos/botoes.module.css";
 import campos from "../estilos/formulario.module.css";
@@ -46,8 +50,9 @@ function titulo(anoMes: string, visao: Visao) {
 
 /**
  * O registro do campo: para cada território, quantas vezes foi feito no
- * período, por quem, quando foi pego e quando foi entregue. Só para ler;
- * o que se grava continua na tela Território.
+ * período, por quem, quando foi pego e quando foi entregue. É também onde se
+ * corrige: o feito (Editar, Apagar) e o que está em mãos ou pausado (até onde foi
+ * feito, Terminou, Voltar para a fila), mesmo com a semana já fechada (ADR 0024).
  */
 export function RelatorioDoCampo({ podeAlterar }: { podeAlterar: boolean }) {
   const [anoMes, setAnoMes] = useState(() => hojeLocal().slice(0, 7));
@@ -183,6 +188,17 @@ export function RelatorioDoCampo({ podeAlterar }: { podeAlterar: boolean }) {
                     Em espera para a visita desde {dataCurta(r.em_espera_desde)}
                   </span>
                 )}
+                {anoMes === mesAtual &&
+                  (r.abertas ?? []).map((a) => (
+                    <AbertaDoRelatorio
+                      key={a.id}
+                      aberta={a}
+                      numero={t?.numero ?? "?"}
+                      dirigentes={dirigentes.filter((d) => d.dirigente)}
+                      podeAlterar={podeAlterar}
+                      aoMudar={() => setRecarga((n) => n + 1)}
+                    />
+                  ))}
                 {r.feitos.length > 0 && (
                   <ul className={estilo.lista}>
                     {r.feitos.map((f) => (
@@ -208,6 +224,189 @@ export function RelatorioDoCampo({ podeAlterar }: { podeAlterar: boolean }) {
 }
 
 type Modo = "ver" | "editar" | "apagar";
+
+type ModoDaAberta = "ver" | "terminou" | "fila";
+
+/**
+ * O território em mãos ou pausado para a visita, com a correção do que o Fechar a
+ * semana deixou como "continua": até onde foi feito (as quadras e a nota),
+ * Terminou em tal dia, ou Voltar para a fila.
+ */
+function AbertaDoRelatorio({
+  aberta,
+  numero,
+  dirigentes,
+  podeAlterar,
+  aoMudar,
+}: {
+  aberta: Atribuicao & { pausada: boolean };
+  numero: number | string;
+  dirigentes: Dirigente[];
+  podeAlterar: boolean;
+  aoMudar: () => void;
+}) {
+  const hoje = hojeLocal();
+  // O dia mais cedo que faz sentido para o fim: o dia em que pegou.
+  const padrao = hoje < aberta.inicio ? aberta.inicio : hoje;
+  const [modo, setModo] = useState<ModoDaAberta>("ver");
+  const [data, setData] = useState(padrao);
+  const [quem, setQuem] = useState("");
+  const [ocupado, setOcupado] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+  const titulo = `território ${numero}, pego em ${dataCurta(aberta.inicio)}`;
+
+  function abrir(novo: ModoDaAberta) {
+    setData(padrao);
+    setQuem("");
+    setErro(null);
+    setModo(novo);
+  }
+
+  async function terminar(evento: FormEvent) {
+    evento.preventDefault();
+    if (!quem) {
+      setErro("Escolha quem dirigiu.");
+      return;
+    }
+    if (!data || data < aberta.inicio) {
+      setErro(
+        `O dia em que terminou não pode vir antes de ${dataCurta(aberta.inicio)}.`,
+      );
+      return;
+    }
+    setOcupado(true);
+    try {
+      await terminarPeloRelatorio(aberta.id, { data, dirigente_id: Number(quem) });
+      aoMudar();
+    } catch (falha) {
+      setErro(
+        falha instanceof FalhaNaApi && falha.detalhe === "ja_feito"
+          ? "Este território já foi registrado nesse dia."
+          : "Não foi possível registrar.",
+      );
+      setOcupado(false);
+    }
+  }
+
+  async function devolver() {
+    setOcupado(true);
+    try {
+      await devolverPeloRelatorio(aberta.id, padrao);
+      aoMudar();
+    } catch {
+      setErro("Não foi possível devolver para a fila.");
+      setOcupado(false);
+    }
+  }
+
+  return (
+    <div className={estilo.aberta}>
+      <NotaDoTerritorio
+        key={`${aberta.id}-${(aberta.quadras_feitas ?? []).join()}-${(aberta.quadras_em_parte ?? []).join()}-${aberta.nota ?? ""}`}
+        atribuicaoId={aberta.id}
+        inicial={aberta}
+        podeEditar={podeAlterar}
+        aoSalvar={aoMudar}
+      />
+      {podeAlterar && modo === "ver" && (
+        <span className={estilo.acoesDaVez}>
+          <button
+            type="button"
+            className={estilo.textoBotao}
+            onClick={() => abrir("terminou")}
+          >
+            Terminou <span className={telas.soLeitor}>{titulo}</span>
+          </button>
+          <button
+            type="button"
+            className={estilo.textoBotao}
+            onClick={() => abrir("fila")}
+          >
+            Voltar para a fila <span className={telas.soLeitor}>{titulo}</span>
+          </button>
+        </span>
+      )}
+      {modo === "terminou" && (
+        <form onSubmit={(e) => void terminar(e)} noValidate>
+          <label className={campos.rotulo} htmlFor={`aberta-${aberta.id}-data`}>
+            Dia em que terminou ({titulo})
+          </label>
+          <input
+            id={`aberta-${aberta.id}-data`}
+            type="date"
+            className={campos.campo}
+            min={aberta.inicio}
+            value={data}
+            onChange={(e) => setData(e.target.value)}
+          />
+          <label className={campos.rotulo} htmlFor={`aberta-${aberta.id}-quem`}>
+            Quem dirigiu ({titulo})
+          </label>
+          <select
+            id={`aberta-${aberta.id}-quem`}
+            className={campos.campo}
+            value={quem}
+            onChange={(e) => setQuem(e.target.value)}
+          >
+            <option value="">Escolha</option>
+            {dirigentes.map((d) => (
+              <option key={d.id} value={d.id}>
+                {d.nome}
+              </option>
+            ))}
+          </select>
+          {erro && (
+            <p role="alert" className={telas.apoio}>
+              {erro}
+            </p>
+          )}
+          <div className={botoes.acoes}>
+            <button
+              type="submit"
+              className={`${botoes.botao} ${botoes.primario}`}
+              disabled={ocupado}
+            >
+              Registrar que terminou <span className={telas.soLeitor}>{titulo}</span>
+            </button>
+            <button
+              type="button"
+              className={`${botoes.botao} ${botoes.secundario}`}
+              onClick={() => setModo("ver")}
+            >
+              Cancelar
+            </button>
+          </div>
+        </form>
+      )}
+      {modo === "fila" && (
+        <div role="alert" className={estilo.confirmacao}>
+          <p>
+            Voltar o território para a fila? Ele sai de mãos sem contar como feito, e
+            fica na fila no lugar em que estava.
+          </p>
+          {erro && <p>{erro}</p>}
+          <div className={botoes.acoes}>
+            <button
+              type="button"
+              className={`${botoes.botao} ${botoes.perigo}`}
+              disabled={ocupado}
+              onClick={() => void devolver()}
+            >
+              Voltar para a fila de vez <span className={telas.soLeitor}>{titulo}</span>
+            </button>
+            <button
+              type="button"
+              className={`${botoes.botao} ${botoes.secundario}`}
+              onClick={() => setModo("ver")}
+            >
+              Cancelar
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
 
 /**
  * Uma vez em que o território foi feito: quem fez, quando pegou, quando entregou.

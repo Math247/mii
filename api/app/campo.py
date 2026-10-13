@@ -379,6 +379,9 @@ class DoRelatorio:
     # Desde quando espera pela visita (pausado), se espera. Quando volta para a saída,
     # passa a ser "em mãos" e isto deixa de valer.
     em_espera_desde: datetime.date | None = None
+    # As atribuições abertas dele agora, em mãos e pausadas (com a marca): é por
+    # elas que o Relatório corrige o que o fechamento deixou como "continua".
+    abertas: tuple[tuple[Atribuicao, bool], ...] = ()
 
 
 def relatorio(inicio: datetime.date, fim: datetime.date) -> list[DoRelatorio]:
@@ -404,8 +407,11 @@ def relatorio(inicio: datetime.date, fim: datetime.date) -> list[DoRelatorio]:
             for f in cursor.fetchall()
         ]
         ultima = _ultima_vez(cursor)
-        em_maos = {a.territorio_id: a.inicio for a in _abertas(cursor)}
-        em_espera = {a.territorio_id: a.inicio for a in _pausadas(cursor)}
+        em_maos_agora = _abertas(cursor)
+        em_espera_agora = _pausadas(cursor)
+    em_maos = {a.territorio_id: a.inicio for a in em_maos_agora}
+    em_espera = {a.territorio_id: a.inicio for a in em_espera_agora}
+    abertas = [(a, False) for a in em_maos_agora] + [(a, True) for a in em_espera_agora]
     return [
         DoRelatorio(
             t,
@@ -413,6 +419,7 @@ def relatorio(inicio: datetime.date, fim: datetime.date) -> list[DoRelatorio]:
             em_maos.get(t),
             ultima[t][0] if t in ultima else None,
             em_espera.get(t),
+            tuple((a, p) for a, p in abertas if a.territorio_id == t),
         )
         for t in ativos
     ]
@@ -949,6 +956,78 @@ def liberar(atribuicao_id: int, data: datetime.date) -> None:
         if cursor.fetchone() is None:
             raise AtribuicaoInvalida
         _fechar(cursor, atribuicao_id, data, "interrompida")
+
+
+def _aberta_para_corrigir(
+    cursor: psycopg.Cursor[Any], atribuicao_id: int
+) -> tuple[int, datetime.date]:
+    """O território e o início da aberta, pausada ou não, travando a linha."""
+    cursor.execute(
+        "SELECT territorio_id, inicio FROM atribuicao"
+        " WHERE id = %s AND fim IS NULL FOR UPDATE",
+        (atribuicao_id,),
+    )
+    linha = cursor.fetchone()
+    if linha is None:
+        raise AtribuicaoInvalida
+    return int(linha[0]), linha[1]
+
+
+def _fechar_corrigida(
+    cursor: psycopg.Cursor[Any], atribuicao_id: int, data: datetime.date, motivo: str
+) -> None:
+    # Sai da pausa junto: a escala e o Meu campo leem `NOT pausada` sem olhar o fim,
+    # e um território fechado ainda pausado sumiria das semanas em que esteve em mãos.
+    cursor.execute(
+        "UPDATE atribuicao SET fim = %s, motivo_do_fim = %s, pausada = false"
+        " WHERE id = %s",
+        (data, motivo, atribuicao_id),
+    )
+
+
+def terminar_pelo_relatorio(
+    atribuicao_id: int, data: datetime.date, dirigente_id: int
+) -> None:
+    """O território em mãos (ou pausado para a visita) terminou em `data`.
+
+    É a correção do Relatório para o que o Fechar a semana deixou como "continua"
+    por engano. Por isso, como o resto do Relatório (ADR 0021), não confere a semana
+    fechada, e aceita o pausado. Fora isso é o "Terminou" do fechamento: o feito
+    nasce ligado à atribuição, que fecha como `terminou`, e o território vai para o
+    fim da fila.
+    """
+    with conexao() as conn, conn.cursor() as cursor:
+        territorio_id, inicio = _aberta_para_corrigir(cursor, atribuicao_id)
+        if data < inicio:
+            raise PegouDepoisDeEntregar
+        _conferir_dirigente(cursor, dirigente_id)
+        cursor.execute(
+            "SELECT 1 FROM territorio_feito"
+            " WHERE territorio_id = %s AND data = %s AND rodada_id IS NULL",
+            (territorio_id, data),
+        )
+        if cursor.fetchone() is not None:
+            raise JaFeito
+        cursor.execute(
+            "INSERT INTO territorio_feito"
+            " (territorio_id, data, dirigente_id, atribuicao_id)"
+            " VALUES (%s, %s, %s, %s)",
+            (territorio_id, data, dirigente_id, atribuicao_id),
+        )
+        _fechar_corrigida(cursor, atribuicao_id, data, "terminou")
+
+
+def devolver_pelo_relatorio(atribuicao_id: int, data: datetime.date) -> None:
+    """O território em mãos (ou pausado) volta para a fila sem contar como feito.
+
+    O "Volta para a fila" do fechamento, feito depois, pelo Relatório: sem conferir
+    a semana fechada e aceitando o pausado (veja `terminar_pelo_relatorio`).
+    """
+    with conexao() as conn, conn.cursor() as cursor:
+        _, inicio = _aberta_para_corrigir(cursor, atribuicao_id)
+        if data < inicio:
+            raise PegouDepoisDeEntregar
+        _fechar_corrigida(cursor, atribuicao_id, data, "interrompida")
 
 
 def fechar_semana(segunda: datetime.date) -> None:
