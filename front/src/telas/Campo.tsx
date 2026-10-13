@@ -271,30 +271,28 @@ export function Campo({
       {semanaFechada && (
         <section className={telas.cartao} aria-label="Semana fechada">
           <p role="status" className={telas.apoio}>
-            <strong>Esta semana já foi fechada.</strong> O que estava em mãos já foi
-            decidido no fechamento (continua, terminou ou voltou para a fila). Um feito
-            registrado errado se corrige pelo{" "}
-            <Link to="/territorio/relatorio">Relatório</Link>.
+            <strong>Esta semana já foi fechada.</strong> Um feito registrado errado se
+            corrige pelo <Link to="/territorio/relatorio">Relatório</Link>.
           </p>
+          {/* O que ainda está em mãos dela se corrige aqui mesmo (ADR 0025). */}
+          {podeAlterar && (
+            <CorrigirOFechamento
+              segunda={segunda}
+              territorios={territorios}
+              dirigentes={dirigentes}
+              dias={dias}
+              campo={campo}
+              escala={escala}
+              semanaDeVisita={semanaDeVisita}
+              recarregar={carregar}
+              falhar={setErro}
+              anunciar={(m) => {
+                setErro(null);
+                setRecado(m);
+              }}
+            />
+          )}
         </section>
-      )}
-
-      {podeAlterar && semanaFechada && (
-        <CorrigirOFechamento
-          segunda={segunda}
-          territorios={territorios}
-          dirigentes={dirigentes}
-          dias={dias}
-          campo={campo}
-          escala={escala}
-          semanaDeVisita={semanaDeVisita}
-          recarregar={carregar}
-          falhar={setErro}
-          anunciar={(m) => {
-            setErro(null);
-            setRecado(m);
-          }}
-        />
       )}
 
       {semanaAnteriorEmAberto && (

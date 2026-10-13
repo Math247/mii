@@ -1863,12 +1863,15 @@ describe("o aviso de semana já fechada", () => {
     expect(screen.queryByRole("heading", { name: "Fechar a semana" })).toBeNull();
   });
 
-  it("com território da semana ainda em mãos, a semana fechada traz o Corrigir o fechamento", async () => {
+  it("com território da semana ainda em mãos, o aviso da semana fechada traz o Corrigir o fechamento", async () => {
     fechadas = ["2026-10-05"];
     campo = COM_ATRIBUICAO;
     abrir();
+    await screen.findByText("Esta semana já foi fechada.");
+    // Um cartão só: o aviso e a correção juntos.
+    const cartao = screen.getByLabelText("Semana fechada");
     expect(
-      await screen.findByRole("heading", { name: "Corrigir o fechamento" }),
+      within(cartao).getByRole("button", { name: "Corrigir o fechamento" }),
     ).toBeVisible();
   });
 
@@ -1904,6 +1907,6 @@ describe("o aviso de semana já fechada", () => {
     campo = COM_ATRIBUICAO;
     abrir(false);
     expect(await screen.findByText("Esta semana já foi fechada.")).toBeVisible();
-    expect(screen.queryByRole("heading", { name: "Corrigir o fechamento" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Corrigir o fechamento" })).toBeNull();
   });
 });

@@ -53,7 +53,7 @@ function motivoDaFalha(falha: unknown): string {
 }
 
 /**
- * Corrigir o fechamento (ADR 0024): na semana já fechada, o que ainda está em mãos
+ * Corrigir o fechamento (ADR 0025), dentro do cartão "Esta semana já foi fechada": na semana já fechada, o que ainda está em mãos
  * ou pausado para a visita e era dela. É o mesmo formulário do Fechar a semana, com
  * o padrão **Continua**: só o que o dono mudar é corrigido. A semana continua
  * fechada; as rotas da correção são as únicas que escrevem nela, além do Relatório.
@@ -158,13 +158,10 @@ export function CorrigirOFechamento({
   }
 
   return (
-    <section className={telas.cartao} aria-labelledby="corrigir-o-fechamento">
-      <h2 id="corrigir-o-fechamento" className={telas.tituloDoCartao}>
-        Corrigir o fechamento
-      </h2>
+    <>
       <p className={telas.apoio}>
-        Algum território desta semana ficou como “Continua”, mas terminou, avançou
-        quadras ou deveria voltar para a fila? Corrija aqui. A semana continua fechada.
+        Algum território ficou como “Continua”, mas terminou, avançou quadras ou deveria
+        voltar para a fila? Corrija o fechamento: a semana continua fechada.
       </p>
 
       {!aberto ? (
@@ -294,6 +291,6 @@ export function CorrigirOFechamento({
           </div>
         </div>
       )}
-    </section>
+    </>
   );
 }

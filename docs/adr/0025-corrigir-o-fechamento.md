@@ -19,8 +19,10 @@ decisão do fechamento.
 ## Decisão
 
 **A correção mora na semana fechada, com o formulário do fechamento.** Ao voltar a uma
-semana fechada no Território, quem altera o campo vê, abaixo do aviso "Esta semana já foi
-fechada", o cartão "Corrigir o fechamento". Ele lista o que daquela semana ainda está
+semana fechada no Território, quem altera o campo vê, no mesmo cartão do aviso "Esta semana
+já foi fechada", o botão "Corrigir o fechamento". É um cartão só, e não dois, porque o aviso
+dizia que o que estava em mãos "já foi decidido" logo acima de um cartão que corrige essa
+decisão. O botão abre uma lista o que daquela semana ainda está
 aberto, em mãos ou pausado para a visita (pego até o domingo dela). Cada um tem as
 mesmas três respostas do fechamento, e todos começam em **Continua**, para que só o que o
 dono mudar seja gravado. No Continua aparece o lápis de "Até onde foi feito", para as
