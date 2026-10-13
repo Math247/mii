@@ -27,7 +27,11 @@ semana, a qualquer momento, inclusive com a visita em andamento, e mantém a reg
 0021: a semana fechada não se altera, a não ser pelo Relatório.
 
 No cartão de cada território que está aberto agora (em mãos ou pausado), e só na visão do
-mês atual, a mesma condição que já mostrava "Em mãos desde", há três correções.
+mês atual, a mesma condição que já mostrava "Em mãos desde", cada atribuição aberta é
+uma linha só: a etiqueta ("Em mãos desde", ou "Em espera para a visita desde") e um link
+"Corrigir". As correções ficam escondidas atrás dele, porque um território pode ter duas
+abertas, e com tudo à mostra o cartão ficava poluído e não se via o que era de qual (o
+dono viu isso na primeira versão). "Corrigir" abre três correções.
 "Até onde foi feito" é o componente da nota, com o lápis, e não precisou de rota nova.
 "Terminou" pede o dia e quem dirigiu, e chama `POST /api/campo/atribuicoes/{id}/terminar`.
 "Voltar para a fila" pede confirmação e chama `.../devolver`.

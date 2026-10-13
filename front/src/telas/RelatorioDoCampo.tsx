@@ -178,16 +178,6 @@ export function RelatorioDoCampo({ podeAlterar }: { podeAlterar: boolean }) {
                   </p>
                 </div>
                 {/* Em mãos é o estado de agora: só o período que termina hoje o mostra. */}
-                {r.em_maos_desde && anoMes === mesAtual && (
-                  <span className={telas.etiquetaDaSemana}>
-                    Em mãos desde {dataCurta(r.em_maos_desde)}
-                  </span>
-                )}
-                {r.em_espera_desde && anoMes === mesAtual && (
-                  <span className={telas.etiquetaDaSemana}>
-                    Em espera para a visita desde {dataCurta(r.em_espera_desde)}
-                  </span>
-                )}
                 {anoMes === mesAtual &&
                   (r.abertas ?? []).map((a) => (
                     <AbertaDoRelatorio
@@ -225,12 +215,14 @@ export function RelatorioDoCampo({ podeAlterar }: { podeAlterar: boolean }) {
 
 type Modo = "ver" | "editar" | "apagar";
 
-type ModoDaAberta = "ver" | "terminou" | "fila";
+type ModoDaAberta = "ver" | "corrigir" | "terminou" | "fila";
 
 /**
- * O território em mãos ou pausado para a visita, com a correção do que o Fechar a
- * semana deixou como "continua": até onde foi feito (as quadras e a nota),
- * Terminou em tal dia, ou Voltar para a fila.
+ * O território em mãos ou pausado para a visita: uma etiqueta e, para quem altera
+ * o campo, um "Corrigir" que abre a correção do que o Fechar a semana deixou como
+ * "continua": até onde foi feito (as quadras e a nota), Terminou em tal dia, ou
+ * Voltar para a fila. Fechado, ocupa uma linha só, para o relatório continuar
+ * parecendo um registro.
  */
 function AbertaDoRelatorio({
   aberta,
@@ -301,30 +293,54 @@ function AbertaDoRelatorio({
 
   return (
     <div className={estilo.aberta}>
-      <NotaDoTerritorio
-        key={`${aberta.id}-${(aberta.quadras_feitas ?? []).join()}-${(aberta.quadras_em_parte ?? []).join()}-${aberta.nota ?? ""}`}
-        atribuicaoId={aberta.id}
-        inicial={aberta}
-        podeEditar={podeAlterar}
-        aoSalvar={aoMudar}
-      />
-      {podeAlterar && modo === "ver" && (
-        <span className={estilo.acoesDaVez}>
-          <button
-            type="button"
-            className={estilo.textoBotao}
-            onClick={() => abrir("terminou")}
-          >
-            Terminou <span className={telas.soLeitor}>{titulo}</span>
-          </button>
-          <button
-            type="button"
-            className={estilo.textoBotao}
-            onClick={() => abrir("fila")}
-          >
-            Voltar para a fila <span className={telas.soLeitor}>{titulo}</span>
-          </button>
+      <span className={estilo.linhaDaAberta}>
+        <span className={telas.etiquetaDaSemana}>
+          {aberta.pausada ? "Em espera para a visita desde" : "Em mãos desde"}{" "}
+          {dataCurta(aberta.inicio)}
         </span>
+        {podeAlterar && modo === "ver" && (
+          <button
+            type="button"
+            className={estilo.textoBotao}
+            onClick={() => setModo("corrigir")}
+          >
+            Corrigir <span className={telas.soLeitor}>{titulo}</span>
+          </button>
+        )}
+      </span>
+      {modo === "corrigir" && (
+        <>
+          <NotaDoTerritorio
+            key={`${aberta.id}-${(aberta.quadras_feitas ?? []).join()}-${(aberta.quadras_em_parte ?? []).join()}-${aberta.nota ?? ""}`}
+            atribuicaoId={aberta.id}
+            inicial={aberta}
+            podeEditar
+            aoSalvar={aoMudar}
+          />
+          <span className={estilo.acoesDaVez}>
+            <button
+              type="button"
+              className={estilo.textoBotao}
+              onClick={() => abrir("terminou")}
+            >
+              Terminou <span className={telas.soLeitor}>{titulo}</span>
+            </button>
+            <button
+              type="button"
+              className={estilo.textoBotao}
+              onClick={() => abrir("fila")}
+            >
+              Voltar para a fila <span className={telas.soLeitor}>{titulo}</span>
+            </button>
+            <button
+              type="button"
+              className={estilo.textoBotao}
+              onClick={() => setModo("ver")}
+            >
+              Fechar <span className={telas.soLeitor}>{titulo}</span>
+            </button>
+          </span>
+        </>
       )}
       {modo === "terminou" && (
         <form onSubmit={(e) => void terminar(e)} noValidate>
@@ -371,7 +387,7 @@ function AbertaDoRelatorio({
             <button
               type="button"
               className={`${botoes.botao} ${botoes.secundario}`}
-              onClick={() => setModo("ver")}
+              onClick={() => setModo("corrigir")}
             >
               Cancelar
             </button>
@@ -397,7 +413,7 @@ function AbertaDoRelatorio({
             <button
               type="button"
               className={`${botoes.botao} ${botoes.secundario}`}
-              onClick={() => setModo("ver")}
+              onClick={() => setModo("corrigir")}
             >
               Cancelar
             </button>

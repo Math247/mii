@@ -107,3 +107,11 @@
   gap: var(--esp-2);
   font-size: var(--fs-200);
 }
+
+/* A etiqueta da aberta e o "Corrigir" ao lado, numa linha só. */
+.linhaDaAberta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-1) var(--esp-3);
+}

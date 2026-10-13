@@ -43,7 +43,24 @@ beforeEach(() => {
       em_maos_desde: null,
       ultima_vez: "2026-10-07",
     },
-    { territorio_id: 2, feitos: [], em_maos_desde: "2026-10-06", ultima_vez: null },
+    {
+      territorio_id: 2,
+      feitos: [],
+      em_maos_desde: "2026-10-06",
+      ultima_vez: null,
+      abertas: [
+        {
+          id: 800,
+          territorio_id: 2,
+          dirigente_id: null,
+          dia_da_semana: 3,
+          posicao: 1,
+          saida_id: 5,
+          inicio: "2026-10-06",
+          pausada: false,
+        },
+      ],
+    },
   ];
   vi.stubGlobal(
     "fetch",
@@ -134,6 +151,18 @@ describe("o relatório do território", () => {
         em_maos_desde: null,
         em_espera_desde: "2026-10-08",
         ultima_vez: null,
+        abertas: [
+          {
+            id: 801,
+            territorio_id: 2,
+            dirigente_id: null,
+            dia_da_semana: 3,
+            posicao: 1,
+            saida_id: 5,
+            inicio: "2026-10-08",
+            pausada: true,
+          },
+        ],
       },
     ];
     abrir();
@@ -341,9 +370,30 @@ describe("o relatório corrige o que está em mãos ou pausado", () => {
     relatorio = [pausado];
   });
 
+  async function corrigir(usuario: ReturnType<typeof userEvent.setup>) {
+    await usuario.click(
+      await screen.findByRole("button", {
+        name: /^Corrigir território 7, pego em 01\/10\/2026/,
+      }),
+    );
+  }
+
+  it("fechado, é uma linha só: a etiqueta e o Corrigir, sem as quadras nem as ações", async () => {
+    abrir();
+    expect(
+      await screen.findByText("Em espera para a visita desde 01/10/2026"),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: /^Corrigir território 7/ }),
+    ).toBeVisible();
+    expect(screen.queryByText(/Quadras B e C pendentes/)).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Terminou/ })).toBeNull();
+  });
+
   it("registra que terminou, com o dia e quem dirigiu, e lê o relatório de novo", async () => {
     const usuario = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     abrir();
+    await corrigir(usuario);
     await usuario.click(
       await screen.findByRole("button", {
         name: /^Terminou território 7, pego em 01\/10\/2026/,
@@ -372,6 +422,7 @@ describe("o relatório corrige o que está em mãos ou pausado", () => {
   it("não deixa terminar antes do dia em que pegou", async () => {
     const usuario = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     abrir();
+    await corrigir(usuario);
     await usuario.click(
       await screen.findByRole("button", { name: /^Terminou território 7/ }),
     );
@@ -387,6 +438,7 @@ describe("o relatório corrige o que está em mãos ou pausado", () => {
   it("voltar para a fila pede confirmação, e só então devolve", async () => {
     const usuario = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     abrir();
+    await corrigir(usuario);
     await usuario.click(
       await screen.findByRole("button", { name: /^Voltar para a fila território 7/ }),
     );
@@ -400,20 +452,22 @@ describe("o relatório corrige o que está em mãos ou pausado", () => {
     expect(pedido?.corpo).toEqual({ data: "2026-10-07" });
   });
 
-  it("mostra as quadras do pausado e deixa corrigir até onde foi feito", async () => {
+  it("Corrigir mostra as quadras do pausado e deixa corrigir até onde foi feito", async () => {
+    const usuario = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     abrir();
-    await screen.findByText("Não foi feito");
+    await corrigir(usuario);
     expect(screen.getByText(/Quadras B e C pendentes/)).toBeVisible();
     expect(
       screen.getByRole("button", { name: "Editar até onde foi feito" }),
     ).toBeVisible();
   });
 
-  it("quem só consulta vê as quadras, sem as correções", async () => {
+  it("quem só consulta vê a etiqueta, sem o Corrigir", async () => {
     abrir(false);
-    await screen.findByText("Não foi feito");
-    expect(screen.getByText(/Quadras B e C pendentes/)).toBeVisible();
-    expect(screen.queryByRole("button", { name: /Editar até onde/ })).toBeNull();
+    expect(
+      await screen.findByText("Em espera para a visita desde 01/10/2026"),
+    ).toBeVisible();
+    expect(screen.queryByRole("button", { name: /Corrigir/ })).toBeNull();
     expect(screen.queryByRole("button", { name: /Terminou/ })).toBeNull();
     expect(screen.queryByRole("button", { name: /Voltar para a fila/ })).toBeNull();
   });
@@ -421,9 +475,10 @@ describe("o relatório corrige o que está em mãos ou pausado", () => {
   it("noutro mês, nada do que está em mãos aparece", async () => {
     const usuario = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     abrir();
-    await screen.findByRole("button", { name: /^Terminou território 7/ });
+    await screen.findByRole("button", { name: /^Corrigir território 7/ });
     await usuario.click(screen.getByRole("button", { name: "Anterior" }));
     await screen.findByText("Não foi feito");
-    expect(screen.queryByRole("button", { name: /Terminou/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Corrigir/ })).toBeNull();
+    expect(screen.queryByText(/Em espera para a visita/)).toBeNull();
   });
 });
