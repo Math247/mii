@@ -509,12 +509,12 @@ describe("fechar a semana", () => {
       ],
     };
     const usuario = await abrirOFechamento();
-    // Só no fechamento: o cartão da semana já mostra o resultado em "Até onde foi feito".
+    // No cartão da semana e no fechamento.
     expect(
       screen.getAllByText(
         "Irmão Alfa informou em quarta-feira, 07/10/2026: terminou o território.",
       ),
-    ).toHaveLength(1);
+    ).toHaveLength(2);
     // Quem terminou já vem como "Terminou", no dia que ele respondeu.
     expect(screen.getByLabelText(/^Terminou/)).toBeChecked();
     expect(screen.getByLabelText(/Dia em que terminou/)).toHaveValue("2026-10-07");
@@ -544,6 +544,38 @@ describe("fechar a semana", () => {
     expect(screen.getByLabelText(/Dia em que terminou/)).toHaveValue("2026-10-08");
   });
 
+  it("o cartão da semana mostra o que o dirigente respondeu, sem abrir o fechamento", async () => {
+    campo = {
+      ...COM_ATRIBUICAO,
+      relatos: [
+        {
+          atribuicao_id: 1031,
+          data: "2026-10-07",
+          resposta: "terminou",
+          quadras_feitas: [],
+          quadras_em_parte: [],
+          pessoa_nome: "Irmão Alfa",
+        },
+        // A resposta de outra semana não aparece nesta.
+        {
+          atribuicao_id: 1031,
+          data: "2026-09-30",
+          resposta: "continua",
+          quadras_feitas: [],
+          quadras_em_parte: [],
+          pessoa_nome: "Irmão Alfa",
+        },
+      ],
+    };
+    abrir();
+    expect(
+      await screen.findByText(
+        "Irmão Alfa informou em quarta-feira, 07/10/2026: terminou o território.",
+      ),
+    ).toBeVisible();
+    expect(screen.queryByText(/30\/09\/2026/)).toBeNull();
+  });
+
   it("quem disse que vai continuar, ou que não houve campo, deixa o padrão em Continua", async () => {
     campo = {
       ...COM_ATRIBUICAO,
@@ -563,7 +595,7 @@ describe("fechar a semana", () => {
       screen.getAllByText(
         "O dirigente informou em quarta-feira, 07/10/2026: vai continuar.",
       ),
-    ).toHaveLength(1);
+    ).toHaveLength(2);
     expect(screen.getByLabelText(/^Continua/)).toBeChecked();
   });
 
