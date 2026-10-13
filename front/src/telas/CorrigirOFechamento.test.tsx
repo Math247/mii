@@ -209,4 +209,92 @@ describe("corrigir o fechamento", () => {
       "Um dos territórios já foi registrado nessa data.",
     );
   });
+
+  it("quem informou na enquete que terminou já vem como Terminou, no dia da resposta", async () => {
+    const usuario = userEvent.setup();
+    abrir(
+      campo({
+        relatos: [
+          {
+            atribuicao_id: 900,
+            data: "2026-10-06",
+            resposta: "terminou",
+            quadras_feitas: [],
+            quadras_em_parte: [],
+            pessoa_nome: "Irmão Alfa",
+          },
+        ],
+      }),
+    );
+    await usuario.click(screen.getByRole("button", { name: "Corrigir o fechamento" }));
+    expect(
+      screen.getByRole("radio", { name: /Terminou \(território 3/ }),
+    ).toBeChecked();
+    expect(screen.getByLabelText(/Dia em que terminou \(território 3/)).toHaveValue(
+      "2026-10-06",
+    );
+    // O outro, sem resposta nem quadras, continua.
+    expect(
+      screen.getByRole("radio", { name: /Continua \(território 7/ }),
+    ).toBeChecked();
+  });
+
+  it("com todas as quadras feitas, já vem como Terminou", async () => {
+    const usuario = userEvent.setup();
+    abrir(
+      campo({
+        atribuicoes: [atribuicao({ id: 900, quadras: 2, quadras_feitas: [0, 1] })],
+      }),
+    );
+    await usuario.click(screen.getByRole("button", { name: "Corrigir o fechamento" }));
+    expect(
+      screen.getByRole("radio", { name: /Terminou \(território 3/ }),
+    ).toBeChecked();
+  });
+
+  it("marcar todas as quadras feitas pelo lápis passa o Continua para Terminou", async () => {
+    const usuario = userEvent.setup();
+    let estado = campo();
+    const { rerender } = render(<></>);
+    const montar = () =>
+      rerender(
+        <CorrigirOFechamento
+          segunda={SEGUNDA}
+          territorios={[
+            { id: 1, numero: 3, cor: null, ativo: true, quadras: 3 },
+            { id: 2, numero: 7, cor: null, ativo: true, quadras: 3 },
+          ]}
+          dirigentes={[{ id: 10, nome: "Irmão Alfa", dirigente: true }]}
+          dias={[{ dia_da_semana: 2, ativo: true, dirigentes: [10] }]}
+          campo={estado}
+          escala={[]}
+          semanaDeVisita={false}
+          recarregar={async () => {
+            // O servidor devolve as quadras que o lápis gravou.
+            estado = campo({
+              atribuicoes: [atribuicao({ id: 900, quadras_feitas: [0, 1, 2] })],
+            });
+            montar();
+          }}
+          falhar={vi.fn()}
+          anunciar={vi.fn()}
+        />,
+      );
+    montar();
+    await usuario.click(screen.getByRole("button", { name: "Corrigir o fechamento" }));
+    // Escolhe Continua de propósito (passando pelo Terminou, para a escolha ficar
+    // gravada): ainda assim, as quadras todas feitas mandam.
+    await usuario.click(screen.getByRole("radio", { name: /Terminou \(território 3/ }));
+    await usuario.click(screen.getByRole("radio", { name: /Continua \(território 3/ }));
+    const [lapis] = screen.getAllByRole("button", {
+      name: "Editar até onde foi feito",
+    });
+    await usuario.click(lapis as HTMLElement);
+    for (const quadra of ["A", "B", "C"])
+      await usuario.selectOptions(screen.getByLabelText(`Quadra ${quadra}`), "feita");
+    await usuario.click(screen.getByRole("button", { name: "Salvar nota" }));
+    expect(
+      await screen.findByRole("radio", { name: /Terminou \(território 3/ }),
+    ).toBeChecked();
+  });
 });

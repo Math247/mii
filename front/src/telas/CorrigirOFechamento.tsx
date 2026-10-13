@@ -16,6 +16,7 @@ import { dataCurta } from "../datas";
 import botoes from "../estilos/botoes.module.css";
 import campos from "../estilos/formulario.module.css";
 import { somarDias } from "../eventos";
+import { estadosDasQuadras } from "../quadras";
 import { diasParaTerminar, rotuloDoDia } from "./FecharASemana";
 import estilo from "./FecharASemana.module.css";
 import telas from "./telas.module.css";
@@ -42,6 +43,18 @@ type Props = {
   anunciar: (mensagem: string) => void;
 };
 
+/** Todas as quadras do território feitas: ele terminou, e não continua. */
+function todasAsQuadrasFeitas(
+  quadras: number | undefined,
+  feitas: readonly number[] = [],
+): boolean {
+  return (
+    quadras !== undefined &&
+    quadras > 0 &&
+    estadosDasQuadras(quadras, feitas, []).every((e) => e === "feita")
+  );
+}
+
 function motivoDaFalha(falha: unknown): string {
   if (falha instanceof FalhaNaApi) {
     if (falha.detalhe === "ja_feito")
@@ -53,9 +66,10 @@ function motivoDaFalha(falha: unknown): string {
 }
 
 /**
- * Corrigir o fechamento (ADR 0025), dentro do cartão "Esta semana já foi fechada": na semana já fechada, o que ainda está em mãos
- * ou pausado para a visita e era dela. É o mesmo formulário do Fechar a semana, com
- * o padrão **Continua**: só o que o dono mudar é corrigido. A semana continua
+ * Corrigir o fechamento (ADR 0025), dentro do cartão "Esta semana já foi fechada": o
+ * que ainda está em mãos ou pausado para a visita e era da semana. É o mesmo
+ * formulário do Fechar a semana. O padrão é **Continua**, a menos que a enquete ou as
+ * quadras digam que terminou; o que fica em Continua não é gravado. A semana continua
  * fechada; as rotas da correção são as únicas que escrevem nela, além do Relatório.
  *
  * Quem dirigiu vem sugerido como no fechamento (a visita, a atribuição, a escala, o
@@ -111,12 +125,35 @@ export function CorrigirOFechamento({
     (campo.relatos ?? []).filter(
       (r) => r.atribuicao_id === a.id && r.data >= segunda && r.data <= domingo,
     );
-  const decisaoDe = (a: Atribuicao): Decisao =>
-    decisoes[a.id] ?? {
-      destino: "continua",
-      data: diasParaTerminar(segunda, a.inicio)[0] ?? a.inicio,
+  /**
+   * O ponto de partida, a partir do que já se sabe: quem informou na enquete que
+   * terminou, ou tem todas as quadras feitas, vem como "Terminou", no dia da resposta
+   * (a última da semana). O resto vem como "Continua". O dono muda o que quiser.
+   */
+  const decisaoDe = (a: Atribuicao): Decisao => {
+    const salva = decisoes[a.id];
+    if (salva) return salva;
+    const relatos = relatosDe(a);
+    const terminou =
+      relatos.some((r) => r.resposta === "terminou") ||
+      todasAsQuadrasFeitas(a.quadras, a.quadras_feitas);
+    const possiveis = diasParaTerminar(segunda, a.inicio);
+    const doRelato = relatos.at(-1)?.data;
+    return {
+      destino: terminou ? "terminou" : "continua",
+      data:
+        doRelato && possiveis.includes(doRelato)
+          ? doRelato
+          : (possiveis[0] ?? a.inicio),
       quem: String(sugestaoDeQuem(a) ?? ""),
     };
+  };
+  /** Depois de gravar as quadras, a decisão volta a partir delas (todas feitas: Terminou). */
+  const recomecar = (a: Atribuicao) =>
+    setDecisoes((x) => {
+      const { [a.id]: _, ...resto } = x;
+      return resto;
+    });
   const mudar = (a: Atribuicao, parte: Partial<Decisao>) =>
     setDecisoes((x) => ({ ...x, [a.id]: { ...decisaoDe(a), ...parte } }));
 
@@ -209,7 +246,10 @@ export function CorrigirOFechamento({
                     atribuicaoId={a.id}
                     inicial={a}
                     podeEditar
-                    aoSalvar={() => void recarregar()}
+                    aoSalvar={() => {
+                      recomecar(a);
+                      void recarregar();
+                    }}
                   />
                 )}
                 <label>
