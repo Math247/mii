@@ -346,6 +346,10 @@ class Resultado:
     avisados: int
     falhas: int
     removidas: int
+    # Quem dirige mas não tem aparelho inscrito (ou a conta está desativada):
+    # não é falha, mas sem esta conta o log diria só "0 avisado(s)", igual a
+    # um dia sem campo.
+    sem_aviso: int
 
 
 def _avisar(
@@ -361,7 +365,7 @@ def _avisar(
     aviso substitui outro do mesmo tipo no aparelho, e nunca o de outro tipo.
     """
     if not por_pessoa:
-        return Resultado(0, 0, 0)
+        return Resultado(0, 0, 0, 0)
     with conexao() as conn, conn.cursor() as cursor:
         cursor.execute(
             """
@@ -380,6 +384,7 @@ def _avisar(
             (data, tipo),
         )
         ja_avisados = {int(f[0]) for f in cursor.fetchall()}
+    sem_aviso = len(set(por_pessoa) - {i.pessoa_id for i in inscricoes})
 
     chave = _chave_do_mii()
     avisados = falhas = removidas = 0
@@ -422,7 +427,7 @@ def _avisar(
             avisados += 1
         else:
             falhas += 1
-    return Resultado(avisados, falhas, removidas)
+    return Resultado(avisados, falhas, removidas, sem_aviso)
 
 
 def vespera(amanha: datetime.date) -> Resultado:
@@ -469,19 +474,21 @@ def _rodar_enquete(data: datetime.date | None, hora: int | None) -> int:
         # perdeu: a enquete sai na hora do dia ou nas duas seguintes, mas não
         # de madrugada para quem esperava o meio-dia.
         horas = [hora] if hora is not None else [agora.hour - n for n in range(3)]
-        r = Resultado(0, 0, 0)
+        r = Resultado(0, 0, 0, 0)
         for h in (h for h in horas if 0 <= h <= 23):
             feito = enquete(data or agora.date(), h)
             r = Resultado(
                 r.avisados + feito.avisados,
                 r.falhas + feito.falhas,
                 r.removidas + feito.removidas,
+                r.sem_aviso + feito.sem_aviso,
             )
     finally:
         fechar_pool()
     print(
         f"enquete: {r.avisados} avisado(s), {r.falhas} sem entrega,"
-        f" {r.removidas} inscrição(ões) removida(s)."
+        f" {r.removidas} inscrição(ões) removida(s),"
+        f" {r.sem_aviso} sem aviso ativado."
     )
     return 1 if r.falhas else 0
 
@@ -521,7 +528,8 @@ def main(argumentos: Sequence[str] | None = None) -> int:
         fechar_pool()
     print(
         f"{data}: {r.avisados} avisado(s), {r.falhas} sem entrega,"
-        f" {r.removidas} inscrição(ões) removida(s)."
+        f" {r.removidas} inscrição(ões) removida(s),"
+        f" {r.sem_aviso} sem aviso ativado."
     )
     return 1 if r.falhas else 0
 

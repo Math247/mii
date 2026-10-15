@@ -1395,7 +1395,7 @@ COMPOSE_FILE=docker-compose.producao.yml scripts/avisar-vespera.sh --data AAAA-M
 ```
 
 Tem de imprimir `AAAA-MM-DD: 1 avisado(s), 0 sem entrega, 0 inscrição(ões)
-removida(s).`. A notificação chega no celular e o check fica verde.
+removida(s), 0 sem aviso ativado.`. A notificação chega no celular e o check fica verde.
 
 Rodar de novo com a mesma data responde `0 avisado(s)`: o Mii guarda quem já foi
 avisado e não repete. Se a resposta for `0 avisado(s)` logo na primeira vez,
@@ -1481,6 +1481,12 @@ acordar ninguém quando o notebook liga de madrugada.
 - `inscrição(ões) removida(s)`: o celular desinstalou o Mii ou tirou a
   permissão. Não é erro; aquele dirigente só precisa ativar o aviso de novo.
 
+O check **verde** também merece um olhar de vez em quando. `N sem aviso ativado`
+conta quem dirige na data mas não tem aparelho inscrito (ou está com a conta
+desativada): o Mii o pula sem erro, porque não há conserto a fazer no servidor.
+Se toda noite aparece `0 avisado(s)` com `1 sem aviso ativado`, nenhum aviso está
+saindo, e é o dirigente que precisa ativá-lo em Meu campo, no celular.
+
 ## A enquete do campo
 
 No dia do campo, o Mii pergunta ao dirigente, por notificação, como foi: se o
@@ -1509,7 +1515,7 @@ COMPOSE_FILE=docker-compose.producao.yml scripts/avisar-enquete.sh --data AAAA-M
 ```
 
 Tem de imprimir `enquete: 1 avisado(s), 0 sem entrega, 0 inscrição(ões)
-removida(s).`, e a notificação "Como foi o campo de hoje?" chega no celular. Rodar
+removida(s), 0 sem aviso ativado.`, e a notificação "Como foi o campo de hoje?" chega no celular. Rodar
 de novo responde `0 avisado(s)`: o Mii guarda quem já foi avisado da enquete
 daquela data. `0 avisado(s)` logo na primeira vez quer dizer que não há o que
 perguntar: a hora não é a do dia, o território não está em mãos nessa data, você
