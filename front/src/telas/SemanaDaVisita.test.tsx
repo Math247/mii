@@ -31,6 +31,7 @@ type Estado = {
     em_maos_no_dia: number | null;
   }[];
   sem_saida: { data: string; posicao: number }[];
+  semanas_fechadas?: string[];
 };
 
 let pedidos: Pedido[];
@@ -414,6 +415,66 @@ describe("fechar a semana da visita", () => {
   it("cancelar não encerra a visita", async () => {
     const usuario = await abrirFechamento();
     await usuario.click(screen.getByRole("button", { name: "Cancelar" }));
+    expect(pedidosDe("/api/campo/visita/encerrar")).toHaveLength(0);
+  });
+});
+
+describe("as semanas antes da visita, com ela ligada", () => {
+  // Hoje é quarta (07/10): a visita ligou na semana do dia 05/10, e o território 7 do
+  // sábado, pego em 29/09, ficou pausado para ela no fechamento da semana do dia 28/09.
+  const pausado = { ...atribuicao(4, 2, 6, 21), inicio: "2026-09-29" };
+  beforeEach(() => {
+    campo = {
+      ...semNada(),
+      visita: VISITA,
+      atribuicoes: [atribuicao(3, 1, 3, 20)],
+      pausadas: [pausado],
+      semanas_fechadas: ["2026-09-28"],
+    };
+  });
+
+  async function voltarUmaSemana() {
+    abrir();
+    const usuario = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    await screen.findByText("Semana do dia 05/10/2026 (a da visita)");
+    await usuario.click(screen.getByRole("button", { name: "Semana anterior" }));
+    await screen.findByText("Semana do dia 28/09/2026");
+    return usuario;
+  }
+
+  it("a tela abre na semana da visita, e a seta volta para a anterior", async () => {
+    await voltarUmaSemana();
+    // Fora da semana dela, a visita não aparece, e a seta volta para ela.
+    expect(screen.queryByText(/Semana da visita desde/)).toBeNull();
+    expect(screen.queryByText(/\(a da visita\)/)).toBeNull();
+    expect(screen.getByRole("button", { name: "Próxima semana" })).toBeEnabled();
+  });
+
+  it("a semana fechada antes da visita se corrige, sem o superintendente", async () => {
+    const usuario = await voltarUmaSemana();
+    expect(screen.getByText(/Esta semana já foi fechada/)).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Fechar a semana" })).toBeNull();
+    await usuario.click(screen.getByRole("button", { name: "Corrigir o fechamento" }));
+    await usuario.click(screen.getByLabelText(/^Terminou \(território 7, sábado\)/));
+    // O sábado de uma semana comum não é do superintendente: o Mii não o sugere.
+    const quem = screen.getByLabelText(/Quem dirigiu/) as HTMLSelectElement;
+    expect(quem.value).not.toBe("99");
+  });
+
+  it("fechar uma semana antiga não encerra a visita", async () => {
+    // A semana do dia 28/09 ficou aberta, com o território 7 em mãos.
+    campo = { ...campo, semanas_fechadas: [], atribuicoes: [pausado], pausadas: [] };
+    const usuario = await voltarUmaSemana();
+    await usuario.click(screen.getByRole("button", { name: "Fechar a semana" }));
+    // Numa semana comum há Continua, e a visita não é anunciada.
+    expect(screen.getByLabelText(/^Continua/)).toBeChecked();
+    expect(screen.queryByText(/A visita será encerrada/)).toBeNull();
+    await usuario.click(screen.getByRole("button", { name: "Confirmar o fechamento" }));
+    await vi.waitFor(() =>
+      expect(
+        pedidos.some((p) => p.caminho === "/api/campo/semanas-fechadas/2026-09-28"),
+      ).toBe(true),
+    );
     expect(pedidosDe("/api/campo/visita/encerrar")).toHaveLength(0);
   });
 });

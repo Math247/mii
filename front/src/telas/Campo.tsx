@@ -67,12 +67,20 @@ export function Campo({
     depoisDeRegistrar,
   } = useCampo();
 
-  // A semana mostrada, pela segunda-feira. Na semana da visita, é a dela.
-  const [segundaEscolhida, setSegundaEscolhida] = useState(() =>
-    segundaDaSemana(hojeLocal()),
-  );
-  const visita = campo?.visita ?? null;
-  const segunda = visita ? segundaDaSemana(visita.inicio) : segundaEscolhida;
+  // A semana mostrada, pela segunda-feira. Abre na de hoje, ou na da visita quando ela
+  // está ligada; as setas andam também durante a visita, para corrigir o fechamento
+  // das semanas de antes dela (ADR 0025).
+  const [segundaEscolhida, setSegundaEscolhida] = useState<string | null>(null);
+  const visitaLigada = campo?.visita ?? null;
+  const segundaDaVisita = visitaLigada ? segundaDaSemana(visitaLigada.inicio) : null;
+  const segunda = segundaEscolhida ?? segundaDaVisita ?? segundaDaSemana(hojeLocal());
+  // A visita ligada só vale na semana dela. Nas outras, a tela é a de uma semana comum:
+  // fechar uma semana antiga não pode encerrar a visita, e o superintendente não dirige.
+  const visita = segundaDaVisita === segunda ? visitaLigada : null;
+  const campoMostrado =
+    campo !== null && visita === null && visitaLigada !== null
+      ? { ...campo, visita: null }
+      : campo;
   // Quem dirige e a casa de cada lugar nesta semana, montados no Calendário.
   const { escala, semanaDeVisita, proximaDeVisita, pronta } = useEscala(segunda);
   // Depois de Fechar a semana, a semana seguinte se preenche sozinha (uma vez por pedido).
@@ -117,19 +125,19 @@ export function Campo({
   const domingo = somarDias(segunda, 6);
   const daVisita = visita !== null || semanaDeVisita;
   const campoDaSemana =
-    campo !== null
+    campoMostrado !== null
       ? {
-          ...campo,
+          ...campoMostrado,
           atribuicoes: [
-            ...campo.atribuicoes,
-            ...(daVisita ? [] : (campo.pausadas ?? [])),
+            ...campoMostrado.atribuicoes,
+            ...(daVisita ? [] : (campoMostrado.pausadas ?? [])),
           ].filter(
             (a) =>
               a.inicio <= domingo &&
               (!daVisita || a.dia_da_semana < 3 || a.inicio >= segunda),
           ),
         }
-      : campo;
+      : campoMostrado;
 
   // A semana mostrada já foi fechada: o que estava em mãos já foi decidido.
   const semanaFechada = (campo?.semanas_fechadas ?? []).includes(segunda);
@@ -269,7 +277,7 @@ export function Campo({
       <SeletorDeSemana
         segunda={segunda}
         aoMudar={setSegundaEscolhida}
-        fixa={visita !== null}
+        daVisita={visita !== null}
         proximaBloqueada={proximaBloqueada}
       />
 
@@ -286,7 +294,7 @@ export function Campo({
               territorios={territorios}
               dirigentes={dirigentes}
               dias={dias}
-              campo={campo}
+              campo={campoMostrado}
               escala={escala}
               semanaDeVisita={semanaDeVisita}
               recarregar={carregar}
@@ -321,7 +329,7 @@ export function Campo({
       <SemanaDaVisita
         segunda={segunda}
         territorios={territorios}
-        campo={campo}
+        campo={campoMostrado}
         semanaDeVisita={semanaDeVisita}
         soCampo={soCampo}
       />
