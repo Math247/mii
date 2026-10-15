@@ -10,20 +10,20 @@ export function tituloDaSemana(segunda: string): string {
 
 /**
  * A semana do campo: a segunda-feira que dá a data de cada dia (terça é a segunda
- * mais um, quarta mais dois...). As setas andam de sete em sete dias. Com `fixa`,
- * as setas ficam paradas: na semana da visita, a semana é a dela. Com
+ * mais um, quarta mais dois...). As setas andam de sete em sete dias, também durante
+ * a visita: `daVisita` só diz no título que esta é a semana dela. Com
  * `proximaBloqueada`, só a seta da próxima semana fica parada, e o texto diz por quê
  * (a semana seguinte só se mostra depois de fechar esta).
  */
 export function SeletorDeSemana({
   segunda,
   aoMudar,
-  fixa,
+  daVisita,
   proximaBloqueada,
 }: {
   segunda: string;
   aoMudar: (segunda: string) => void;
-  fixa?: boolean;
+  daVisita?: boolean;
   proximaBloqueada?: boolean;
 }) {
   return (
@@ -33,26 +33,25 @@ export function SeletorDeSemana({
           type="button"
           className={`${botoes.botao} ${botoes.secundario} ${estilo.seta}`}
           onClick={() => aoMudar(somarDias(segunda, -7))}
-          disabled={fixa}
           aria-label="Semana anterior"
         >
           <span aria-hidden="true">‹</span>
         </button>
         <p className={estilo.titulo} aria-live="polite">
           {tituloDaSemana(segunda)}
-          {fixa ? " (a da visita)" : ""}
+          {daVisita ? " (a da visita)" : ""}
         </p>
         <button
           type="button"
           className={`${botoes.botao} ${botoes.secundario} ${estilo.seta}`}
           onClick={() => aoMudar(somarDias(segunda, 7))}
-          disabled={fixa || proximaBloqueada}
+          disabled={proximaBloqueada}
           aria-label="Próxima semana"
         >
           <span aria-hidden="true">›</span>
         </button>
       </div>
-      {proximaBloqueada && !fixa && (
+      {proximaBloqueada && (
         <p className={estilo.dica}>
           A semana seguinte só aparece depois de fechar esta: use Fechar a semana.
         </p>
