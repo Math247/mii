@@ -453,8 +453,28 @@ def test_conta_desativada_nao_recebe(
         cursor.execute(
             "UPDATE usuario SET ativo = false WHERE email = %s", (usuario["email"],)
         )
-    assert avisos.vespera(QUARTA_D).avisados == 0
+    r = avisos.vespera(QUARTA_D)
+    assert (r.avisados, r.sem_aviso) == (0, 1)
     assert enviados == []
+
+
+@pytest.mark.banco
+def test_quem_dirige_sem_aviso_ativado_aparece_na_conta(
+    ligada: Cenario,
+    usuario: dict[str, str],
+    chaves: tuple[str, str],
+    enviados: Enviados,
+) -> None:
+    """Sem inscrição, ninguém é avisado, mas o log diz quantos ficaram sem.
+
+    Não é falha (o check segue verde): falta o dirigente ativar o aviso, e não
+    conserto no servidor. Sem a conta, "0 avisado(s)" pareceria dia sem campo.
+    """
+    r = avisos.vespera(QUARTA_D)
+    assert r == avisos.Resultado(0, 0, 0, 1)
+    assert enviados == []
+    # Num dia sem campo, ninguém fica sem aviso.
+    assert avisos.vespera(QUARTA_D + datetime.timedelta(days=1)).sem_aviso == 0
 
 
 def _atribuir_na_quarta(c: Cenario) -> int:

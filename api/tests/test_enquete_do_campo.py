@@ -481,7 +481,7 @@ def test_a_enquete_sai_na_hora_ou_nas_duas_seguintes(
 
     def enquete(dia: datetime.date, hora: int) -> avisos.Resultado:
         chamadas.append(hora)
-        return avisos.Resultado(0, 0, 0)
+        return avisos.Resultado(0, 0, 0, 0)
 
     monkeypatch.setattr(avisos, "enquete", enquete)
     agora = datetime.datetime(2097, 3, 6, 13, 5, tzinfo=meu_campo.FUSO)
